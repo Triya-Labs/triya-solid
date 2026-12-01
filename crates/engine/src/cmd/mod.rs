@@ -674,6 +674,10 @@ pub fn command_specs() -> Vec<&'static CommandSpec> {
 /// time was most of what a lookup cost.
 fn all_command_specs() -> &'static [&'static CommandSpec] {
     static ALL: std::sync::OnceLock<Vec<&'static CommandSpec>> = std::sync::OnceLock::new();
+    // Modified by Triya CAD 3D: the registry with overlay commands registered at startup
+    if let Some(all) = triya_extra::gathered() {
+        return all;
+    }
     ALL.get_or_init(gather_command_specs)
 }
 

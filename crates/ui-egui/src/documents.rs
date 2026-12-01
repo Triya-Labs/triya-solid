@@ -2838,9 +2838,9 @@ impl WindowTitle {
         Some(match name {
             Some(name) => {
                 let name = solidcraft_ui_text::Locale::for_language(language).given_name(name);
-                format!("{name}{} — SolidCraft", if dirty { " *" } else { "" })
+                format!("{name}{} — {}", if dirty { " *" } else { "" }, crate::toolbar::app_name().0) // Modified by Triya CAD 3D: product name from the shell
             }
-            None => "SolidCraft".into(),
+            None => crate::toolbar::app_name().0.into(), // Modified by Triya CAD 3D: product name from the shell
         })
     }
 }
