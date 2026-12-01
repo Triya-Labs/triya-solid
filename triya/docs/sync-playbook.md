@@ -74,7 +74,8 @@ v0.25.1 → v0.53.0 (2026-12-01) was one merge of the tag, not tag by tag: ~19,1
 only 10 text conflicts, because the overlay touches so few upstream lines.
 
 After an upstream merge, bump the tag in `.github/workflows/triya-ci.yml` everywhere it is named:
-`check-patch-whitelist.sh`, `refresh-seam-patches.sh --check` and `layers-against-upstream.sh`.
-The last one runs `cargo xtask layers` against the upstream tag, because the check's own bases
-(the merge base with our `origin/main`, or upstream's `xtask/kernel-coupling.txt`, which v0.53.0's
-own code already exceeds by 3 paths) count upstream's references as Triya's.
+`check-patch-whitelist.sh`, `refresh-seam-patches.sh --check` and `use-upstream-base.sh`.
+The last one points `origin/main` at the upstream tag so that upstream's ratchet checks (layers,
+app-geometry, ui-text-ids, mesh-decisions) judge only what Triya adds; their own bases (the merge
+base with our `origin/main`, `HEAD~1`, or upstream's `xtask/kernel-coupling.txt`, which v0.53.0's
+own code already exceeds by 3 paths) count upstream's changes as Triya's.

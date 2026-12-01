@@ -81,7 +81,7 @@ jobs:
           cargo run -q -p triya-cli -- run triya/crates/triya-vessel/examples/vessel-a-shell.json --out "$RUNNER_TEMP/vessel-a.step"
           test -s "$RUNNER_TEMP/vessel-a.step" && ls -la "$RUNNER_TEMP/vessel-a.step"
       - name: layers + assets (upstream xtask)
-        run: bash triya/ci/layers-against-upstream.sh v0.53.0 && cargo xtask assets
+        run: bash triya/ci/use-upstream-base.sh v0.53.0 && cargo xtask layers && cargo xtask assets
       - name: wasm check (Triya crates)
         run: cargo check --target wasm32-unknown-unknown -p triya-vessel -p triya-drawing -p triya-ui -p triya-stdlib
 
@@ -148,8 +148,9 @@ jobs:
       - name: Repository checks (format, assets, layers, lists, UI containers, licences, mesh decisions, app geometry, skills, text ids)
         run: |
           cargo fmt --all -- --check
+          bash triya/ci/use-upstream-base.sh v0.53.0
           cargo xtask assets
-          bash triya/ci/layers-against-upstream.sh v0.53.0
+          cargo xtask layers
           cargo xtask lists
           cargo xtask ui-containers
           cargo xtask licences --check
