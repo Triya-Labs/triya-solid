@@ -34,9 +34,9 @@ jobs:
           git remote add upstream https://github.com/tangency-labs/solidcraft.git || true
           git fetch upstream --tags --quiet
       - name: Whitelist check against the upstream base
-        run: bash triya/ci/check-patch-whitelist.sh v0.25.1
+        run: bash triya/ci/check-patch-whitelist.sh v0.53.0
       - name: Seam patches match the tree
-        run: bash triya/ci/refresh-seam-patches.sh --check v0.25.1
+        run: bash triya/ci/refresh-seam-patches.sh --check v0.53.0
       - name: SPDX headers on Triya files (Rust, TOML, shell, JS, HTML, Triya workflows)
         run: |
           missing=$(grep -rL "SPDX-License-Identifier: MIT OR Apache-2.0" --include='*.rs' --include='*.toml' --include='*.sh' --include='*.js' --include='*.html' --include='*.yml' triya/ .github/workflows/triya-*.yml .github/workflows/upstream-sync.yml || true)
@@ -110,7 +110,7 @@ jobs:
         run: cargo test -p triya-vessel --test phase4_exit -- --ignored --nocapture
 
   upstream-roundtrip:
-    name: Opens in unmodified upstream v0.25.1 (ADR-0006)
+    name: Opens in unmodified upstream v0.53.0 (ADR-0006)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -145,7 +145,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
-      - name: Repository checks (format, assets, layers, lists, UI containers, licences)
+      - name: Repository checks (format, assets, layers, lists, UI containers, licences, mesh decisions, app geometry, skills, text ids)
         run: |
           cargo fmt --all -- --check
           cargo xtask assets
@@ -153,6 +153,12 @@ jobs:
           cargo xtask lists
           cargo xtask ui-containers
           cargo xtask licences --check
+          # New in upstream v0.5x (PLAN-2 A.7): model decisions on exact geometry, solidcore only
+          # through its public crates, the skills router, checked message ids.
+          cargo xtask mesh-decisions
+          cargo xtask app-geometry
+          cargo xtask skills
+          cargo xtask ui-text-ids
       - name: Clippy (workspace)
         run: cargo clippy --workspace --all-targets --profile ci --locked -- -D warnings
       - name: Tests of the crates with seams
@@ -168,7 +174,7 @@ jobs:
   web-shell:
     name: Triya web shell (trunk build + offline test)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     needs: [seams]
     steps:
       - uses: actions/checkout@v4
@@ -181,6 +187,12 @@ jobs:
           mkdir -p "$HOME/.local/bin"
           curl -sSL "https://github.com/trunk-rs/trunk/releases/download/${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: More swap (wasm-bindgen needs more than 16 GB for the ~310 MB linked wasm since v0.53)
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/triya-swap && sudo chmod 600 /mnt/triya-swap
+          sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
+          free -g
       - name: Build
         working-directory: triya/apps/triya-web
         run: trunk build --release

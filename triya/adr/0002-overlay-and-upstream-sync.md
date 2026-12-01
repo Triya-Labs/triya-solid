@@ -52,3 +52,21 @@ after v0.22.0) before the beta, for its stability and performance work. Same pro
 merge commit of the tag, never a rebase. The base for the seam whitelist, the patches and the
 roundtrip job is now v0.25.1. Designs saved from now on are `solidcraft/41` and open in SolidCraft
 v0.25.1 and later.
+
+## Amendment 3, 2026-12-01 — v0.53.0 (Triya 2.0 plan, phase A)
+The owner (Shubham, 2026-12-01) approved the Triya 2.0 plan (`triya/PLAN-2.md`), whose first
+phase moves the fork onto upstream v0.53.0 (`3e72c48`, 19,093 commits after v0.25.1): the solidcore
+kernel replaces truck, and upstream gains a Drawing workspace the GA will be built on. Same
+procedure: one merge commit of the tag, never a rebase. The base for the seam whitelist, the
+patches and the roundtrip job is now v0.53.0. Designs saved from now on are `solidcraft/76` and
+open in SolidCraft v0.53.0 and later.
+
+Two things changed in what an upgrade must check:
+- Upstream caches its command registry once (`all_command_specs`, a `OnceLock`). The extension
+  slot keeps its own gathered list (seam row 23), so registering after the first lookup still works.
+- Since Nov 2026 SolidCraft's branding and interface icon artwork are under the SolidCraft Brand
+  Licence (`LICENSE-BRAND`), not MIT OR Apache-2.0. Building and testing the fork is allowed;
+  distributing Triya with those icons needs the maintainers' written permission. The owner chose
+  (2026-12-01) to replace them with Triya's own icons; the Pages and Cloudflare deploys stay
+  manual-only until that replacement lands (PROGRESS.md "Owner decisions").
+  Every upgrade now checks `LICENSE-BRAND` and ATTRIBUTION.md for newly brand-licensed files.

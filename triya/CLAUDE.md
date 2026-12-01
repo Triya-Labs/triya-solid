@@ -51,9 +51,10 @@ extension slot is the one exception and is named for greppability).
   or `solidcraft-kernel`.
 - Every emitted dimension is a **named user parameter** (`V<elem>_<name>`, e.g. `V101_shell_ID`),
   so users can also edit in upstream's parameter table.
-- **Beta kernel rules** (truck is frozen upstream; curved booleans/fillets are its weak spots):
-  no fillets on curved edges (knuckles are true arcs in the revolve profile; welds are drawn on
-  the 2D sheet, not modelled); after every nozzle cut/join, `measure` the body and compare with
+- **Kernel rules** (solidcore since v0.53.0; truck's weak spots, curved booleans and fillets,
+  are re-baselined in `PROGRESS.md` "Kernel cases"): knuckles and crowns are true arcs in the
+  revolve profile; welds are drawn on the 2D sheet until Phase D1 decides on modelled fillets
+  (a neck-to-shell fillet works on solidcore); after every nozzle cut/join, `measure` the body and compare with
   the analytic volume (tolerance in `triya-vessel::validate`); on failure, keep the nozzle as a
   separate body in a component and set `attachment.flags.boolean_failed = true`. Never let a
   kernel failure fail the whole regenerate.
@@ -90,7 +91,7 @@ extension slot is the one exception and is named for greppability).
 - Tests first per task: the acceptance test named in PLAN.md exists and fails before the
   implementation lands.
 - `cargo xtask ci` green; `cargo test -p triya-stdlib -p triya-vessel -p triya-drawing -p triya-ui`
-  green; `bash triya/ci/check-patch-whitelist.sh v0.25.1` green; wasm builds
+  green; `bash triya/ci/check-patch-whitelist.sh v0.53.0` green; wasm builds
   (`cargo xtask wasm`); the web app serves (`trunk serve` in `triya/apps/triya-web`) and the
   vessel regenerates in the browser for UI tasks (take a screenshot via `solidcraft-cli snapshot`
   or the control channel and look at it).
@@ -109,7 +110,7 @@ extension slot is the one exception and is named for greppability).
   `gh pr merge --squash --delete-branch`. Never push to `main` directly; never force-push `main`.
 - Commit messages: `triya(<crate>): <what>` for overlay code, `seam: <file> — <why>` for the
   rare upstream touch, `plan: …` / `docs: …` for documents. Reference PLAN task ids (`T2.3`).
-- **Upstream base: v0.25.1** (merged 2026-10-28, ADR-0002 amendment 2; v0.22.0 before, 2026-10-25). Until the tag
+- **Upstream base: v0.53.0** (merged 2026-12-01, ADR-0002 amendment 3; v0.25.1 from 2026-10-28, v0.22.0 from 2026-10-25). The Triya 2.0 plan is `triya/PLAN-2.md`. Until the tag
   `triya-v0.1.0-beta` exists, merge an upstream release tag only when the owner asks; never
   `upstream/main` between releases. The `upstream-sync` workflow is manual-only until then.
   Recipe: `docs/sync-playbook.md` (incl. §5, re-merging the copied web shell).
@@ -124,7 +125,15 @@ extension slot is the one exception and is named for greppability).
   (the Triya CLI wrapper registers `vessel.*` then delegates to upstream's CLI; plain
   `solidcraft-cli` does not know the vessel commands); MCP: `cargo run -p triya-cli -- mcp`.
 
-## 8a. Upstream facts you will trip over (verified in v0.22.0, re-checked in v0.25.1; details in `docs/upstream-map.md`, newest delta first)
+## 8a. Upstream facts you will trip over (verified in v0.22.0, re-checked in v0.25.1 and v0.53.0; details in `docs/upstream-map.md`, newest delta first)
+- v0.53.0: solidcore replaces truck (never enable `backend-occt`, LGPL); format `solidcraft/76`;
+  the registry is cached once, so the slot's `gathered()` list is returned through seam 23;
+  upstream owns `drawing.*` (incl. `drawing.export`), Triya's GA commands are `vessel.ga.*`;
+  `Tokens` live in `solidcraft_theme`; `accept_computed` returns `Result`; `Body::mesh(&MeshTolerance)`;
+  the CLI is a library (`solidcraft_cli::run`); shells call `kernel::start`, `i18n::install`,
+  `solidcraft_look::install_tables`, `workspace::install_tabs`, `navigation_slots::install`;
+  plain-JSON saves refuse designs with `plugin_data`; upstream's icons/logo are under
+  `LICENSE-BRAND` (distribution needs permission).
 - v0.25.1: `Metadata::set` takes an `Owner` (`Owner::Design` for Triya's keys); `write_dxf_drawing`
   returns `Result`; `ar`, `he`, `vi` joined the complete catalogs (`i18n::COMPLETE`), so every Triya
   catalog key goes into all five; the preference default theme is still `dark`, and the Triya shells

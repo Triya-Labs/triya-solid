@@ -64,4 +64,11 @@ Expect several hundred upstream commits (format 25 → N, ribbon redesign, kerne
 `apps/solidcraft-web`. Three-way merge them with the previous upstream copy as base:
 `git show <old>:apps/solidcraft-web/<f> > base; git show <new>:apps/solidcraft-web/<f> > theirs;
 git merge-file triya/apps/triya-web/<f> base theirs`, then fix brand strings and bump the
-"Copied from SolidCraft vX" headers.
+"Copied from SolidCraft vX" headers. New upstream files are copied with an SPDX header and a
+"Copied from SolidCraft vX" line, with `solidcraft_web`/`solidcraft-web` names changed to
+`triya_web`/`triya-web` (v0.53.0: `build.rs`, `compute-worker.js`, `channel-storage.txt`,
+`src/{channel,compute_protocol,compute_worker,form_check_worker,keep,mouse_buttons,usage,wheel_samples}.rs`).
+Files Triya leaves out on purpose: `src/tickets.rs` (SolidCraft's support service).
+
+v0.25.1 → v0.53.0 (2026-12-01) was one merge of the tag, not tag by tag: ~19,100 commits but
+only 10 text conflicts, because the overlay touches so few upstream lines.

@@ -31,7 +31,7 @@ is in [`triya/PROGRESS.md`](triya/PROGRESS.md) and the checklist [`triya/docs/be
   design-data block, notes, revisions, title block) and exports it as SVG, DXF or PDF.
 - **Agent-friendly**: every vessel and drawing operation is a command reachable from the panel,
   JSON scripts, the CLI and MCP (`vessel.new`, `vessel.set`, `vessel.regenerate`, `vessel.bom`,
-  `drawing.generate_ga`, `drawing.export`, …). Run `triya-cli commands` for the full list.
+  `vessel.ga.generate`, `vessel.ga.export`, …). Run `triya-cli commands` for the full list.
 
 ## Quick start
 **Web:** open <https://shubhs650.github.io/triya-cad-3d/app/> (once GitHub Pages is enabled for
@@ -44,10 +44,10 @@ the repository), then *Install app* from the File menu; it works offline after t
    Changing a shell ID carries down the stack until a cone.
 3. On the **Attachments** page add nozzles and supports, pick the host in the 3D view and set the
    position from the datum, the angle (Plant North, clockwise) and the size (NPS, class, schedule).
-4. Click **Regenerate**. *Join nozzles* cuts each nozzle into its shell, which takes minutes a
-   nozzle in this kernel; leave it off for a quick look (nozzles as separate bodies).
+4. Click **Regenerate**. *Join nozzles* (on by default) cuts each nozzle into its shell; turn it
+   off for a quicker look (nozzles as separate bodies).
 5. On the **Drawing** page click **Generate**, check the preview, then export SVG, DXF or PDF.
-6. Save with Ctrl+S (a `.solidcraft` file: the vessel and the sheet settings are inside it).
+6. Save with Ctrl+S (a `.sc` file: the vessel and the sheet settings are inside it).
 
 The JSON page shows the whole vessel document; the same JSON can be pasted into `vessel.new`
 from a script or an AI agent. Reference vessels: `triya/crates/triya-vessel/tests/reference/`.
@@ -71,14 +71,11 @@ docs. Read
 [`triya/ARCHITECTURE.md`](triya/ARCHITECTURE.md) first.
 
 ## Limitations (beta)
-- **Regeneration is slow when nozzles are joined.** The B-rep kernel (truck, frozen upstream)
-  needs minutes for some nozzle booleans. Reference vessel A's shell regenerates in about 6 s in
-  Chrome (2 s native); with its 6 nozzles and 5 supports built as separate bodies it takes about
-  1.5 min in Chrome (41 s native), and with the nozzles joined about 7 min natively and 24 min in
-  Chrome (`triya/PROGRESS.md`, "Measurements"). The desktop app regenerates in the background
-  with a progress bar; the browser holds the window while it runs, so *Join nozzles* is off there
-  by default. When a boolean fails or measures wrong, the nozzle is kept as a separate body and
-  flagged.
+- **Regeneration holds the browser window.** Reference vessel A regenerates in Chrome in about
+  2.4 s as a shell, 12 s with its 6 nozzles and 5 supports as separate bodies and 25 s with the
+  nozzles joined (0.6 s, 7 s and 14 s natively; `triya/PROGRESS.md`, "Measurements"). The desktop
+  app regenerates in the background with a progress bar; the browser holds the window while it
+  runs. When a boolean fails or measures wrong, the nozzle is kept as a separate body and flagged.
 - **No fillets on curved edges**: knuckles are exact profile arcs; welds are drawn on the sheet,
   not modelled. The limpet coil is a solid rod; 2:1 head outsides are ~3 % thin between crown and
   equator.
@@ -92,7 +89,7 @@ docs. Read
 - Heat exchangers, generic drawings of arbitrary parts and meshing are post-beta (`triya/PLAN.md`).
 
 ## FAQ
-**Why are files `.solidcraft`?** On purpose: a design saved by Triya opens in unmodified SolidCraft
+**Why are files `.sc` (SolidCraft's extension; `.solidcraft` still opens)?** On purpose: a design saved by Triya opens in unmodified SolidCraft
 with all its geometry (the vessel is built from ordinary sketches and features; the vessel JSON
 rides along in the file's metadata), and SolidCraft's designs open in Triya. Checked by
 `triya/ci/upstream-roundtrip.sh`.
