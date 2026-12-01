@@ -1,10 +1,17 @@
 Triya CAD 3D
 Copyright (c) 2026 Triya CAD 3D contributors (Open Engineering Tools)
 
-Triya CAD 3D is based on SolidCraft, version 0.22.0 (commit 0537623a75798f30e53ec976a61704defdf03011),
+Triya CAD 3D is based on SolidCraft, version 0.53.0 (commit 3e72c48cab23928618506027d7832d0477d56b56),
 Copyright (c) 2026 SolidCraft contributors, licensed under MIT OR Apache-2.0
 (https://github.com/tangency-labs/solidcraft). SolidCraft's own NOTICE, LICENSE-MIT,
-LICENSE-APACHE, ATTRIBUTION.md and THIRD-PARTY-LICENSES.txt are retained in this repository.
+LICENSE-APACHE, LICENSE-BRAND, ATTRIBUTION.md and THIRD-PARTY-LICENSES.txt are retained in this
+repository. SolidCraft's geometry kernel, solidcore (a Rust port of NVIDIA's USD BRep SMLib,
+Apache-2.0), is vendored in solidcore/ with its own LICENSE, NOTICE and ATTRIBUTION.md.
+
+SolidCraft's branding and interface icon artwork (assets/branding, assets/icons/app and the SVG
+masters in crates/look/icons/design/svg whose ATTRIBUTION.md row names LICENSE-BRAND) are under
+the SolidCraft Brand Licence, not MIT OR Apache-2.0. Triya CAD 3D does not use the SolidCraft
+name, logo or app icon; see triya/PROGRESS.md "Owner decisions" for the interface icons.
 
 Triya CAD 3D is an independent project of Open Engineering Tools and is not affiliated with or
 endorsed by the SolidCraft project or Tangency Labs.
