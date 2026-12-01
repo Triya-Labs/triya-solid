@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
-//! The `drawing.*` commands (T6.7), registered next to `triya_vessel::COMMANDS` through the
+//! The `vessel.ga.*` commands (T6.7), registered next to `triya_vessel::COMMANDS` through the
 //! engine's extension slot. Both sit on the `VESSEL` tab's INSPECT panel.
 //!
 //! The GA sheet is built from the vessel document (ADR-0004), so nothing on the sheet can go
@@ -28,7 +28,7 @@ pub const SHEET_KEY: &str = "in.openengtools.triya.sheet";
 pub const MAX_TEMPLATE: usize = 48 * 1024;
 
 pub static COMMANDS: &[CommandSpec] = &[
-    CommandSpec::new("drawing.generate_ga", "Generate GA Drawing", generate_ga).at(TAB, "INSPECT").icon("dimension").enabled(has_vessel).params(
+    CommandSpec::new("vessel.ga.generate", "Generate GA Drawing", generate_ga).at(TAB, "INSPECT").icon("dimension").enabled(has_vessel).params(
         "size?: A0|A1|A2|A3|A4 (default A1 landscape); views?: [elevation|plan|section] (default all three); tables?: \
          [design_data|nozzle_schedule|bom|notes|revisions] (default all); scale?: 25 | \"1:25\" | null (default: the largest standard \
          scale that fits); template?: a title block SVG (placeholders {{title}}, {{drawing_no}}, …; \"\" = the OET default); \
@@ -37,11 +37,16 @@ pub static COMMANDS: &[CommandSpec] = &[
          stored options. Stores the options in the design (the sheet is rebuilt from the vessel on every export) → size, scale, \
          views, tables, options, warnings, sheet?",
     ),
-    CommandSpec::new("drawing.export", "Export Drawing", export).at(TAB, "INSPECT").icon("svg").noundo().enabled(has_vessel).params(
+    CommandSpec::new("vessel.ga.export", "Export Drawing", export).at(TAB, "INSPECT").icon("svg").noundo().enabled(has_vessel).params(
         "format?: svg|dxf|pdf|json (default: from the path's extension, else svg; json = the sheet model); path?: where to write it \
-         (desktop path; in the browser `/downloads/<name>` becomes a download). Uses the options of drawing.generate_ga (defaults when \
+         (desktop path; in the browser `/downloads/<name>` becomes a download). Uses the options of vessel.ga.generate (defaults when \
          it never ran) → path, filename, bytes | text (svg, dxf), base64 (pdf), sheet (json), filename; warnings",
     ),
+    // Plan T4: the 0.1 name, kept as an alias for one release (removed at Phase H). Not on the ribbon.
+    // The old `drawing.export` cannot be kept: upstream 0.53 owns that id.
+    CommandSpec::new("drawing.generate_ga", "Generate GA Drawing (old name)", generate_ga)
+        .enabled(has_vessel)
+        .params("deprecated alias of vessel.ga.generate (same parameters and result); removed in Triya 2.0"),
 ];
 
 fn has_vessel(s: &Session) -> std::result::Result<(), String> {
@@ -201,7 +206,7 @@ fn summary(sheet: &Sheet, opts: &GaOptions, warnings: &[String]) -> Value {
 }
 
 fn generate_ga(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
-    let cmd = "drawing.generate_ga";
+    let cmd = "vessel.ga.generate";
     let opts = options_from(cmd, stored_options(s), p)?;
     let (sheet, warnings) = sheet(s, &opts)?;
     let value = serde_json::to_value(&opts).map_err(|e| EngineError::Other(e.to_string()))?;
@@ -225,7 +230,7 @@ fn file_stem(sheet: &Sheet) -> String {
 }
 
 fn export(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
-    let cmd = "drawing.export";
+    let cmd = "vessel.ga.export";
     if !(p.is_null() || p.is_object()) {
         return Err(bad(cmd, "parameters must be an object"));
     }

@@ -5,6 +5,7 @@
 //! head), each with its B16.5 flange, build on the regenerated shell; anything the kernel cannot
 //! join degrades to a separate body with its flag, and the regeneration never fails. Since
 //! Phase 4 it also builds every support and weighs the vessel (`vessel.bom`).
+#![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;

@@ -3,13 +3,77 @@
 //! The MCP server's stdout, with Triya CAD 3D's name in the `initialize` answer.
 //!
 //! Upstream's `Server` writes `serverInfo: {name: "solidcraft", title: "SolidCraft"}` from a
-//! literal (`crates/mcp/src/server.rs`) and has no parameter for it, so `build.rs` hands
-//! `Server::serve` this writer instead of stdout. It passes every line through unchanged except
-//! a JSON-RPC response whose `result` carries `serverInfo`, which gets [`triya_brand::MCP_SERVER_NAME`],
-//! [`triya_brand::APP_NAME`] and [`triya_brand::VERSION`]. No seam in upstream's MCP crate.
-//! Tested through the built binary (`tests/cli.rs`, the crate's unit tests are upstream's and off).
+//! literal (`crates/mcp/src/server.rs`) and has no parameter for it, and since v0.53 the CLI
+//! library writes the stdio server's answers straight to the process's stdout. So `triya-cli mcp`
+//! (stdio) starts itself again as a child that runs upstream's server ([`CHILD_ENV`] set), and
+//! copies the child's stdout through [`Renamed`]: every line passes unchanged except a JSON-RPC
+//! response whose `result` carries `serverInfo`, which gets [`triya_brand::MCP_SERVER_NAME`],
+//! [`triya_brand::APP_NAME`] and [`triya_brand::VERSION`]. stdin and stderr are inherited. No seam in
+//! upstream's MCP crate. `mcp --http` and `mcp setup` run upstream's code unchanged.
+//! Tested through the built binary (`tests/cli.rs`).
 
-use std::io::Write;
+use std::io::{BufRead, Write};
+use std::process::ExitCode;
+
+/// Set in the child that runs upstream's server, so it does not relay again.
+pub const CHILD_ENV: &str = "TRIYA_MCP_CHILD";
+
+/// Whether these arguments start the stdio MCP server, which this process then relays.
+pub fn relays(args: &[String]) -> bool {
+    std::env::var_os(CHILD_ENV).is_none()
+        && args.first().is_some_and(|a| a == "mcp")
+        && !args.iter().skip(1).any(|a| a == "--http" || a.starts_with("--http=") || a == "setup" || a == "install" || a == "--help" || a == "-h")
+}
+
+/// Run upstream's stdio MCP server as a child and pass its answers on with Triya's name.
+pub fn relay() -> ExitCode {
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(e) => {
+            let _ = writeln!(std::io::stderr(), "triya-cli mcp: cannot find its own program: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let child = std::process::Command::new(exe)
+        .args(std::env::args_os().skip(1))
+        .env(CHILD_ENV, "1")
+        .stdin(std::process::Stdio::inherit())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::inherit())
+        .spawn();
+    let mut child = match child {
+        Ok(c) => c,
+        Err(e) => {
+            let _ = writeln!(std::io::stderr(), "triya-cli mcp: cannot start the server: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Some(out) = child.stdout.take() {
+        let mut reader = std::io::BufReader::new(out);
+        let stdout = std::io::stdout();
+        let mut writer = Renamed::new(stdout.lock());
+        let mut line = Vec::new();
+        loop {
+            line.clear();
+            match reader.read_until(b'\n', &mut line) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {
+                    if writer.write_all(&line).and_then(|()| writer.flush()).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    match child.wait() {
+        Ok(status) if status.success() => ExitCode::SUCCESS,
+        Ok(status) => ExitCode::from(status.code().and_then(|c| u8::try_from(c).ok()).unwrap_or(1)),
+        Err(e) => {
+            let _ = writeln!(std::io::stderr(), "triya-cli mcp: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
 
 /// Longest line held while waiting for its newline; longer output is passed through as is.
 const MAX_LINE: usize = 1 << 20;

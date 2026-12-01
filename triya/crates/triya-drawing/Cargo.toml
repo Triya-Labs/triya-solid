@@ -19,7 +19,6 @@ thiserror = { workspace = true }
 triya-vessel = { workspace = true }
 triya-stdlib = { workspace = true }
 triya-brand = { workspace = true }
-# Commands (`drawing.*`), the DXF writer and its point type.
+# Commands (`vessel.ga.*`), the DXF writer; its point type comes through `solidcraft_engine::kernel::api`.
 solidcraft-engine = { workspace = true }
 solidcraft-io = { workspace = true }
-solidcraft-geom = { workspace = true }

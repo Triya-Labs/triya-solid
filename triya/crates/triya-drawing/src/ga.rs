@@ -22,7 +22,7 @@ use crate::{DrawingError, Result, dims, tables};
 pub const SCALES: [f64; 20] =
     [5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 40.0, 50.0, 60.0, 75.0, 100.0, 125.0, 150.0, 200.0, 250.0, 300.0, 400.0, 500.0, 750.0, 1000.0];
 
-/// What to put on the sheet (`drawing.generate_ga`'s parameters).
+/// What to put on the sheet (`vessel.ga.generate`'s parameters).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct GaOptions {

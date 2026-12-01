@@ -4,6 +4,7 @@
 //! reference vessel B's shell. Each part's measured volume matches its closed form, the wear
 //! plate lies on the shell (no gap over 0.01 mm), the saddles sit where `axial` says, and one undo
 //! takes everything away.
+#![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
@@ -65,7 +66,7 @@ fn two_saddles_with_wear_plates_match_their_closed_forms() {
         check("wear plate", vol(&format!("Vessel {id} wear plate")), wear);
 
         // The wear plate conforms: every vertex of its inner face is on the shell's outside.
-        let mesh = body(&s, &format!("Vessel {id} wear plate")).tessellate(0.01).unwrap();
+        let mesh = body(&s, &format!("Vessel {id} wear plate")).mesh(&solidcraft_engine::kernel::MeshTolerance::chord(0.01)).unwrap();
         let mut inner = 0;
         for p in &mesh.positions {
             let rho = (p.y * p.y + p.z * p.z).sqrt();
@@ -78,7 +79,7 @@ fn two_saddles_with_wear_plates_match_their_closed_forms() {
     }
     // Where `axial` puts them: 1000 and 4000 from the left tangent line, 3000 apart.
     let centre = |name: &str| {
-        let b = body(&s, name).tessellate(0.1).unwrap();
+        let b = body(&s, name).mesh(&solidcraft_engine::kernel::MeshTolerance::chord(0.1)).unwrap();
         let xs: Vec<f64> = b.positions.iter().map(|p| p.x).collect();
         (xs.iter().cloned().fold(f64::MAX, f64::min) + xs.iter().cloned().fold(f64::MIN, f64::max)) / 2.0
     };

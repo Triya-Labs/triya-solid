@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
-// Copied from SolidCraft v0.25.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Brand strings in error messages and the file-type label changed to Triya CAD 3D.
+// Copied from SolidCraft v0.53.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Brand strings in error messages and the file-type label changed to Triya CAD 3D.
 //! Promise-based access to the running app's existing control channel.
 
 use std::cell::RefCell;
@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use solidcraft_ui_egui::ControlRequest;
+use solidcraft_control::ControlRequest;
 use wasm_bindgen::{JsValue, closure::Closure};
 
 const MAX_PENDING: usize = 256;
@@ -51,6 +51,7 @@ impl Api {
         let execute = api.clone();
         let commands = api.clone();
         let inspect = api.clone();
+        let buttons = api.ctx.clone();
         for (name, function) in [
             (
                 "request",
@@ -71,6 +72,16 @@ impl Api {
                 "inspect",
                 Closure::<dyn Fn(JsValue) -> js_sys::Promise>::new(move |value: JsValue| inspect.request("document.inspect", params(&value)))
                     .into_js_value(),
+            ),
+            // The mouse buttons egui holds now, by bit as in a pointer event's `buttons`
+            // (1 primary, 2 secondary, 4 middle, 8 back, 16 forward): for checking that they
+            // follow the browser's (`mouse_buttons`).
+            (
+                "buttons",
+                Closure::<dyn Fn() -> u32>::new(move || {
+                    crate::mouse_buttons::egui_down(&buttons).iter().enumerate().filter(|(_, down)| **down).map(|(bit, _)| 1 << bit).sum()
+                })
+                .into_js_value(),
             ),
         ] {
             js_sys::Reflect::set(&object, &name.into(), &function)?;

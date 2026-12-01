@@ -1,22 +1,28 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
 //! Triya CAD 3D headless command line: upstream's `solidcraft-cli` (every subcommand: `run`,
-//! `eval`, `snapshot`, `commands`, `mcp`, …) with the overlay's `vessel.*` and `drawing.*` commands registered
-//! before the first `Session`, and the MCP server reporting `serverInfo.name = "triya-cad-3d"`
-//! ([`triya_mcp`]). The upstream source is compiled as is (see `build.rs`).
+//! `eval`, `snapshot`, `commands`, `mcp`, …) with the overlay's `vessel.*` commands registered
+//! before the first `Session`, and the stdio MCP server reporting `serverInfo.name = "triya-cad-3d"`
+//! ([`triya_mcp`]). Since SolidCraft v0.53 the CLI is a library (`solidcraft_cli::run`), so this
+//! binary calls it instead of compiling a copy of its source.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
-mod triya_mcp;
+use std::io::Write;
+use std::process::ExitCode;
 
-include!(concat!(env!("OUT_DIR"), "/upstream_cli.rs"));
+mod triya_mcp;
 
 fn main() -> ExitCode {
     for commands in [triya_vessel::COMMANDS, triya_drawing::COMMANDS] {
         if let Err(e) = solidcraft_engine::cmd::triya_extra::register(commands) {
-            eprintln!("triya-cli: {e}");
+            let _ = writeln!(std::io::stderr(), "triya-cli: {e}");
             return ExitCode::FAILURE;
         }
     }
-    upstream_main()
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if triya_mcp::relays(&args) {
+        return triya_mcp::relay();
+    }
+    solidcraft_cli::run()
 }

@@ -6,6 +6,7 @@
 //! except 2:1 ellipsoidal heads (within 4 %: the model's outside is the ellipse of semi-axes plus
 //! t, a little thinner than a constant-thickness head between crown and equator), and the
 //! totals add up for empty, operating and test.
+#![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;

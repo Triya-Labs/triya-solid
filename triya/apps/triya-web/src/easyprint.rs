@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
-// Copied from SolidCraft v0.25.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
+// Copied from SolidCraft v0.53.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
 //! Open with EasyPrint in the browser: upload the model to Printables' import endpoint with
 //! `fetch` (it allows any origin) and answer with the address to open.
 

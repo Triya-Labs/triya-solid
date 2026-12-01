@@ -103,17 +103,12 @@ pub(crate) fn draw(seg: &Seg) -> CommandCall {
     match *seg {
         Seg::Line(a, b) => CommandCall { id: "sketch.line".into(), params: json!({"points": [a, b]}) },
         Seg::Arc { c, a, b } => {
-            // A circular arc of angle θ is exactly a rational quadratic (a conic) with its apex
-            // where the end tangents meet and weight cos(θ/2); upstream's kernel revolves conic
-            // profiles that end on the axis reliably, its arcs not always (T2.3 kernel case).
-            let (ua, ub) = ([a[0] - c[0], a[1] - c[1]], [b[0] - c[0], b[1] - c[1]]);
-            let rad = ua[0].hypot(ua[1]);
-            let cos_t = ((ua[0] * ub[0] + ua[1] * ub[1]) / (rad * ub[0].hypot(ub[1]))).clamp(-1.0, 1.0);
-            let w = ((1.0 + cos_t) / 2.0).sqrt();
-            let (mx, my) = (ua[0] + ub[0], ua[1] + ub[1]);
-            let n = mx.hypot(my);
-            let apex = if n > 0.0 && w > 0.0 { [c[0] + rad / w * mx / n, c[1] + rad / w * my / n] } else { a };
-            CommandCall { id: "sketch.conic".into(), params: json!({"start": a, "end": b, "apex": apex, "rho": w / (1.0 + w)}) }
+            // A true arc (Plan-2 A.5, T8): solidcore revolves arcs that end on the axis exactly
+            // (kernel case `torispherical-arc-revolve.json`), so the conic workaround truck needed
+            // is gone. `sketch.arc.center_point` runs counter-clockwise from start to end.
+            let cross = (a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0]);
+            let (a, b) = if cross >= 0.0 { (a, b) } else { (b, a) };
+            CommandCall { id: "sketch.arc.center_point".into(), params: json!({"center": c, "start": a, "end": b}) }
         }
         Seg::QuarterEllipse { a, b, apex } => {
             CommandCall { id: "sketch.conic".into(), params: json!({"start": a, "end": b, "apex": apex, "rho": QUARTER_ELLIPSE_RHO}) }

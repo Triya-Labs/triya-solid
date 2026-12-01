@@ -9,8 +9,8 @@
 
 use egui::RichText;
 use serde_json::{Value, json};
+use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
-use solidcraft_ui_egui::theme::Tokens;
 use triya_vessel::edit::ATTACHMENT_KINDS;
 use triya_vessel::model::{Attachment, AttachmentKind, AxialRef, Frame, VesselDoc};
 
@@ -175,7 +175,7 @@ pub fn show(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui) {
     });
     // Add on the selected element (or the command's default host).
     ui.horizontal(|ui| {
-        let key = egui::Id::new("triya_attach_new_kind");
+        let key = egui::Id::unique("triya_attach_new_kind");
         let mut kind: String = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_else(|| "nozzle".into());
         egui::ComboBox::from_id_salt("triya_attach_kind").selected_text(kind_label(&kind)).show_ui(ui, |ui| {
             for k in ATTACHMENT_KINDS {

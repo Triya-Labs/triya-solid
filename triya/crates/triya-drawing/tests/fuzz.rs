@@ -4,12 +4,13 @@
 //! (random and degenerate values, wrong types, removed keys, duplicated or reordered array items)
 //! and sends it through everything that reads a vessel without the kernel: `vessel.new`,
 //! `vessel.set` (whole document and JSON patch), `vessel.inspect`, `vessel.bom`,
-//! `drawing.generate_ga` and `drawing.export` (svg, dxf, pdf), plus the library calls the UI makes
+//! `vessel.ga.generate` and `vessel.ga.export` (svg, dxf, pdf), plus the library calls the UI makes
 //! directly (parse, validate, resolve, plan). An `EngineError::Internal` is a panic the engine
 //! caught; a library panic is caught here. Both fail the test. `vessel.regenerate` is left out: it
 //! drives the kernel (minutes per vessel) and its inputs are the plans checked here.
 //!
 //! `TRIYA_FUZZ_CASES` overrides the number of cases (default 10 000), `TRIYA_FUZZ_SEED` the seed.
+#![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
 use serde_json::{Map, Value, json};
 use solidcraft_engine::{EngineError, Session};
@@ -275,13 +276,13 @@ fn fuzzed_vessel_json_never_panics() {
             let r = s.execute(id, &p);
             t.check(case, id, &r);
         }
-        let g = s.execute("drawing.generate_ga", &json!({}));
-        if t.check(case, "drawing.generate_ga", &g) {
+        let g = s.execute("vessel.ga.generate", &json!({}));
+        if t.check(case, "vessel.ga.generate", &g) {
             t.drawn += 1;
             // Exporting every case to PDF too costs little (the writer is ours, no fonts).
             let format = ["svg", "dxf", "pdf"].get(case % 3).copied().unwrap_or("svg");
-            let r = s.execute("drawing.export", &json!({"format": format}));
-            t.check(case, "drawing.export", &r);
+            let r = s.execute("vessel.ga.export", &json!({"format": format}));
+            t.check(case, "vessel.ga.export", &r);
         }
     }
     eprintln!(

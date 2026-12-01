@@ -869,9 +869,9 @@ fn vessel_a_shell_regenerates() {
 }
 
 /// The captured kernel case (AGENTS.md §5): on SolidCraft v0.14.0 the revolve of plain arcs was
-/// far off in volume, so the emitter draws knuckles and crowns as conic arcs (the test above).
-/// Upstream v0.22.0 revolves it right (measured 12,222,458 mm³, −0.019 %). The conic workaround
-/// stays until a follow-up switches `emit::draw` back to arcs; this guard keeps the fix honest.
+/// far off in volume, so the emitter drew knuckles and crowns as conic arcs. Upstream v0.22.0
+/// revolved it right (−0.019 %); v0.53.0's solidcore to 1e-8 (12,224,761.198 mm³), and since
+/// Plan-2 A.5 `emit::draw` emits true arcs again; this guard keeps the fix honest.
 #[test]
 fn kernel_case_torispherical_arc_revolve_is_right_since_v0_22() {
     registered();
@@ -881,7 +881,7 @@ fn kernel_case_torispherical_arc_revolve_is_right_since_v0_22() {
     let st = s.model.state();
     let v = solidcraft_engine::kernel::measure(&st.bodies[0].body).unwrap().volume;
     let analytic = 12_224_761.0;
-    assert!((v - analytic).abs() / analytic < 0.001, "plain-arc revolve is off again ({v} vs {analytic})");
+    assert!((v - analytic).abs() / analytic < 1e-6, "plain-arc revolve is off again ({v} vs {analytic})");
 }
 
 // ---------------------------------------------------------------------------------------------

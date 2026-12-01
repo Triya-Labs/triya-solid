@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
-//! PLAN T6.1 and T6.7: the Drawing page generates the GA sheet through `drawing.generate_ga`
+//! PLAN T6.1 and T6.7: the Drawing page generates the GA sheet through `vessel.ga.generate`
 //! and paints it with epaint (views, tables, title block), says when the design changed under
-//! it, and its exports run `drawing.export` with the picked path.
+//! it, and its exports run `vessel.ga.export` with the picked path.
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
@@ -91,7 +91,7 @@ fn the_export_buttons_write_through_drawing_export() {
     let p = path.to_string_lossy().to_string();
     // What the DXF button runs once the save dialog answers.
     let mut panel = VesselPanel::default();
-    let v = panel.run(&mut app, triya_ui::vessel::edits::Action { id: "drawing.export", params: json!({"format": "dxf", "path": p}) }).unwrap();
+    let v = panel.run(&mut app, triya_ui::vessel::edits::Action { id: "vessel.ga.export", params: json!({"format": "dxf", "path": p}) }).unwrap();
     assert_eq!(v["format"], json!("dxf"));
     let text = std::fs::read_to_string(&path).unwrap();
     let _ = std::fs::remove_file(&path);
