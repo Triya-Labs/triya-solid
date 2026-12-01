@@ -52,9 +52,11 @@ are also in `triya/PROGRESS.md` (Decisions, Kernel cases, Measurements, Owner de
   The same thread should handle the other SolidCraft chrome left in the Triya shells: Help menu and
   start-page Donate/Discord links, and *Report a bug*, which opens an issue on
   `tangency-labs/solidcraft`.
-- **R2 (T10) not wired.** The wasm is 43 MiB even as brotli (Cloudflare's per-file limit is
-  25 MiB). Serve it from R2 in the Worker (`triya/cloudflare`) with the first deploy after the
-  icon thread; the owner's Cloudflare secrets are still missing.
+- **R2 (T10) wired, not yet deployed.** The wasm is 43 MiB even as brotli (Cloudflare's per-file
+  limit is 25 MiB), so the Cloudflare workflow uploads `<name>.wasm.br` to the R2 bucket
+  `triya-cad-3d-wasm` and the Worker (`triya/cloudflare`) serves it; checked with `wrangler dev`.
+  The first deploy waits for the icon thread and the owner's Cloudflare secrets (the token now
+  also needs R2 edit, `triya/docs/cloudflare.md`).
 - Vessel B's 20 in manway on the head centre goes to a separate body: a planning limit in
   `nozzle.rs` ("the neck misses its host"), not the kernel. D1.
 - The nozzle plan's truck-era workarounds (rod then bore, pad trim tube, no revolved-cavity trims)

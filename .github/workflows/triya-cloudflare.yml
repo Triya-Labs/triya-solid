@@ -59,17 +59,29 @@ jobs:
         env: { TRUNK_SOURCE_DIR: '${{ github.workspace }}/triya/apps/triya-web' }
         run: cargo xtask web-offline-test --site dist/triya-web
       - name: Assemble the site
-        # Cloudflare refuses static files over 25 MiB; the app's .wasm is ~79 MiB, 24.8 MiB gzipped at v0.22.0 (tight: brotli would be 15.6 MiB).
-        # The Worker in triya/cloudflare serves <name>.wasm from <name>.wasm.gz.
+        # Cloudflare refuses static files over 25 MiB; since v0.53 the app's .wasm is ~181 MiB
+        # (43 MiB brotli). It goes to the R2 bucket as <name>.wasm.br; the Worker in
+        # triya/cloudflare serves <name>.wasm from there.
         run: |
-          mkdir -p site/app
+          sudo apt-get install -y --no-install-recommends brotli >/dev/null
+          mkdir -p site/app r2
           cp -r dist/triya-web/. site/app/
           cp triya/apps/triya-web/landing/index.html site/index.html 2>/dev/null || \
             printf '<!doctype html><meta charset="utf-8"><title>Triya CAD 3D</title><p><a href="app/">Open Triya CAD 3D</a></p>' > site/index.html
-          for w in site/app/*.wasm; do gzip -9 -n "$w"; done
+          for w in site/app/*.wasm; do brotli -q 11 -o "r2/$(basename "$w").br" "$w" && rm "$w"; done
           big="$(find site -type f -size +25M)"
           if [ -n "$big" ]; then echo "::error::over Cloudflare's 25 MiB file limit: $big"; exit 1; fi
-          ls -l site/app
+          ls -l site/app r2
+      - name: Upload the wasm to R2
+        # Before the Worker: the new index.html must never name a wasm that isn't there yet.
+        if: github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        working-directory: triya/cloudflare
+        run: |
+          npx -y wrangler@4 r2 bucket create triya-cad-3d-wasm 2>/dev/null || true
+          for f in ../../r2/*.br; do
+            npx -y wrangler@4 r2 object put "triya-cad-3d-wasm/$(basename "$f")" --file "$f" --remote \
+              --content-type application/wasm --content-encoding br --cache-control "public, max-age=31536000, immutable"
+          done
       - name: Deploy
         if: github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         uses: cloudflare/wrangler-action@v3
