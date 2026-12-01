@@ -1211,7 +1211,9 @@ const STATE_JS: &str = "(async () => {
   return { search: location.search, ready: document.readyState, build: document.documentElement.dataset.build ?? null,
     scriptStartedBuild: document.documentElement.dataset.started ?? null,
     scriptSharedBuild: document.documentElement.dataset.shared ?? null,
-    started: STARTED, controlled: !!navigator.serviceWorker.controller, caches: caches_, kept, retired, complete, filling,
+    // Modified by Triya CAD 3D: `usable` (whole builds; sw.js marks them COMPLETE) is read by the
+    // overlapping-downloads step but was missing here, so that step always timed out.
+    started: STARTED, controlled: !!navigator.serviceWorker.controller, caches: caches_, kept, retired, complete, usable: complete, filling,
     registered: (await navigator.serviceWorker.getRegistrations()).filter((r) => r.scope === scope).length,
     // The newest worker is active and controls this page (not still taking over from an older one).
     settled: await navigator.serviceWorker.getRegistration(scope).then((r) => Boolean(r && r.active && r.active.state === 'activated'

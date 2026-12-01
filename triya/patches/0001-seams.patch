@@ -437,3 +437,18 @@ index 5737042696b8c825dd8692083f63cf1877cefea4..4223668fee07def625fbb0131e32fe48
      std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
  }
  
+diff --git a/xtask/src/web_offline_test.rs b/xtask/src/web_offline_test.rs
+index 02a12680063834ef2e4e3f4a0d553efca7c3d5b1..ca322110f8568a4ceb6103021b6d158835c571e2 100644
+--- a/xtask/src/web_offline_test.rs
++++ b/xtask/src/web_offline_test.rs
+@@ -1211,7 +1211,9 @@ const STATE_JS: &str = "(async () => {
+   return { search: location.search, ready: document.readyState, build: document.documentElement.dataset.build ?? null,
+     scriptStartedBuild: document.documentElement.dataset.started ?? null,
+     scriptSharedBuild: document.documentElement.dataset.shared ?? null,
+-    started: STARTED, controlled: !!navigator.serviceWorker.controller, caches: caches_, kept, retired, complete, filling,
++    // Modified by Triya CAD 3D: `usable` (whole builds; sw.js marks them COMPLETE) is read by the
++    // overlapping-downloads step but was missing here, so that step always timed out.
++    started: STARTED, controlled: !!navigator.serviceWorker.controller, caches: caches_, kept, retired, complete, usable: complete, filling,
+     registered: (await navigator.serviceWorker.getRegistrations()).filter((r) => r.scope === scope).length,
+     // The newest worker is active and controls this page (not still taking over from an older one).
+     settled: await navigator.serviceWorker.getRegistration(scope).then((r) => Boolean(r && r.active && r.active.state === 'activated'

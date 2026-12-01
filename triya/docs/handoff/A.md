@@ -68,6 +68,9 @@ are also in `triya/PROGRESS.md` (Decisions, Kernel cases, Measurements, Owner de
   sees the dark default.
 - egui panics when a `FullOutput`'s `textures_delta` is dropped unapplied: `.clear()` it in tests.
 - The DXF writer escapes `°` and `%` itself; don't pre-escape.
+- `cargo xtask web-offline-test` always failed its overlapping-downloads step (`state.usable` was
+  never returned; upstream runs it non-blocking, #14591): seam 27 adds it. Upstream's ratchet checks
+  (layers, app-geometry, ui-text-ids, mesh-decisions) run after `triya/ci/use-upstream-base.sh`.
 - The cold Triya test build takes ~35 min on 4 vCPU and fills ~50 GB (each test binary is ~1 GB):
   delete `target/debug/deps` executables before release or web builds. Desktop dev builds need
   `-j2` or rustc gets OOM-killed on `solidcraft-engine`.

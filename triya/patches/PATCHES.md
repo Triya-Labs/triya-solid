@@ -37,6 +37,7 @@ root, then `cargo update --workspace` (or let cargo regenerate the lock) instead
 | 24 | `crates/ui-egui/src/documents.rs` | `WindowTitle::text` (the OS window title) | `app_name().0` instead of the literal `"SolidCraft"` in both arms | v0.5x builds the OS window title in this function; without the seam the Triya window would read "<design> — SolidCraft" |
 | 25 | `crates/ui-egui/src/starting.rs` | `Starting::show` splash heading | `app_name().0` instead of `"SolidCraft"` | v0.5x paints a startup splash with the product name while the kernel and catalogs load |
 | 26 | `crates/ui-egui/src/view_windows.rs` | `fn window_bar` (`paint_brand` call) and `fn show` (`window_chrome::viewport` call) | the pop-out window's bar paints `toolbar::brand_mark` and `app_name().0`; its OS viewport title is `app_name().0` | v0.5x pop-out view windows (multi-window) carry their own app bar and OS title with SolidCraft's mark and name |
+| 27 | `xtask/src/web_offline_test.rs` | `STATE_JS` (the returned state object) | adds `usable: complete` | v0.53.0's overlapping-downloads step waits for `state.usable`, which `STATE_JS` never returns, so `web-offline-test` always fails there (upstream ci.yml runs it non-blocking, #14591); a candidate upstream PR |
 
 ## Not touched, by design
 
