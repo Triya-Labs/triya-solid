@@ -72,3 +72,9 @@ Files Triya leaves out on purpose: `src/tickets.rs` (SolidCraft's support servic
 
 v0.25.1 → v0.53.0 (2026-12-01) was one merge of the tag, not tag by tag: ~19,100 commits but
 only 10 text conflicts, because the overlay touches so few upstream lines.
+
+After an upstream merge, bump the tag in `.github/workflows/triya-ci.yml` everywhere it is named:
+`check-patch-whitelist.sh`, `refresh-seam-patches.sh --check` and `layers-against-upstream.sh`.
+The last one runs `cargo xtask layers` against the upstream tag, because the check's own bases
+(the merge base with our `origin/main`, or upstream's `xtask/kernel-coupling.txt`, which v0.53.0's
+own code already exceeds by 3 paths) count upstream's references as Triya's.
