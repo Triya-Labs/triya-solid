@@ -7361,6 +7361,7 @@ dependencies = [
  "solidcraft-viewport",
  "triya-brand",
  "triya-drawing",
+ "triya-hx",
  "triya-vessel",
 ]
 
@@ -7374,6 +7375,18 @@ dependencies = [
  "solidcraft-io",
  "thiserror 2.0.21",
  "triya-brand",
+ "triya-stdlib",
+ "triya-vessel",
+]
+
+[[package]]
+name = "triya-hx"
+version = "0.53.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "solidcraft-engine",
  "triya-stdlib",
  "triya-vessel",
 ]
@@ -7407,6 +7420,7 @@ dependencies = [
  "solidcraft-viewport",
  "triya-brand",
  "triya-drawing",
+ "triya-hx",
  "triya-vessel",
 ]
 

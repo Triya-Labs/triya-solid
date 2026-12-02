@@ -1,8 +1,8 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index b9e476222afc8e0e19170e132455b96860118a01..8416a0614c1d9549c59963a4976f81b196730e1c 100644
+index b9e476222afc8e0e19170e132455b96860118a01..45af3d4f1ea9e709d7c886fee452b78b8b2a06eb 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -7325,6 +7325,132 @@ dependencies = [
+@@ -7325,6 +7325,146 @@ dependencies = [
   "petgraph",
  ]
  
@@ -42,6 +42,7 @@ index b9e476222afc8e0e19170e132455b96860118a01..8416a0614c1d9549c59963a4976f81b1
 + "solidcraft-viewport",
 + "triya-brand",
 + "triya-drawing",
++ "triya-hx",
 + "triya-vessel",
 +]
 +
@@ -55,6 +56,18 @@ index b9e476222afc8e0e19170e132455b96860118a01..8416a0614c1d9549c59963a4976f81b1
 + "solidcraft-io",
 + "thiserror 2.0.21",
 + "triya-brand",
++ "triya-stdlib",
++ "triya-vessel",
++]
++
++[[package]]
++name = "triya-hx"
++version = "0.53.0"
++dependencies = [
++ "schemars",
++ "serde",
++ "serde_json",
++ "solidcraft-engine",
 + "triya-stdlib",
 + "triya-vessel",
 +]
@@ -88,6 +101,7 @@ index b9e476222afc8e0e19170e132455b96860118a01..8416a0614c1d9549c59963a4976f81b1
 + "solidcraft-viewport",
 + "triya-brand",
 + "triya-drawing",
++ "triya-hx",
 + "triya-vessel",
 +]
 +

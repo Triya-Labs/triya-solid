@@ -72,9 +72,9 @@ jobs:
       - name: fmt
         run: cargo fmt --all -- --check
       - name: clippy (Triya crates)
-        run: cargo clippy -p triya-brand -p triya-stdlib -p triya-vessel -p triya-drawing -p triya-ui -p triya-cli -p triya --all-targets -- -D warnings
+        run: cargo clippy -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ui -p triya-cli -p triya --all-targets -- -D warnings
       - name: tests (Triya crates)
-        run: cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-drawing -p triya-ui -p triya-cli
+        run: cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ui -p triya-cli
       - name: No brand-licensed asset in the desktop app and the CLI (triya/ci/check-brand-assets.py)
         run: |
           cargo build -p triya -p triya-cli
@@ -92,7 +92,7 @@ jobs:
       - name: layers + assets (upstream xtask)
         run: bash triya/ci/use-upstream-base.sh v0.53.0 && cargo xtask layers && cargo xtask assets
       - name: wasm check (Triya crates)
-        run: cargo check --target wasm32-unknown-unknown -p triya-vessel -p triya-drawing -p triya-ui -p triya-stdlib
+        run: cargo check --target wasm32-unknown-unknown -p triya-vessel -p triya-hx -p triya-drawing -p triya-ui -p triya-stdlib
 
   phase3-exit:
     name: Phase 3 exit (vessel A's six nozzles)
@@ -121,6 +121,18 @@ jobs:
         with: { shared-key: triya }
       - name: vessels B and C build every attachment and weigh within 2 % of the handbook
         run: cargo test -p triya-vessel --test phase4_exit -- --ignored --nocapture
+
+  hx-exit:
+    name: Phase E1 exit (one exchanger per rear head)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: triya }
+      - name: AEL, BEM, AEN, AEP, AES, AET, BEU, AEW regenerate within 0.1 % of their closed forms, bundles pull clear
+        run: cargo test -p triya-hx -- --ignored exit_ --nocapture --test-threads=2
 
   upstream-roundtrip:
     name: Opens in unmodified upstream v0.53.0 (ADR-0006)

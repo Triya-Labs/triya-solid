@@ -16,7 +16,8 @@ this file explains the shape and the rules.
 │ crates/doc      L2                                                               │
 │ crates/io       L3                                                               │
 │ crates/engine   L4  ◀── triya_extra slot ── triya/crates/triya-vessel L4 (after engine) │
-│                                             triya/crates/triya-drawing L4 (after vessel) │
+│                                             triya/crates/triya-hx     L4 (after vessel: exchangers) │
+│                                             triya/crates/triya-drawing L4 (after hx) │
 │ crates/ui-egui  L5  ◀── panels by (tab,panel) ── triya/crates/triya-ui L5 (after ui-egui) │
 │ crates/mcp      L5                                                               │
 │ apps/solidcraft, solidcraft-cli, solidcraft-web   triya/apps/triya, triya-web, triya-cli (Exempt) │
@@ -25,7 +26,8 @@ this file explains the shape and the rules.
 ```
 Layering is enforced by `cargo xtask layers` through a hard-coded table (`xtask/src/layers.rs`
 `TABLE`) with a *strictly-lower* rule plus explicit `INTRA_LAYER_ORDER` chains. The skeleton
-registers `engine → triya-vessel → triya-drawing` and `ui-egui → triya-ui` as intra-layer
+registers `engine → triya-vessel → triya-hx → triya-drawing` (triya-hx since Plan-2 E1; it reaches
+the vessel engine through `triya_vessel::ext` hooks) and `ui-egui → triya-ui` as intra-layer
 chains, so each Triya crate sits beside the upstream crate it extends. Nothing in `triya/`
 imports `solidcraft-kernel` or `truck`; `triya-vessel` and `triya-drawing` import nothing from
 egui; `triya-ui` is the only egui crate.
