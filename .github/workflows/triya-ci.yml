@@ -118,7 +118,9 @@ jobs:
   upstream-roundtrip:
     name: Opens in unmodified upstream v0.53.0 (ADR-0006)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Builds both CLIs cold when the shared cache is busy: about 50 minutes on its own and over
+    # an hour while several branches run at once (2 Dec 2026), so 90 leaves a margin.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Fetch upstream baseline tag
