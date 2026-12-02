@@ -131,6 +131,7 @@ pub const TABLE: &[(&str, Class)] = &[
     // triya-drawing sit beside the engine (L4), triya-ui beside ui-egui (L5); see INTRA_LAYER_ORDER.
     ("triya-brand", Class::Standalone),
     ("triya-stdlib", Class::Layer(0)),
+    ("triya-shapes", Class::Layer(1)),
     ("triya-vessel", Class::Layer(4)),
     ("triya-drawing", Class::Layer(4)),
     ("triya-ui", Class::Layer(5)),

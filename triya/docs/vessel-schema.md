@@ -1,4 +1,4 @@
-# `triya.vessel/0.1` — vessel document schema
+# `triya.vessel/1.0` — vessel document schema
 
 The vessel document is the source of truth for the vessel module (ADR-0003). It is a compact JSON
 object; `triya-vessel::model` holds the serde structs (every kind and field below, T2.1) and
@@ -18,10 +18,27 @@ both ends and no `diameter_mm`; a body flange takes exactly one of `flange_ref` 
 limpet coil exactly one of `turns` / `end_axial_mm`; `left_tl` is the datum of horizontal
 vessels and only of them.
 
+## 0. Versions (Plan-2 B.1)
+- **1.0** (Triya 2.0) adds, all optional: `mark` on every element and attachment (the
+  drawing's tag, such as `N1` or `M2`; unique among elements and among attachments, ≤ 64
+  characters; the `id` stays the stable key), `units` (`{"display": "mm" | "inch"}`, display
+  only: the document stays in mm), `template` (`{"id", "version"}` of the template the vessel
+  was started from, `vessel.template.new`) and `exchanger` (the TEMA shell-and-tube block,
+  empty in Phase B: `{"designation": "BEM", …}`, any further fields kept as they are, ≤ 512 KiB;
+  Phase E fills it).
+- **0.1** (the beta) documents open everywhere a document is read: `VesselDoc::from_value`
+  migrates them (only the tag changes, every 0.1 field means the same in 1.0) and
+  `vessel.inspect` reports `storage.migrated_from: "triya.vessel/0.1"` until the vessel is next
+  stored, which writes 1.0. A `triya.vessel/` tag other than 0.1 and 1.0 is refused as "made by
+  a newer Triya".
+- Templates (`triya-vessel/templates/*.json`): `vertical-skirt`, `vertical-legs`,
+  `horizontal-saddles`, `column`; `vessel.template.list` lists them and `vessel.template.new`
+  starts a vessel from one, resized to `diameter_mm` / `length_mm` when given.
+
 ## 1. Top level
 ```jsonc
 {
-  "schema": "triya.vessel/0.1",
+  "schema": "triya.vessel/1.0",
   "id": "V-101",                      // vessel tag; prefixes all generated parameter names
   "title": "Knock-out drum",
   "global": { … },                    // §2
@@ -258,19 +275,48 @@ parameter table; `vessel.inspect` reports a drift warning when a parameter no lo
 document (the next regenerate rewrites it; `vessel.adopt_parameters` copies parameter values back
 into the document — post-beta).
 
-### 6.1 Storage and regeneration (T2.5)
-- The document is kept in the design's metadata under `in.openengtools.triya.vessel` as
-  `{schema, doc, generated: {features, group}}`. When its compact JSON is over 60 KiB, `doc` is
-  replaced by `chunks: n` and the JSON text is split over `in.openengtools.triya.vessel.chunk-1…n`
-  (each `{"text": …}`, at most 4 chunks: upstream limits one value to 64 KiB and all metadata to
-  256 KiB). Upstream opens and saves such a design unchanged; it just doesn't read it.
+### 6.1 Storage and regeneration (T2.5, Plan-2 B.2 and B.4)
+- A vessel lives in the design's **plugin data** (ADR-0005 amendment 1): `triya/model.json` (this
+  document), `triya/regen.json` (what the last regeneration built) and `triya/meta.json`
+  (upstream's plugin record). The metadata key `in.openengtools.triya.vessel` holds a marker,
+  `{"schema", "store": "plugin_data", "model": "triya/model.json"}`. A `.sc` container keeps the
+  files byte for byte, also in unmodified upstream.
+- **Fallback** for plain-JSON saves (upstream refuses plugin data there): `vessel.storage {to:
+  "metadata"}` keeps the document in the metadata as `{schema, store: "metadata", doc,
+  generated}`. When its compact JSON is over 60 KiB, `doc` is replaced by `chunks: n` and the
+  JSON text is split over `in.openengtools.triya.vessel.chunk-1…n` (each `{"text": …}`, at most 4
+  chunks: upstream limits one value to 64 KiB and all metadata to 256 KiB). A beta design (no
+  `store`) is read the same way and moves to plugin data the next time the vessel is stored.
 - `vessel.regenerate` puts what it builds in the timeline folder `Vessel <id>` and records the
-  feature ids and the folder id in `generated`; the next regeneration deletes exactly those
-  features (a feature the user adds, even inside the folder, stays) and reuses the folder.
-  The whole regeneration is one undo step.
+  feature ids, the folder id and one record per **part** (each element; each nozzle; each
+  support or detail): a fingerprint of everything the part is built from, its features, and
+  for a nozzle cut into its host, that host. The next regeneration keeps every part whose
+  fingerprint is unchanged and whose features still exist, and rebuilds the rest, with two
+  rules: a nozzle cut into its host that is rebuilt or removed takes the host with it, and a
+  rebuilt host takes every nozzle on it. `{full: true}` rebuilds everything. A feature the user
+  adds, even inside the folder, stays. The whole regeneration is one undo step; it reports
+  `rebuilt`, `kept` and `removed`, publishes its progress (`commands::progress`) and stops at
+  the next part when cancelled (`regen::cancel::request(thread)`), leaving the design as it was.
 - `vessel.inspect` reports the resolved stations (profile, tangent line, half-apex, flange or base
   ring detail), the extent and TL–TL, warnings (cone angle, joint mismatch, derived bolt holes,
   parameters changed in the table), attachment flags, the parameters it would write and the plan.
+
+## 6.2 Editing commands (Plan-2 B.5)
+Every command below changes the stored document only (one undo step each); `vessel.regenerate`
+then builds what changed. Positions are spots `{host, axial_mm | from_host_mm, angle_deg}`
+(axial from the datum, as stations are measured) or rays `{origin, dir}` picked against the
+analytic shell profiles (`triya-shapes`, no kernel).
+| command | what it does |
+|---|---|
+| `vessel.place` | adds an attachment (`kind`, or a whole `attachment` object) at a spot or where a ray meets the shell; gives the next free id and `mark` |
+| `vessel.move` | moves attachments to a spot or ray hit, or `by {axial_mm, angle_deg}`; refuses a position its host cannot carry |
+| `vessel.copy` | `count` copies, each offset `by` from the last, with new ids and marks |
+| `vessel.pattern` | `count` copies stepped by `angle_step_deg` and/or `axial_step_mm` |
+| `vessel.mirror` | mirrors about the plane at `angle_deg` (azimuth) or `axial_mm` (girth); moves, or makes mirrored copies with `copy: true` |
+| `vessel.renumber` | renumbers the marks of one family (nozzles `N`, manways `M`, supports `S`, details `D`) by elevation, angle or current order |
+| `vessel.template.list` / `vessel.template.new` | the templates above |
+| `vessel.check` | clashes between attachment envelopes, gaps under `clearance_mm` (default 0: clashes only), nozzle footprints within `seam_clearance_mm` (default 50) of a girth seam, document errors; lists what has no envelope yet (Phase D2) |
+| `vessel.storage` | moves the vessel between plugin data and the metadata fallback |
 
 ## 7. Analytic checks used by tests (inside dimensions)
 - Cylinder metal volume: π/4·(OD² − ID²)·L (skeleton test: 1000 ID × 10 t × 2000 L → 63.46e6 mm³).

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copyright (c) 2026 Triya CAD 3D contributors
+[package]
+name = "triya-shapes"
+description = "Triya CAD 3D analytic geometry with no engine: ray picks on surfaces of revolution, attachment envelopes, clash and clearance tests, girth seams"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]

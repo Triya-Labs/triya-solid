@@ -105,6 +105,10 @@ jobs:
         with: { shared-key: triya }
       - name: vessel A regenerates with every nozzle built or degraded gracefully
         run: cargo test -p triya-vessel --test phase3_exit -- --ignored --nocapture
+      # Plan-2 Phase B exit, here to reuse this job's build: one nozzle moved on vessel A
+      # rebuilds only its host and the nozzles on it; the times go to the log.
+      - name: Phase B exit, vessel A regenerates incrementally after one nozzle moved
+        run: cargo test -p triya-vessel --test incremental -- --ignored --nocapture
 
   phase4-exit:
     name: Phase 4 exit (vessels B and C whole, BOM)

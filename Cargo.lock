@@ -7379,6 +7379,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "triya-shapes"
+version = "0.53.0"
+
+[[package]]
 name = "triya-stdlib"
 version = "0.53.0"
 dependencies = [
@@ -7416,6 +7420,8 @@ dependencies = [
  "solidcraft-doc",
  "solidcraft-engine",
  "thiserror 2.0.21",
+ "triya-brand",
+ "triya-shapes",
  "triya-stdlib",
 ]
 

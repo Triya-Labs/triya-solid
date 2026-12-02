@@ -523,8 +523,15 @@
           "type": "string"
         },
         "id": {
-          "description": "`N1`, `M1`, `L1`, … (unique across elements and attachments).",
+          "description": "`N1`, `M1`, `L1`, … (unique across elements and attachments; never renumbered).",
           "type": "string"
+        },
+        "mark": {
+          "description": "The label drawings and schedules show (`vessel.renumber` writes it); the id when absent.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "material": {
           "type": [
@@ -1016,8 +1023,15 @@
           ]
         },
         "id": {
-          "description": "`E1`, `E2`, … (unique across elements and attachments).",
+          "description": "`E1`, `E2`, … (unique across elements and attachments; never renumbered).",
           "type": "string"
+        },
+        "mark": {
+          "description": "The label drawings show; the id when absent.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "material": {
           "type": [
@@ -1035,6 +1049,20 @@
         "id",
         "thickness_mm"
       ],
+      "type": "object"
+    },
+    "Exchanger": {
+      "additionalProperties": true,
+      "description": "A TEMA shell-and-tube exchanger's own data. Phase E1 defines its fields; until then the block\nis kept as it comes (at most [`MAX_EXCHANGER_BYTES`]).",
+      "properties": {
+        "designation": {
+          "description": "The TEMA designation (front head, shell, rear head), e.g. `AES`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
       "type": "object"
     },
     "Facing": {
@@ -1497,6 +1525,14 @@
         }
       ]
     },
+    "LengthUnit": {
+      "description": "A display length unit.",
+      "enum": [
+        "mm",
+        "inch"
+      ],
+      "type": "string"
+    },
     "LugPlate": {
       "properties": {
         "height_mm": {
@@ -1809,6 +1845,34 @@
       ],
       "type": "object"
     },
+    "TemplateOrigin": {
+      "description": "Which template a vessel was started from.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "Units": {
+      "description": "How the vessel's values are shown. Values are stored in millimetres whatever this says.",
+      "properties": {
+        "display": {
+          "$ref": "#/$defs/LengthUnit",
+          "default": "mm"
+        }
+      },
+      "type": "object"
+    },
     "WearPlate": {
       "properties": {
         "angle_deg": {
@@ -1856,6 +1920,17 @@
       },
       "type": "array"
     },
+    "exchanger": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Exchanger"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A shell-and-tube exchanger's own data (Phase E1); absent for a plain vessel."
+    },
     "extra": {
       "additionalProperties": true,
       "description": "Free-form, preserved.",
@@ -1893,14 +1968,29 @@
       "type": "array"
     },
     "schema": {
-      "description": "Always `triya.vessel/0.1`.",
+      "description": "Always `triya.vessel/1.0` (a `triya.vessel/0.1` document is upgraded when it is read).",
       "type": "string"
+    },
+    "template": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TemplateOrigin"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The template the vessel was started from (`vessel.template.new`)."
     },
     "title": {
       "type": [
         "string",
         "null"
       ]
+    },
+    "units": {
+      "$ref": "#/$defs/Units",
+      "description": "How lengths are shown (the document is always in millimetres)."
     }
   },
   "required": [

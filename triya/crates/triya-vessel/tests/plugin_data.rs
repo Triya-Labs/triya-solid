@@ -4,7 +4,7 @@
 //! (`Document.plugin_data["triya/model.json"]`) next to the metadata marker survives a container
 //! save and open by upstream's own reader and writer, byte for byte, with no Triya code involved.
 //! A plain JSON save of such a design is refused by upstream (it can't carry plugin data), which
-//! Phase B has to design around.
+//! Phase B designs around it with `vessel.storage {to: "metadata"}`.
 
 use serde_json::json;
 use solidcraft_engine::Session;
@@ -44,7 +44,9 @@ fn plugin_data_survives_an_upstream_container_round_trip() {
 #[test]
 fn a_plain_json_save_refuses_plugin_data() {
     let mut s = vessel_session();
-    assert!(write_design(&s.doc).is_ok(), "without plugin data a vessel design saves as plain JSON");
+    assert!(write_design(&s.doc).is_err(), "a new vessel lives in plugin data (Plan-2 B.2)");
+    s.execute("vessel.storage", &json!({"to": "metadata"})).unwrap();
+    assert!(write_design(&s.doc).is_ok(), "moved to the metadata fallback it saves as plain JSON");
     s.doc_mut().plugin_data.insert(KEY.into(), b"{}".to_vec().into());
-    assert!(write_design(&s.doc).is_err(), "upstream refuses plain JSON with plugin data: Phase B must keep a fallback");
+    assert!(write_design(&s.doc).is_err(), "upstream refuses plain JSON with plugin data: hence the metadata fallback");
 }

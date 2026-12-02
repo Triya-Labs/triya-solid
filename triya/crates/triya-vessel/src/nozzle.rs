@@ -584,7 +584,8 @@ fn footprint_on_host(gl: &Global, a: &Attachment, host: &Station, g: &NozzleGeom
         let side = add(mul(e1, r * th.cos()), mul(e2, r * th.sin()));
         for s in [g.frame.s_inner.min(g.s_start), g.frame.s_outer + g.pad.map_or(0.0, |p| p.thickness)] {
             let z = dot(add(g.frame.at(s), side), ax);
-            if z < host.z_from - 1e-6 || z > host.z_to + host.thickness + 1e-6 {
+            // The wall's outside reaches one thickness past either end (a bottom head's apex).
+            if z < host.z_from - host.thickness - 1e-6 || z > host.z_to + host.thickness + 1e-6 {
                 return Err(invalid(
                     a,
                     format!(

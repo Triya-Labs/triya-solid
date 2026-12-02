@@ -1,0 +1,21 @@
+{
+  "schema": "triya.vessel/1.0",
+  "id": "C-101",
+  "title": "Column on a skirt",
+  "template": {"id": "column", "version": 1},
+  "global": {"orientation": "vertical", "datum": "bottom_tl", "diameter_basis": "inside", "angle_zero": "plant_north", "angle_sense": "clockwise_from_above", "default_material": "SA-516 Gr.70", "corrosion_allowance_mm": 3},
+  "elements": [
+    {"id": "E0", "kind": "skirt", "height_mm": 3000, "thickness_mm": 12, "base_ring": {"od_mm": 1500, "id_mm": 1100, "thickness_mm": 25}, "material": "SA-283 Gr.C"},
+    {"id": "E1", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1200, "thickness_mm": 12, "straight_flange_mm": 40},
+    {"id": "E2", "kind": "cylinder", "length_mm": 4000, "thickness_mm": 12},
+    {"id": "E3", "kind": "cylinder", "length_mm": 4000, "thickness_mm": 12},
+    {"id": "E4", "kind": "cylinder", "length_mm": 4000, "thickness_mm": 12},
+    {"id": "E5", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 12, "straight_flange_mm": 40}
+  ],
+  "attachments": [
+    {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E4", "axial": {"ref": "host_from", "mm": 3000}, "angle_deg": 90, "nps": "6", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 250}, "service": "Feed"},
+    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E5", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "8", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "cl", "mm": 1100}, "service": "Vapour out"},
+    {"id": "N3", "mark": "N3", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 600}, "angle_deg": 270, "nps": "4", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 250}, "service": "Bottoms"},
+    {"id": "AC1", "kind": "anchor_chair", "host": "E0", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 22.5, "count": 8, "height_mm": 300, "width_mm": 200, "gusset_thk_mm": 16, "top_plate_thk_mm": 25, "bolt_dia_mm": 30}
+  ]
+}
