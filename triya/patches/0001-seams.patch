@@ -1,8 +1,8 @@
 diff --git a/ATTRIBUTION.md b/ATTRIBUTION.md
-index 40bb689bf3c2d28b26e40c2359ea9878098d1e14..185887268d677f00aedfcd25d714393833490958 100644
+index 40bb689bf3c2d28b26e40c2359ea9878098d1e14..fccd31a27dde356c270ec1bff00f9f81dd5b522e 100644
 --- a/ATTRIBUTION.md
 +++ b/ATTRIBUTION.md
-@@ -1797,3 +1797,33 @@ The original adapters in `crates/engine/src/cmd/render/library.rs`, the generate
+@@ -1797,3 +1797,36 @@ The original adapters in `crates/engine/src/cmd/render/library.rs`, the generate
  
  | distribution/SolidCraft-Render-Showcase.zip | SolidCraft contributors and the explicitly credited original model/UI/resource authors | byte-verified selected collaborator package of reviewed native media, editable sample, recipes and public provenance; contained attribution and existing SELENE lettering notices retained; no fonts or executable binaries | MIT OR Apache-2.0 for new contributions; referenced original notices retained |
  | distribution/SolidCraft-Render-Showcase.json | SolidCraft contributors | original verified delivery archive manifest with exact SHA-256, member count and bounded scope | MIT OR Apache-2.0 |
@@ -36,6 +36,9 @@ index 40bb689bf3c2d28b26e40c2359ea9878098d1e14..185887268d677f00aedfcd25d7143938
 +| triya/crates/triya-drawing/tests/golden/vessel_c_ga.svg | Triya CAD 3D contributors | Generated test fixture: the drawing golden file written by `TRIYA_UPDATE_GOLDEN=1 cargo test -p triya-drawing --test golden` | MIT OR Apache-2.0 |
 +| triya/docs/img/vessel-a-app.png | Triya CAD 3D contributors | Screenshot of the Triya CAD 3D desktop app (reference vessel A and its GA sheet preview), taken under Xvfb through the control channel; README illustration | MIT OR Apache-2.0 |
 +| triya/docs/img/vessel-a-ga.png | Triya CAD 3D contributors | The GA sheet Triya CAD 3D generates for reference vessel A (`drawing.export`), rasterised and reduced; README illustration | MIT OR Apache-2.0 |
++| triya/docs/img/phase-c-workspace.png | Triya CAD 3D contributors | Screenshot of the Triya CAD 3D desktop app's Vessel workspace (reference vessel A built from a template), taken under Xvfb through the control channel and reduced | MIT OR Apache-2.0 |
++| triya/docs/img/phase-c-schedule-paste.png | Triya CAD 3D contributors | Screenshot of the Vessel workspace's nozzle schedule with a pasted table, taken under Xvfb through the control channel and reduced | MIT OR Apache-2.0 |
++| triya/docs/img/phase-c-place-manway.png | Triya CAD 3D contributors | Screenshot of the Vessel workspace placing a manway on a head, taken under Xvfb through the control channel and reduced | MIT OR Apache-2.0 |
 diff --git a/Cargo.toml b/Cargo.toml
 index 3853af32210671cad8b59ee183f286fca9f58a59..6053ffb426bc2df061d922156551b04c6bc8baff 100644
 --- a/Cargo.toml

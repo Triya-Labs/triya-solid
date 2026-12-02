@@ -341,6 +341,7 @@ impl VesselPanel {
     pub fn run(&mut self, app: &mut SolveApp, a: Action) -> Option<Value> {
         let changes = edits::changes_model(a.id);
         let r = app.run(a.id, a.params);
+
         self.synced_revision = None;
         match r {
             Ok(v) => {
@@ -437,7 +438,7 @@ impl VesselPanel {
         if r.changed() {
             self.editing.insert(key.to_string(), text.clone());
         }
-        if r.lost_focus() {
+        if self.left(key, &r) {
             let typed = self.editing.remove(key)?;
             if typed.trim() == shown {
                 return None;
@@ -454,9 +455,20 @@ impl VesselPanel {
         None
     }
 
+    /// The field gave up the keyboard with typing in it: it lost focus this frame, or it lost it
+    /// in a frame it was not drawn in (egui then drops the focus quietly), so the typed text is
+    /// committed rather than left showing but never applied.
+    fn left(&self, key: &str, r: &egui::Response) -> bool {
+        r.lost_focus() || (self.editing.contains_key(key) && !r.ctx.memory(|m| m.has_focus(r.id)))
+    }
+
     /// Remember which field has the keyboard (see `typing`).
     fn note_typing(&mut self, key: &str, r: &egui::Response) {
-        if r.has_focus() {
+        // The widget focus itself (`Response::has_focus` is also false while the window is not
+        // the active one, as under a bare X server, though the field still takes the typing).
+        if r.ctx.memory(|m| m.has_focus(r.id)) {
+            // For scripts: which field has the keyboard.
+            workspace::publish(&format!("typing:{key}"), r.rect);
             self.typing = Some(key.to_string());
         } else if r.lost_focus() || self.typing.as_deref() == Some(key) {
             self.typing = None;
@@ -474,7 +486,7 @@ impl VesselPanel {
         if r.changed() {
             self.editing.insert(key.to_string(), text.clone());
         }
-        if r.lost_focus() {
+        if self.left(key, &r) {
             let typed = self.editing.remove(key)?;
             if typed != current {
                 return Some(typed);

@@ -336,3 +336,35 @@ fn vessel_a_from_a_template_in_25_actions() {
 fn super_preset(e: &triya_vessel::model::Element) -> String {
     serde_json::to_value(e).ok().and_then(|v| v.get("preset").and_then(Value::as_str).map(str::to_string)).unwrap_or_default()
 }
+
+/// A value typed into the inspector is applied when the person clicks another element instead
+/// of pressing Enter, even when the press and release come in one frame (as the control channel
+/// sends them): the field gives up the keyboard before the selection changes what it shows.
+#[test]
+fn a_typed_value_is_kept_when_another_element_is_clicked() {
+    let mut run = Run::new();
+    run.panel.no_auto_regen = true;
+    run.app.run("vessel.template.new", serde_json::json!({"template": "vertical-skirt", "replace": true})).unwrap();
+    run.app.ui.tab = triya_vessel::commands::TAB.to_string();
+    run.frames(3);
+    run.click("tree:E2", "select the course");
+    let at = rect_of("triya:field:E2/length_mm").expect("the length field").center();
+    run.press(at, PointerButton::Primary);
+    run.frame(vec![Event::Key { key: Key::A, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND }]);
+    run.frame(vec![Event::Text("2600".into())]);
+    // No Enter: a click on the bottom head's row, pressed and released in one frame.
+    let row = run.handle("tree:E1");
+    run.frame(vec![Event::PointerMoved(row)]);
+    run.frame(vec![
+        Event::PointerButton { pos: row, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE },
+        Event::PointerButton { pos: row, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE },
+    ]);
+    run.frames(3);
+    assert_eq!(run.panel.selected_element.as_deref(), Some("E1"));
+    let doc = run.doc();
+    let length = doc.element("E2").and_then(|e| match e.kind {
+        triya_vessel::model::ElementKind::Cylinder { length_mm } => Some(length_mm),
+        _ => None,
+    });
+    assert_eq!(length, Some(2600.0), "the typed length was applied");
+}

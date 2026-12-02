@@ -76,6 +76,7 @@ async function web() {
 
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const actions = [];
+const shots = [];
 let shot = 0;
 
 async function at(handle) {
@@ -95,6 +96,7 @@ async function snap(label) {
   shot += 1;
   const file = path.join(outDir, `${String(shot).padStart(2, '0')}-${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`);
   await screenshot(file);
+  shots.push({ file: path.basename(file), label, action: actions.length });
   return file;
 }
 
@@ -124,6 +126,10 @@ async function typeIn(suffix, text, label) {
     const p = await at(name);
     await call('ui.click', { x: p.x, y: p.y });
     await frames(150);
+    // The field has the keyboard once it publishes `triya:typing:<key>`.
+    const key = name.slice('triya:field:'.length);
+    for (let i = 0; i < 20 && !(await handles(`triya:typing:${key}`)).length; i += 1) await frames(100);
+    if (!(await handles(`triya:typing:${key}`)).length) throw new Error(`${label}: the field ${key} did not take the keyboard`);
     await call('ui.key', { key: 'A', cmd: true });
     await call('ui.text', { text });
     await call('ui.key', { key: 'Enter' });
@@ -181,6 +187,12 @@ const angErr = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
   const close = mode === 'desktop' ? await desktop() : await web();
   await call('ui.set', { dark: false }).catch(() => {});
   await frames(1500);
+  // The web app opens on its Start page: back to the empty design it made (setup, like
+  // launching the app; not counted).
+  if (mode === 'web') {
+    await call('ui.key', { key: 'Escape' });
+    await frames(800);
+  }
   await snap('start');
 
   await click('tab:VESSEL', 'VESSEL tab');
@@ -254,10 +266,25 @@ const angErr = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
   await snap('vessel A done');
 
   const doc = await exec('vessel.inspect', {});
-  fs.writeFileSync(path.join(outDir, 'result.json'), JSON.stringify({ actions, stack_regen_s: stackS, final_regen_s: finalS, inspect: doc }, null, 2));
+  // Vessel A's stack (reference/vessel-a.json): where each station starts, and its diameters.
+  const want = [[-2500, 1604], [-400, 1600], [40, 1600], [3040, 1600], [5540, 1600, 2200], [6340, 2200], [8340, 2200]];
+  const got = (doc.stations || []).map((s) => [Math.round(s.z_from), Math.round(2 * s.r_from), Math.round(2 * s.r_to)]);
+  const stackOk = got.length === want.length && want.every((w, i) => w[0] === got[i][0] && w[1] === got[i][1] && (w[2] || w[1]) === got[i][2]);
+  // The schedule: mark → [elevation or head radius, angle].
+  const marks = { N1: 600, N2: 4500, N3: 3840, N4: 2200, N5: 0, M1: 0 };
+  const angles = { N1: 0, N2: 90, N3: 135, N4: 225, N5: 270, M1: 180 };
+  const atts = (doc.doc && doc.doc.attachments) || [];
+  const schedOk = Object.keys(marks).every((m) => {
+    const a = atts.find((x) => (x.mark || x.id) === m);
+    return a && Math.abs(a.angle_deg - angles[m]) < 1e-6 && Math.abs(((a.axial && a.axial.mm) || 0) - marks[m]) <= 25;
+  });
+  const lugs = atts.filter((a) => (a.kind === 'lifting_lug' || (a.kind && a.kind.type === 'lifting_lug'))).map((a) => a.angle_deg).sort((x, y) => x - y);
+  const ok = stackOk && schedOk && JSON.stringify(lugs) === '[90,270]';
+  console.log(`vessel A: stack ${stackOk ? 'ok' : `WRONG ${JSON.stringify(got)}`}, schedule ${schedOk ? 'ok' : 'WRONG'}, lugs ${JSON.stringify(lugs)}`);
+  fs.writeFileSync(path.join(outDir, 'result.json'), JSON.stringify({ ok, actions, shots, stack_regen_s: stackS, final_regen_s: finalS, inspect: doc }, null, 2));
   console.log(`C.5 ${mode}: ${actions.length} actions`);
   await close();
-  if (actions.length > 25) process.exit(1);
+  if (actions.length > 25 || !ok) process.exit(1);
 })().catch(async (e) => {
   console.error(e);
   try { await snap('failure'); } catch (_) { /* none */ }

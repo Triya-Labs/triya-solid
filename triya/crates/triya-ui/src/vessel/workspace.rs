@@ -51,7 +51,7 @@ impl Docks {
     /// The docks for viewport `vp`, the first free line `top` (below the ribbon card).
     pub fn layout(vp: Rect, top: f32, p: &VesselPanel) -> Docks {
         let narrow = vp.width() < 1200.0;
-        let (lw, rw) = if narrow { (230.0, 300.0) } else { (290.0, 370.0) };
+        let (lw, rw) = if narrow { (230.0, 320.0) } else { (260.0, 410.0) };
         let tree = (!p.hide_tree).then(|| Rect::from_min_max(pos2(vp.left() + GAP, top), pos2(vp.left() + GAP + lw, vp.bottom() - GAP)));
         // The inspector starts below upstream's view cube (top right of the viewport).
         let inspector =
@@ -118,15 +118,18 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
     if p.doc.is_some() && !p.regen.busy() && !p.regen.stale && p.queued.is_empty() {
         publish("idle", docks.toolbar);
     }
-    view3d::show(p, app, ctx, docks.view);
-    toolbar(p, app, ctx, &container, docks.toolbar);
-    if let Some(r) = docks.tree {
-        dock(ctx, &container, "triya_tree", r, |ui| tree::show(p, app, ui));
-    }
+    // The inspector first: a click in the tree or the view that selects something else then
+    // reaches the field being typed in (it gives up the keyboard and commits) before the
+    // selection changes what the inspector shows.
     if let Some(r) = docks.inspector {
         dock(ctx, &container, "triya_inspector", r, |ui| {
             egui::ScrollArea::vertical().id_salt("triya_inspector_scroll").auto_shrink([false, false]).show(ui, |ui| p.contents(app, ui));
         });
+    }
+    view3d::show(p, app, ctx, docks.view);
+    toolbar(p, app, ctx, &container, docks.toolbar);
+    if let Some(r) = docks.tree {
+        dock(ctx, &container, "triya_tree", r, |ui| tree::show(p, app, ui));
     }
     if let Some(r) = docks.strip {
         dock(ctx, &container, "triya_strip", r, |ui| {
