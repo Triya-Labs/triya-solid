@@ -406,19 +406,20 @@ index 26f79154ed91d51a6b4af949bce054c9bbbc30e1..f615c6f751e5dc396bb4eb4ab8f8b648
          assert!(rows.iter().all(|i| i.shortcut == "current"), "all existing tabs stay on by default");
          h.step(&json!({"click":{"handle":"ribbon:add_tab"}})).unwrap();
 diff --git a/xtask/src/layers.rs b/xtask/src/layers.rs
-index e891cf4dbd9681b1de499a88e34898bb6628db26..ea8bea34b2ddad1f9d1d67b83e083b5d8d4db8d5 100644
+index e891cf4dbd9681b1de499a88e34898bb6628db26..63a6797e78f8ac0b4df75abdfb262a9ba3dcf92f 100644
 --- a/xtask/src/layers.rs
 +++ b/xtask/src/layers.rs
-@@ -127,6 +127,17 @@ pub const TABLE: &[(&str, Class)] = &[
+@@ -127,6 +127,18 @@ pub const TABLE: &[(&str, Class)] = &[
      // the UI kit's component gallery (docs.solidcraft.io/kit/), desktop and browser
      ("ui-kit-gallery", Class::Exempt),
      ("xtask", Class::Exempt),
 +    // Modified by Triya CAD 3D: the overlay crates (triya/crates/*, triya/apps/*). triya-vessel and
-+    // triya-drawing sit beside the engine (L4), triya-ui beside ui-egui (L5); see INTRA_LAYER_ORDER.
++    // triya-hx, triya-drawing sit beside the engine (L4), triya-ui beside ui-egui (L5); see INTRA_LAYER_ORDER.
 +    ("triya-brand", Class::Standalone),
 +    ("triya-stdlib", Class::Layer(0)),
 +    ("triya-shapes", Class::Layer(1)),
 +    ("triya-vessel", Class::Layer(4)),
++    ("triya-hx", Class::Layer(4)),
 +    ("triya-drawing", Class::Layer(4)),
 +    ("triya-ui", Class::Layer(5)),
 +    ("triya", Class::Exempt),
@@ -427,12 +428,12 @@ index e891cf4dbd9681b1de499a88e34898bb6628db26..ea8bea34b2ddad1f9d1d67b83e083b5d
  ];
  
  /// Explicit orderings *within* a layer (earlier may be used by later).
-@@ -143,6 +154,9 @@ pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
+@@ -143,6 +155,9 @@ pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
      &["kernel", "sketch"],
      &["kernel", "develop"],
      &["io", "exchange"],
 +    // Modified by Triya CAD 3D: overlay crates use the upstream crate of their own layer.
-+    &["engine", "triya-vessel", "triya-drawing"],
++    &["engine", "triya-vessel", "triya-hx", "triya-drawing"],
 +    &["ui-egui", "triya-ui"],
  ];
  

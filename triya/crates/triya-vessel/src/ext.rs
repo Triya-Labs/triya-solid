@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Triya CAD 3D contributors
+//! Extension hooks: how a crate above this one (`triya-hx`, Plan-2 E1) adds parts to a vessel
+//! without this crate knowing it (a dependency the other way would be a Cargo cycle).
+//!
+//! - A **parts hook** returns more [`SupportGeom`]s for a document: separate bodies with their
+//!   closed-form volumes (an exchanger's tubesheets, bundle and floating head). They join the
+//!   supports and details everywhere those go (`vessel.regenerate` builds and measures them,
+//!   `vessel.bom` and `vessel.inspect` list them), with the same incremental fingerprints.
+//! - A **post hook** returns commands run after everything else in `vessel.regenerate` (an
+//!   exchanger's stacked units copy the built bodies). What they make is deleted at the start of
+//!   the next regeneration and made again; a failure is a warning, never an error.
+//!
+//! Hooks are registered once at startup by the app (`triya_hx::register`), by name: a second
+//! registration under the same name replaces the first, so registering twice is harmless.
+
+use std::sync::RwLock;
+
+use solidcraft_engine::Session;
+use triya_stdlib::TableSet;
+
+use crate::Result;
+use crate::emit::CommandCall;
+use crate::eval::Resolved;
+use crate::model::VesselDoc;
+use crate::support::SupportGeom;
+
+/// More parts for `doc` (none when it is not the hook's kind of document) and warnings for
+/// parts not built yet.
+pub type PartsHook = fn(&VesselDoc, &Resolved, &TableSet) -> Result<(Vec<SupportGeom>, Vec<String>)>;
+
+/// Commands to run once everything is built (`s` as it then is).
+pub type PostHook = fn(&Session, &VesselDoc, &Resolved) -> Result<Vec<CommandCall>>;
+
+static PARTS: RwLock<Vec<(&'static str, PartsHook)>> = RwLock::new(Vec::new());
+static POST: RwLock<Vec<(&'static str, PostHook)>> = RwLock::new(Vec::new());
+
+fn put<T: Copy>(list: &RwLock<Vec<(&'static str, T)>>, name: &'static str, hook: T) {
+    let mut l = match list.write() {
+        Ok(l) => l,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    match l.iter_mut().find(|(n, _)| *n == name) {
+        Some(slot) => slot.1 = hook,
+        None => l.push((name, hook)),
+    }
+}
+
+fn all<T: Copy>(list: &RwLock<Vec<(&'static str, T)>>) -> Vec<T> {
+    match list.read() {
+        Ok(l) => l.iter().map(|(_, h)| *h).collect(),
+        Err(poisoned) => poisoned.into_inner().iter().map(|(_, h)| *h).collect(),
+    }
+}
+
+/// Register (or replace) the parts hook `name`.
+pub fn register_parts(name: &'static str, hook: PartsHook) {
+    put(&PARTS, name, hook);
+}
+
+/// Register (or replace) the post hook `name`.
+pub fn register_post(name: &'static str, hook: PostHook) {
+    put(&POST, name, hook);
+}
+
+/// Every registered hook's parts for `doc`.
+pub(crate) fn parts(doc: &VesselDoc, r: &Resolved, tables: &TableSet) -> Result<(Vec<SupportGeom>, Vec<String>)> {
+    let (mut out, mut pending) = (Vec::new(), Vec::new());
+    for hook in all(&PARTS) {
+        let (g, p) = hook(doc, r, tables)?;
+        out.extend(g);
+        pending.extend(p);
+    }
+    Ok((out, pending))
+}
+
+/// Every registered post hook's commands, each hook's list on its own (a failing hook costs
+/// only its own commands).
+pub(crate) fn post(s: &Session, doc: &VesselDoc, r: &Resolved) -> Vec<Result<Vec<CommandCall>>> {
+    all(&POST).into_iter().map(|hook| hook(s, doc, r)).collect()
+}

@@ -128,11 +128,12 @@ pub const TABLE: &[(&str, Class)] = &[
     ("ui-kit-gallery", Class::Exempt),
     ("xtask", Class::Exempt),
     // Modified by Triya CAD 3D: the overlay crates (triya/crates/*, triya/apps/*). triya-vessel and
-    // triya-drawing sit beside the engine (L4), triya-ui beside ui-egui (L5); see INTRA_LAYER_ORDER.
+    // triya-hx, triya-drawing sit beside the engine (L4), triya-ui beside ui-egui (L5); see INTRA_LAYER_ORDER.
     ("triya-brand", Class::Standalone),
     ("triya-stdlib", Class::Layer(0)),
     ("triya-shapes", Class::Layer(1)),
     ("triya-vessel", Class::Layer(4)),
+    ("triya-hx", Class::Layer(4)),
     ("triya-drawing", Class::Layer(4)),
     ("triya-ui", Class::Layer(5)),
     ("triya", Class::Exempt),
@@ -155,7 +156,7 @@ pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
     &["kernel", "develop"],
     &["io", "exchange"],
     // Modified by Triya CAD 3D: overlay crates use the upstream crate of their own layer.
-    &["engine", "triya-vessel", "triya-drawing"],
+    &["engine", "triya-vessel", "triya-hx", "triya-drawing"],
     &["ui-egui", "triya-ui"],
 ];
 

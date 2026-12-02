@@ -18,6 +18,7 @@ solidcraft-ui-egui = { workspace = true }
 solidcraft-theme = { workspace = true }
 solidcraft-ui-text = { workspace = true }
 triya-vessel = { workspace = true }
+triya-hx = { path = "../triya-hx" }
 triya-drawing = { workspace = true }
 triya-brand = { workspace = true }
 egui = { workspace = true }
