@@ -1,8 +1,8 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index b9e476222afc8e0e19170e132455b96860118a01..4b0af36aaa43fcd085023fb885bbed75ce49d1cb 100644
+index b9e476222afc8e0e19170e132455b96860118a01..39c59978eb1a7b6df1d29f07e0713aa8c9cf2af6 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -7325,6 +7325,123 @@ dependencies = [
+@@ -7325,6 +7325,129 @@ dependencies = [
   "petgraph",
  ]
  
@@ -59,6 +59,10 @@ index b9e476222afc8e0e19170e132455b96860118a01..4b0af36aaa43fcd085023fb885bbed75
 +]
 +
 +[[package]]
++name = "triya-shapes"
++version = "0.53.0"
++
++[[package]]
 +name = "triya-stdlib"
 +version = "0.53.0"
 +dependencies = [
@@ -95,6 +99,8 @@ index b9e476222afc8e0e19170e132455b96860118a01..4b0af36aaa43fcd085023fb885bbed75
 + "solidcraft-doc",
 + "solidcraft-engine",
 + "thiserror 2.0.21",
++ "triya-brand",
++ "triya-shapes",
 + "triya-stdlib",
 +]
 +
