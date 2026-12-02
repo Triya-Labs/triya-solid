@@ -20,8 +20,8 @@ use crate::{HxError, Result};
 /// Most stacked units.
 pub const MAX_UNITS: u32 = 4;
 
-/// The tubes. Their layout (pitch, angle) is recorded for the layout engine (Phase E2); in E1 the
-/// bundle is drawn as its envelope at the OTL.
+/// The tubes: their size, pitch, layout angle and passes. The layout engine
+/// (`triya_shapes::tubesheet`, Plan-2 E2) places every hole from these and the `bundle` block.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Tubes {
     /// Outside diameter (default 19.05, ¾″).
@@ -36,11 +36,17 @@ pub struct Tubes {
     /// Tube passes: 1, 2, 4, 6 or 8 (a U-bundle 2 or 4; default 2).
     #[serde(default = "default_passes")]
     pub passes: u32,
+    /// Wall (derived default by the OD, `rules::tube_wall`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_mm: Option<f64>,
+    /// The tubes' material, for their weight (default: the vessel's default material).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<String>,
 }
 
 impl Default for Tubes {
     fn default() -> Self {
-        Tubes { od_mm: default_tube_od(), pitch_mm: None, layout_deg: default_layout(), passes: default_passes() }
+        Tubes { od_mm: default_tube_od(), pitch_mm: None, layout_deg: default_layout(), passes: default_passes(), wall_mm: None, material: None }
     }
 }
 
@@ -141,6 +147,15 @@ pub struct HxSpec {
     /// (default true).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub components: Option<bool>,
+    /// The tube layout's lanes, tie rods, impingement zone, sealing strips and hole edits (E2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bundle: Option<crate::bundle::BundleSpec>,
+    /// Cross baffles and support plates (E2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub baffles: Option<crate::bundle::BaffleSpec>,
+    /// How much of the bundle is built as solids: `envelope` (default), `outline` or `full` (E2.4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lod: Option<crate::bundle::Lod>,
 }
 
 /// A floating head's geometry (mm, radii).
@@ -174,6 +189,7 @@ pub struct Hx {
     pub l: f64,
     pub tubes: Tubes,
     pub pitch: f64,
+    pub tube_wall: f64,
     pub ts: f64,
     pub fts: f64,
     pub cover: f64,
@@ -198,6 +214,10 @@ pub struct Hx {
     pub shell_nozzle: (&'static str, f64),
     /// Fields that came from [`rules`].
     pub derived: Vec<&'static str>,
+    /// The bundle's layout block, baffles and level of detail (E2; resolved by [`crate::bundle`]).
+    pub bundle: Option<crate::bundle::BundleSpec>,
+    pub baffles: Option<crate::bundle::BaffleSpec>,
+    pub lod: crate::bundle::Lod,
 }
 
 fn positive(name: &str, v: f64, max: f64) -> Result<f64> {
@@ -241,6 +261,15 @@ impl HxSpec {
         }
         let l = positive("tube_length_mm", self.tube_length_mm, 50_000.0)?;
         d.check(self.tubes.passes)?;
+        let tod = positive("tubes.od_mm", self.tubes.od_mm, 0.2 * id)?;
+        let tube_wall = match self.tubes.wall_mm {
+            Some(w) if w.is_finite() && w > 0.0 && w < tod / 2.0 => w,
+            Some(_) => return Err(HxError::Invalid("`tubes.wall_mm` must be more than 0 and less than half the tube OD".into())),
+            None => {
+                derived.push("tubes.wall_mm");
+                rules::tube_wall(tod)
+            }
+        };
         let mut take = |name: &'static str, given: Option<f64>, rule: f64, max: f64| -> Result<f64> {
             match given {
                 Some(v) => positive(name, v, max),
@@ -255,7 +284,6 @@ impl HxSpec {
         let fts = take("floating_tubesheet_thk_mm", self.floating_tubesheet_thk_mm, ts, 0.5 * id)?;
         let cover = take("cover_thk_mm", self.cover_thk_mm, rules::cover_thk(id), 0.5 * id)?;
         let pp = take("pass_partition_thk_mm", self.pass_partition_thk_mm, rules::partition_thk(id), 0.1 * id)?;
-        let tod = positive("tubes.od_mm", self.tubes.od_mm, 0.2 * id)?;
         let pitch = match self.tubes.pitch_mm {
             Some(p) if p.is_finite() && p > tod && p <= 4.0 * tod => p,
             Some(_) => return Err(HxError::Invalid("`tubes.pitch_mm` must be more than the tube OD and at most 4 ODs".into())),
@@ -429,6 +457,7 @@ impl HxSpec {
             l,
             tubes: self.tubes.clone(),
             pitch,
+            tube_wall,
             ts,
             fts,
             cover,
@@ -447,6 +476,9 @@ impl HxSpec {
             tube_nozzle,
             shell_nozzle,
             derived,
+            bundle: self.bundle.clone(),
+            baffles: self.baffles.clone(),
+            lod: self.lod.unwrap_or_default(),
         })
     }
 }

@@ -58,7 +58,7 @@ pub fn joint_name(tag: &str) -> String {
 
 /// The part id a vessel body name starts with (`Vessel FCF#detail stud` → `FCF`,
 /// `Vessel HX-TB envelope` → `TB`), and the rest of the name.
-fn split(name: &str) -> Option<(&str, &str)> {
+pub(crate) fn split(name: &str) -> Option<(&str, &str)> {
     let rest = name.strip_prefix("Vessel ")?;
     let (first, tail) = rest.split_once(' ').unwrap_or((rest, ""));
     let first = first.split('#').next().unwrap_or(first);
@@ -77,7 +77,8 @@ fn element_role(hx: &Hx, id: &str, tail: &str) -> Role {
         | ids::REAR_COVER
         | ids::REAR_BONNET_HEAD
         | "PP2" => Role::Rear,
-        ids::TUBESHEET | ids::REAR_TUBESHEET | "TSD" | "TB" | "LB" => Role::Bundle,
+        ids::TUBESHEET | ids::REAR_TUBESHEET | "TSD" | "TB" | "LB" | "FHP" => Role::Bundle,
+        id if crate::bundle::is_bundle_part(id) => Role::Bundle,
         // The packing, gland and lantern ring stay at the shell's rear flange.
         "FH" if matches!(hx.d.rear, Rear::P | Rear::W)
             && (tail.starts_with("packing") || tail.starts_with("gland") || tail.starts_with("lantern")) =>

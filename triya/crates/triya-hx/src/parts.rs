@@ -7,12 +7,15 @@
 //! - `TB` the tube bundle at its envelope level: a solid cylinder at the OTL between the
 //!   tubesheets (two half prisms either side of a longitudinal baffle's lane in F, G and H
 //!   shells), and for U-tubes the bends' envelope, a hemisphere of the OTL's radius (every bend
-//!   of a full bundle lies in it). The tube layout and the other two detail levels are E2's.
+//!   of a full bundle lies in it). At the outline and full levels, every tube instead, with the
+//!   baffles (`BF`), tie rods and spacers (`TR`), sealing strips (`SL`) and impingement plates
+//!   (`IP`) of [`crate::bundle`] (Plan-2 E2).
 //! - `TSD` the inner plates of a double tubesheet.
 //! - `PP1`, `PP2` pass partition plates in the front channel and the rear channel or bonnet:
-//!   horizontal plates between ribbon bands (front: the odd band boundaries, rear: the even
-//!   ones), or for a four-pass U-bundle a full horizontal plate and a vertical one above it
-//!   (quadrants). In a bonnet a plate follows the 2:1 dish (a half ellipse).
+//!   horizontal plates on the layout's pass lanes (front: the odd lanes, rear: the even ones),
+//!   or for a four-pass U-bundle a full horizontal plate and a vertical one above it
+//!   (quadrants). In a bonnet a plate follows the 2:1 dish (a half ellipse); in an S or T
+//!   floating head (`FHP`, E2) the plates run from the floating tubesheet into its dished cover.
 //! - `LB` longitudinal baffles: F (from the stationary tubesheet to half a diameter short of the
 //!   bundle's end), G (the middle half), H (the middle half of each half).
 //! - `FH` the floating head: the floating tubesheet, then by rear head S (split backing ring in
@@ -152,7 +155,11 @@ pub fn parts(doc: &VesselDoc, r: &Resolved, hx: &Hx) -> Result<(Vec<SupportGeom>
             vec![Seg::Line([0.0, zb], [ro, zb]), Seg::Arc { c: [0.0, zb], a: [ro, zb], b: [0.0, zb + ro] }, Seg::Line([0.0, zb + ro], [0.0, zb])];
         tb.parts.push(ring(&body_name(&tb.id, "U-bends"), &format!("U-bend envelope, R {ro:.0}"), AXIS, UP, &segs, 360.0));
     }
-    out.push(tb);
+    // The bundle's tubes (at its level of detail), baffles, tie rods, strips and impingement
+    // plates (Plan-2 E2); at envelope level the tubes are the envelope above.
+    let b = crate::bundle::resolve(hx, doc, r).map_err(|e| VesselError::Invalid(e.to_string()))?;
+    pending.extend(b.warnings.iter().map(|w| format!("{}: {w}", hx.d)));
+    out.extend(crate::bundle::parts(&b, &|s: &str| c.pid(s), tb));
     // Pass partitions.
     let (front_plates, rear_plates) = partitions(hx);
     if !front_plates.is_empty() {
@@ -179,7 +186,24 @@ pub fn parts(doc: &VesselDoc, r: &Resolved, hx: &Hx) -> Result<(Vec<SupportGeom>
                 }
                 out.push(g);
             }
-            _ => pending.push(format!("{}: pass partitions in the floating head cover ({} passes) are not modelled yet", hx.d, hx.tubes.passes)),
+            // In a floating head: from the floating tubesheet's outer face through the flange's
+            // bore into the 2:1 dished cover (Plan-2 E2).
+            Rear::S | Rear::T | Rear::P => match hx.fh {
+                Some(fh) => {
+                    let from = zb + fh.t_ts;
+                    let rim = match rear {
+                        Rear::P => c.st(ids::SHELL_REAR_FLANGE)?.z_to + P_GLAND + P_SKIRT_OUT + GASKET_GAP + fh.t_flange,
+                        _ => from + GASKET_GAP + fh.t_flange,
+                    };
+                    let mut g = c.geom("FHP", "hx_pass_partition", ids::SHELL);
+                    for (k, p) in rear_plates.iter().enumerate() {
+                        g.parts.push(partition(&body_name(&g.id, &format!("plate {}", k + 1)), *p, fh.r_dish, hx.pp, from, rim, Some(fh.r_dish / 2.0), 1.0));
+                    }
+                    out.push(g);
+                }
+                None => pending.push(format!("{}: the floating head has no geometry for its pass partitions", hx.d)),
+            },
+            _ => pending.push(format!("{}: pass partitions in the rear head ({} passes) are not modelled", hx.d, hx.tubes.passes)),
         }
     }
     // Longitudinal baffles.
@@ -339,7 +363,10 @@ pub fn partitions(hx: &Hx) -> (Vec<Plate>, Vec<Plate>) {
     if hx.d.rear == Rear::U && n == 4 {
         return (vec![Plate::Horizontal(0.0), Plate::VerticalUpper], Vec::new());
     }
-    let at = |k: u32| Plate::Horizontal(r - 2.0 * r * f64::from(k) / f64::from(n));
+    let _ = r;
+    // On the layout's pass lanes (equal-area bands of the OTL, Plan-2 E2.1), top to bottom.
+    let lanes = crate::bundle::pass_lanes(hx);
+    let at = |k: u32| Plate::Horizontal(lanes.get(k as usize - 1).copied().unwrap_or(0.0));
     let front = (1..n).filter(|k| k % 2 == 1).map(at).collect();
     let rear = (1..n).filter(|k| k % 2 == 0).map(at).collect();
     (front, rear)
