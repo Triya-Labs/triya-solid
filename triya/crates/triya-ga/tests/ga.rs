@@ -116,7 +116,7 @@ fn number_in(text: &str) -> Option<(&str, f64, &str)> {
 
 /// Plan-2 F1.5: the GA says everything the retired Triya 0.1 writer's golden sheet said
 /// (`tests/parity/`, its texts). What may differ, and why:
-/// - weights (the numbers with decimals): the bodies are measured on solidcore since v0.53.0, so a
+/// - weights (the numbers with decimals or in kg): the bodies are measured on solidcore since v0.53.0, so a
 ///   BOM row may move by up to 3 % (the 2:1 heads most) or 0.05 kg; whole millimetres must match;
 /// - the BOM title: the goldens were made without a regenerate, so they say the weights are
 ///   handbook values; a GA is made from the regenerated vessel;
@@ -128,8 +128,8 @@ fn parity(s: &mut Session, which: &str, g: &Value) {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let close = |want: &str| {
         let Some((before, w, after)) = number_in(want) else { return false };
-        // Weights are the numbers with decimals; dimensions are whole millimetres and must match.
-        let tolerance = if want.contains('.') { (0.03 * w.abs()).max(0.05) } else { 0.0 };
+        // Weights are the numbers with decimals or in kg; dimensions are whole millimetres and must match.
+        let tolerance = if want.contains('.') || after.ends_with("kg") { (0.03 * w.abs()).max(0.05) } else { 0.0 };
         have.iter().filter_map(|h| number_in(h)).any(|(b, v, a)| b == before && a == after && (v - w).abs() <= tolerance)
     };
     let allowed = ["BILL OF MATERIALS (WEIGHTS: HANDBOOK VALUES WHERE NOT REGENERATED)", "1 OF 1", "REVISIONS", "BY"];
