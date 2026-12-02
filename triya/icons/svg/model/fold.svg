@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Fold</title>
+  <path d="M18.14 29L49.32 47L33.73 56L2.56 38Z" fill="#e2e8ef"/>
+  <path d="M2.56 41L33.73 59L33.73 56L2.56 38Z" fill="#b8c3cf"/>
+  <path d="M49.32 50L33.73 59L33.73 56L49.32 47Z" fill="#8e9faf"/>
+  <path d="M18.14 29L49.32 47L33.73 56L2.56 38Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M2.56 41L33.73 59L33.73 56L2.56 38Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M49.32 50L33.73 59L33.73 56L49.32 47Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.14 10L49.32 28L46.72 29.5L15.55 11.5Z" fill="#b9ddf8"/>
+  <path d="M15.55 30.5L46.72 48.5L46.72 29.5L15.55 11.5Z" fill="#328bd3"/>
+  <path d="M49.32 47L46.72 48.5L46.72 29.5L49.32 28Z" fill="#328bd3"/>
+  <path d="M18.14 10L49.32 28L46.72 29.5L15.55 11.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M15.55 30.5L46.72 48.5L46.72 29.5L15.55 11.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M49.32 47L46.72 48.5L46.72 29.5L49.32 28Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

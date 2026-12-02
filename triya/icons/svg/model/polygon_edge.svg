@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Polygon edge</title>
+  <path d="M56 34L44 54.78L20 54.78L8 34L20 13.22L44 13.22Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="44" cy="54.78" r="3.4" fill="#ffffff" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="20" cy="54.78" r="3.4" fill="#ffffff" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

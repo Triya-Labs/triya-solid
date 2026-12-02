@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld groove x</title>
+  <path d="M4 24L24 24L30 37L24 50L4 50Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M40 24L60 24L60 50L40 50L34 37Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 24L40 24L34 37L40 50L24 50L30 37Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

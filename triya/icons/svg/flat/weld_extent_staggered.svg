@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld extent staggered</title>
+  <path d="M4 32L60 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 18L16 18A2 2 0 0 1 18 20L18 24A2 2 0 0 1 16 26L8 26A2 2 0 0 1 6 24L6 20A2 2 0 0 1 8 18Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28 18L36 18A2 2 0 0 1 38 20L38 24A2 2 0 0 1 36 26L28 26A2 2 0 0 1 26 24L26 20A2 2 0 0 1 28 18Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M48 18L56 18A2 2 0 0 1 58 20L58 24A2 2 0 0 1 56 26L48 26A2 2 0 0 1 46 24L46 20A2 2 0 0 1 48 18Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18 38L26 38A2 2 0 0 1 28 40L28 44A2 2 0 0 1 26 46L18 46A2 2 0 0 1 16 44L16 40A2 2 0 0 1 18 38Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 38L46 38A2 2 0 0 1 48 40L48 44A2 2 0 0 1 46 46L38 46A2 2 0 0 1 36 44L36 40A2 2 0 0 1 38 38Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

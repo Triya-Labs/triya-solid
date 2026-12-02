@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Constraint angle</title>
+  <path d="M8 54L58 54" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 54L40 12" fill="none" stroke="#236ead" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22.44 34.83A24 24 0 0 1 32 54" fill="none" stroke="#6f879c" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Normal</title>
+  <path d="M1.19 47.63A34 34 0 0 1 62.81 47.63" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 28L32 6" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35.95 11.78L32 6L28.05 11.78" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="28" r="3.6" fill="currentColor"/>
+  <path d="M32 34.5L38 34.5L38 28.5" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

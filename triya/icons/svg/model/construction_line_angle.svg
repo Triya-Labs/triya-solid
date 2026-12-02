@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Construction line angle</title>
+  <path d="M8 52L58 52" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 52L12.24 47.76M15.07 44.93L19.31 40.69M22.14 37.86L26.38 33.62M29.21 30.79L33.46 26.54M36.28 23.72L40.53 19.47M43.36 16.64L47.6 12.4M50.43 9.57L54 6" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M23.56 36.44A22 22 0 0 1 30 52" fill="none" stroke="#6f879c" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="8" cy="52" r="3.4" fill="#ffffff" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld type stud</title>
+  <path d="M4 44L60 44L60 54L4 54Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26 10L38 10L38 40L26 40Z" fill="#b8c3cf" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M20 44L26 38L38 38L44 44Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

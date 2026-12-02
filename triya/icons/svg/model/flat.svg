@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Flat</title>
+  <path d="M5.33 40L32 40L32 53.33L45.33 53.33L45.33 40L58.67 40L58.67 26.67L32 26.67L32 13.33L18.67 13.33L18.67 26.67L5.33 26.67Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.67 40L18.67 26.67L32 26.67L32 40L45.33 40L45.33 26.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

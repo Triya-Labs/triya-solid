@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Contact new</title>
+  <path d="M25.33 25.33M10.67 25.33A14.67 14.67 0 1 0 40 25.33A14.67 14.67 0 1 0 10.67 25.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38.67 38.67M24 38.67A14.67 14.67 0 1 0 53.33 38.67A14.67 14.67 0 1 0 24 38.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="47" cy="47" r="16.6" fill="#ffffff"/>
+  <path d="M47 37.08L47 56.92" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M37.08 47L56.92 47" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

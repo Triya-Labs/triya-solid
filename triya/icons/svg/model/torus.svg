@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Torus</title>
+  <path d="M6 34A26 15 0 0 1 58 34A26 15 0 0 1 6 34Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 32A10 4.5 0 0 1 42 32A10 4.5 0 0 1 22 32Z" fill="#ffffff" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18 30A14 5 0 0 0 46 30" fill="none" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

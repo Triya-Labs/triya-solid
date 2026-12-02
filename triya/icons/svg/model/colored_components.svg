@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Colored components</title>
+  <path d="M50.67 8L40 8A5.33 5.33 0 0 0 34.67 13.33L34.67 45.33A10.67 10.67 0 0 0 56 45.33L56 13.33A5.33 5.33 0 0 0 50.67 8" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34.67 19.6L29.33 14.27A5.33 5.33 0 0 0 21.79 14.27L14.25 21.81A5.33 5.33 0 0 0 14.25 29.35L38.25 53.35" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M19.47 34.67L13.33 34.67A5.33 5.33 0 0 0 8 40L8 50.67A5.33 5.33 0 0 0 13.33 56L45.33 56" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M45.33 45.33L45.33 45.36" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Box</title>
+  <path d="M32 6L56.25 20L32 34L7.75 20Z" fill="#b9ddf8"/>
+  <path d="M7.75 42L32 56L32 34L7.75 20Z" fill="#328bd3"/>
+  <path d="M56.25 42L32 56L32 34L56.25 20Z" fill="#236ead"/>
+  <path d="M32 6L56.25 20L32 34L7.75 20Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M7.75 42L32 56L32 34L7.75 20Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M56.25 42L32 56L32 34L56.25 20Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

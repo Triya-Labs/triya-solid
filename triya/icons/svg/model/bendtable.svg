@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Bendtable</title>
+  <path d="M8 13.33A5.33 5.33 0 0 1 13.33 8L50.67 8A5.33 5.33 0 0 1 56 13.33L56 50.67A5.33 5.33 0 0 1 50.67 56L13.33 56A5.33 5.33 0 0 1 8 50.67L8 13.33Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 26.67L56 26.67" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.67 8L26.67 56" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Snap fit</title>
+  <path d="M8 56L8 20L18 20L18 56Z" fill="#e2e8ef" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18 30L40 30L40 18L52 34L40 40L18 40Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

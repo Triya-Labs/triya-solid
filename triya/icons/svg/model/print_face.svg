@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Print face</title>
+  <path d="M45.33 45.33L50.67 45.33A5.33 5.33 0 0 0 56 40L56 29.33A5.33 5.33 0 0 0 50.67 24L13.33 24A5.33 5.33 0 0 0 8 29.33L8 40A5.33 5.33 0 0 0 13.33 45.33L18.67 45.33" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M45.33 24L45.33 13.33A5.33 5.33 0 0 0 40 8L24 8A5.33 5.33 0 0 0 18.67 13.33L18.67 24" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.67 34.67M18.67 40A5.33 5.33 0 0 1 24 34.67L40 34.67A5.33 5.33 0 0 1 45.33 40L45.33 50.67A5.33 5.33 0 0 1 40 56L24 56A5.33 5.33 0 0 1 18.67 50.67Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

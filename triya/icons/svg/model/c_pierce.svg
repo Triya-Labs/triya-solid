@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>C pierce</title>
+  <path d="M32 22L63.18 40L32 58L0.82 40Z" fill="#e2e8ef" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14 8C24 18 30 30 32 40" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34 48C35 52 36 56 38 60" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="40" r="4" fill="#236ead"/>
+</svg>

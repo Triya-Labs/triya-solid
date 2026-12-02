@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Ambient occlusion</title>
+  <path d="M8 13.33A5.33 5.33 0 0 1 13.33 8L50.67 8A5.33 5.33 0 0 1 56 13.33L56 50.67A5.33 5.33 0 0 1 50.67 56L13.33 56A5.33 5.33 0 0 1 8 50.67Z" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 50.67L14 50.67C23.94 50.67 32 42.31 32 32C32 21.69 40.06 13.33 50 13.33L56 13.33" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

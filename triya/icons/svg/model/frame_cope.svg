@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Frame cope</title>
+  <path d="M17.28 25.5L55.38 47.5L46.72 52.5L8.62 30.5Z" fill="#e2e8ef"/>
+  <path d="M8.62 40.5L46.72 62.5L46.72 52.5L8.62 30.5Z" fill="#b8c3cf"/>
+  <path d="M55.38 57.5L46.72 62.5L46.72 52.5L55.38 47.5Z" fill="#8e9faf"/>
+  <path d="M17.28 25.5L55.38 47.5L46.72 52.5L8.62 30.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8.62 40.5L46.72 62.5L46.72 52.5L8.62 30.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M55.38 57.5L46.72 62.5L46.72 52.5L55.38 47.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 15L40.66 20L32 25L23.34 20Z" fill="#b9ddf8"/>
+  <path d="M23.34 39L32 44L32 25L23.34 20Z" fill="#328bd3"/>
+  <path d="M40.66 39L32 44L32 25L40.66 20Z" fill="#328bd3"/>
+  <path d="M32 15L40.66 20L32 25L23.34 20Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M23.34 39L32 44L32 25L23.34 20Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M40.66 39L32 44L32 25L40.66 20Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

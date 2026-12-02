@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Construction line tangent external</title>
+  <circle cx="38" cy="38" r="14" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6 10L11.56 12.24M15.27 13.74L20.84 15.98M24.55 17.48L30.11 19.72M33.82 21.22L39.39 23.46M43.1 24.96L48.66 27.2M52.37 28.7L57.94 30.94" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="6" cy="10" r="3.4" fill="#ffffff" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

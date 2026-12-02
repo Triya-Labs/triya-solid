@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Feature group</title>
+  <path d="M24 8L32 8L37.33 13.33L50.67 13.33A5.33 5.33 0 0 1 56 18.67L56 37.33A5.33 5.33 0 0 1 50.67 42.67L24 42.67A5.33 5.33 0 0 1 18.67 37.33L18.67 13.33A5.33 5.33 0 0 1 24 8" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M45.33 42.67L45.33 48A5.33 5.33 0 0 1 40 53.33L13.33 53.33A5.33 5.33 0 0 1 8 48L8 24A5.33 5.33 0 0 1 13.33 18.67L18.67 18.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

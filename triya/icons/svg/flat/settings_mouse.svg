@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Settings mouse</title>
+  <path d="M16 8M16 18.67A10.67 10.67 0 0 1 26.67 8L37.33 8A10.67 10.67 0 0 1 48 18.67L48 45.33A10.67 10.67 0 0 1 37.33 56L26.67 56A10.67 10.67 0 0 1 16 45.33Z" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 18.67L32 29.33" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

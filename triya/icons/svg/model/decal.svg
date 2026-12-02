@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Decal</title>
+  <path d="M53.33 32L48 33.33A16 16 0 0 1 30.67 16L32 10.67L53.33 32" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M53.33 32A21.33 21.33 0 1 1 32 10.67" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

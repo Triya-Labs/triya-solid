@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Joint</title>
+  <path d="M14.88 28L33.59 38.8L21.12 46L2.41 35.2Z" fill="#e2e8ef"/>
+  <path d="M2.41 44.2L21.12 55L21.12 46L2.41 35.2Z" fill="#b8c3cf"/>
+  <path d="M33.59 47.8L21.12 55L21.12 46L33.59 38.8Z" fill="#8e9faf"/>
+  <path d="M14.88 28L33.59 38.8L21.12 46L2.41 35.2Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M2.41 44.2L21.12 55L21.12 46L2.41 35.2Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M33.59 47.8L21.12 55L21.12 46L33.59 38.8Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.88 4L61.59 14.8L49.12 22L30.41 11.2Z" fill="#e2e8ef"/>
+  <path d="M30.41 20.2L49.12 31L49.12 22L30.41 11.2Z" fill="#b8c3cf"/>
+  <path d="M61.59 23.8L49.12 31L49.12 22L61.59 14.8Z" fill="#8e9faf"/>
+  <path d="M42.88 4L61.59 14.8L49.12 22L30.41 11.2Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M30.41 20.2L49.12 31L49.12 22L30.41 11.2Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M61.59 23.8L49.12 31L49.12 22L61.59 14.8Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="34" r="7" fill="#ffffff" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="34" r="3" fill="#236ead"/>
+</svg>

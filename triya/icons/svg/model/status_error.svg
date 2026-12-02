@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Status error</title>
+  <path d="M8 32A24 24 0 1 0 56 32A24 24 0 0 0 8 32" fill="none" stroke="#a45000" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 21.33L32 32" fill="none" stroke="#a45000" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 42.67L32.03 42.67" fill="none" stroke="#a45000" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

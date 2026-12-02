@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Silhouette</title>
+  <circle cx="32" cy="32" r="20" fill="#e2e8ef"/>
+  <path d="M12 32A20 7 0 0 1 52 32A20 7 0 0 1 12 32Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="20" fill="none" stroke="#236ead" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M60 6L44 20" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M45.25 15.16L44 20L48.96 19.41" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

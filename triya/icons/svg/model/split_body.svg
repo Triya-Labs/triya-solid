@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Split body</title>
+  <path d="M32 10L56.25 24L32 38L7.75 24Z" fill="#e2e8ef"/>
+  <path d="M7.75 42L32 56L32 38L7.75 24Z" fill="#b8c3cf"/>
+  <path d="M56.25 42L32 56L32 38L56.25 24Z" fill="#8e9faf"/>
+  <path d="M32 10L56.25 24L32 38L7.75 24Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M7.75 42L32 56L32 38L7.75 24Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M56.25 42L32 56L32 38L56.25 24Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4 30L36 14L60 30L28 46Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

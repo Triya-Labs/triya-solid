@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Ellipse</title>
+  <path d="M6 32A26 15 0 0 1 58 32A26 15 0 0 1 6 32Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="3.4" fill="currentColor"/>
+  <path d="M32 32L36 32M39 32L43 32M46 32L50 32M53 32L57 32" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32L32 28M32 25L32 21M32 18L32 17" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

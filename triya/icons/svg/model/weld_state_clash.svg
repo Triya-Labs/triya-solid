@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld state clash</title>
+  <path d="M4 42L60 42L60 54L4 54Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26 8L38 8L38 42L26 42Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14 42L26 42L26 30Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="45" cy="15" r="15" fill="#ffffff"/>
+  <path d="M45 11.25L45 16.25" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.95 4.49L32.82 21.41A2.39 2.39 0 0 0 34.87 24.99L55.13 24.99A2.39 2.39 0 0 0 57.18 21.41L47.05 4.49A2.39 2.39 0 0 0 42.95 4.49Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M45 20L45.01 20" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

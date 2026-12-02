@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Rigid group</title>
+  <path d="M13.33 34.67A5.33 5.33 0 0 1 18.67 29.33L45.33 29.33A5.33 5.33 0 0 1 50.67 34.67L50.67 50.67A5.33 5.33 0 0 1 45.33 56L18.67 56A5.33 5.33 0 0 1 13.33 50.67L13.33 34.67Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M29.33 42.67A2.67 2.67 0 1 0 34.67 42.67A2.67 2.67 0 0 0 29.33 42.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21.33 29.33L21.33 18.67A10.67 10.67 0 1 1 42.67 18.67L42.67 29.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

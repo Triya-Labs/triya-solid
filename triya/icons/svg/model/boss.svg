@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Boss</title>
+  <path d="M32 20L63.18 38L32 56L0.82 38Z" fill="#e2e8ef"/>
+  <path d="M0.82 46L32 64L32 56L0.82 38Z" fill="#b8c3cf"/>
+  <path d="M63.18 46L32 64L32 56L63.18 38Z" fill="#8e9faf"/>
+  <path d="M32 20L63.18 38L32 56L0.82 38Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M0.82 46L32 64L32 56L0.82 38Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M63.18 46L32 64L32 56L63.18 38Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M23 20L23 34A9 4.5 0 0 0 41 34L41 20A9 4.5 0 0 1 23 20Z" fill="#b9ddf8"/>
+  <path d="M23 20A9 4.5 0 0 1 41 20A9 4.5 0 0 1 23 20Z" fill="#b9ddf8"/>
+  <path d="M23 20L23 34A9 4.5 0 0 0 41 34L41 20" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M23 20A9 4.5 0 0 1 41 20A9 4.5 0 0 1 23 20Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

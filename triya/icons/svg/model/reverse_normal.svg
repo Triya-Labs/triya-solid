@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Reverse normal</title>
+  <path d="M6 46C20 34 44 34 58 46" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 37L32 10" fill="none" stroke="#6f879c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35.39 14.95L32 10L28.61 14.95" fill="none" stroke="#6f879c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 40L32 58" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.61 53.05L32 58L35.39 53.05" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Render image</title>
+  <path d="M40 21.33L40.03 21.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 16A8 8 0 0 1 16 8L48 8A8 8 0 0 1 56 16L56 48A8 8 0 0 1 48 56L16 56A8 8 0 0 1 8 48L8 16Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 42.67L21.33 29.33C23.81 26.95 26.86 26.95 29.33 29.33L42.67 42.67" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M37.33 37.33L40 34.67C42.47 32.29 45.53 32.29 48 34.67L56 42.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

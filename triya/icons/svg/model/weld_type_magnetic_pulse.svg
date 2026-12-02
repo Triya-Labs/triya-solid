@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld type magnetic pulse</title>
+  <path d="M4 24L42 24L42 34L4 34Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 34L60 34L60 44L22 44Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="45" cy="15" r="15" fill="#ffffff"/>
+  <path d="M35 16.25L35 6.25A2.5 2.5 0 0 1 37.5 3.75L38.75 3.75A2.5 2.5 0 0 1 41.25 6.25L41.25 16.25A2.5 2.5 0 0 0 48.75 16.25L48.75 6.25A2.5 2.5 0 0 1 51.25 3.75L52.5 3.75A2.5 2.5 0 0 1 55 6.25L55 16.25A10 10 0 0 1 35 16.25" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35 10L41.25 10" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M48.75 10L53.75 10" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

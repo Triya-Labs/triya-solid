@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Offset face</title>
+  <path d="M30 22L54.25 36L30 50L5.75 36Z" fill="#e2e8ef"/>
+  <path d="M5.75 46L30 60L30 50L5.75 36Z" fill="#b8c3cf"/>
+  <path d="M54.25 46L30 60L30 50L54.25 36Z" fill="#8e9faf"/>
+  <path d="M30 22L54.25 36L30 50L5.75 36Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M5.75 46L30 60L30 50L5.75 36Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M54.25 46L30 60L30 50L54.25 36Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M30 8L54.25 22L30 36L5.75 22Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M52 34L52 16" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M54.82 20.13L52 16L49.18 20.13" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

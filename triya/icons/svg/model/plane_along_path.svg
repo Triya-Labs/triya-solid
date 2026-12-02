@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Plane along path</title>
+  <path d="M4 54C20 54 30 40 34 30C38 20 46 10 60 10" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M25.61 36L46.39 48L46.39 24L25.61 12Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="36" cy="26" r="3.4" fill="currentColor"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Axis through cylinder</title>
+  <path d="M16 20L16 46A16 7 0 0 0 48 46L48 20A16 7 0 0 1 16 20Z" fill="#e2e8ef"/>
+  <path d="M16 20A16 7 0 0 1 48 20A16 7 0 0 1 16 20Z" fill="#b8c3cf"/>
+  <path d="M16 20L16 46A16 7 0 0 0 48 46L48 20" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16 20A16 7 0 0 1 48 20A16 7 0 0 1 16 20Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 4L32 60" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Params</title>
+  <path d="M13.33 10.67C6.67 24 6.67 37.33 13.33 53.33M50.67 10.67C57.33 24 57.33 37.33 50.67 53.33M24 24L26.67 24C29.33 24 29.33 26.67 32.04 33.41C34.67 40 34.67 42.67 37.33 42.67L40 42.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21.33 42.67C25.33 42.67 29.33 37.33 32 33.33C34.67 29.33 38.67 24 42.67 24" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

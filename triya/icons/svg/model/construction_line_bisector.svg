@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Construction line bisector</title>
+  <path d="M8 54L58 54" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 54L40 10" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 54L13.28 51.16M16.8 49.26L22.09 46.41M25.61 44.52L30.89 41.67M34.41 39.78L39.7 36.93M43.22 35.04L48.5 32.19M52.02 30.3L57.31 27.45" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.58 39.44A18 18 0 0 1 23.89 45.55" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M29.19 42.73A24 24 0 0 1 32 54" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

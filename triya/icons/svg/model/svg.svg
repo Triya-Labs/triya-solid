@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Svg</title>
+  <path d="M8 37.33M8 40A2.67 2.67 0 0 1 10.67 37.33L16 37.33A2.67 2.67 0 0 1 18.67 40L18.67 45.33A2.67 2.67 0 0 1 16 48L10.67 48A2.67 2.67 0 0 1 8 45.33Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M45.33 37.33M45.33 40A2.67 2.67 0 0 1 48 37.33L53.33 37.33A2.67 2.67 0 0 1 56 40L56 45.33A2.67 2.67 0 0 1 53.33 48L48 48A2.67 2.67 0 0 1 45.33 45.33Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.67 16M26.67 18.67A2.67 2.67 0 0 1 29.33 16L34.67 16A2.67 2.67 0 0 1 37.33 18.67L37.33 24A2.67 2.67 0 0 1 34.67 26.67L29.33 26.67A2.67 2.67 0 0 1 26.67 24Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.67 22.67A16 16 0 0 0 13.33 37.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M37.33 22.67A16 16 0 0 1 50.67 37.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.67 21.33L10.67 21.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M53.33 21.33L37.33 21.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 21.33M5.33 21.33A2.67 2.67 0 1 0 10.67 21.33A2.67 2.67 0 1 0 5.33 21.33" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M56 21.33M53.33 21.33A2.67 2.67 0 1 0 58.67 21.33A2.67 2.67 0 1 0 53.33 21.33" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

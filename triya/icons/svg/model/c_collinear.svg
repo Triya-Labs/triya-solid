@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>C collinear</title>
+  <path d="M6 50L26 36" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 28L58 14" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6 50L9.29 47.72M12.58 45.45L15.87 43.17M19.16 40.89L22.44 38.62M25.73 36.34L29.02 34.06M32.31 31.79L35.6 29.51M38.89 27.23L42.18 24.95M45.47 22.68L48.75 20.4M52.04 18.12L55.33 15.85" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

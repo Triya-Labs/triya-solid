@@ -23,7 +23,7 @@ solidcraft-ui-egui = { workspace = true }
 # The control channel server (`apps/solidcraft/src/control_server.rs`, compiled unchanged via `#[path]`).
 solidcraft-control = { workspace = true }
 # The look (icons, glyphs, built-in themes), installed at startup as upstream's shells do.
-solidcraft-look = { workspace = true }
+solidcraft-look = { workspace = true, features = ["overlay-icons"] }
 triya-brand = { workspace = true }
 triya-ui = { workspace = true }
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11", "links"] }

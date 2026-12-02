@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Polygon</title>
+  <path d="M55 32L43.5 51.92L20.5 51.92L9 32L20.5 12.08L43.5 12.08Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="3.4" fill="currentColor"/>
+  <path d="M32 32L36 32M39 32L43 32M46 32L50 32M53 32L55 32" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

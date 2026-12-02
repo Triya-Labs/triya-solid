@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Accessibility</title>
+  <path d="M32 32M8 32A24 24 0 1 0 56 32A24 24 0 1 0 8 32" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.67 44L32 36L37.33 44M32 36L32 30.67L40 28M24 28L32 30.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="20" r="1.33" fill="currentColor"/>
+</svg>

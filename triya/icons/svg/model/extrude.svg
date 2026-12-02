@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Extrude</title>
+  <path d="M32 32L59.71 48L32 64L4.29 48Z" fill="#e2e8ef" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 18L49.32 28L32 38L14.68 28Z" fill="#b9ddf8"/>
+  <path d="M14.68 48L32 58L32 38L14.68 28Z" fill="#328bd3"/>
+  <path d="M49.32 48L32 58L32 38L49.32 28Z" fill="#328bd3"/>
+  <path d="M32 18L49.32 28L32 38L14.68 28Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14.68 48L32 58L32 38L14.68 28Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M49.32 48L32 58L32 38L49.32 28Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M52 30L52 8" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M55.39 12.95L52 8L48.61 12.95" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

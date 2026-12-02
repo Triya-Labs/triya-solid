@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Perforate</title>
+  <path d="M32 15L66.64 35L32 55L-2.64 35Z" fill="#e2e8ef"/>
+  <path d="M-2.64 38L32 58L32 55L-2.64 35Z" fill="#b8c3cf"/>
+  <path d="M66.64 38L32 58L32 55L66.64 35Z" fill="#8e9faf"/>
+  <path d="M32 15L66.64 35L32 55L-2.64 35Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2.64 38L32 58L32 55L-2.64 35Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M66.64 38L32 58L32 55L66.64 35Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.8 23A3.2 1.9 0 0 1 35.2 23A3.2 1.9 0 0 1 28.8 23Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M39.19 29A3.2 1.9 0 0 1 45.59 29A3.2 1.9 0 0 1 39.19 29Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M49.58 35A3.2 1.9 0 0 1 55.98 35A3.2 1.9 0 0 1 49.58 35Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.41 29A3.2 1.9 0 0 1 24.81 29A3.2 1.9 0 0 1 18.41 29Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.8 35A3.2 1.9 0 0 1 35.2 35A3.2 1.9 0 0 1 28.8 35Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M39.19 41A3.2 1.9 0 0 1 45.59 41A3.2 1.9 0 0 1 39.19 41Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8.02 35A3.2 1.9 0 0 1 14.42 35A3.2 1.9 0 0 1 8.02 35Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.41 41A3.2 1.9 0 0 1 24.81 41A3.2 1.9 0 0 1 18.41 41Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Press in hardware</title>
+  <path d="M32 21L66.64 41L32 61L-2.64 41Z" fill="#e2e8ef"/>
+  <path d="M-2.64 44L32 64L32 61L-2.64 41Z" fill="#b8c3cf"/>
+  <path d="M66.64 44L32 64L32 61L66.64 41Z" fill="#8e9faf"/>
+  <path d="M32 21L66.64 41L32 61L-2.64 41Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2.64 44L32 64L32 61L-2.64 41Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M66.64 44L32 64L32 61L66.64 41Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 26L22 40A10 5 0 0 0 42 40L42 26A10 5 0 0 1 22 26Z" fill="#b9ddf8"/>
+  <path d="M22 26A10 5 0 0 1 42 26A10 5 0 0 1 22 26Z" fill="#328bd3"/>
+  <path d="M22 26L22 40A10 5 0 0 0 42 40L42 26" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 26A10 5 0 0 1 42 26A10 5 0 0 1 22 26Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M27.5 26A4.5 2.2 0 0 1 36.5 26A4.5 2.2 0 0 1 27.5 26Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 4L32 16" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.61 11.05L32 16L35.39 11.05" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

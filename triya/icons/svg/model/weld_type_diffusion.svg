@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld type diffusion</title>
+  <path d="M4 24L42 24L42 34L4 34Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 34L60 34L60 44L22 44Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="45" cy="15" r="15" fill="#ffffff"/>
+  <path d="M42.5 16.88A5 5 0 1 0 47.5 16.88L47.5 6.25A2.5 2.5 0 0 0 42.5 6.25L42.5 16.88" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.5 11.25L47.5 11.25" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Trace</title>
+  <path d="M8 50.67A5.33 5.33 0 1 0 18.67 50.67A5.33 5.33 0 0 0 8 50.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.67 18.67A5.33 5.33 0 1 0 50.67 8A5.33 5.33 0 0 0 50.67 18.67Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M29.33 50.67L44 50.67A9.33 9.33 0 0 0 44 32L22.67 32A9.33 9.33 0 0 1 22.67 13.33L34.67 13.33" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

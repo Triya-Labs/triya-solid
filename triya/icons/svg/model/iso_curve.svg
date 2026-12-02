@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Iso curve</title>
+  <path d="M6 40C16 30 22 26 32 30C42 34 48 30 58 22L58 42C48 50 42 54 32 50C22 46 16 50 6 58Z" fill="#e2e8ef" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M20 33C20 40 22 46 22 49" fill="none" stroke="#236ead" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6 49C18 42 30 44 40 44C48 44 52 40 58 32" fill="none" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

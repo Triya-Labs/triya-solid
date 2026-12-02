@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Prefs shortcuts</title>
+  <path d="M5.33 16M5.33 21.33A5.33 5.33 0 0 1 10.67 16L53.33 16A5.33 5.33 0 0 1 58.67 21.33L58.67 42.67A5.33 5.33 0 0 1 53.33 48L10.67 48A5.33 5.33 0 0 1 5.33 42.67Z" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16 26.67L16 26.69" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.67 26.67L26.67 26.69" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M37.33 26.67L37.33 26.69" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M48 26.67L48 26.69" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16 37.33L16 37.36" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M48 37.33L48 37.36" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.67 37.33L37.33 37.36" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

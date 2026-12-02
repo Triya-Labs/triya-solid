@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Insert mesh</title>
+  <path d="M32 6L56.25 20L32 34L7.75 20Z" fill="#b9ddf8"/>
+  <path d="M7.75 20L32 34L32 62L7.75 48Z" fill="#328bd3"/>
+  <path d="M32 34L56.25 20L56.25 48L32 62Z" fill="#328bd3"/>
+  <path d="M32 6L56.25 20L56.25 48L32 62L7.75 48L7.75 20Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M7.75 20L32 34L56.25 20" fill="none" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 34L32 62" fill="none" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 6L32 34" fill="none" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M7.75 20L32 62" fill="none" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 34L56.25 48" fill="none" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

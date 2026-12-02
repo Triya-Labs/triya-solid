@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Mirror</title>
+  <path d="M32 4L32 9M32 13L32 18M32 22L32 27M32 31L32 36M32 40L32 45M32 49L32 54M32 58L32 60" fill="none" stroke="#6f879c" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16 20.2L28.47 27.4L16 34.6L3.53 27.4Z" fill="#e2e8ef"/>
+  <path d="M3.53 40L16 47.2L16 34.6L3.53 27.4Z" fill="#b8c3cf"/>
+  <path d="M28.47 40L16 47.2L16 34.6L28.47 27.4Z" fill="#8e9faf"/>
+  <path d="M16 20.2L28.47 27.4L16 34.6L3.53 27.4Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M3.53 40L16 47.2L16 34.6L3.53 27.4Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.47 40L16 47.2L16 34.6L28.47 27.4Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M48 20.2L60.47 27.4L48 34.6L35.53 27.4Z" fill="#b9ddf8"/>
+  <path d="M35.53 40L48 47.2L48 34.6L35.53 27.4Z" fill="#328bd3"/>
+  <path d="M60.47 40L48 47.2L48 34.6L60.47 27.4Z" fill="#328bd3"/>
+  <path d="M48 20.2L60.47 27.4L48 34.6L35.53 27.4Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35.53 40L48 47.2L48 34.6L35.53 27.4Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M60.47 40L48 47.2L48 34.6L60.47 27.4Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

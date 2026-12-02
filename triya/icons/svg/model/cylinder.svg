@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Cylinder</title>
+  <path d="M14 18L14 48A18 7 0 0 0 50 48L50 18A18 7 0 0 1 14 18Z" fill="#b9ddf8"/>
+  <path d="M14 18A18 7 0 0 1 50 18A18 7 0 0 1 14 18Z" fill="#328bd3"/>
+  <path d="M14 18L14 48A18 7 0 0 0 50 48L50 18" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14 18A18 7 0 0 1 50 18A18 7 0 0 1 14 18Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

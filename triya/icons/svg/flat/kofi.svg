@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Kofi</title>
+  <path d="M8 37.33C10.21 39.05 13.54 40.05 17.33 40C21.13 40.05 24.45 39.05 26.67 37.33C28.88 35.62 32.21 34.62 36 34.67C39.79 34.62 43.12 35.62 45.33 37.33" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21.33 8A6.4 6.4 0 0 0 18.67 13.33A6.4 6.4 0 0 0 21.33 18.67" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 8A6.4 6.4 0 0 0 29.33 13.33A6.4 6.4 0 0 0 32 18.67" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 26.67L45.33 26.67L45.33 40A16 16 0 0 1 29.33 56L24 56A16 16 0 0 1 8 40L8 26.67Z" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.66 44.6A8 8 0 1 0 45.33 29.79" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

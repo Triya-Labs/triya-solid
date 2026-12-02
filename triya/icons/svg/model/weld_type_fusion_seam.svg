@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld type fusion seam</title>
+  <path d="M9 10L43 10A3 3 0 0 1 46 13L46 37A3 3 0 0 1 43 40L9 40A3 3 0 0 1 6 37L6 13A3 3 0 0 1 9 10Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21 24L55 24A3 3 0 0 1 58 27L58 51A3 3 0 0 1 55 54L21 54A3 3 0 0 1 18 51L18 27A3 3 0 0 1 21 24Z" fill="#b8c3cf" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M20 32Q26 28 32 32Q38 36 44 32" fill="none" stroke="#236ead" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -11,6 +11,8 @@
 #![forbid(unsafe_code)]
 
 mod analysis;
+// Modified by Triya CAD 3D: with `overlay-icons` the mark is the fork's own; the brand-licensed drawing is not compiled.
+#[cfg_attr(feature = "overlay-icons", path = "../../../triya/crates/triya-brand/overlay/app_icon.rs")]
 pub mod app_icon;
 mod camera;
 pub mod clear_coat;

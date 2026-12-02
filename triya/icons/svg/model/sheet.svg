@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Sheet</title>
+  <path d="M6 44L6 30L30 18L58 32L58 36L30 22L10 32L10 46Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 18.5L63.18 36.5L32 54.5L0.82 36.5Z" fill="#b9ddf8"/>
+  <path d="M0.82 40L32 58L32 54.5L0.82 36.5Z" fill="#328bd3"/>
+  <path d="M63.18 40L32 58L32 54.5L63.18 36.5Z" fill="#328bd3"/>
+  <path d="M32 18.5L63.18 36.5L32 54.5L0.82 36.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M0.82 40L32 58L32 54.5L0.82 36.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M63.18 40L32 58L32 54.5L63.18 36.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Include</title>
+  <path d="M32 -1.6L50.71 9.2L32 20L13.29 9.2Z" fill="#e2e8ef"/>
+  <path d="M13.29 20L32 30.8L32 20L13.29 9.2Z" fill="#b8c3cf"/>
+  <path d="M50.71 20L32 30.8L32 20L50.71 9.2Z" fill="#8e9faf"/>
+  <path d="M32 -1.6L50.71 9.2L32 20L13.29 9.2Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13.29 20L32 30.8L32 20L13.29 9.2Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.71 20L32 30.8L32 20L50.71 9.2Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10 52L54 52" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="10" cy="52" r="3.4" fill="#236ead"/>
+  <circle cx="54" cy="52" r="3.4" fill="#236ead"/>
+  <path d="M14 30L14 33.5M14 36.5L14 40M14 43L14 46.5" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50 30L50 33.5M50 36.5L50 40M50 43L50 46.5" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

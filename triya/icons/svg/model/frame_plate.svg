@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Frame plate</title>
+  <path d="M32 17L63.18 35L32 53L0.82 35Z" fill="#b9ddf8"/>
+  <path d="M0.82 38L32 56L32 53L0.82 35Z" fill="#328bd3"/>
+  <path d="M63.18 38L32 56L32 53L63.18 35Z" fill="#328bd3"/>
+  <path d="M32 17L63.18 35L32 53L0.82 35Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M0.82 38L32 56L32 53L0.82 35Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M63.18 38L32 56L32 53L63.18 35Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.8 23A3.2 1.9 0 0 1 35.2 23A3.2 1.9 0 0 1 28.8 23Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M47.85 34A3.2 1.9 0 0 1 54.25 34A3.2 1.9 0 0 1 47.85 34Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M9.75 34A3.2 1.9 0 0 1 16.15 34A3.2 1.9 0 0 1 9.75 34Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.8 45A3.2 1.9 0 0 1 35.2 45A3.2 1.9 0 0 1 28.8 45Z" fill="#ffffff" stroke="#236ead" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

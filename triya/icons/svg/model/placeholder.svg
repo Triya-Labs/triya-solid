@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Placeholder</title>
+  <path d="M8 13.33A5.33 5.33 0 0 1 13.33 8L50.67 8A5.33 5.33 0 0 1 56 13.33L56 50.67A5.33 5.33 0 0 1 50.67 56L13.33 56A5.33 5.33 0 0 1 8 50.67L8 13.33Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 42.67L32 42.69" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 34.67A5.33 5.33 0 0 0 34.44 24.58A5.28 5.28 0 0 0 28 25.87" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

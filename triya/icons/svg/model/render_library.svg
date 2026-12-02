@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Render library</title>
+  <path d="M13.33 10.67M13.33 13.33A2.67 2.67 0 0 1 16 10.67L21.33 10.67A2.67 2.67 0 0 1 24 13.33L24 50.67A2.67 2.67 0 0 1 21.33 53.33L16 53.33A2.67 2.67 0 0 1 13.33 50.67Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 10.67M24 13.33A2.67 2.67 0 0 1 26.67 10.67L32 10.67A2.67 2.67 0 0 1 34.67 13.33L34.67 50.67A2.67 2.67 0 0 1 32 53.33L26.67 53.33A2.67 2.67 0 0 1 24 50.67Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13.33 21.33L24 21.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 42.67L34.67 42.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M36.81 12.16L42.63 10.75C44.13 10.39 45.65 11.25 46.05 12.7L55.9 48.48A2.72 2.72 0 0 1 54.21 51.73L53.86 51.84L48.03 53.25C46.54 53.61 45.01 52.75 44.62 51.3L34.76 15.52A2.72 2.72 0 0 1 36.45 12.27L36.81 12.16Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M37.33 24L48 21.33" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.67 42.67L53.13 40.05" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

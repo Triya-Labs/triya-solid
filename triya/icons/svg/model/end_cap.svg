@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>End cap</title>
+  <path d="M17.01 16.5L44.72 32.5L36.06 37.5L8.35 21.5Z" fill="#e2e8ef"/>
+  <path d="M8.35 31.5L36.06 47.5L36.06 37.5L8.35 21.5Z" fill="#b8c3cf"/>
+  <path d="M44.72 42.5L36.06 47.5L36.06 37.5L44.72 32.5Z" fill="#8e9faf"/>
+  <path d="M17.01 16.5L44.72 32.5L36.06 37.5L8.35 21.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8.35 31.5L36.06 47.5L36.06 37.5L8.35 21.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.72 42.5L36.06 47.5L36.06 37.5L44.72 32.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M45.59 31L48.19 32.5L37.79 38.5L35.2 37Z" fill="#b9ddf8"/>
+  <path d="M35.2 49L37.79 50.5L37.79 38.5L35.2 37Z" fill="#328bd3"/>
+  <path d="M48.19 44.5L37.79 50.5L37.79 38.5L48.19 32.5Z" fill="#328bd3"/>
+  <path d="M45.59 31L48.19 32.5L37.79 38.5L35.2 37Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35.2 49L37.79 50.5L37.79 38.5L35.2 37Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M48.19 44.5L37.79 50.5L37.79 38.5L48.19 32.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

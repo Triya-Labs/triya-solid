@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Motion link</title>
+  <path d="M24 40L40 24" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M29.33 16L30.57 14.57A13.33 13.33 0 0 1 49.43 14.57A13.31 13.31 0 0 1 49.42 33.43" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M33.61 49.42A13.52 13.52 0 0 1 14.6 49.42A13.26 13.26 0 0 1 14.6 30.57L16 29.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.67 50.67L58.67 50.67" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.67 42.67L50.67 58.67" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

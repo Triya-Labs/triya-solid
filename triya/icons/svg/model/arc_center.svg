@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Arc center</title>
+  <path d="M9.33 32.48A22 22 0 0 1 46.85 25.86" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="30" cy="40" r="3.6" fill="currentColor"/>
+  <path d="M30 40L26.24 38.64M23.42 37.62L19.66 36.25M16.84 35.23L13.08 33.87M10.26 32.85L9.3 32.5" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="9.3" cy="32.5" r="3.4" fill="#ffffff" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="46.9" cy="25.9" r="3.4" fill="#ffffff" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

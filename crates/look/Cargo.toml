@@ -10,6 +10,10 @@ license = "(MIT OR Apache-2.0) AND LicenseRef-SolidCraft-Brand AND OFL-1.1"
 [lints]
 workspace = true
 
+# Modified by Triya CAD 3D: build with the fork's own icon masters (build.rs) instead of the brand-licensed ones.
+[features]
+overlay-icons = []
+
 [dependencies]
 # The kit the look is installed into: its icon set, glyph table, type families and theme files.
 solidcraft-ui-kit = { workspace = true }

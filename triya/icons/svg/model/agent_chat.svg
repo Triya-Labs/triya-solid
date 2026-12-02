@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Agent chat</title>
+  <path d="M48 10.67A8 8 0 0 1 56 18.67L56 40A8 8 0 0 1 48 48L34.67 48L21.33 56L21.33 48L16 48A8 8 0 0 1 8 40L8 18.67A8 8 0 0 1 16 10.67L48 10.67Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M25.33 24L25.36 24" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38.67 24L38.69 24" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M25.33 34.67A9.33 9.33 0 0 0 38.67 34.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
