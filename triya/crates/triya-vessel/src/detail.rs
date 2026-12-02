@@ -103,7 +103,7 @@ fn axis_ring(body: &str, what: &str, g: &NozzleGeom, x: V3, segs: &[Seg]) -> Par
 }
 
 /// A body copied `n` times about an axis (`{origin, dir}`), the original included.
-fn pattern(part: &mut Part, origin: V3, dir: V3, n: u32) {
+pub fn pattern(part: &mut Part, origin: V3, dir: V3, n: u32) {
     if n > 1 {
         part.calls.push(CommandCall {
             id: "solid.pattern.circular".into(),
@@ -115,7 +115,7 @@ fn pattern(part: &mut Part, origin: V3, dir: V3, n: u32) {
 }
 
 /// A stud of diameter `d` from `from` along `dir` for `len`.
-fn stud(body: &str, d: f64, from: V3, dir: V3, len: f64) -> Part {
+pub fn stud(body: &str, d: f64, from: V3, dir: V3, len: f64) -> Part {
     let mut p = rod(body, &format!("stud bolt {d} x {len:.0}"), from, dir, d / 2.0, len);
     p.what = format!("stud bolt M{d} x {len:.0}");
     p
@@ -240,7 +240,7 @@ fn gasket_segs(gk: &GasketGeom, s0: f64) -> Vec<Seg> {
 /// Bolting of a joint about an axis (`origin`, `dir`): `n` studs on the bolt circle (the first
 /// at 180°/n from `x`) from `back` (the near ring's back) to `far` (the far side of the joint).
 #[allow(clippy::too_many_arguments)]
-fn bolting(id: &str, origin: V3, dir: V3, x: V3, z: V3, circle: f64, n: u32, d: f64, back: f64, far: f64, nuts: bool, parts: &mut Vec<Part>) {
+pub fn bolting(id: &str, origin: V3, dir: V3, x: V3, z: V3, circle: f64, n: u32, d: f64, back: f64, far: f64, nuts: bool, parts: &mut Vec<Part>) {
     let a = PI / f64::from(n.max(1));
     let at = |s: f64| add(add(origin, mul(dir, s)), add(mul(x, circle / 2.0 * a.cos()), mul(z, circle / 2.0 * a.sin())));
     let (_, h) = nut_size(d);
@@ -686,7 +686,15 @@ fn flange_details(doc: &VesselDoc, r: &Resolved, i: usize, e: &Element, tables: 
         let mate = if fg.hub_at_start { Some(i + 1) } else { i.checked_sub(1) };
         let next = mate.and_then(|j| r.stations.iter().find(|s| s.index == j));
         let beyond = match next {
-            Some(n) if n.drilling.is_some() => n.thickness,
+            // A drilled plate clamped between two flanges (an exchanger's stationary tubesheet,
+            // Plan-2 E1): the studs pass the plate and the flange facing back on its far side.
+            Some(n) if n.drilling.is_some() => {
+                let far_side = if fg.hub_at_start { n.index.checked_add(1) } else { n.index.checked_sub(1) };
+                match far_side.and_then(|j| r.stations.iter().find(|s| s.index == j)).map(|s| s.detail) {
+                    Some(Detail::Flange(m)) if fg.hub_at_start && !m.hub_at_start => n.thickness + m.gap + m.thickness,
+                    _ => n.thickness,
+                }
+            }
             Some(Station { detail: Detail::Flange(m), .. }) => m.gap + m.thickness,
             _ => return Err(invalid(&e.id, "studs need a mating body flange or a bolted cover next to this flange")),
         };
@@ -723,6 +731,10 @@ pub fn resolve_all(doc: &VesselDoc, r: &Resolved, tables: &TableSet, nozzles: &[
             Err(e) => return Err(e),
         }
     }
+    // Parts of crates above this one (an exchanger's tubesheets and bundle, Plan-2 E1).
+    let (more, more_pending) = crate::ext::parts(doc, r, tables)?;
+    out.extend(more);
+    pending.extend(more_pending);
     for g in &out {
         if g.parts.len() > crate::support::MAX_PARTS {
             return Err(invalid(&g.id, format!("{} bodies; at most {}", g.parts.len(), crate::support::MAX_PARTS)));
