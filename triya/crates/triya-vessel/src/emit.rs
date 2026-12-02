@@ -146,6 +146,13 @@ fn dish(shape: HeadShape, r_shell: f64, depth: f64, tl: f64, dir: f64, off: f64)
     })
 }
 
+/// A skirt's wall measured across the axis: its thickness over the cosine of its slope (a
+/// straight skirt: the thickness).
+pub fn skirt_wall_across(st: &Station) -> f64 {
+    let h = st.z_to - st.z_from;
+    if h > 0.0 { st.thickness / ((st.r_from - st.r_to) / h).atan().cos() } else { st.thickness }
+}
+
 /// The closed half-profile of a station.
 pub fn profile(st: &Station) -> Result<Vec<Seg>> {
     let t = st.thickness;
@@ -161,6 +168,26 @@ pub fn profile(st: &Station) -> Result<Vec<Seg>> {
                     [r + t, z1],
                     [r, z1],
                     [r, z0 + tb],
+                    [id / 2.0, z0 + tb],
+                ])
+            }
+            _ => return Err(VesselError::Invalid(format!("element `{}`: skirt without its base ring", st.id))),
+        },
+        // A flared skirt (Plan-2 D2.1): the wall's inside runs straight from the base's radius
+        // to the top's, its outside the wall's width across the axis (t / cos slope) further out.
+        ("skirt", Profile::Conical { .. }) => match st.detail {
+            Detail::BaseRing { id, od, thickness: tb } => {
+                let (rb, rt, z0, z1) = (st.r_from, st.r_to, st.z_from, st.z_to);
+                let tw = skirt_wall_across(st);
+                let r_ring = rb + (rt - rb) * tb / (z1 - z0);
+                closed(&[
+                    [id / 2.0, z0],
+                    [od / 2.0, z0],
+                    [od / 2.0, z0 + tb],
+                    [r_ring + tw, z0 + tb],
+                    [rt + tw, z1],
+                    [rt, z1],
+                    [r_ring, z0 + tb],
                     [id / 2.0, z0 + tb],
                 ])
             }
@@ -481,6 +508,11 @@ pub fn parameters(vessel_id: &str, r: &Resolved) -> Vec<Param> {
                 }
             }
             Profile::Conical { knuckle_from, knuckle_to } => {
+                if let Detail::BaseRing { id, od, thickness } = st.detail {
+                    push("ring_id", id, "mm", "base ring inside diameter");
+                    push("ring_od", od, "mm", "base ring outside diameter");
+                    push("ring_thk", thickness, "mm", "base ring thickness");
+                }
                 push("r_from", st.r_from, "mm", "inside radius at the start");
                 push("r_to", st.r_to, "mm", "inside radius at the end");
                 push("knuckle_from", knuckle_from, "mm", "inside knuckle at the start");

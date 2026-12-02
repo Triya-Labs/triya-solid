@@ -238,6 +238,18 @@
               "format": "double",
               "type": "number"
             },
+            "sliding": {
+              "description": "The sliding saddle: its anchor bolt holes are slots along the axis (Plan-2 D2.3).",
+              "type": "boolean"
+            },
+            "slot_mm": {
+              "description": "A slot's length along the axis; default twice the hole.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
             "wear_plate": {
               "anyOf": [
                 {
@@ -285,6 +297,16 @@
                 }
               ]
             },
+            "bracing": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bracing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "count": {
               "format": "uint32",
               "minimum": 0,
@@ -297,6 +319,17 @@
             "length_mm": {
               "format": "double",
               "type": "number"
+            },
+            "pad": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LegPad"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A pad between each leg and the shell (legs on the shell)."
             },
             "section": {
               "$ref": "#/$defs/LegSection"
@@ -350,6 +383,16 @@
               "const": "bracket",
               "type": "string"
             },
+            "pad": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BracketPad"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "top_plate": {
               "$ref": "#/$defs/Plate"
             }
@@ -385,6 +428,10 @@
             "kind": {
               "const": "anchor_chair",
               "type": "string"
+            },
+            "style": {
+              "$ref": "#/$defs/ChairStyle",
+              "description": "`ring`: one continuous top ring over every chair (Plan-2 D2.1)."
             },
             "top_plate_thk_mm": {
               "format": "double",
@@ -504,6 +551,17 @@
             },
             "style": {
               "$ref": "#/$defs/LugStyle"
+            },
+            "trunnion_pipe": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PipeSize"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A trunnion made of pipe (hollow), its OD and wall from the tables (Plan-2 D2.3);\nabsent: a solid round `plate.len_mm` across."
             }
           },
           "required": [
@@ -601,6 +659,506 @@
             "gap_mm",
             "thickness_mm",
             "length_mm"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An opening through a skirt with its sleeve (Plan-2 D2.1): an access opening, a vent or a\npipe sleeve, `axial` at its centre, `count` of them evenly round from `angle_deg`. The hole\nis cut in the skirt to the sleeve's outside; the sleeve is its own body.",
+          "properties": {
+            "count": {
+              "default": 1,
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "diameter_mm": {
+              "description": "The sleeve's bore (the clear opening).",
+              "format": "double",
+              "type": "number"
+            },
+            "inside_mm": {
+              "default": 0.0,
+              "description": "How far it stands into the skirt.",
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "skirt_opening",
+              "type": "string"
+            },
+            "projection_mm": {
+              "description": "How far the sleeve stands out of the skirt's outside; default 100 mm (access, pipe\nsleeve), 50 mm (vent).",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "purpose": {
+              "$ref": "#/$defs/OpeningPurpose"
+            },
+            "sleeve_thk_mm": {
+              "description": "Default 10 mm (access), 6 mm (vent, pipe sleeve).",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "purpose",
+            "diameter_mm"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Fire-proofing on a skirt (Plan-2 D2.1): concrete `thickness_mm` thick from `axial` for\n`height_mm`, outside and (or) inside, standing on the base ring.",
+          "properties": {
+            "height_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "inside": {
+              "default": true,
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "fireproofing",
+              "type": "string"
+            },
+            "outside": {
+              "default": true,
+              "type": "boolean"
+            },
+            "thickness_mm": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "thickness_mm",
+            "height_mm"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Tray support rings inside a cylinder (Plan-2 D2.4): `count` rings `spacing_mm` apart\nupward from `axial` (each ring's top), each `width_mm` in from the shell and `thk_mm`\nthick; with a downcomer's bolting bars at the chord toward `angle_deg`.",
+          "properties": {
+            "count": {
+              "default": 1,
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "downcomer": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Downcomer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "tray_ring",
+              "type": "string"
+            },
+            "spacing_mm": {
+              "default": 0.0,
+              "format": "double",
+              "type": "number"
+            },
+            "thk_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "width_mm": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "width_mm",
+            "thk_mm"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A wire-mesh demister pad across a cylinder (Plan-2 D2.4), its underside at `axial`, on a\nsupport ring, between optional grids.",
+          "properties": {
+            "clearance_mm": {
+              "description": "Gap between the pad and the shell; default 5 mm.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grid_thk_mm": {
+              "default": 0.0,
+              "description": "Top and bottom grids as plates of this equivalent thickness (0: none).",
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "demister",
+              "type": "string"
+            },
+            "support_ring": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RingBar"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default 50 × 10."
+            },
+            "thickness_mm": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "thickness_mm"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A segmental baffle square to the axis (Plan-2 D2.4): the shell's circle less a window\n`cut_mm` high at `angle_deg`, centred on `axial`.",
+          "properties": {
+            "clearance_mm": {
+              "description": "Gap to the shell; default 3 mm.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "cut_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "baffle",
+              "type": "string"
+            },
+            "thk_mm": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "cut_mm",
+            "thk_mm"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A weir square to the axis (Plan-2 D2.4): the segment of the shell's circle `height_mm`\nhigh from the shell at `angle_deg` (a horizontal drum: 180°, the bottom), centred on\n`axial`.",
+          "properties": {
+            "height_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "weir",
+              "type": "string"
+            },
+            "thk_mm": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "height_mm",
+            "thk_mm"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An impingement plate inside the shell in front of an inlet (Plan-2 D2.4): a flat plate\n`width_mm` across by `length_mm` along the axis, `gap_mm` in from the shell at\n`angle_deg`, on two bars to the shell.",
+          "properties": {
+            "bar_thk_mm": {
+              "description": "Default: the plate's thickness.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "gap_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "impingement_plate",
+              "type": "string"
+            },
+            "length_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "thk_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "width_mm": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "width_mm",
+            "length_mm",
+            "thk_mm",
+            "gap_mm"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An inlet distributor (Plan-2 D2.4): a pipe header across the vessel at `axial`, along the\ndiameter through `angle_deg`, capped, with holes along its underside.",
+          "properties": {
+            "capped": {
+              "default": true,
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "distributor",
+              "type": "string"
+            },
+            "length_mm": {
+              "description": "Default: the inside diameter less 100 mm.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nps": {
+              "type": "string"
+            },
+            "perforations": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Perforations"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "schedule": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "nps",
+            "schedule"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A nameplate on its bracket (Plan-2 D2.5): two stand-off plates and the plate\n(`len_mm` along the axis, `wid_mm` across), `standoff_mm` off the shell at `angle_deg`.",
+          "properties": {
+            "bracket_thk_mm": {
+              "description": "Default 6 mm.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "nameplate",
+              "type": "string"
+            },
+            "plate": {
+              "$ref": "#/$defs/Plate"
+            },
+            "standoff_mm": {
+              "default": 50.0,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "plate"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Earthing bosses (Plan-2 D2.5): round bars standing out of the shell, `count` of them\nevenly round from `angle_deg`.",
+          "properties": {
+            "count": {
+              "default": 1,
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dia_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "earthing_boss",
+              "type": "string"
+            },
+            "length_mm": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "dia_mm",
+            "length_mm"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A davit socket (Plan-2 D2.5): a pipe parallel to the axis, `standoff_mm` off the shell at\n`angle_deg`, from `axial` (its bottom) up `length_mm`, closed at the bottom and held by\ntwo clips.",
+          "properties": {
+            "clip_thk_mm": {
+              "description": "Default 12 mm.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "davit_socket",
+              "type": "string"
+            },
+            "length_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "nps": {
+              "type": "string"
+            },
+            "schedule": {
+              "type": "string"
+            },
+            "standoff_mm": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "nps",
+            "schedule",
+            "length_mm",
+            "standoff_mm"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A circular platform round a vertical vessel (Plan-2 D2.5, stretch goal): a deck\n`width_mm` wide `gap_mm` off the shell, over `sweep_deg` centred on `angle_deg`, its top\nat `axial`; a toe plate, posts and two rails at its outer edge.",
+          "properties": {
+            "deck_thk_mm": {
+              "description": "Default 8 mm (a chequer plate).",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "gap_mm": {
+              "default": 150.0,
+              "format": "double",
+              "type": "number"
+            },
+            "handrail": {
+              "default": true,
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "platform",
+              "type": "string"
+            },
+            "sweep_deg": {
+              "format": "double",
+              "type": "number"
+            },
+            "width_mm": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "width_mm",
+            "sweep_deg"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A ladder up a vertical vessel (Plan-2 D2.5, stretch goal): two flat-bar rails\n`width_mm` apart (centres), `standoff_mm` off the shell at `angle_deg`, from `axial` up\n`height_mm`, with round rungs.",
+          "properties": {
+            "height_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "ladder",
+              "type": "string"
+            },
+            "rail": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RingBar"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default 65 × 12 flat bar."
+            },
+            "rung_dia_mm": {
+              "description": "Default 20 mm.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "rung_spacing_mm": {
+              "description": "Default 300 mm.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "standoff_mm": {
+              "default": 200.0,
+              "format": "double",
+              "type": "number"
+            },
+            "width_mm": {
+              "default": 450.0,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "height_mm"
           ],
           "type": "object"
         }
@@ -765,6 +1323,88 @@
         }
       },
       "type": "object"
+    },
+    "Bracing": {
+      "description": "Round-bar bracing between neighbouring legs (Plan-2 D2.2).",
+      "properties": {
+        "bottom_mm": {
+          "description": "Above the legs' feet to the bracing's lower ends; default 15 % of the leg.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rod_dia_mm": {
+          "format": "double",
+          "type": "number"
+        },
+        "style": {
+          "$ref": "#/$defs/BracingStyle",
+          "default": "x"
+        },
+        "top_mm": {
+          "description": "Below the legs' tops to the bracing's upper ends; default 15 % of the leg.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "rod_dia_mm"
+      ],
+      "type": "object"
+    },
+    "BracingStyle": {
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "Two crossing bars per bay.",
+          "type": "string"
+        },
+        {
+          "const": "single",
+          "description": "One diagonal per bay.",
+          "type": "string"
+        }
+      ]
+    },
+    "BracketPad": {
+      "description": "A pad behind each bracket (Plan-2 D2.3): a curved plate on the shell `margin_mm` (default\n25) bigger than the bracket all round.",
+      "properties": {
+        "margin_mm": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "thk_mm": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "thk_mm"
+      ],
+      "type": "object"
+    },
+    "ChairStyle": {
+      "description": "How anchor chairs are made (Plan-2 D2.1).",
+      "oneOf": [
+        {
+          "const": "chairs",
+          "description": "A top plate per chair.",
+          "type": "string"
+        },
+        {
+          "const": "ring",
+          "description": "One continuous top ring over every chair (a double base ring).",
+          "type": "string"
+        }
+      ]
     },
     "ClipPurpose": {
       "enum": [
@@ -938,6 +1578,37 @@
       ],
       "type": "string"
     },
+    "Downcomer": {
+      "description": "A downcomer's bolting bars: two flat bars on the shell where the downcomer's chord meets it.",
+      "properties": {
+        "chord_mm": {
+          "description": "From the vessel axis to the chord, toward the attachment's `angle_deg`.",
+          "format": "double",
+          "type": "number"
+        },
+        "height_mm": {
+          "description": "The bars' height, down from the ring's underside.",
+          "format": "double",
+          "type": "number"
+        },
+        "thk_mm": {
+          "format": "double",
+          "type": "number"
+        },
+        "width_mm": {
+          "description": "How far each bar stands in from the shell.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "chord_mm",
+        "height_mm",
+        "width_mm",
+        "thk_mm"
+      ],
+      "type": "object"
+    },
     "Eccentric": {
       "description": "An eccentric cone: the side at `flat_side_deg` stays straight, so the axis of everything after\nthe cone moves by the difference of the radii toward (narrowing) or away from (widening) it.",
       "properties": {
@@ -1000,6 +1671,14 @@
           "properties": {
             "base_ring": {
               "$ref": "#/$defs/BaseRing"
+            },
+            "diameter_base_mm": {
+              "description": "A flared (conical) skirt: its diameter at the base, on the vessel's `diameter_basis`\n(Plan-2 D2.1). Absent: straight, the top's diameter all the way down.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
             },
             "height_mm": {
               "format": "double",
@@ -1832,6 +2511,29 @@
       ],
       "type": "string"
     },
+    "LegPad": {
+      "description": "A pad between a leg and the shell (Plan-2 D2.2): `width_mm` round the shell, `length_mm`\nalong the axis (centred on the leg's top end), `thk_mm` thick.",
+      "properties": {
+        "length_mm": {
+          "format": "double",
+          "type": "number"
+        },
+        "thk_mm": {
+          "format": "double",
+          "type": "number"
+        },
+        "width_mm": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width_mm",
+        "length_mm",
+        "thk_mm"
+      ],
+      "type": "object"
+    },
     "LegSection": {
       "oneOf": [
         {
@@ -1881,6 +2583,7 @@
         },
         {
           "additionalProperties": false,
+          "description": "A channel from upstream's standard sizes (`PFC 200x90x30`, `RSC 203x89`), web on the\nshell, opening outward (Plan-2 D2.2).",
           "properties": {
             "channel": {
               "properties": {
@@ -1896,6 +2599,50 @@
           },
           "required": [
             "channel"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An H beam (parallel flanges) by its dimensions, a flange on the shell (Plan-2 D2.2).",
+          "properties": {
+            "beam": {
+              "properties": {
+                "flange_mm": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "height_mm": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "root_radius_mm": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "web_mm": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "width_mm": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "height_mm",
+                "width_mm",
+                "web_mm",
+                "flange_mm"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "beam"
           ],
           "type": "object"
         }
@@ -2044,6 +2791,15 @@
       ],
       "type": "object"
     },
+    "OpeningPurpose": {
+      "description": "What a skirt opening is for.",
+      "enum": [
+        "access",
+        "vent",
+        "pipe_sleeve"
+      ],
+      "type": "string"
+    },
     "Orientation": {
       "oneOf": [
         {
@@ -2092,6 +2848,22 @@
       "required": [
         "count",
         "dia_mm"
+      ],
+      "type": "object"
+    },
+    "PipeSize": {
+      "description": "A pipe size from the tables.",
+      "properties": {
+        "nps": {
+          "type": "string"
+        },
+        "schedule": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nps",
+        "schedule"
       ],
       "type": "object"
     },
@@ -2242,6 +3014,24 @@
       },
       "type": "object"
     },
+    "RingBar": {
+      "description": "A flat bar: `width_mm` by `thk_mm`.",
+      "properties": {
+        "thk_mm": {
+          "format": "double",
+          "type": "number"
+        },
+        "width_mm": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width_mm",
+        "thk_mm"
+      ],
+      "type": "object"
+    },
     "RingSection": {
       "oneOf": [
         {
@@ -2287,6 +3077,43 @@
           },
           "required": [
             "angle"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A tee: the web standing off the shell, the flange across its end (a ring girder,\nPlan-2 D2.3).",
+          "properties": {
+            "tee": {
+              "properties": {
+                "flange_thk_mm": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "flange_width_mm": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "web_height_mm": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "web_thk_mm": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "web_height_mm",
+                "web_thk_mm",
+                "flange_width_mm",
+                "flange_thk_mm"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "tee"
           ],
           "type": "object"
         }

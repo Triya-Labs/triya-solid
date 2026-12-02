@@ -436,7 +436,7 @@ fn manway_gear(id: &str, g: &NozzleGeom, w: V3, m: &Manway, s0: f64, thk: f64, p
 }
 
 /// A pipe body (OD, ID) from `from` along `dir` for `len`, bored.
-fn pipe(body: &str, what: &str, from: V3, dir: V3, od: f64, id: f64, len: f64) -> Part {
+pub(crate) fn pipe(body: &str, what: &str, from: V3, dir: V3, od: f64, id: f64, len: f64) -> Part {
     let mut p = rod(body, what, from, dir, od / 2.0, len);
     p.calls.push(CommandCall {
         id: "solid.cylinder".into(),

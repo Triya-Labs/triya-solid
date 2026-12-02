@@ -8,10 +8,14 @@ use triya_shapes::seam::GirthSeam;
 use triya_shapes::solid::{Envelope, Solid, ring};
 use triya_shapes::{Revolved, Seg};
 
+use serde_json::Value;
+use triya_stdlib::TableSet;
+
 use crate::emit;
 use crate::eval::{Resolved, Station};
 use crate::model::{AttachmentKind, Global, Orientation, RingSection, VesselDoc};
 use crate::nozzle::{self, NozzleGeom, V3, azimuth, dot, vessel_axis};
+use crate::support;
 
 fn to_shape(s: &emit::Seg) -> Seg {
     match *s {
@@ -229,9 +233,104 @@ fn two_numbers(s: &str) -> Option<(f64, f64)> {
     }
 }
 
-/// Envelopes of every attachment that has one in this version (nozzles, rings, saddles), and the
-/// ids of those that do not yet (Phase D2 adds them).
-pub fn envelopes(doc: &VesselDoc, r: &Resolved, nozzles: &[NozzleGeom]) -> (Vec<Envelope>, Vec<String>) {
+fn v3(v: &Value) -> Option<V3> {
+    let a = v.as_array()?;
+    Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?])
+}
+
+fn p2(v: &Value) -> Option<[f64; 2]> {
+    let a = v.as_array()?;
+    Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?])
+}
+
+/// Boxes (sectors of a ring for a revolve) and cylinders that hold a support part, read from the
+/// commands that build it (Plan-2 D2: every support kind gets an envelope). Cuts are ignored, so
+/// the envelope holds the part before its holes.
+pub fn part_bounds(p: &support::Part) -> Vec<Solid> {
+    let mut out = Vec::new();
+    let mut plane: Option<(V3, V3, V3)> = None;
+    let mut pts: Vec<[f64; 2]> = Vec::new();
+    for c in &p.calls {
+        let q = &c.params;
+        let new = q.get("operation").and_then(Value::as_str) == Some("new");
+        match c.id.as_str() {
+            "sketch.create" => {
+                let pl = q.get("plane");
+                plane = pl.and_then(|pl| Some((v3(pl.get("origin")?)?, v3(pl.get("x_dir")?)?, v3(pl.get("y_dir")?)?)));
+                pts.clear();
+            }
+            "sketch.line" => pts.extend(q.get("points").and_then(Value::as_array).into_iter().flatten().filter_map(p2)),
+            "sketch.rectangle.two_point" => pts.extend(["p0", "p1"].iter().filter_map(|k| p2(q.get(*k)?))),
+            "sketch.conic" => pts.extend(["start", "end", "apex"].iter().filter_map(|k| p2(q.get(*k)?))),
+            "sketch.arc.center_point" => {
+                if let (Some(c), Some(a)) = (q.get("center").and_then(p2), q.get("start").and_then(p2)) {
+                    let r = (a[0] - c[0]).hypot(a[1] - c[1]);
+                    pts.extend([[c[0] - r, c[1] - r], [c[0] + r, c[1] + r]]);
+                }
+            }
+            "solid.cylinder" if new => {
+                if let (Some(b), Some(ax), Some(h), Some(r)) = (
+                    q.get("base").and_then(v3),
+                    q.get("axis").and_then(v3),
+                    q.get("height").and_then(Value::as_f64),
+                    q.get("radius").and_then(Value::as_f64),
+                ) {
+                    out.push(Solid::Cylinder { a: b, b: nozzle::add(b, nozzle::mul(ax, h)), r });
+                }
+            }
+            "solid.extrude" if new => {
+                let (Some((o, x, y)), Some(d)) = (plane, q.get("distance").and_then(Value::as_f64)) else { continue };
+                let Some(((x0, x1), (y0, y1))) = bbox(&pts) else { continue };
+                let n = nozzle::cross(x, y);
+                let cn = if q.get("direction").and_then(Value::as_str) == Some("symmetric") { 0.0 } else { d / 2.0 };
+                let c =
+                    nozzle::add(nozzle::add(o, nozzle::mul(x, (x0 + x1) / 2.0)), nozzle::add(nozzle::mul(y, (y0 + y1) / 2.0), nozzle::mul(n, cn)));
+                out.extend(Solid::oriented_box(c, x, y, [(x1 - x0) / 2.0, (y1 - y0) / 2.0, d.abs() / 2.0]));
+            }
+            "solid.revolve" if new => {
+                let Some((o, x, y)) = plane else { continue };
+                let Some(((r0, r1), (z0, z1))) = bbox(&pts) else { continue };
+                let angle =
+                    q.get("angle").and_then(Value::as_str).and_then(|a| a.trim_end_matches("deg").trim().parse::<f64>().ok()).unwrap_or(360.0);
+                out.extend(sector(o, y, x, r0.max(0.0), r1, z0, z1, angle.clamp(1.0, 360.0)));
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn bbox(pts: &[[f64; 2]]) -> Option<((f64, f64), (f64, f64))> {
+    let first = pts.first()?;
+    let mut b = ((first[0], first[0]), (first[1], first[1]));
+    for p in pts {
+        b = ((b.0.0.min(p[0]), b.0.1.max(p[0])), (b.1.0.min(p[1]), b.1.1.max(p[1])));
+    }
+    (b.0.0.is_finite() && b.0.1.is_finite() && b.1.0.is_finite() && b.1.1.is_finite()).then_some(b)
+}
+
+/// Boxes that hold the sector `r0 … r1`, `z0 … z1` of a ring about `axis` (through `o`), `angle`
+/// degrees centred on `radial` (as `triya_shapes::solid::ring`, over the sector only).
+#[allow(clippy::too_many_arguments)] // a frame and the sector's four bounds
+fn sector(o: V3, axis: V3, radial: V3, r0: f64, r1: f64, z0: f64, z1: f64, angle: f64) -> Vec<Solid> {
+    let t = nozzle::cross(axis, radial);
+    let n = (angle / 5.0).ceil().clamp(8.0, 72.0);
+    let step = angle.to_radians() / n;
+    let half = step / 2.0;
+    let inner = r0 * half.cos();
+    (0..n as u32)
+        .filter_map(|i| {
+            let th = -angle.to_radians() / 2.0 + step * (f64::from(i) + 0.5);
+            let u = nozzle::add(nozzle::mul(radial, th.cos()), nozzle::mul(t, th.sin()));
+            let c = nozzle::add(o, nozzle::add(nozzle::mul(u, (inner + r1) / 2.0), nozzle::mul(axis, (z0 + z1) / 2.0)));
+            Solid::oriented_box(c, u, axis, [(r1 - inner) / 2.0, (z1 - z0).abs() / 2.0, r1 * half.tan()])
+        })
+        .collect()
+}
+
+/// Envelopes of every attachment (nozzles, rings and saddles from their dimensions, every other
+/// support, detail and internal from the parts it builds), and the ids of those without one.
+pub fn envelopes(doc: &VesselDoc, r: &Resolved, nozzles: &[NozzleGeom], tables: &TableSet) -> (Vec<Envelope>, Vec<String>) {
     let ax = vessel_axis(doc.global.orientation);
     let mut out: Vec<Envelope> = nozzles.iter().map(nozzle_envelope).collect();
     let mut skipped = Vec::new();
@@ -250,10 +349,11 @@ pub fn envelopes(doc: &VesselDoc, r: &Resolved, nozzles: &[NozzleGeom]) -> (Vec<
         let ro = host.radius_at(z).unwrap_or(host.r_from) + host.thickness;
         let ri = host.radius_at(z).unwrap_or(host.r_from);
         let solids = match &a.kind {
-            AttachmentKind::StiffeningRing { section, inside } => {
+            AttachmentKind::StiffeningRing { section, inside } if !matches!(section, RingSection::Tee { .. }) => {
                 let (depth, width) = match section {
                     RingSection::Bar { height_mm, thk_mm } => Some((*height_mm, *thk_mm)),
                     RingSection::Angle { size } => two_numbers(size),
+                    RingSection::Tee { .. } => None,
                 }
                 .unwrap_or((0.0, 0.0));
                 if depth > 0.0 && width > 0.0 {
@@ -286,7 +386,7 @@ pub fn envelopes(doc: &VesselDoc, r: &Resolved, nozzles: &[NozzleGeom]) -> (Vec<
                 .into_iter()
                 .collect()
             }
-            _ => Vec::new(),
+            _ => support::resolve(doc, r, a, tables).map(|g| g.parts.iter().flat_map(part_bounds).collect()).unwrap_or_default(),
         };
         if solids.is_empty() {
             skipped.push(a.id.clone());

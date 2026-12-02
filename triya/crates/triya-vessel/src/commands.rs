@@ -319,7 +319,8 @@ pub(crate) fn bom_cmd(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<
         if v.is_some() {
             used.insert(name.clone());
         }
-        let hb = bom::handbook_volume(e, st);
+        let holes = crate::outfit::skirt_hole_volume(&doc, st);
+        let hb = bom::handbook_volume(e, st).map(|(v, rule)| if holes > 0.0 { (v - holes, "π·D·L·t + base ring − openings") } else { (v, rule) });
         items.push(bom::Item {
             id: e.id.clone(),
             body: v.map(|_| name),
@@ -353,11 +354,16 @@ pub(crate) fn bom_cmd(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<
             if v.is_some() {
                 used.insert(p.name.clone());
             }
+            // Fire-proofing is concrete and a demister pad wire mesh, whatever the vessel is.
+            let (material, density) = match bom::part_material(&p.what) {
+                Some(m) => (m.to_string(), bom::density(m)),
+                None => (material.clone(), density),
+            };
             items.push(bom::Item {
                 id: g.id.clone(),
                 body: v.map(|_| p.name.clone()),
                 description: p.what.clone(),
-                material: material.clone(),
+                material,
                 qty: 1,
                 basis: if v.is_some() { "measured" } else { "not built" },
                 volume_mm3: v,
@@ -748,7 +754,9 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
     let mut element_calls: std::collections::BTreeMap<String, Vec<CommandCall>> = std::collections::BTreeMap::new();
     let mut steps_planned = 0usize;
     for st in &resolved.stations {
-        let calls = emit::plan_station(st, &resolved, 0)?;
+        let mut calls = emit::plan_station(st, &resolved, 0)?;
+        // A skirt's openings are cut in its own plan (Plan-2 D2.1).
+        calls.extend(crate::outfit::skirt_cuts(&doc, st));
         steps_planned += calls.len();
         if steps_planned > emit::MAX_STEPS {
             return Err(VesselError::Invalid(format!("the plan exceeds {} steps", emit::MAX_STEPS)).into());
