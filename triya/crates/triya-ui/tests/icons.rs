@@ -124,7 +124,8 @@ fn every_icon_id_draws_in_both_themes() {
     use solidcraft_ui_egui::icon_svg::{Look, doc_for, render, resolve};
     for (id, _, _) in solidcraft_look::icons::MASTERS {
         let r = resolve(id);
-        assert!(!r.placeholder, "{id}");
+        // The placeholder master is the one id that resolves as the placeholder.
+        assert!(!r.placeholder || *id == "placeholder", "{id}");
         for dark in [false, true] {
             let look = Look { dark, accent: r.accent, vision: solidcraft_theme::ColorVision::Off, palette: None };
             for px in [16, 24, 64] {
