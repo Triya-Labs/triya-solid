@@ -221,7 +221,9 @@ jobs:
         # The test regenerates sw.js to compare it with the build's; outside Trunk's hook it needs to
         # be told which template the build used (xtask/src/web_offline.rs seam, PATCHES.md row 12).
         env: { TRUNK_SOURCE_DIR: '${{ github.workspace }}/triya/apps/triya-web' }
-        run: cargo xtask web-offline-test --site dist/triya-web
+        # One retry: the last step ("the worker retires") times out now and then on runners because
+        # Chrome has not yet fetched the development build's sw.js (main, run 46838871025; PR #37).
+        run: cargo xtask web-offline-test --site dist/triya-web || { echo "::warning::web-offline-test failed once; retrying"; cargo xtask web-offline-test --site dist/triya-web; }
       - name: No brand-licensed asset in the site (triya/ci/check-brand-assets.py)
         run: python3 triya/ci/check-brand-assets.py artifacts dist/triya-web --depinfo target/wasm32-unknown-unknown/web-release/triya-web.d
       - name: Record wasm size (raw, gzip -9, brotli -q 11; Cloudflare's per-file limit is 25 MiB)
