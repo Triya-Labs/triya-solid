@@ -1629,6 +1629,24 @@ mod web {
             };
             log::warn!("{msg}");
             app.set_status(msg, false);
+            // `&moved`: then N1 moved 100 mm and regenerated again (Plan-2 C: the incremental
+            // regeneration's time in the browser, where it runs on the window thread).
+            if q.split(['?', '&']).any(|kv| kv == "moved") {
+                let started = solidcraft_ui_egui::now_ms();
+                let r = app
+                    .run("vessel.move", serde_json::json!({"ids": "N1", "by": {"axial_mm": 100.0}}))
+                    .and_then(|_| app.run("vessel.regenerate", serde_json::json!({"join_nozzles": join})));
+                let secs = (solidcraft_ui_egui::now_ms() - started) / 1000.0;
+                let msg = match r {
+                    Ok(v) => {
+                        let rebuilt = v.get("rebuilt").and_then(serde_json::Value::as_array).map_or(0, Vec::len);
+                        format!("triya bench: N1 moved, regenerated in {secs:.2} s ({rebuilt} parts rebuilt, join_nozzles: {join})")
+                    }
+                    Err(e) => format!("triya bench: N1 moved, regenerate failed after {secs:.1} s: {e}"),
+                };
+                log::warn!("{msg}");
+                app.set_status(msg, false);
+            }
         }
         app.session.mark_saved();
         true

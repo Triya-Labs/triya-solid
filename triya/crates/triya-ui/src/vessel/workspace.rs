@@ -114,6 +114,10 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
     keys::handle(p, app, ctx);
     publish("view", docks.view);
     p.view_rect = Some(docks.view);
+    // For scripts: the solid has caught up with the model.
+    if p.doc.is_some() && !p.regen.busy() && !p.regen.stale && p.queued.is_empty() {
+        publish("idle", docks.toolbar);
+    }
     view3d::show(p, app, ctx, docks.view);
     toolbar(p, app, ctx, &container, docks.toolbar);
     if let Some(r) = docks.tree {
@@ -147,6 +151,8 @@ fn toolbar(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context, contain
     container.area(egui::Id::unique("triya_vessel_toolbar")).fixed_pos(at.min).constrain(false).show(ctx, |ui| {
         frame.show(ui, |ui| {
             ui.set_max_width(at.width() - 16.0);
+            // A button that no longer fits moves to the next row whole (never one letter a line).
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 if button(ui, "Templates…", "Start a vessel from a template (replaces the current one)", "templates") {

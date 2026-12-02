@@ -174,23 +174,30 @@ fn attachment_row(p: &mut VesselPanel, ui: &mut egui::Ui, a: &Attachment, action
     }
     let r = r.interact(Sense::click());
     r.context_menu(|ui| {
-        if ui.button("Copy (next to it)").clicked() {
+        if item(ui, "Copy (next to it)", "copy") {
             actions.push(Some(Action { id: "vessel.copy", params: json!({"ids": a.id, "by": {"angle_deg": 45.0}}) }));
             ui.close();
         }
         for n in [2u32, 4, 8] {
-            if ui.button(format!("Pattern ×{n} around")).clicked() {
+            if item(ui, &format!("Pattern ×{n} around"), &format!("pattern{n}")) {
                 actions.push(Some(Action { id: "vessel.pattern", params: json!({"id": a.id, "count": n}) }));
                 ui.close();
             }
         }
-        if ui.button("Mirror across the 0°–180° plane").clicked() {
+        if item(ui, "Mirror across the 0°–180° plane", "mirror") {
             actions.push(Some(Action { id: "vessel.mirror", params: json!({"ids": a.id, "about": {"angle_deg": 0.0}}) }));
             ui.close();
         }
-        if ui.button("Delete").clicked() {
+        if item(ui, "Delete", "delete") {
             actions.push(edits::delete_attachment_by_id(p.doc.as_ref(), &a.id));
             ui.close();
         }
     });
+}
+
+/// A context-menu row that publishes its handle `triya:menu:<name>`.
+fn item(ui: &mut egui::Ui, label: &str, name: &str) -> bool {
+    let r = ui.button(label);
+    publish(&format!("menu:{name}"), r.rect);
+    r.clicked()
 }

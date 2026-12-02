@@ -113,33 +113,13 @@ impl Run {
         self.click_at(at, what);
     }
 
-    /// One action: right-click, then the menu row labelled `row` (two clicks).
+    /// Two actions: right-click `name`, then the menu row published as `triya:menu:<row>`.
     fn menu(&mut self, name: &str, row: &str, what: &str) {
         let at = self.handle(name);
         self.actions.push(format!("{what} (open the menu)"));
         self.press(at, PointerButton::Secondary);
-        let row_at = self.widget(row).unwrap_or_else(|| panic!("no menu row `{row}`"));
+        let row_at = self.handle(&format!("menu:{row}"));
         self.click_at(row_at, what);
-    }
-
-    /// A widget's centre by its text, from the accessibility tree.
-    fn widget(&mut self, text: &str) -> Option<Pos2> {
-        self.ctx.enable_accesskit();
-        self.time += 1.0 / 60.0;
-        let raw =
-            egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1000.0))), time: Some(self.time), ..Default::default() };
-        let (app, panel) = (&mut self.app, &mut self.panel);
-        let out = self.ctx.run_ui(raw, |ui| {
-            app.logic(ui.ctx());
-            app.ui(ui);
-            let ctx = ui.ctx().clone();
-            panel.show(app, &ctx);
-        });
-        let update = out.platform_output.accesskit_update?;
-        update.nodes.iter().rev().filter(|(_, n)| n.label() == Some(text)).find_map(|(_, n)| {
-            let b = n.bounds()?;
-            Some(pos2(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32))
-        })
     }
 
     /// One action: type `text` into the field published as `triya:field:<key>`, then Enter.
@@ -293,7 +273,7 @@ fn vessel_a_from_a_template_in_25_actions() {
             run.doc().attachments.iter().map(|a| (&a.id, &a.mark)).collect::<Vec<_>>()
         )
     });
-    run.menu(&format!("tree:{lug}"), "Mirror across the 0°–180° plane", "Mirror");
+    run.menu(&format!("tree:{lug}"), "mirror", "Mirror");
     run.settle();
 
     // 21–23. The datasheet's nozzle table, pasted from a spreadsheet: N1–N3 update the

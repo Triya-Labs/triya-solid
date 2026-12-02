@@ -73,6 +73,8 @@ pub enum DragWhat {
     Projection,
     /// An element's length (a seam on the strip).
     Length,
+    /// A shell nozzle's tilt about the circumferential tangent (degrees; 0 is radial).
+    Tilt,
 }
 
 /// A drag in progress: the item, what changes, its value now.
@@ -99,6 +101,10 @@ impl Drag {
             (DragWhat::Axial, true) => Some(Action { id: "vessel.copy", params: json!({"ids": self.id, "by": {"axial_mm": delta}}) }),
             (DragWhat::Angle, true) => Some(Action { id: "vessel.copy", params: json!({"ids": self.id, "by": {"angle_deg": delta}}) }),
             (DragWhat::Projection, _) => edits::attachment_field(doc, &self.id, &["projection", "mm"], Some(json!(self.value))),
+            (DragWhat::Tilt, _) => {
+                let frame = if self.value.abs() < 1e-9 { json!({"type": "radial"}) } else { json!({"type": "tilted", "tilt_deg": self.value}) };
+                edits::attachment_field(doc, &self.id, &["frame"], Some(frame))
+            }
             (DragWhat::Length, _) => {
                 let e = doc.element(&self.id)?;
                 let field = match e.kind {
@@ -146,6 +152,9 @@ fn apply(doc: &mut VesselDoc, r: Option<&Resolved>, d: &Drag) {
             if let AttachmentKind::Nozzle { projection, .. } = &mut a.kind {
                 projection.mm = d.value;
             }
+        }
+        DragWhat::Tilt => {
+            a.frame = if d.value.abs() < 1e-9 { Frame::Radial } else { Frame::Tilted { tilt_deg: d.value } };
         }
         DragWhat::Length => {}
     }
@@ -540,11 +549,31 @@ fn handles(
             snap_to(start + f64::from(d.dot(dir)) / f64::from(ppmm), lstep).max(0.0)
         });
     }
+    // Tilt knob: beside the face, along the vessel axis; dragging along the axis tilts the nozzle
+    // about the circumferential tangent (radial and tilted shell nozzles).
+    let tilt = match a.frame {
+        Frame::Radial => Some(0.0),
+        Frame::Tilted { tilt_deg } => Some(tilt_deg),
+        _ => None,
+    };
+    if let (Some(tilt), AttachmentKind::Nozzle { .. }) = (tilt, &a.kind)
+        && let Some((_, dir)) = screen_axis(proj, g.frame.at(g.s_face), axis)
+        && let Some(face) = proj.to_screen(v3(g.frame.at(g.s_face)))
+    {
+        let at = face + dir * 44.0;
+        if view.contains(at) {
+            painter.line_segment([face, at], Stroke::new(1.0, t.accent.gamma_multiply(0.6)));
+            let resp = knob(ctx, "tilt", at, t.accent);
+            let tstep = if coarse { 15.0 } else { 5.0 };
+            drag(p, &resp, &sel, DragWhat::Tilt, tilt, false, |start, d| snap_to(start + f64::from(d.dot(dir)) * 0.5, tstep).clamp(-85.0, 85.0));
+        }
+    }
     if let Some(d) = &p.drag
         && let Some(q) = pointer
     {
         let text = match d.what {
             DragWhat::Angle => format!("{}°", fmt_num(d.value)),
+            DragWhat::Tilt => format!("tilt {}°", fmt_num(d.value)),
             _ => p.units.show_with(d.value),
         };
         let text = if d.copy { format!("Copy to {text}") } else { text };
@@ -655,5 +684,9 @@ mod tests {
         assert_eq!(d.commit(&doc).unwrap().params["patch"][0]["path"], "/elements/2/length_mm");
         let d = Drag { id: "N1".into(), what: DragWhat::Axial, start: 600.0, value: 600.0, copy: false };
         assert!(d.commit(&doc).is_none(), "no move, no command");
+        let d = Drag { id: "N1".into(), what: DragWhat::Tilt, start: 0.0, value: 15.0, copy: false };
+        assert_eq!(d.commit(&doc).unwrap().params["patch"][0]["value"], json!({"type": "tilted", "tilt_deg": 15.0}));
+        let d = Drag { id: "N4".into(), what: DragWhat::Tilt, start: 15.0, value: 0.0, copy: false };
+        assert_eq!(d.commit(&doc).unwrap().params["patch"][0]["value"], json!({"type": "radial"}));
     }
 }

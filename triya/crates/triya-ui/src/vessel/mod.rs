@@ -109,6 +109,9 @@ pub struct VesselPanel {
     pipe_sizes: Vec<(String, Vec<String>)>,
     /// Text being typed into a field, by field key (committed on Enter or when focus leaves).
     editing: HashMap<String, String>,
+    /// The field that has the keyboard: its typing survives a reload (a regeneration that
+    /// finishes while someone types must not wipe what they typed).
+    typing: Option<String>,
     /// The JSON page's text.
     text: String,
     error: Option<String>,
@@ -184,6 +187,7 @@ impl Default for VesselPanel {
             no_snap: false,
             pipe_sizes: Vec::new(),
             editing: HashMap::new(),
+            typing: None,
             text: String::new(),
             error: None,
             note: None,
@@ -287,7 +291,8 @@ impl VesselPanel {
             self.place = None;
         }
         self.checks.stale = true;
-        self.editing.clear();
+        let typing = self.typing.clone();
+        self.editing.retain(|k, _| typing.as_deref() == Some(k.as_str()));
     }
 
     /// The stations, when the document resolves.
@@ -424,8 +429,11 @@ impl VesselPanel {
         let units = self.units;
         let shown = current.map(|x| if length { units.show(x) } else { edits::fmt_num(x) }).unwrap_or_default();
         let mut text = self.editing.get(key).cloned().unwrap_or_else(|| shown.clone());
-        let r = ui.add(egui::TextEdit::singleline(&mut text).hint_text(hint).desired_width(width));
-        solidcraft_ui_egui::scenario::publish_rect(&format!("triya:field:{key}"), r.rect);
+        // A stable id: the field keeps the keyboard when a reload shifts the layout around it.
+        let edit = egui::TextEdit::singleline(&mut text).id(egui::Id::unique(("triya_field", key))).hint_text(hint).desired_width(width);
+        let r = ui.add(edit);
+        workspace::publish(&format!("field:{key}"), r.rect);
+        self.note_typing(key, &r);
         if r.changed() {
             self.editing.insert(key.to_string(), text.clone());
         }
@@ -446,11 +454,23 @@ impl VesselPanel {
         None
     }
 
+    /// Remember which field has the keyboard (see `typing`).
+    fn note_typing(&mut self, key: &str, r: &egui::Response) {
+        if r.has_focus() {
+            self.typing = Some(key.to_string());
+        } else if r.lost_focus() || self.typing.as_deref() == Some(key) {
+            self.typing = None;
+        }
+    }
+
     /// A text field committed on Enter or when focus leaves.
     fn text_field(&mut self, ui: &mut egui::Ui, key: &str, current: &str, hint: &str, width: f32) -> Option<String> {
         let mut text = self.editing.get(key).cloned().unwrap_or_else(|| current.to_string());
-        let r = ui.add(egui::TextEdit::singleline(&mut text).hint_text(hint).desired_width(width));
-        solidcraft_ui_egui::scenario::publish_rect(&format!("triya:field:{key}"), r.rect);
+        // A stable id: the field keeps the keyboard when a reload shifts the layout around it.
+        let edit = egui::TextEdit::singleline(&mut text).id(egui::Id::unique(("triya_field", key))).hint_text(hint).desired_width(width);
+        let r = ui.add(edit);
+        workspace::publish(&format!("field:{key}"), r.rect);
+        self.note_typing(key, &r);
         if r.changed() {
             self.editing.insert(key.to_string(), text.clone());
         }
@@ -522,7 +542,13 @@ impl VesselPanel {
                 regen::Finished::Done(v) => {
                     let w = v.get("warnings").and_then(Value::as_array).map_or(0, Vec::len);
                     let rebuilt = v.get("rebuilt").and_then(Value::as_array).map_or(0, Vec::len);
-                    let msg = format!("Regenerated in {:.1} s · {rebuilt} parts rebuilt · {w} warnings", self.regen.last_s);
+                    let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+                    let msg = format!(
+                        "Regenerated in {:.1} s · {} rebuilt · {}",
+                        self.regen.last_s,
+                        plural(rebuilt, "part", "parts"),
+                        plural(w, "warning", "warnings")
+                    );
                     app.set_status(msg.clone(), false);
                     self.note = Some(msg);
                     self.frame_if_grown(app);
