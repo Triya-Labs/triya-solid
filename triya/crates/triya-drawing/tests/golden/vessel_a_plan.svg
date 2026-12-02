@@ -66,10 +66,10 @@
 <ellipse cx="87.224" cy="484.776" rx="3.300" ry="0.854" transform="rotate(45.000 87.224 484.776)" stroke-width="0.500" fill="none"/>
 <line x1="90.123" y1="486.544" x2="89.557" y2="487.110" stroke-width="0.500" fill="none"/>
 <line x1="85.456" y1="481.877" x2="84.890" y2="482.443" stroke-width="0.500" fill="none"/>
-<ellipse cx="87.224" cy="484.776" rx="1.838" ry="0.476" transform="rotate(45.000 87.224 484.776)" stroke-width="0.500" fill="none"/>
-<ellipse cx="87.169" cy="484.831" rx="1.838" ry="0.476" transform="rotate(45.000 87.169 484.831)" stroke-width="0.500" fill="none"/>
-<line x1="88.523" y1="486.076" x2="88.469" y2="486.131" stroke-width="0.500" fill="none"/>
-<line x1="85.924" y1="483.477" x2="85.869" y2="483.531" stroke-width="0.500" fill="none"/>
+<ellipse cx="87.224" cy="484.776" rx="2.009" ry="0.520" transform="rotate(45.000 87.224 484.776)" stroke-width="0.500" fill="none"/>
+<ellipse cx="87.169" cy="484.831" rx="2.009" ry="0.520" transform="rotate(45.000 87.169 484.831)" stroke-width="0.500" fill="none"/>
+<line x1="88.644" y1="486.197" x2="88.590" y2="486.252" stroke-width="0.500" fill="none"/>
+<line x1="85.803" y1="483.356" x2="85.748" y2="483.410" stroke-width="0.500" fill="none"/>
 <ellipse cx="99.729" cy="456.400" rx="1.206" ry="1.159" transform="rotate(90.000 99.729 456.400)" stroke-width="0.500" fill="none"/>
 <ellipse cx="98.098" cy="456.400" rx="1.206" ry="1.159" transform="rotate(90.000 98.098 456.400)" stroke-width="0.500" fill="none"/>
 <line x1="99.729" y1="457.606" x2="98.098" y2="457.606" stroke-width="0.500" fill="none"/>

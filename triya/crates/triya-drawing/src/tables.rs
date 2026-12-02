@@ -161,6 +161,7 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
             remarks.push(match neck_type {
                 NeckType::Lwn => "LWN".into(),
                 NeckType::Forged => "FORGED".into(),
+                NeckType::HeavyBarrel => "HEAVY BARREL".into(),
                 NeckType::Pipe => String::new(),
             });
         }

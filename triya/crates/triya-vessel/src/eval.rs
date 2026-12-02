@@ -87,6 +87,8 @@ pub struct FlangeGeom {
     pub hub_len: f64,
     /// Axial gap left at the face for the gasket.
     pub gap: f64,
+    /// Stud diameter: the table row's bolt, else the hole less 3 mm.
+    pub bolt_d: f64,
     /// The hub (weld end) is at `z_from` and the face toward `z_to`; false when the previous
     /// element is a body flange too (the mating flange of a pair faces back).
     pub hub_at_start: bool,
@@ -126,6 +128,22 @@ pub struct Station {
     /// A cone's half-apex angle (degrees) along its straight part.
     pub half_apex_deg: Option<f64>,
     pub detail: Detail,
+    /// A bolted flat cover's drilling (from the body flange it sits on).
+    pub drilling: Option<Drilling>,
+    /// How far this station's axis sits off the vessel axis (world mm, across the axis): the
+    /// elements after an eccentric cone. Zero for a concentric stack.
+    pub axis_offset: [f64; 3],
+    /// An eccentric cone: its straight side's unit direction across the axis, and how far its
+    /// far end's axis moves (from `axis_offset`).
+    pub eccentric: Option<([f64; 3], f64)>,
+}
+
+/// Bolt holes through a plate on the axis (a bolted cover).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Drilling {
+    pub bolt_circle: f64,
+    pub bolt_count: u32,
+    pub bolt_hole: f64,
 }
 
 /// A cone's straight part, knuckles included: everything `radius_at` needs.
@@ -176,6 +194,11 @@ impl Station {
         self.z_to - self.z_from
     }
 
+    /// A cone that closes the vessel (a conical head: its small end on the axis).
+    pub fn closes(&self) -> bool {
+        matches!(self.profile, Profile::Conical { .. }) && self.r_from.min(self.r_to) <= 0.0
+    }
+
     fn cone(&self) -> Option<(ConeFit, bool)> {
         let Profile::Conical { knuckle_from, knuckle_to } = self.profile else { return None };
         let large_first = self.r_from >= self.r_to;
@@ -185,6 +208,34 @@ impl Station {
             ConeFit::new(self.r_to, self.r_from, knuckle_to, knuckle_from, self.length())
         };
         fit.map(|f| (f, large_first))
+    }
+
+    /// Where a point (`rho` from this station's axis, axial `z`) is relative to a cone's wall
+    /// surface `off` out from the inside: negative inside, positive outside, about the distance
+    /// near the surface. Beyond either end the wall carries on as a cylinder of that end's radius.
+    pub fn cone_surface(&self, rho: f64, z: f64, off: f64) -> Option<f64> {
+        let (fit, large_first) = self.cone()?;
+        let u = if large_first { z - self.z_from } else { self.z_to - z };
+        let (sa, ca) = fit.alpha.sin_cos();
+        if u < 0.0 {
+            return Some(rho - (fit.r_l + off));
+        }
+        if u > fit.len {
+            return Some(rho - (fit.r_s + off));
+        }
+        // Along the straight part, from the large end toward the small one.
+        let along = [-sa, ca];
+        let kl = [fit.r_l - fit.k_l, 0.0];
+        let ks = [fit.r_s + fit.k_s, fit.len];
+        let dot = |p: [f64; 2], q: [f64; 2]| p[0] * q[0] + p[1] * q[1];
+        if fit.k_l > 0.0 && dot([rho - kl[0], u - kl[1]], along) < 0.0 {
+            return Some((rho - kl[0]).hypot(u - kl[1]) - (fit.k_l + off));
+        }
+        if fit.k_s > 0.0 && dot([rho - ks[0], u - ks[1]], along) > 0.0 {
+            return Some((fit.k_s - off) - (rho - ks[0]).hypot(u - ks[1]));
+        }
+        let c_in = (fit.r_l - fit.k_l) * ca + fit.k_l;
+        Some(rho * ca + u * sa - (c_in + off))
     }
 
     /// Inside radius at `z` (within this station).
@@ -277,10 +328,12 @@ fn inside(doc: &VesselDoc, d: f64, t: f64) -> f64 {
 }
 
 /// The dish of a head on inside diameter `di` with wall `t`: shape and depth.
-pub fn head_dish(preset: HeadPresetId, di: f64, t: f64, crown: Option<f64>, knuckle: Option<f64>) -> Result<(HeadShape, f64)> {
+pub fn head_dish(preset: HeadPresetId, di: f64, t: f64, crown: Option<f64>, knuckle: Option<f64>, ratio: Option<f64>) -> Result<(HeadShape, f64)> {
     let da = di + 2.0 * t;
     let (l, r) = match preset {
         HeadPresetId::Ellipsoidal21 => return Ok((HeadShape::Ellipsoidal, di / 4.0)),
+        // D / 2h = ratio: 1 is a hemisphere, 2 the 2:1 head.
+        HeadPresetId::Ellipsoidal => return Ok((HeadShape::Ellipsoidal, di / (2.0 * ratio.unwrap_or(2.0)))),
         HeadPresetId::Hemispherical => return Ok((HeadShape::Ellipsoidal, di / 2.0)),
         HeadPresetId::AsmeFd => (di, (0.06 * di).max(3.0 * t)),
         HeadPresetId::Ellipsoidal21Ug32Approx => (0.9 * di, 0.17 * di),
@@ -296,7 +349,7 @@ pub fn head_dish(preset: HeadPresetId, di: f64, t: f64, crown: Option<f64>, knuc
 
 /// A body flange's dimensions: from the table row its `flange_ref` names, or `explicit`.
 fn body_flange(tables: &TableSet, e: &Element, r_in: f64, warnings: &mut Vec<String>) -> Result<FlangeGeom> {
-    let ElementKind::BodyFlange { flange_ref, explicit, gasket_gap_mm } = &e.kind else {
+    let ElementKind::BodyFlange { flange_ref, explicit, gasket_gap_mm, .. } = &e.kind else {
         return Err(invalid(e, "not a body flange"));
     };
     let t = e.thickness_mm;
@@ -311,6 +364,7 @@ fn body_flange(tables: &TableSet, e: &Element, r_in: f64, warnings: &mut Vec<Str
             hub_len: f.hub_len_mm,
             gap: *gasket_gap_mm,
             hub_at_start: true,
+            bolt_d: (f.bolt_hole_mm - 3.0).max(0.5 * f.bolt_hole_mm),
         },
         (Some(r), None) => {
             let class = match &r.class {
@@ -340,6 +394,7 @@ fn body_flange(tables: &TableSet, e: &Element, r_in: f64, warnings: &mut Vec<Str
                 hub_len: (row.length_through_hub - row.thickness).max(0.0),
                 gap: *gasket_gap_mm,
                 hub_at_start: true,
+                bolt_d: row.bolt_diameter_mm().unwrap_or((bolt_hole - 3.0).max(0.5 * bolt_hole)),
             }
         }
         (None, None) => return Err(invalid(e, "a body flange needs `flange_ref` or `explicit`")),
@@ -391,6 +446,7 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
     let mut stations: Vec<Station> = Vec::with_capacity(doc.elements.len());
     let mut z = 0.0;
     let mut inherited: Option<f64> = None;
+    let mut offset = [0.0; 3];
     for (k, e) in stack.iter().enumerate() {
         let t = e.thickness_mm;
         let index = first + k;
@@ -409,10 +465,21 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
             tl: None,
             half_apex_deg: None,
             detail: Detail::None,
+            drilling: None,
+            axis_offset: [0.0; 3],
+            eccentric: None,
         };
         let len = match &e.kind {
-            ElementKind::Cone { length_mm, diameter_small_mm: ds, diameter_large_mm: dl, knuckle_large_mm, knuckle_small_mm } => {
-                let small_first = inherited.is_some_and(|d| (d - ds).abs() < (d - dl).abs());
+            ElementKind::Cone { length_mm, diameter_small_mm: ds, diameter_large_mm: dl, knuckle_large_mm, knuckle_small_mm, eccentric } => {
+                // A conical head closes the vessel: first (apex at the start) or last.
+                let closing = *ds <= 0.0;
+                if closing && !((k == 0 || k == last) && last > 0) {
+                    return Err(invalid(e, "a cone with `diameter_small_mm: 0` closes the vessel: it must be the first or the last shell element"));
+                }
+                if closing && knuckle_small_mm.is_some_and(|k| k > 0.0) {
+                    return Err(invalid(e, "a conical head has no small-end knuckle"));
+                }
+                let small_first = if closing { k == 0 } else { inherited.is_some_and(|d| (d - ds).abs() < (d - dl).abs()) };
                 let (d0, d1, k0, k1) = if small_first {
                     (*ds, *dl, knuckle_small_mm.unwrap_or(0.0), knuckle_large_mm.unwrap_or(0.0))
                 } else {
@@ -423,9 +490,11 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
                 {
                     warnings.push(format!("element `{}`: the cone's end ({d0} mm) does not meet the previous element ({d} mm)", e.id));
                 }
-                st.r_from = inside(doc, d0, t) / 2.0;
-                st.r_to = inside(doc, d1, t) / 2.0;
-                if !(st.r_from > 0.0 && st.r_to > 0.0) {
+                // The apex of a conical head is on the axis inside (its outside ends in a small flat
+                // of radius t / cos α there).
+                st.r_from = if closing && small_first { 0.0 } else { inside(doc, d0, t) / 2.0 };
+                st.r_to = if closing && !small_first { 0.0 } else { inside(doc, d1, t) / 2.0 };
+                if !(st.r_from.max(st.r_to) > 0.0 && (closing || st.r_from.min(st.r_to) > 0.0)) {
                     return Err(invalid(e, "the wall leaves no inside diameter"));
                 }
                 let k_small = if small_first { k0 } else { k1 };
@@ -440,6 +509,20 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
                 st.half_apex_deg = Some(deg);
                 if deg > CONE_WARN_DEG {
                     warnings.push(format!("element `{}`: half-apex angle {deg:.1}° exceeds {CONE_WARN_DEG}°", e.id));
+                }
+                if closing {
+                    // A conical head's tangent line is its large end.
+                    st.tl = Some(if small_first { z + length_mm } else { z });
+                }
+                if let Some(ecc) = eccentric {
+                    if k0 > 0.0 || k1 > 0.0 {
+                        return Err(invalid(e, "an eccentric cone has no knuckles"));
+                    }
+                    let side = crate::nozzle::azimuth(&doc.global, ecc.flat_side_deg);
+                    // The far end's axis moves so that the side at `flat_side_deg` stays straight:
+                    // by the difference of the outside radii toward that side.
+                    let shift = st.r_from - st.r_to;
+                    st.eccentric = Some((side, shift));
                 }
                 *length_mm
             }
@@ -462,7 +545,7 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
                         st.detail = Detail::Flange(g);
                         g.hub_len + g.thickness + g.gap
                     }
-                    ElementKind::Head { preset, straight_flange_mm, crown_radius_mm, knuckle_radius_mm, orientation } => {
+                    ElementKind::Head { preset, straight_flange_mm, crown_radius_mm, knuckle_radius_mm, orientation, ratio } => {
                         let (side, expected, word) = if k == 0 && last > 0 {
                             (HeadSide::CrownAtStart, HeadOrientation::Down, "down")
                         } else if k == last && last > 0 {
@@ -473,7 +556,7 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
                         if orientation.is_some_and(|o| o != expected) {
                             return Err(invalid(e, format!("this head's position makes its orientation `{word}`")));
                         }
-                        let (shape, dish) = head_dish(*preset, di, t, *crown_radius_mm, *knuckle_radius_mm)?;
+                        let (shape, dish) = head_dish(*preset, di, t, *crown_radius_mm, *knuckle_radius_mm, *ratio)?;
                         let sf = straight_flange_mm.unwrap_or_else(|| preset.default_straight_flange(t));
                         st.profile = Profile::Head { side, sf, dish, shape };
                         st.tl = Some(match side {
@@ -495,12 +578,18 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
             return Err(VesselError::Invalid("the vessel is longer than the model allows".into()));
         }
         inherited = Some(st.diameter_mm);
+        st.axis_offset = offset;
+        if let Some((side, shift)) = st.eccentric {
+            offset = crate::nozzle::add(offset, crate::nozzle::mul(side, shift));
+        }
         stations.push(st);
     }
 
-    // The mating flange of a pair faces back toward the first.
+    // The mating flange of a pair (or a flange under a bolted cover that comes first) faces back
+    // toward the first.
+    let bolted: Vec<bool> = stack.iter().map(|e| matches!(e.kind, ElementKind::FlatCover { bolted: true })).collect();
     for i in 1..stations.len() {
-        let prev_is_flange = stations.get(i - 1).is_some_and(|s| matches!(s.detail, Detail::Flange(_)));
+        let prev_is_flange = stations.get(i - 1).is_some_and(|s| matches!(s.detail, Detail::Flange(_))) || bolted.get(i - 1) == Some(&true);
         if let Some(Station { detail: Detail::Flange(g), .. }) = stations.get_mut(i) {
             g.hub_at_start = !prev_is_flange;
         }
@@ -512,6 +601,25 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
         if stations.get(i).is_none_or(|s| s.kind != "flat_cover") {
             continue;
         }
+        if bolted.get(i) == Some(&true) {
+            // A bolted cover: out to the body flange it sits on, drilled like it.
+            let flange = |j: Option<usize>| match j.and_then(|j| stations.get(j)).map(|s| s.detail) {
+                Some(Detail::Flange(g)) => Some(g),
+                _ => None,
+            };
+            let g = flange(i.checked_sub(1)).or_else(|| flange(Some(i + 1))).ok_or_else(|| {
+                VesselError::Invalid(format!(
+                    "element `{}`: a bolted cover sits on a body flange (put a `body_flange` next to it)",
+                    stations.get(i).map_or("", |s| s.id.as_str())
+                ))
+            })?;
+            if let Some(st) = stations.get_mut(i) {
+                st.r_from = g.od / 2.0;
+                st.r_to = g.od / 2.0;
+                st.drilling = Some(Drilling { bolt_circle: g.bolt_circle, bolt_count: g.bolt_count, bolt_hole: g.bolt_hole });
+            }
+            continue;
+        }
         let prev = i.checked_sub(1).and_then(|j| stations.get(j)).filter(|s| s.kind != "flat_cover").map(|s| s.r_to + s.thickness);
         let next = stations.get(i + 1).filter(|s| s.kind != "flat_cover").map(|s| s.r_from + s.thickness);
         if let (Some(r), Some(st)) = (prev.or(next), stations.get_mut(i)) {
@@ -520,10 +628,11 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
         }
     }
 
-    let bottom = stations.first().filter(|s| s.kind == "head");
+    // Heads and conical heads carry a tangent line.
+    let bottom = stations.first().filter(|s| s.tl.is_some());
     let tl_bottom = bottom.and_then(|s| s.tl);
     let seam_bottom = bottom.map(|s| s.z_to);
-    let tl_top = stations.last().filter(|s| s.kind == "head" && stations.len() > 1).and_then(|s| s.tl);
+    let tl_top = stations.last().filter(|s| s.tl.is_some() && stations.len() > 1).and_then(|s| s.tl);
     let stack_start = stations.first().map_or(0.0, |s| s.z_from);
 
     // The skirt hangs from the bottom tangent line (or the stack's start).
@@ -579,6 +688,9 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
                     }
                     _ => Detail::None,
                 },
+                drilling: None,
+                axis_offset: [0.0; 3],
+                eccentric: None,
             },
         );
     }
