@@ -151,7 +151,10 @@ pub fn flange_volume(f: &NozzleFlangeGeom, neck_id: f64) -> f64 {
     let rf = if f.rf_d > bore { disc(f.rf_d, f.rf_h) - disc(bore, f.rf_h) } else { 0.0 };
     let hub_len = (f.length_through_hub - f.thickness).max(0.0);
     let hub = if f.hub_od > 0.0 && hub_len > 0.0 {
-        let (r1, r2) = (f.hub_od / 2.0, f.hub_weld_d.max(bore) / 2.0);
+        // A weld neck's hub tapers to the weld end; a slip-on's (lap-joint's, socket-weld's) is
+        // straight, as `nozzle::flange_section` draws it.
+        let r1 = f.hub_od / 2.0;
+        let r2 = if matches!(f.kind, FlangeKind::Wn | FlangeKind::Lwn) { f.hub_weld_d.max(bore) / 2.0 } else { r1 };
         PI * hub_len / 3.0 * (r1 * r1 + r1 * r2 + r2 * r2) - disc(bore, hub_len)
     } else {
         0.0

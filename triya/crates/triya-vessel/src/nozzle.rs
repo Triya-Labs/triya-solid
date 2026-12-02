@@ -767,7 +767,7 @@ fn nozzle_flange(
                     *unverified = true;
                     warnings.push(format!("nozzle `{}`: ring groove row {} is {:?} in its table", a.id, g.size_key(), g.verified));
                 }
-                Some((g.pitch_d, g.depth, g.width))
+                Some((g.pitch_d, g.depth, g.width, g.raised_d))
             }
             None => {
                 warnings.push(format!("nozzle `{}`: no ring-groove row for NPS {nps} class {class}; the face is drawn without its groove", a.id));
@@ -777,6 +777,9 @@ fn nozzle_flange(
     } else {
         None
     };
+    // An RTJ face is raised to K (the ring-groove row's), else to just past the groove (3 mm).
+    let rtj_rf_d = groove.map(|(p, _, w, k)| k.unwrap_or((p + w + 6.0).max(row.raised_face_d)));
+    let groove = groove.map(|(p, d, w, _)| (p, d, w));
     let g = NozzleFlangeGeom {
         kind: f.kind,
         od: row.od,
@@ -787,7 +790,7 @@ fn nozzle_flange(
         hub_od: row.hub_od,
         hub_weld_d: row.hub_weld_d.unwrap_or(neck_od),
         length_through_hub: row.length_through_hub,
-        rf_d: if rf_h > 0.0 { row.raised_face_d } else { 0.0 },
+        rf_d: if rf_h > 0.0 { rtj_rf_d.unwrap_or(row.raised_face_d) } else { 0.0 },
         rf_h,
         bore: row.bore.unwrap_or(neck_od + 1.6),
         integral: false,

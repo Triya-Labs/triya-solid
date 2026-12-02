@@ -505,7 +505,7 @@ fn internal_pipe(doc: &VesselDoc, host: &Station, id: &str, g: &NozzleGeom, ip: 
         }
         let target = if run.0 == p0 { name(id, "internal pipe") } else { name(id, "leg") };
         let spacing = ql / f64::from(h.count + 1);
-        let down = unit(sub([0.0, 0.0, -1.0], mul(qd, qd[2]))).unwrap_or_else(|| perpendiculars(qd).0);
+        let down = unit(sub([0.0, 0.0, -1.0], mul(qd, -qd[2]))).unwrap_or_else(|| perpendiculars(qd).0);
         let first = add(q0, mul(qd, spacing));
         let label = format!("{target} hole");
         let wall = (od - idd) / 2.0;
