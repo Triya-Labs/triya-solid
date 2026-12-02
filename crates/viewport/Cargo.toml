@@ -10,7 +10,7 @@ workspace = true
 
 # Modified by Triya CAD 3D: `app_icon` draws the fork's own mark (src/lib.rs) instead of the brand-licensed one.
 [features]
-overlay-icons = ["dep:triya-brand"]
+overlay-icons = []
 
 [dependencies]
 image = { workspace = true }
@@ -19,5 +19,3 @@ serde_json = { workspace = true }
 solidcore-record = { workspace = true }
 solidcore-tess = { workspace = true }
 solidcraft-color = { workspace = true }
-# Modified by Triya CAD 3D: the fork's mark for `overlay-icons`.
-triya-brand = { workspace = true, optional = true }

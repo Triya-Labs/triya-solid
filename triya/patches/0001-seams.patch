@@ -988,7 +988,7 @@ index 26f79154ed91d51a6b4af949bce054c9bbbc30e1..f615c6f751e5dc396bb4eb4ab8f8b648
          assert!(rows.iter().all(|i| i.shortcut == "current"), "all existing tabs stay on by default");
          h.step(&json!({"click":{"handle":"ribbon:add_tab"}})).unwrap();
 diff --git a/crates/viewport/Cargo.toml b/crates/viewport/Cargo.toml
-index 9e8724a733b8514ada2c81ced078f677ee95400a..ed5382c0fcdda86d3442acb1fddb0a7900da841c 100644
+index 9e8724a733b8514ada2c81ced078f677ee95400a..bc872dfcb5709ccadb6ce51f732bc3dc3c6343cb 100644
 --- a/crates/viewport/Cargo.toml
 +++ b/crates/viewport/Cargo.toml
 @@ -8,6 +8,10 @@ license.workspace = true
@@ -997,17 +997,11 @@ index 9e8724a733b8514ada2c81ced078f677ee95400a..ed5382c0fcdda86d3442acb1fddb0a79
  
 +# Modified by Triya CAD 3D: `app_icon` draws the fork's own mark (src/lib.rs) instead of the brand-licensed one.
 +[features]
-+overlay-icons = ["dep:triya-brand"]
++overlay-icons = []
 +
  [dependencies]
  image = { workspace = true }
  serde = { workspace = true }
-@@ -15,3 +19,5 @@ serde_json = { workspace = true }
- solidcore-record = { workspace = true }
- solidcore-tess = { workspace = true }
- solidcraft-color = { workspace = true }
-+# Modified by Triya CAD 3D: the fork's mark for `overlay-icons`.
-+triya-brand = { workspace = true, optional = true }
 diff --git a/crates/viewport/src/lib.rs b/crates/viewport/src/lib.rs
 index 6b5745389edf69f469f3b6b01680e2c9bd618d76..958c70b56c6f9ef06ebd568e86360b6acbaaeb0f 100644
 --- a/crates/viewport/src/lib.rs

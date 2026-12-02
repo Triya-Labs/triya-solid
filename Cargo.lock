@@ -6784,7 +6784,6 @@ dependencies = [
  "solidcore-record",
  "solidcore-tess",
  "solidcraft-color",
- "triya-brand",
 ]
 
 [[package]]
