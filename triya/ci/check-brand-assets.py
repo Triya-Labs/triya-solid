@@ -135,6 +135,26 @@ def depinfo_sources(path):
     return out
 
 
+def distinctive_window(data, size=256):
+    """A 256-byte window of `data` varied enough not to occur by chance in another file (a run of
+    zeros, such as an icon's transparent rows, would match any binary), searched from the middle
+    outward; None when the file has no such window (then only its hash is compared)."""
+    if len(data) <= size:
+        return data if len(set(data)) >= 32 else None
+    mid = (len(data) - size) // 2
+    best, best_n = None, 0
+    for step in range(0, len(data) // 2 + 64, 64):
+        for start in (mid - step, mid + step):
+            if 0 <= start <= len(data) - size:
+                window = data[start:start + size]
+                n = len(set(window))
+                if n >= 96:
+                    return window
+                if n > best_n:
+                    best, best_n = window, n
+    return best if best_n >= 32 else None
+
+
 def artifacts(paths, depinfos):
     problems = []
     brand = brand_files()
@@ -146,8 +166,7 @@ def artifacts(paths, depinfos):
         p = os.path.join(ROOT, rel)
         if os.path.isfile(p) and not rel.endswith(('.svg', '.rs', '.json')):
             data = open(p, 'rb').read()
-            mid = len(data) // 2
-            blobs[rel] = (hashlib.sha256(data).hexdigest(), data[max(0, mid - 128):mid + 128] if len(data) > 1024 else data)
+            blobs[rel] = (hashlib.sha256(data).hexdigest(), distinctive_window(data))
     checked = 0
     for d in depinfos:
         if not os.path.isfile(d):
@@ -166,6 +185,7 @@ def artifacts(paths, depinfos):
     for f in walk(paths):
         data = open(f, 'rb').read()
         checked += 1
+        before = len(problems)
         digest = hashlib.sha256(data).hexdigest()
         for rel, (h, window) in blobs.items():
             if digest == h:
@@ -186,7 +206,8 @@ def artifacts(paths, depinfos):
                     problems.append('%s embeds path data of brand-licensed %s' % (f, brand_paths[m.group(1)]))
                     break
             start = data.find(b'<svg', end)
-        print('%s: %d bytes, clean' % (f, len(data)) if len(data) > 1 << 20 else '', end='\n' if len(data) > 1 << 20 else '')
+        if len(data) > 1 << 20:
+            print('%s: %d bytes, %s' % (f, len(data), 'clean' if len(problems) == before else 'NOT clean'))
     if checked == 0:
         problems.append('no artifact files to check')
     if problems:
