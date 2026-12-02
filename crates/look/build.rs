@@ -91,7 +91,11 @@ fn icon_data() -> Result<(), String> {
     let mut svgs = Vec::new();
     let mut ids = std::collections::BTreeSet::new();
     // Modified by Triya CAD 3D: with `overlay-icons` the masters are the fork's own (triya/icons/svg), so no brand-licensed master is compiled in.
-    let svg_dir = if std::env::var_os("CARGO_FEATURE_OVERLAY_ICONS").is_some() { std::path::Path::new(&manifest).join("../../triya/icons/svg") } else { root.join("svg") };
+    let svg_dir = if std::env::var_os("CARGO_FEATURE_OVERLAY_ICONS").is_some() {
+        std::path::Path::new(&manifest).join("../../triya/icons/svg")
+    } else {
+        root.join("svg")
+    };
     println!("cargo:rerun-if-changed={}", root.display());
     println!("cargo:rerun-if-changed={}", svg_dir.display());
     for fam in ["model", "small", "flat", "workspace"] {

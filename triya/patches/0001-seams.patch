@@ -813,16 +813,20 @@ index 6e659ae25c35082732a2cf7521b62c8acc9ce1a7..69aaf3f78d8642f94a59cf4f58ea407d
  # The kit the look is installed into: its icon set, glyph table, type families and theme files.
  solidcraft-ui-kit = { workspace = true }
 diff --git a/crates/look/build.rs b/crates/look/build.rs
-index 93bc8f6a41dd39150bd543e1caa23d7db2528933..97f1598e6dcca142c2b2e270feda2f5096938d50 100644
+index 93bc8f6a41dd39150bd543e1caa23d7db2528933..ebc7eb2c3dbd720293dfd05e2c0b7ece876b6e93 100644
 --- a/crates/look/build.rs
 +++ b/crates/look/build.rs
-@@ -90,8 +90,10 @@ fn icon_data() -> Result<(), String> {
+@@ -90,8 +90,14 @@ fn icon_data() -> Result<(), String> {
      // The masters, by family.
      let mut svgs = Vec::new();
      let mut ids = std::collections::BTreeSet::new();
 -    let svg_dir = root.join("svg");
 +    // Modified by Triya CAD 3D: with `overlay-icons` the masters are the fork's own (triya/icons/svg), so no brand-licensed master is compiled in.
-+    let svg_dir = if std::env::var_os("CARGO_FEATURE_OVERLAY_ICONS").is_some() { std::path::Path::new(&manifest).join("../../triya/icons/svg") } else { root.join("svg") };
++    let svg_dir = if std::env::var_os("CARGO_FEATURE_OVERLAY_ICONS").is_some() {
++        std::path::Path::new(&manifest).join("../../triya/icons/svg")
++    } else {
++        root.join("svg")
++    };
      println!("cargo:rerun-if-changed={}", root.display());
 +    println!("cargo:rerun-if-changed={}", svg_dir.display());
      for fam in ["model", "small", "flat", "workspace"] {
