@@ -68,6 +68,8 @@ All of it is in `triya/crates/triya-ui/src/vessel/`; no new seams.
 - **D1/D2:** `vessel.check` lists legs, brackets, chairs, clips, lugs and coils under
   `not_checked` (the panel says so); the inspector's kind lists grow with D1's new kinds (use
   wildcard arms; D1 adds jacket and the ellipsoidal preset labels).
+- **D2:** once `triya_vessel::edit::kind_label` exists on main, the component tree's wildcard
+  arm in `tree.rs` (`a.kind.name().replace('_', " ")`) should call it so D2's new kinds read by name.
 - **Browser regeneration in a worker** waits on upstream (proposal 5 in
   `triya/docs/upstream-proposals.md`); proposal 6 asks for a workspace hook so the docks could
   become a real workspace later.
