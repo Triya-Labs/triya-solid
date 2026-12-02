@@ -281,8 +281,8 @@ pub struct Element {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// How a cylinder or cone is rolled from plates: plate width along the axis, longitudinal
-    /// seams per ring and their stagger (Plan-2 D1.1). Without it the element is one ring with
-    /// one longitudinal seam at 0°.
+    /// seams per ring and their stagger (Plan-2 D1.1). Without it the element is one ring and
+    /// `vessel.check` knows no longitudinal seam on it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plates: Option<PlateLayout>,
 }
@@ -646,6 +646,9 @@ impl Flags {
     }
 }
 
+// The nozzle carries most of the document's fields (Plan-2 D1); a document holds at most a few
+// hundred attachments, read once per edit, so boxing it would only complicate every match.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AttachmentKind {

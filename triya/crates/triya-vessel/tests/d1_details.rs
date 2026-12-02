@@ -159,3 +159,99 @@ fn d1_6_jacket_and_hollow_half_pipe_coil() {
     let coil = r["supports"].as_array().unwrap().iter().find(|x| x["id"] == "C1").unwrap();
     assert_eq!(coil["parts"][0]["what"], "limpet coil NPS 2 sch 40 half pipe", "{coil:#}");
 }
+
+#[test]
+fn d1_3_girth_flange_pair_splits_a_cylinder_and_keeps_the_length() {
+    let at = |mm: f64| json!({"ref": "host_from", "mm": mm});
+    let doc = json!({"schema": "triya.vessel/0.1", "id": "D17",
+        "elements": [
+            {"id": "H0", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1000, "thickness_mm": 8, "straight_flange_mm": 40},
+            {"id": "S1", "kind": "cylinder", "length_mm": 2000, "thickness_mm": 8},
+            {"id": "H1", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 8, "straight_flange_mm": 40}],
+        "attachments": [
+            {"id": "N1", "kind": "nozzle", "host": "S1", "axial": at(400.0), "angle_deg": 0, "frame": {"type": "radial"}, "nps": "2",
+             "schedule": "80", "projection": {"from": "od", "mm": 150}},
+            {"id": "N2", "kind": "nozzle", "host": "S1", "axial": at(1600.0), "angle_deg": 90, "frame": {"type": "radial"}, "nps": "2",
+             "schedule": "80", "projection": {"from": "od", "mm": 150}}]});
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": doc})).unwrap();
+    let before = s.execute("vessel.inspect", &json!({})).unwrap();
+    let flange = json!({"explicit": {"od_mm": 1255, "bolt_circle_mm": 1170, "bolt_count": 28, "bolt_hole_mm": 33, "thickness_mm": 60,
+        "hub_od_mm": 1060, "hub_len_mm": 120}, "gasket_gap_mm": 3, "gasket": {"kind": "flat"}, "bolting": {}});
+    // Refusals: not a cylinder, outside it, no dimensions, too close to an end.
+    assert!(s.execute("vessel.flange_pair.insert", &json!({"host": "H0", "flange": flange})).is_err());
+    assert!(s.execute("vessel.flange_pair.insert", &json!({"host": "S1", "at_mm": 2500, "flange": flange})).is_err());
+    assert!(s.execute("vessel.flange_pair.insert", &json!({"host": "S1"})).is_err());
+    assert!(s.execute("vessel.flange_pair.insert", &json!({"host": "S1", "at_mm": 50, "flange": flange})).is_err());
+    let undo = s.undo.len();
+    let r = s.execute("vessel.flange_pair.insert", &json!({"host": "S1", "at_mm": 1000, "flange": flange})).unwrap();
+    assert_eq!(s.undo.len(), undo + 1, "one undo step");
+    assert_eq!(r["ids"], json!(["E1", "E2", "E3"]), "{r:#}");
+    assert_eq!(r["moved"], json!(["N2"]), "{r:#}");
+    let pair = r["pair_mm"].as_f64().unwrap();
+    // Two hubbed flanges (60 + 120 each) and the gasket gap.
+    assert!((pair - 363.0).abs() < 1e-6, "{pair}");
+    let after = s.execute("vessel.inspect", &json!({})).unwrap();
+    assert_eq!(after["extent"], before["extent"], "the overall length is kept");
+    let z = |v: &Value, id: &str| v["nozzles"].as_array().unwrap().iter().find(|n| n["id"] == id).unwrap()["origin"].clone();
+    assert_eq!(z(&after, "N1"), z(&before, "N1"));
+    assert_eq!(z(&after, "N2"), z(&before, "N2"));
+    let r = {
+        let t = std::time::Instant::now();
+        let r = s.execute("vessel.regenerate", &json!({})).unwrap_or_else(|e| panic!("{e}"));
+        eprintln!("regenerate {:?}; warnings: {:#}", t.elapsed(), r["warnings"]);
+        r
+    };
+    let b = bodies(&mut s);
+    let ring = PI * (627.5f64.powi(2) - 500.0f64.powi(2)) * 60.0 - 28.0 * PI * 16.5 * 16.5 * 60.0;
+    // The hub tapers from the shell's outside (508) at the weld end to 530 at the ring.
+    let hub = frustum(508.0, 530.0, 120.0) - PI * 500.0 * 500.0 * 120.0;
+    close("lower flange", vol(&b, "Vessel E1"), ring + hub, 2e-3);
+    close("upper flange", vol(&b, "Vessel E2"), ring + hub, 2e-3);
+    close("gasket", vol(&b, "Vessel E1 gasket"), PI / 4.0 * (1134.0f64.powi(2) - 1000.0f64.powi(2)) * 3.0, 1e-3);
+    close("lower piece", vol(&b, "Vessel S1"), PI * (508.0f64.powi(2) - 250_000.0) * (1000.0 - pair / 2.0), 2e-2);
+    close("upper piece", vol(&b, "Vessel E3"), PI * (508.0f64.powi(2) - 250_000.0) * (1000.0 - pair / 2.0), 2e-2);
+    assert!(details_built(&r) >= 3);
+    for n in r["nozzles"].as_array().unwrap() {
+        assert_eq!(n["built"], "joined", "{n:#}");
+    }
+}
+
+#[test]
+fn d1_1_plate_layout_ring_and_longitudinal_seams() {
+    let at = |mm: f64| json!({"ref": "host_from", "mm": mm});
+    let nozzle = |id: &str, angle: f64, z: f64| {
+        json!({"id": id, "kind": "nozzle", "host": "E1", "axial": at(z), "angle_deg": angle, "frame": {"type": "radial"}, "nps": "2",
+            "schedule": "80", "projection": {"from": "od", "mm": 150}})
+    };
+    // Three rings 1000 wide, two plates each; seams at 0/180, then 90/270, then 180/0.
+    let doc = json!({"schema": "triya.vessel/0.1", "id": "D11",
+        "elements": [{"id": "E1", "kind": "cylinder", "diameter_mm": 1000, "length_mm": 3000, "thickness_mm": 10,
+            "plates": {"plate_width_mm": 1000, "long_seams": 2}}],
+        "attachments": [nozzle("N1", 90.0, 1500.0), nozzle("N2", 45.0, 1500.0), nozzle("N3", 45.0, 980.0)]});
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": doc})).unwrap();
+    let c = s.execute("vessel.check", &json!({})).unwrap();
+    let rings = c["plate_rings"].as_array().unwrap();
+    assert_eq!(rings.len(), 3, "{c:#}");
+    assert_eq!(rings[1]["long_seams_deg"], json!([90.0, 270.0]), "{c:#}");
+    assert_eq!(rings[2]["long_seams_deg"], json!([180.0, 0.0]), "{c:#}");
+    let seams: Vec<f64> = c["seams"].as_array().unwrap().iter().map(|x| x["z_mm"].as_f64().unwrap()).collect();
+    assert_eq!(seams, [1000.0, 2000.0], "{c:#}");
+    let near: Vec<(String, Option<f64>)> =
+        c["seam_near"].as_array().unwrap().iter().map(|x| (x["id"].as_str().unwrap().to_string(), x["azimuth_deg"].as_f64())).collect();
+    // N1 sits on ring 2's 90° seam, N3 20 mm from the ring seam at 1000; N2 is clear of both.
+    assert!(near.contains(&("N1".into(), Some(90.0))), "{near:?}");
+    assert!(near.contains(&("N3".into(), None)), "{near:?}");
+    assert!(!near.iter().any(|(id, _)| id == "N2"), "{near:?}");
+    assert_eq!(c["ok"], false);
+    // The BOM's plate list: 3 rings × 2 plates, 1000 wide, half the mean circumference long.
+    let bom = s.execute("vessel.bom", &json!({})).unwrap();
+    let plates = bom["plates"].as_array().unwrap();
+    assert_eq!(plates.len(), 3, "{bom:#}");
+    let half = (PI * 1010.0 / 2.0 * 100.0).round() / 100.0;
+    assert_eq!(plates[0]["length_mm"].as_f64().unwrap(), half, "{:#}", plates[0]);
+    assert_eq!(plates[0]["width_mm"].as_f64().unwrap(), 1000.0);
+}

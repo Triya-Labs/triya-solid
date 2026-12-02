@@ -280,6 +280,7 @@ fn editing_commands_never_panic_on_hostile_params() {
         "vessel.template.list",
         "vessel.check",
         "vessel.storage",
+        "vessel.flange_pair.insert",
     ];
     for id in new_ids {
         assert!(commands::COMMANDS.iter().any(|c| c.id == id), "{id}");
@@ -310,6 +311,9 @@ fn editing_commands_never_panic_on_hostile_params() {
         "clearance_mm",
         "seam_clearance_mm",
         "full",
+        "host",
+        "at_mm",
+        "flange",
     ];
     let nested = [
         json!({"origin": [1e308, 0, 0], "dir": [0, 0, 0]}),
@@ -327,6 +331,8 @@ fn editing_commands_never_panic_on_hostile_params() {
         json!("plugin_data"),
         json!("metadata"),
         json!("elevation"),
+        json!({"explicit": {"od_mm": 1255, "bolt_circle_mm": 1170, "bolt_count": 28, "bolt_hole_mm": 33, "thickness_mm": 60}, "gasket_gap_mm": 3, "gasket": {"kind": "flat"}, "bolting": {}}),
+        json!({"explicit": {"od_mm": 1e308, "bolt_circle_mm": -1, "bolt_count": 4_000_000_000u64, "bolt_hole_mm": 0, "thickness_mm": 1e308}}),
         json!({"id": "N1", "kind": "nozzle", "host": "S1", "axial": {"ref": "host_from", "mm": 500}, "angle_deg": 0, "frame": {"type": "radial"}, "nps": "2", "projection": {"from": "cl", "mm": 700}}),
     ];
     let hostile: Vec<Value> =
@@ -553,14 +559,16 @@ fn head_presets_use_the_schema_names() {
             "korbbogen_din28013",
             "torispherical_80_10",
             "hemispherical",
-            "custom_torispherical"
+            "custom_torispherical",
+            "ellipsoidal"
         ]
         .map(|s| json!(s))
     );
     for p in HeadPresetId::ALL {
         let back: HeadPresetId = serde_json::from_value(serde_json::to_value(p).unwrap()).unwrap();
         assert_eq!(back, p);
-        assert_eq!(p.geometry().is_none(), p == HeadPresetId::CustomTorispherical);
+        // Custom heads take their radii, ellipsoidal ones their ratio, from the element.
+        assert_eq!(p.geometry().is_none(), matches!(p, HeadPresetId::CustomTorispherical | HeadPresetId::Ellipsoidal));
     }
 }
 
@@ -847,7 +855,14 @@ fn head_el(preset: HeadPresetId, sf: f64, crown: Option<f64>, knuckle: Option<f6
     Element {
         id: "H1".into(),
         mark: None,
-        kind: ElementKind::Head { preset, straight_flange_mm: Some(sf), crown_radius_mm: crown, knuckle_radius_mm: knuckle, orientation: None, ratio: None },
+        kind: ElementKind::Head {
+            preset,
+            straight_flange_mm: Some(sf),
+            crown_radius_mm: crown,
+            knuckle_radius_mm: knuckle,
+            orientation: None,
+            ratio: None,
+        },
         thickness_mm: 10.0,
         diameter_mm: None,
         material: None,

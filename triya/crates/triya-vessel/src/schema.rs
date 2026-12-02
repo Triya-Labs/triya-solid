@@ -316,6 +316,24 @@ pub struct SeamNearReply {
     pub z_mm: f64,
     /// From the edge of the nozzle's footprint (pad, else neck) to the seam.
     pub distance_mm: f64,
+    /// A longitudinal seam's azimuth (then `seam` is `[<element>/<ring>, "longitudinal <deg>°"]`
+    /// and `z_mm` the seam's point nearest the nozzle).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub azimuth_deg: Option<f64>,
+}
+
+/// One rolled ring of a shell element's plate layout (Plan-2 D1.1).
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PlateRingReply {
+    pub element: String,
+    /// 1 from the element's start.
+    pub ring: usize,
+    pub z_from_mm: f64,
+    pub z_to_mm: f64,
+    /// Plates in the ring.
+    pub plates: u32,
+    /// Azimuths of the ring's longitudinal seams.
+    pub long_seams_deg: Vec<f64>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -330,7 +348,13 @@ pub struct CheckReply {
     pub ok: bool,
     pub clashes: Vec<PairReply>,
     pub near: Vec<PairReply>,
+    /// Girth seams: between elements, and between the plate rings of an element with a plate
+    /// layout (`between` is then `[<element>/<ring>, <element>/<ring + 1>]`).
     pub seams: Vec<SeamReply>,
+    /// The plate rings of elements with a plate layout.
+    pub plate_rings: Vec<PlateRingReply>,
+    /// Nozzles whose footprint comes closer than `seam_clearance_mm` to a girth or longitudinal
+    /// seam.
     pub seam_near: Vec<SeamNearReply>,
     /// Attachments that cannot be placed.
     pub errors: Vec<ProblemReply>,

@@ -43,6 +43,43 @@
               "$ref": "#/$defs/NozzleAttach",
               "default": "set_in"
             },
+            "bolting": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bolting"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Studs and nuts through the flange (and a mating flange of the same thickness)."
+            },
+            "bore_mm": {
+              "description": "A forged neck's bore (default: the schedule's pipe bore).",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "extra_pads": {
+              "description": "Further pads stacked on `pad`, each no wider than the one under it.",
+              "items": {
+                "$ref": "#/$defs/Pad"
+              },
+              "type": "array"
+            },
+            "fitting": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Fitting"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A forged fitting instead of a pipe neck and flange: a coupling or a branch outlet."
+            },
             "flange": {
               "anyOf": [
                 {
@@ -53,10 +90,32 @@
                 }
               ]
             },
+            "gasket": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GasketSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The gasket on the flange face."
+            },
             "inside_projection_mm": {
               "default": 0.0,
               "format": "double",
               "type": "number"
+            },
+            "internal": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/InternalPipe"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The pipe carried on inside the vessel: straight, an elbow, a perforated sparger."
             },
             "kind": {
               "const": "nozzle",
@@ -70,6 +129,14 @@
                 {
                   "type": "null"
                 }
+              ]
+            },
+            "neck_od_mm": {
+              "description": "A forged neck's outside diameter (`heavy_barrel`; `lwn` defaults to the flange row's hub).",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
               ]
             },
             "neck_thk_mm": {
@@ -112,6 +179,16 @@
               "type": [
                 "string",
                 "null"
+              ]
+            },
+            "vortex_breaker": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/VortexBreaker"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -490,6 +567,42 @@
             "purpose"
           ],
           "type": "object"
+        },
+        {
+          "description": "A conventional jacket on a cylinder: a shell `gap_mm` outside the host from `axial` for\n`length_mm`, closed at both ends by flat closure rings (Plan-2 D1.6).",
+          "properties": {
+            "closure_thk_mm": {
+              "description": "Default: the jacket's thickness.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "gap_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "jacket",
+              "type": "string"
+            },
+            "length_mm": {
+              "format": "double",
+              "type": "number"
+            },
+            "thickness_mm": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "gap_mm",
+            "thickness_mm",
+            "length_mm"
+          ],
+          "type": "object"
         }
       ],
       "properties": {
@@ -633,6 +746,24 @@
         "count",
         "dia_mm"
       ],
+      "type": "object"
+    },
+    "Bolting": {
+      "description": "Stud bolts (and two heavy hex nuts each) through a flanged joint.",
+      "properties": {
+        "nuts": {
+          "default": true,
+          "type": "boolean"
+        },
+        "stud_dia_mm": {
+          "description": "Default: the table row's bolt size, else the bolt hole less 3 mm.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
       "type": "object"
     },
     "ClipPurpose": {
@@ -807,6 +938,60 @@
       ],
       "type": "string"
     },
+    "Eccentric": {
+      "description": "An eccentric cone: the side at `flat_side_deg` stays straight, so the axis of everything after\nthe cone moves by the difference of the radii toward (narrowing) or away from (widening) it.",
+      "properties": {
+        "flat_side_deg": {
+          "description": "Azimuth of the straight side (the vessel's angle convention).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "flat_side_deg"
+      ],
+      "type": "object"
+    },
+    "Elbow": {
+      "properties": {
+        "leg_mm": {
+          "default": 0.0,
+          "description": "Leg after the elbow.",
+          "format": "double",
+          "type": "number"
+        },
+        "short_radius": {
+          "default": false,
+          "description": "Short radius (1.0 D) instead of long radius (1.5 D, ASME B16.9).",
+          "type": "boolean"
+        },
+        "turn": {
+          "$ref": "#/$defs/ElbowTurn"
+        }
+      },
+      "required": [
+        "turn"
+      ],
+      "type": "object"
+    },
+    "ElbowTurn": {
+      "description": "Where an internal pipe's elbow turns its leg.",
+      "oneOf": [
+        {
+          "enum": [
+            "down",
+            "up",
+            "counterclockwise"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "clockwise",
+          "description": "Along the circumferential tangent, clockwise or counter-clockwise seen from above (from the\nleft end, horizontal vessels).",
+          "type": "string"
+        }
+      ]
+    },
     "Element": {
       "description": "One element of the axisymmetric stack.",
       "oneOf": [
@@ -893,6 +1078,14 @@
             "preset": {
               "$ref": "#/$defs/HeadPresetId"
             },
+            "ratio": {
+              "description": "`ellipsoidal` only: D / (2 h), 1 (a hemisphere) … 4; default 2.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
             "straight_flange_mm": {
               "description": "Default per preset (≥ 3 t).",
               "format": "double",
@@ -909,7 +1102,7 @@
           "type": "object"
         },
         {
-          "description": "A concentric cone; toriconical when a knuckle is > 0.",
+          "description": "A cone; toriconical when a knuckle is > 0. `diameter_small_mm: 0` closes the vessel (a\nconical head: the first or last element). `eccentric` lines one side up instead of the\naxis (the elements after it sit on a shifted axis).",
           "properties": {
             "diameter_large_mm": {
               "format": "double",
@@ -918,6 +1111,16 @@
             "diameter_small_mm": {
               "format": "double",
               "type": "number"
+            },
+            "eccentric": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Eccentric"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "kind": {
               "const": "cone",
@@ -952,7 +1155,7 @@
           "type": "object"
         },
         {
-          "description": "A welded or bolted flat plate (its thickness is the element's `thickness_mm`).",
+          "description": "A welded or bolted flat plate (its thickness is the element's `thickness_mm`). A bolted\ncover sits on the body flange next to it, out to that flange's OD, drilled to its bolt\ncircle (Plan-2 D1.2).",
           "properties": {
             "bolted": {
               "default": false,
@@ -971,6 +1174,17 @@
         {
           "description": "A weld-neck body flange, from a table row or explicit dimensions.",
           "properties": {
+            "bolting": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bolting"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Studs (and nuts) through this flange and the next element."
+            },
             "explicit": {
               "anyOf": [
                 {
@@ -990,6 +1204,17 @@
                   "type": "null"
                 }
               ]
+            },
+            "gasket": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GasketSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The gasket in the gap toward the next element (a mating flange or a bolted cover);\nits thickness is `gasket_gap_mm` (Plan-2 D1.3)."
             },
             "gasket_gap_mm": {
               "default": 0.0,
@@ -1039,6 +1264,17 @@
             "null"
           ]
         },
+        "plates": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlateLayout"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a cylinder or cone is rolled from plates: plate width along the axis, longitudinal\nseams per ring and their stagger (Plan-2 D1.1). Without it the element is one ring and\n`vessel.check` knows no longitudinal seam on it."
+        },
         "thickness_mm": {
           "description": "Wall (or plate) thickness.",
           "format": "double",
@@ -1072,6 +1308,51 @@
         "rtj"
       ],
       "type": "string"
+    },
+    "Fitting": {
+      "description": "A forged fitting on the shell in place of a pipe neck and flange.",
+      "oneOf": [
+        {
+          "description": "An ASME B16.11 socket-weld (or threaded) coupling, class 3000 or 6000.",
+          "properties": {
+            "class": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "full": {
+              "default": false,
+              "type": "boolean"
+            },
+            "type": {
+              "const": "coupling",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "class"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A weld-on branch outlet (MSS SP-97 weldolet), `STD` or `XS`.",
+          "properties": {
+            "type": {
+              "const": "outlet",
+              "type": "string"
+            },
+            "weight": {
+              "default": "STD",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Flags": {
       "properties": {
@@ -1312,6 +1593,57 @@
         }
       ]
     },
+    "GasketKind": {
+      "oneOf": [
+        {
+          "const": "spiral_wound",
+          "description": "Winding with centering and inner rings (ASME B16.20 rows when the flange has a table row).",
+          "type": "string"
+        },
+        {
+          "const": "flat",
+          "description": "A flat ring cut to the raised face (or to the bolts).",
+          "type": "string"
+        },
+        {
+          "const": "ring_joint",
+          "description": "An octagonal ring in the flange's groove (RTJ facing).",
+          "type": "string"
+        }
+      ]
+    },
+    "GasketSpec": {
+      "description": "A gasket. Diameters default from the gasket table (spiral wound on a B16.5 row), the\nring-groove table (ring joint) or the flange (flat: the raised face, else inside the bolts).",
+      "properties": {
+        "id_mm": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/GasketKind",
+          "default": "spiral_wound"
+        },
+        "od_mm": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "thickness_mm": {
+          "description": "Default: a body flange's `gasket_gap_mm`; a nozzle's 3.2 mm (flat), 4.5 mm (spiral wound).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Global": {
       "properties": {
         "angle_sense": {
@@ -1446,8 +1778,52 @@
           "const": "custom_torispherical",
           "description": "Explicit `crown_radius_mm` and `knuckle_radius_mm`.",
           "type": "string"
+        },
+        {
+          "const": "ellipsoidal",
+          "description": "A true semi-ellipse of any `ratio` (D / 2h, default 2).",
+          "type": "string"
         }
       ]
+    },
+    "InternalPipe": {
+      "description": "The nozzle's pipe carried on inside the vessel.",
+      "properties": {
+        "capped": {
+          "default": false,
+          "description": "A plate closes the far end.",
+          "type": "boolean"
+        },
+        "elbow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Elbow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "length_mm": {
+          "description": "Straight length from the inside surface along the nozzle's axis.",
+          "format": "double",
+          "type": "number"
+        },
+        "perforations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Perforations"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "length_mm"
+      ],
+      "type": "object"
     },
     "LegAttach": {
       "enum": [
@@ -1565,13 +1941,35 @@
       "type": "string"
     },
     "Manway": {
+      "description": "A manway, handhole or inspection opening: its nozzle carries a blind cover on the flange\n(unless the flange is the blind itself), held by a davit or a hinge (Plan-2 D1.5).",
       "properties": {
+        "cover": {
+          "default": true,
+          "description": "A blind cover on the flange (default yes).",
+          "type": "boolean"
+        },
         "davit": {
           "default": false,
           "type": "boolean"
+        },
+        "hinge": {
+          "default": false,
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/ManwayKind",
+          "default": "manway"
         }
       },
       "type": "object"
+    },
+    "ManwayKind": {
+      "enum": [
+        "manway",
+        "handhole",
+        "inspection"
+      ],
+      "type": "string"
     },
     "Nameplate": {
       "properties": {
@@ -1593,12 +1991,25 @@
       "type": "object"
     },
     "NeckType": {
-      "enum": [
-        "pipe",
-        "lwn",
-        "forged"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "pipe",
+            "forged"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "lwn",
+          "description": "Long weld neck: neck and flange one forging, the neck's OD the flange row's hub.",
+          "type": "string"
+        },
+        {
+          "const": "heavy_barrel",
+          "description": "A forged heavy-wall neck of `neck_od_mm` and `bore_mm`.",
+          "type": "string"
+        }
+      ]
     },
     "NozzleAttach": {
       "enum": [
@@ -1665,6 +2076,25 @@
       ],
       "type": "object"
     },
+    "Perforations": {
+      "description": "A row of holes along the last straight run of an internal pipe (a sparger).",
+      "properties": {
+        "count": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dia_mm": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "dia_mm"
+      ],
+      "type": "object"
+    },
     "Plate": {
       "description": "A rectangular plate: length, width, thickness.",
       "properties": {
@@ -1686,6 +2116,43 @@
         "wid_mm",
         "thk_mm"
       ],
+      "type": "object"
+    },
+    "PlateLayout": {
+      "description": "A shell element's plate layout (`vessel-schema.md` §3.4).",
+      "properties": {
+        "first_seam_deg": {
+          "default": 0.0,
+          "description": "Azimuth of the first ring's first longitudinal seam (default 0°).",
+          "format": "double",
+          "type": "number"
+        },
+        "long_seams": {
+          "description": "Longitudinal seams per ring (plates per ring), 1 … 12; default 1.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "plate_width_mm": {
+          "description": "Plate width along the axis (the mill width): the element is rolled as rings this wide\nfrom its start, the last ring taking the rest. Absent: one ring.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "stagger_deg": {
+          "description": "How far each ring's seams turn from the previous ring's (default 180° / seams per ring,\nhalfway between).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
       "type": "object"
     },
     "Pressure": {
@@ -1872,6 +2339,54 @@
         }
       },
       "type": "object"
+    },
+    "VortexBreaker": {
+      "description": "A vortex breaker over an outlet, inside the vessel.",
+      "properties": {
+        "height_mm": {
+          "description": "Height above the inside surface; default half the neck OD.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "style": {
+          "$ref": "#/$defs/VortexStyle",
+          "default": "cross"
+        },
+        "thk_mm": {
+          "description": "Default 6 mm.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "width_mm": {
+          "description": "Plate width (cross) or diameter (plate); default twice the neck OD.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "VortexStyle": {
+      "oneOf": [
+        {
+          "const": "cross",
+          "description": "Two plates crossing on the nozzle's axis.",
+          "type": "string"
+        },
+        {
+          "const": "plate",
+          "description": "A round plate over the outlet on four bars.",
+          "type": "string"
+        }
+      ]
     },
     "WearPlate": {
       "properties": {

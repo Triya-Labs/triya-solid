@@ -121,3 +121,114 @@ fn sp_has(r: &Value, id: &str, names: &[&str]) -> bool {
     let Some(sp) = r["supports"].as_array().unwrap().iter().find(|x| x["id"] == id) else { return false };
     names.iter().all(|n| sp["parts"].as_array().unwrap().iter().any(|p| p["name"] == *n))
 }
+
+/// Plan-2 D1 exit: vessel A rebuilt with every new nozzle type and detail beside its own six
+/// nozzles, a plate layout on its bottom shell and a girth flange pair in its upper shell.
+#[test]
+fn d1_exit_vessel_a_with_every_new_nozzle_type() {
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let mut doc: Value = serde_json::from_str(include_str!("reference/vessel-a.json")).unwrap();
+    let on = |id: &str, host: &str, z: f64, angle: f64, nps: &str, extra: Value| {
+        let mut v = json!({"id": id, "kind": "nozzle", "host": host, "axial": {"ref": "host_from", "mm": z}, "angle_deg": angle,
+            "frame": {"type": "radial"}, "nps": nps, "projection": {"from": "od", "mm": 250}});
+        for (k, x) in extra.as_object().unwrap() {
+            v[k] = x.clone();
+        }
+        v
+    };
+    let added = [
+        on("N11", "E3", 400.0, 0.0, "3", json!({"schedule": "80", "flange": flange(300, "lwn", "rf")})),
+        on(
+            "N12",
+            "E3",
+            400.0,
+            180.0,
+            "4",
+            json!({"schedule": "160", "neck_type": "heavy_barrel", "neck_od_mm": 160, "bore_mm": 90,
+            "flange": flange(600, "wn", "rtj"), "gasket": {"kind": "ring_joint"}, "bolting": {}}),
+        ),
+        on(
+            "N13",
+            "E3",
+            2000.0,
+            0.0,
+            "1",
+            json!({"attach": "set_on", "fitting": {"type": "coupling", "class": 3000}, "projection": {"from": "od", "mm": 42}}),
+        ),
+        on("N14", "E3", 2000.0, 180.0, "2", json!({"fitting": {"type": "outlet", "weight": "STD"}, "projection": {"from": "od", "mm": 38.1}})),
+        on(
+            "N15",
+            "E5",
+            500.0,
+            0.0,
+            "6",
+            json!({"schedule": "40", "pad": {"width_mm": 100, "thickness_mm": 14},
+            "extra_pads": [{"width_mm": 50, "thickness_mm": 10}], "flange": flange(150, "so", "rf")}),
+        ),
+        on("N16", "E5", 500.0, 180.0, "3", json!({"schedule": "40", "flange": flange(150, "lj", "ff"), "gasket": {"kind": "flat"}, "bolting": {}})),
+        on(
+            "N17",
+            "E5",
+            1500.0,
+            0.0,
+            "8",
+            json!({"schedule": "40", "flange": flange(150, "wn", "rf"), "manway": {"kind": "handhole", "hinge": true}}),
+        ),
+        on(
+            "N18",
+            "E5",
+            1500.0,
+            180.0,
+            "3",
+            json!({"schedule": "40", "flange": flange(150, "wn", "rf"),
+            "internal": {"length_mm": 600, "elbow": {"turn": "down", "leg_mm": 500}, "perforations": {"count": 12, "dia_mm": 10}, "capped": true}}),
+        ),
+        json!({"id": "N19", "kind": "nozzle", "host": "E1", "axial": {"ref": "host_from", "mm": 0}, "frame": {"type": "parallel_to_axis", "radius_mm": 0},
+            "nps": "4", "schedule": "40", "projection": {"from": "od", "mm": 300}, "flange": flange(150, "wn", "rf"), "vortex_breaker": {}}),
+    ];
+    doc["attachments"].as_array_mut().unwrap().extend(added);
+    doc["elements"][2]["plates"] = json!({"plate_width_mm": 1500, "long_seams": 2, "first_seam_deg": 45});
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": doc})).unwrap();
+    // A girth flange pair 1000 up the upper shell (E3 2500 long; the ring R1 sits at 1250).
+    let pair = json!({"explicit": {"od_mm": 1860, "bolt_circle_mm": 1770, "bolt_count": 40, "bolt_hole_mm": 33, "thickness_mm": 70,
+        "hub_od_mm": 1680, "hub_len_mm": 100}, "gasket_gap_mm": 3, "gasket": {"kind": "flat"}, "bolting": {}});
+    let r = s.execute("vessel.flange_pair.insert", &json!({"host": "E3", "at_mm": 1000, "flange": pair})).unwrap_or_else(|e| panic!("{e}"));
+    eprintln!("flange pair: {} mm, moved {}", r["pair_mm"], r["moved"]);
+    let check = s.execute("vessel.check", &json!({})).unwrap();
+    eprintln!("check: clashes {} seam_near {}", check["clashes"], check["seam_near"]);
+    assert!(check["clashes"].as_array().unwrap().is_empty(), "{:#}", check["clashes"]);
+    assert_eq!(check["plate_rings"].as_array().unwrap().len(), 2, "{:#}", check["plate_rings"]);
+    let t = std::time::Instant::now();
+    let r = s.execute("vessel.regenerate", &json!({})).unwrap_or_else(|e| panic!("{e}"));
+    eprintln!("regenerate {:?}\nwarnings: {:#}", t.elapsed(), r["warnings"]);
+    for n in r["nozzles"].as_array().unwrap() {
+        eprintln!("{} {} expected {} measured {}", n["id"], n["built"], n["expected_mm3"], n["measured_mm3"]);
+        assert_eq!(n["built"], "joined", "{n:#}");
+    }
+    let mut parts = 0;
+    for sp in r["supports"].as_array().unwrap() {
+        assert_eq!(sp["built"], "built", "{sp:#}");
+        for p in sp["parts"].as_array().unwrap() {
+            let (e, m) = (p["expected_mm3"].as_f64().unwrap(), p["measured_mm3"].as_f64().unwrap_or(f64::NAN));
+            assert!(((m - e) / e).abs() < 5e-3, "{p:#}");
+            parts += 1;
+        }
+    }
+    for id in ["N12#detail", "N16#detail", "N17#detail", "N18#detail", "N19#detail", "M1#detail"] {
+        assert!(r["supports"].as_array().unwrap().iter().any(|x| x["id"] == id), "no {id}");
+    }
+    assert!(parts >= 30, "{parts}");
+    let bom = s.execute("vessel.bom", &json!({})).unwrap();
+    assert!(bom["warnings"].as_array().unwrap().is_empty(), "{:#}", bom["warnings"]);
+    assert_eq!(bom["plates"].as_array().unwrap().len(), 2);
+    let (mut w, mut h) = (0.0, 0.0);
+    for it in bom["items"].as_array().unwrap() {
+        if let (Some(x), Some(y)) = (it["weight_kg"].as_f64(), it["handbook_kg"].as_f64()) {
+            w += x;
+            h += y;
+        }
+    }
+    eprintln!("vessel A (D1): {w:.1} kg, handbook {h:.1} kg");
+    assert!((w / h - 1.0).abs() < 0.02, "{w} vs {h}");
+}

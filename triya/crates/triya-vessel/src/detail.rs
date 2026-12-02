@@ -48,8 +48,8 @@ use triya_stdlib::{FlangeKind, TableSet};
 use crate::emit::{CommandCall, REF, Seg};
 use crate::eval::{Detail, Resolved, Station};
 use crate::model::{
-    Attachment, AttachmentKind, ElbowTurn, Element, ElementKind, Facing, GasketKind, GasketSpec, InternalPipe, Manway, ManwayKind, NeckType,
-    Rating, VesselDoc, VortexBreaker, VortexStyle,
+    Attachment, AttachmentKind, ElbowTurn, Element, ElementKind, Facing, GasketKind, GasketSpec, InternalPipe, Manway, ManwayKind, NeckType, Rating,
+    VesselDoc, VortexBreaker, VortexStyle,
 };
 use crate::nozzle::{NozzleGeom, V3, add, cross, dot, mul, perpendiculars, sub, unit, vessel_axis};
 use crate::support::{Part, SupportGeom, area_moment, hole, plate, polygon, rect, rod};
@@ -240,20 +240,7 @@ fn gasket_segs(gk: &GasketGeom, s0: f64) -> Vec<Seg> {
 /// Bolting of a joint about an axis (`origin`, `dir`): `n` studs on the bolt circle (the first
 /// at 180°/n from `x`) from `back` (the near ring's back) to `far` (the far side of the joint).
 #[allow(clippy::too_many_arguments)]
-fn bolting(
-    id: &str,
-    origin: V3,
-    dir: V3,
-    x: V3,
-    z: V3,
-    circle: f64,
-    n: u32,
-    d: f64,
-    back: f64,
-    far: f64,
-    nuts: bool,
-    parts: &mut Vec<Part>,
-) {
+fn bolting(id: &str, origin: V3, dir: V3, x: V3, z: V3, circle: f64, n: u32, d: f64, back: f64, far: f64, nuts: bool, parts: &mut Vec<Part>) {
     let a = PI / f64::from(n.max(1));
     let at = |s: f64| add(add(origin, mul(dir, s)), add(mul(x, circle / 2.0 * a.cos()), mul(z, circle / 2.0 * a.sin())));
     let (_, h) = nut_size(d);
@@ -273,8 +260,7 @@ fn bolting(
 
 /// A nozzle's details.
 fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom, tables: &TableSet) -> Result<Option<SupportGeom>> {
-    let AttachmentKind::Nozzle { nps, flange: fl, manway, internal, vortex_breaker, gasket, bolting: bolts, neck_type, fitting, .. } = &a.kind
-    else {
+    let AttachmentKind::Nozzle { nps, flange: fl, manway, internal, vortex_breaker, gasket, bolting: bolts, neck_type, fitting, .. } = &a.kind else {
         return Ok(None);
     };
     let host = r.station(&g.host).ok_or_else(|| invalid(&a.id, "no host"))?;
@@ -393,10 +379,24 @@ fn manway_gear(id: &str, g: &NozzleGeom, w: V3, m: &Manway, s0: f64, thk: f64, p
         let post_at = add(centre, mul(t, ro + dd));
         let w_bot = -0.6 * f.od;
         parts.push(rod(&name(id, "davit post"), &format!("davit post dia {dd:.0}"), add(post_at, mul(w, w_bot)), w, rr, w_top + rr - w_bot));
-        parts.push(rod(&name(id, "davit arm"), &format!("davit arm dia {dd:.0}"), add(add(centre, mul(w, w_top)), mul(t, ro + rr)), mul(t, -1.0), rr, ro + rr));
+        parts.push(rod(
+            &name(id, "davit arm"),
+            &format!("davit arm dia {dd:.0}"),
+            add(add(centre, mul(w, w_top)), mul(t, ro + rr)),
+            mul(t, -1.0),
+            rr,
+            ro + rr,
+        ));
         let drop_len = w_top - rr - (ro + 5.0);
         if drop_len > 1.0 {
-            parts.push(rod(&name(id, "davit drop"), &format!("davit drop rod dia {:.0}", dd / 2.0), add(centre, mul(w, w_top - rr)), mul(w, -1.0), rr / 2.0, drop_len));
+            parts.push(rod(
+                &name(id, "davit drop"),
+                &format!("davit drop rod dia {:.0}", dd / 2.0),
+                add(centre, mul(w, w_top - rr)),
+                mul(w, -1.0),
+                rr / 2.0,
+                drop_len,
+            ));
         }
     }
     if m.hinge {
@@ -409,13 +409,29 @@ fn manway_gear(id: &str, g: &NozzleGeom, w: V3, m: &Manway, s0: f64, thk: f64, p
         let s_pin = 0.5 * (g.s_face + s0);
         for (k, wl) in [-0.25 * f.od, 0.25 * f.od].into_iter().enumerate() {
             let origin = add(g.frame.origin, mul(w, wl));
-            let mut lug = plate(&name(id, &format!("hinge lug {}", k + 1)), &format!("hinge lug {tl:.0} thk"), origin, g.frame.dir, t, &rect([s_lo, t0], [s_hi, t1]), tl, true);
+            let mut lug = plate(
+                &name(id, &format!("hinge lug {}", k + 1)),
+                &format!("hinge lug {tl:.0} thk"),
+                origin,
+                g.frame.dir,
+                t,
+                &rect([s_lo, t0], [s_hi, t1]),
+                tl,
+                true,
+            );
             let pin_at = add(add(g.frame.at(s_pin), mul(t, tp)), mul(w, wl - tl / 2.0));
             hole(&mut lug, "pin hole", pin_at, w, tl, pin);
             parts.push(lug);
         }
         let reach = 0.25 * f.od + tl;
-        parts.push(rod(&name(id, "hinge pin"), &format!("hinge pin dia {pin:.0}"), add(add(g.frame.at(s_pin), mul(t, tp)), mul(w, -reach)), w, pin / 2.0, 2.0 * reach));
+        parts.push(rod(
+            &name(id, "hinge pin"),
+            &format!("hinge pin dia {pin:.0}"),
+            add(add(g.frame.at(s_pin), mul(t, tp)), mul(w, -reach)),
+            w,
+            pin / 2.0,
+            2.0 * reach,
+        ));
     }
 }
 
@@ -549,7 +565,16 @@ fn vortex(doc: &VesselDoc, host: &Station, id: &str, g: &NozzleGeom, v: &VortexB
     let d = g.frame.dir;
     match v.style {
         VortexStyle::Cross => {
-            out.parts.push(plate(&name(id, "vortex plate 1"), &format!("vortex breaker plate {wd:.0}x{ht:.0}x{tk}"), o, e1, d, &rect([-wd / 2.0, lo - ht], [wd / 2.0, lo]), tk, true));
+            out.parts.push(plate(
+                &name(id, "vortex plate 1"),
+                &format!("vortex breaker plate {wd:.0}x{ht:.0}x{tk}"),
+                o,
+                e1,
+                d,
+                &rect([-wd / 2.0, lo - ht], [wd / 2.0, lo]),
+                tk,
+                true,
+            ));
             for (k, (a, b)) in [(tk / 2.0, wd / 2.0), (-wd / 2.0, -tk / 2.0)].into_iter().enumerate() {
                 out.parts.push(plate(
                     &name(id, &format!("vortex plate 2{}", ['a', 'b'][k])),
@@ -564,7 +589,14 @@ fn vortex(doc: &VesselDoc, host: &Station, id: &str, g: &NozzleGeom, v: &VortexB
             }
         }
         VortexStyle::Plate => {
-            out.parts.push(rod(&name(id, "vortex plate"), &format!("vortex breaker plate dia {wd:.0} x {tk}"), g.frame.at(lo - ht - tk), d, wd / 2.0, tk));
+            out.parts.push(rod(
+                &name(id, "vortex plate"),
+                &format!("vortex breaker plate dia {wd:.0} x {tk}"),
+                g.frame.at(lo - ht - tk),
+                d,
+                wd / 2.0,
+                tk,
+            ));
             let bar = (2.0 * tk).max(12.0);
             for (k, e) in [e1, e2, mul(e1, -1.0), mul(e2, -1.0)].into_iter().enumerate() {
                 out.parts.push(rod(
@@ -636,7 +668,14 @@ fn flange_details(doc: &VesselDoc, r: &Resolved, i: usize, e: &Element, tables: 
         }
         let (z0, z1) = if fg.hub_at_start { (face, face + thk) } else { (face - thk, face) };
         let u = x;
-        out.parts.push(crate::support::ring(&name(&e.id, "gasket"), &format!("{what} {id:.0}/{od:.0} x {thk}"), ax, u, &rect([id / 2.0, z0], [od / 2.0, z1]), 360.0));
+        out.parts.push(crate::support::ring(
+            &name(&e.id, "gasket"),
+            &format!("{what} {id:.0}/{od:.0} x {thk}"),
+            ax,
+            u,
+            &rect([id / 2.0, z0], [od / 2.0, z1]),
+            360.0,
+        ));
     }
     if let Some(b) = bolts {
         let d = b.stud_dia_mm.unwrap_or(fg.bolt_d);
@@ -696,4 +735,3 @@ pub fn resolve_all(doc: &VesselDoc, r: &Resolved, tables: &TableSet, nozzles: &[
     }
     Ok((out, pending))
 }
-

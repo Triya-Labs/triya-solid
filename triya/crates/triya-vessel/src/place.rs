@@ -647,14 +647,37 @@ fn check(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     let pairs = triya_shapes::pairs_within(&envelopes, clearance);
     let (clashes, near): (Vec<_>, Vec<_>) = pairs.into_iter().partition(|p| p.distance <= 1e-6);
     let to_reply = |v: Vec<triya_shapes::Pair>| v.into_iter().map(|p| PairReply { a: p.a, b: p.b, distance_mm: p.distance }).collect::<Vec<_>>();
-    let seams = shapes::seams(&r);
+    let mut seams = shapes::seams(&r);
+    let (rings, ring_seams, long_seams, layout_warnings) = shapes::plate_layout(&doc, &r);
+    warnings.extend(layout_warnings);
+    seams.extend(ring_seams);
+    seams.sort_by(|a, b| a.z.total_cmp(&b.z));
     let axis = shapes::axis(doc.global.orientation);
     let mut seam_near = Vec::new();
     for g in &nozzles {
         for seam in &seams {
             let d = triya_shapes::seam::distance_to_circle(shapes::opening(g), axis, seam.z, seam.r) - shapes::footprint(g);
             if d < seam_clearance {
-                seam_near.push(SeamNearReply { id: g.id.clone(), seam: [seam.before.clone(), seam.after.clone()], z_mm: seam.z, distance_mm: d });
+                seam_near.push(SeamNearReply {
+                    id: g.id.clone(),
+                    seam: [seam.before.clone(), seam.after.clone()],
+                    z_mm: seam.z,
+                    distance_mm: d,
+                    azimuth_deg: None,
+                });
+            }
+        }
+        for seam in &long_seams {
+            let (d, z) = shapes::distance_to_long_seam(shapes::opening(g), seam, axis);
+            let d = d - shapes::footprint(g);
+            if d < seam_clearance {
+                seam_near.push(SeamNearReply {
+                    id: g.id.clone(),
+                    seam: [format!("{}/{}", seam.element, seam.ring), format!("longitudinal {}°", seam.azimuth_deg)],
+                    z_mm: z,
+                    distance_mm: d,
+                    azimuth_deg: Some(seam.azimuth_deg),
+                });
             }
         }
     }
@@ -666,6 +689,17 @@ fn check(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
         clashes,
         near,
         seams: seams.iter().map(|s| SeamReply { z_mm: s.z, r_mm: s.r, between: [s.before.clone(), s.after.clone()] }).collect(),
+        plate_rings: rings
+            .iter()
+            .map(|p| PlateRingReply {
+                element: p.element.clone(),
+                ring: p.ring,
+                z_from_mm: p.z_from,
+                z_to_mm: p.z_to,
+                plates: p.plates,
+                long_seams_deg: p.seams_deg.clone(),
+            })
+            .collect(),
         seam_near,
         errors,
         not_checked,
@@ -806,7 +840,9 @@ pub(crate) mod specs {
         .output(output_schema_for::<CheckReply>)
         .params(
             "clearance_mm? (default 0: clashes only); seam_clearance_mm? (default 50) → ok, clashes: [{a, b, distance_mm}], near, seams: [{z_mm, \
-             r_mm, between}], seam_near: [{id, seam, z_mm, distance_mm}], errors: [{id, error}], not_checked: [ids], warnings. Geometry only, \
+             r_mm, between}] (between elements, and between the plate rings of an element with `plates`), plate_rings: [{element, ring, \
+             z_from_mm, z_to_mm, plates, long_seams_deg}], seam_near: [{id, seam, z_mm, distance_mm, azimuth_deg?}] (girth and \
+             longitudinal seams), errors: [{id, error}], not_checked: [ids], warnings. Geometry only, \
              from the analytic envelopes (nozzles, rings, saddles): no design calculations",
         );
     pub const STORAGE_SPEC: CommandSpec =

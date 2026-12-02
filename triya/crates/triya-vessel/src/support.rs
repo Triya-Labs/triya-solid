@@ -1122,14 +1122,7 @@ fn limpet_coil(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &TableSe
             params: json!({"sketch": format!("{REF}0.sketch"), "revolutions": n, "pitch": pitch_mm, "base": mul(ax, 0.0), "axis": ax,
                 "clockwise": *hand == Hand::Lh, "operation": "new", "name": name, "body_name": name}),
         });
-        g.parts.push(Part {
-            name: name.clone(),
-            what,
-            calls,
-            volume: 2.0 * PI * n * moment,
-            fallback: Some(Box::new(solid)),
-            copies: 1,
-        });
+        g.parts.push(Part { name: name.clone(), what, calls, volume: 2.0 * PI * n * moment, fallback: Some(Box::new(solid)), copies: 1 });
     } else {
         g.warnings.push(format!("`{}`: a whole-pipe coil is modelled as a solid {od} mm rod along its centreline (bore not cut)", a.id));
         g.parts.push(solid);
@@ -1168,7 +1161,14 @@ fn jacket(doc: &VesselDoc, a: &Attachment, host: &Station, g: &mut SupportGeom) 
     let ro = host.r_from + host.thickness;
     let rj = ro + gap_mm;
     let (ax, u, _) = frame_at(doc, 0.0);
-    g.parts.push(ring(&body_name(&a.id, "shell"), &format!("jacket shell {thickness_mm} thk"), ax, u, &rect([rj, z0], [rj + thickness_mm, z1]), 360.0));
+    g.parts.push(ring(
+        &body_name(&a.id, "shell"),
+        &format!("jacket shell {thickness_mm} thk"),
+        ax,
+        u,
+        &rect([rj, z0], [rj + thickness_mm, z1]),
+        360.0,
+    ));
     g.parts.push(ring(&body_name(&a.id, "closure 1"), &format!("jacket closure ring {tc} thk"), ax, u, &rect([ro, z0], [rj, z0 + tc]), 360.0));
     g.parts.push(ring(&body_name(&a.id, "closure 2"), &format!("jacket closure ring {tc} thk"), ax, u, &rect([ro, z1 - tc], [rj, z1]), 360.0));
     push_params(

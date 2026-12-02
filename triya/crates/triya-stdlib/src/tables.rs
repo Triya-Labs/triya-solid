@@ -10,8 +10,8 @@
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::support::{SupportRow, od_key};
 use crate::fittings::{CouplingRow, GasketRow, OutletRow, RingGrooveRow};
+use crate::support::{SupportRow, od_key};
 use crate::{FlangeKind, FlangeRow, HeadPreset, PipeScheduleRow, Result, StandardRef, StdlibError, Verified, canonical_nps};
 
 /// The marker a placeholder table carries in `source`.

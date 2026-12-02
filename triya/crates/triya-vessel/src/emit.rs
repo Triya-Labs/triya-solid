@@ -312,9 +312,10 @@ fn eccentric_cone(st: &Station, r: &Resolved, side: [f64; 3], shift: f64, first:
     let t = st.thickness;
     let mut out = Vec::new();
     let mut sketches = Vec::new();
-    for (k, (z, rr, off)) in [(st.z_from, st.r_from, st.axis_offset), (st.z_to, st.r_to, crate::nozzle::add(st.axis_offset, crate::nozzle::mul(side, shift)))]
-        .into_iter()
-        .enumerate()
+    for (k, (z, rr, off)) in
+        [(st.z_from, st.r_from, st.axis_offset), (st.z_to, st.r_to, crate::nozzle::add(st.axis_offset, crate::nozzle::mul(side, shift)))]
+            .into_iter()
+            .enumerate()
     {
         let origin = crate::nozzle::add(off, crate::nozzle::mul(ax, z));
         sketches.push(json!({"sketch": format!("{REF}{}.sketch", first + out.len())}));
@@ -382,7 +383,15 @@ pub fn plan_station(st: &Station, r: &Resolved, first: usize) -> Result<Vec<Comm
 /// and patterned `bolt_count` times about the axis. Holes straddle the centrelines (the first at
 /// 180°/n from the sketch x axis), the usual drilling.
 /// `face`: the plane the holes start on; they run `depth` toward +axis (`positive`) or −axis.
-fn bolt_holes(st: &Station, g: &crate::eval::Drilling, face: f64, depth: f64, positive: bool, orientation: Orientation, first: usize) -> Vec<CommandCall> {
+fn bolt_holes(
+    st: &Station,
+    g: &crate::eval::Drilling,
+    face: f64,
+    depth: f64,
+    positive: bool,
+    orientation: Orientation,
+    first: usize,
+) -> Vec<CommandCall> {
     let ax = crate::nozzle::vessel_axis(orientation);
     let origin = crate::nozzle::add(st.axis_offset, crate::nozzle::mul(ax, face));
     let plane = match orientation {

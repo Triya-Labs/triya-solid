@@ -548,8 +548,9 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
     let mut fitting_height = None;
     let (od, wall) = match fitting {
         Some(Fitting::Coupling { class, full }) => {
-            let row =
-                tables.coupling(nps, &class.to_string()).ok_or_else(|| invalid(a, format!("no B16.11 class {class} coupling NPS {nps} in the tables")))?;
+            let row = tables
+                .coupling(nps, &class.to_string())
+                .ok_or_else(|| invalid(a, format!("no B16.11 class {class} coupling NPS {nps} in the tables")))?;
             if !row.verified.is_trusted() {
                 unverified_table = true;
                 warnings.push(format!("nozzle `{}`: coupling row {} is {:?} in its table", a.id, row.size_key(), row.verified));
@@ -804,7 +805,9 @@ fn nozzle_flange(
         && (kind == FlangeKind::Blind || g.hub_od / 2.0 < g.bolt_circle / 2.0 - g.bolt_hole / 2.0)
         && (g.rf_h == 0.0 || g.rf_d / 2.0 < g.bolt_circle / 2.0 - g.bolt_hole / 2.0)
         && (kind == FlangeKind::Blind || g.hub_weld_d / 2.0 > neck_od / 2.0 - wall)
-        && g.groove.is_none_or(|(p, d, w)| p / 2.0 - w / 2.0 > neck_od / 2.0 - wall && p / 2.0 + w / 2.0 < g.bolt_circle / 2.0 - g.bolt_hole / 2.0 && d < g.thickness);
+        && g.groove.is_none_or(|(p, d, w)| {
+            p / 2.0 - w / 2.0 > neck_od / 2.0 - wall && p / 2.0 + w / 2.0 < g.bolt_circle / 2.0 - g.bolt_hole / 2.0 && d < g.thickness
+        });
     if !fits {
         return Err(invalid(a, format!("flange row {} does not fit a neck of OD {neck_od}", row.size_key())));
     }
@@ -898,13 +901,11 @@ pub fn expected_change(gl: &Global, host: &Station, g: &NozzleGeom, n: usize) ->
                 let p = add(o, mul(g.frame.dir, s));
                 let (inner, outer) = (surface_at(host, ax, p, 0.0)?, surface_at(host, ax, p, t)?);
                 let metal = inner >= 0.0 && outer < 0.0;
-                let pad = outer >= 0.0
-                    && pads.iter().any(|&(od, _, top)| rr <= od / 2.0 && surface_at(host, ax, p, top).is_some_and(|v| v < 0.0));
+                let pad = outer >= 0.0 && pads.iter().any(|&(od, _, top)| rr <= od / 2.0 && surface_at(host, ax, p, top).is_some_and(|v| v < 0.0));
                 // The neck: from its start (a set-in neck fills the wall; inside the vessel only
                 // as far as its inside projection) to the face.
-                let neck = rr <= g.neck_r(s)
-                    && s <= g.s_neck_end
-                    && (outer >= 0.0 || (s >= g.s_start && (inner >= 0.0 || g.inside_projection > 0.0)));
+                let neck =
+                    rr <= g.neck_r(s) && s <= g.s_neck_end && (outer >= 0.0 || (s >= g.s_start && (inner >= 0.0 || g.inside_projection > 0.0)));
                 let lap = g.lap.is_some_and(|(d, th)| rr <= d / 2.0 && s >= g.s_face - th && s <= g.s_face);
                 // The bore is cut from inside the vessel (`s_cavity`) to the nozzle's end.
                 let bore = rr <= g.bore_r(s) && s <= g.s_end();

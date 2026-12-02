@@ -43,6 +43,7 @@ pub static COMMANDS: &[CommandSpec] = &[
     crate::place::specs::TEMPLATE_NEW_SPEC,
     crate::place::specs::TEMPLATE_LIST_SPEC,
     crate::edit::specs::ELEMENT_ADD,
+    crate::edit::specs::FLANGE_PAIR_INSERT,
     crate::edit::specs::ATTACHMENT_ADD,
     crate::place::specs::PLACE_SPEC,
     crate::edit::specs::SUPPORT_ADD,
@@ -385,8 +386,7 @@ pub(crate) fn bom_cmd(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<
                     .or_else(|| doc.elements.iter().find(|e| e.id == owner).map(|e| material_of(&e.material)))
                     .unwrap_or_else(|| doc.global.default_material.clone());
                 for p in &g.parts {
-                    let names: Vec<String> =
-                        std::iter::once(p.name.clone()).chain((1..p.copies).map(|i| format!("{} {i}", p.name))).collect();
+                    let names: Vec<String> = std::iter::once(p.name.clone()).chain((1..p.copies).map(|i| format!("{} {i}", p.name))).collect();
                     let found: Vec<f64> = names.iter().filter_map(|n| measured.get(n).copied()).collect();
                     for n in &names {
                         used.insert(n.clone());
@@ -401,7 +401,13 @@ pub(crate) fn bom_cmd(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<
                         description: p.what.clone(),
                         material,
                         qty: p.copies.max(1),
-                        basis: if all { "measured" } else if found.is_empty() { "not built" } else { "measured (some copies missing)" },
+                        basis: if all {
+                            "measured"
+                        } else if found.is_empty() {
+                            "not built"
+                        } else {
+                            "measured (some copies missing)"
+                        },
                         volume_mm3: (!found.is_empty()).then(|| found.iter().sum()),
                         handbook_mm3: Some(p.volume * f64::from(p.copies.max(1))),
                         handbook_rule: Some("closed form".into()),
@@ -442,10 +448,24 @@ pub(crate) fn bom_cmd(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<
     if doc.design_data.operating_weight_kg.is_none() {
         placeholders.push("operating weight: the vessel document has no contents, so the empty weight".to_string());
     }
+    // The plate list (Plan-2 D1.1): each ring's plates, cut size from the mean diameter.
+    let (rings, _, _, layout_warnings) = crate::shapes::plate_layout(&doc, &r);
+    warnings.extend(layout_warnings);
+    let plates: Vec<Value> = rings
+        .iter()
+        .map(|p| {
+            let t = r.station(&p.element).map_or(0.0, |st| st.thickness);
+            let mean_d = p.r_from + p.r_to - t;
+            json!({"element": p.element, "ring": p.ring, "plates": p.plates, "thickness_mm": t,
+                "width_mm": bom::round2(p.z_to - p.z_from), "length_mm": bom::round2(PI * mean_d / f64::from(p.plates.max(1))),
+                "long_seams_deg": p.seams_deg})
+        })
+        .collect();
     Ok(json!({
         "items": items.iter().enumerate().map(|(i, it)| it.to_json(i + 1)).collect::<Vec<_>>(),
         "totals": {"empty_kg": bom::round2(empty), "operating_kg": bom::round2(operating), "test_kg": bom::round2(test),
             "water_m3": (water_m3 * 1e4).round() / 1e4, "placeholders": placeholders},
+        "plates": plates,
         "warnings": warnings,
     }))
 }
@@ -568,7 +588,13 @@ fn inspect(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<Value> {
                         "s_outer": g.frame.s_outer, "s_start": g.s_start, "s_face": g.s_face, "neck_od": g.neck_od, "neck_wall": g.neck_wall,
                         "pad": g.pad.map(|p| json!({"od": p.od, "thickness": p.thickness})), "manway": g.manway, "davit": g.davit,
                         "s_neck_end": g.s_neck_end, "flange": g.flange.map(|f| json!({"kind": f.kind.code(), "od": f.od, "bolt_circle": f.bolt_circle,
-                            "bolt_count": f.bolt_count, "bolt_hole": f.bolt_hole, "thickness": f.thickness, "hub_od": f.hub_od, "rf_d": f.rf_d, "rf_h": f.rf_h})),
+                            "bolt_count": f.bolt_count, "bolt_hole": f.bolt_hole, "thickness": f.thickness, "hub_od": f.hub_od, "rf_d": f.rf_d, "rf_h": f.rf_h,
+                            "integral": f.integral, "lap": f.lap, "bolt_d": f.bolt_d,
+                            "groove": f.groove.map(|(p, d, w)| json!({"pitch_d": p, "depth": d, "width": w}))})),
+                        "neck_top_od": g.neck_top_od, "socket": g.socket.map(|(d, h)| json!({"d": d, "depth": h})),
+                        "lap": g.lap.map(|(d, t)| json!({"d": d, "thickness": t})), "fitting": g.fitting,
+                        "extra_pads": g.extra_pads.iter().map(|p| json!({"od": p.od, "thickness": p.thickness})).collect::<Vec<_>>(),
+                        "warnings": g.warnings,
                     }),
                     Err(e) => json!({"id": a.id, "error": e.to_string()}),
                 })
@@ -585,6 +611,26 @@ fn inspect(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<Value> {
                     Err(e) => json!({"id": a.id, "kind": a.kind.name(), "error": e.to_string()}),
                 })
                 .collect();
+            // The gaskets, bolting, covers, internals and vortex breakers (Plan-2 D1.3–D1.5).
+            let geoms: Vec<nozzle::NozzleGeom> = doc
+                .attachments
+                .iter()
+                .filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. }))
+                .filter_map(|a| nozzle::resolve(&doc, &r, a, &tables).ok())
+                .collect();
+            match crate::detail::resolve_all(&doc, &r, &tables, &geoms) {
+                Ok((details, warnings)) => {
+                    out["details"] = details
+                        .iter()
+                        .map(|g| json!({
+                            "id": g.id, "kind": g.kind, "host": g.host, "warnings": g.warnings,
+                            "parts": g.parts.iter().map(|p| json!({"name": p.name, "what": p.what, "volume_mm3": p.volume, "copies": p.copies})).collect::<Vec<_>>(),
+                        }))
+                        .collect();
+                    out["detail_warnings"] = json!(warnings);
+                }
+                Err(e) => out["details_error"] = json!(e.to_string()),
+            }
         }
         Err(e) => out["plan_error"] = json!(e.to_string()),
     }
@@ -750,6 +796,48 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
     let mut parts: std::collections::BTreeMap<String, crate::storage::PartRecord> = std::collections::BTreeMap::new();
     let mut rebuilt: Vec<String> = Vec::new();
     let fp_now = |id: &str| plans.iter().find(|p| p.id == id).map_or(0, |p| p.fp);
+    let mut warnings: Vec<String> = resolved.warnings.clone();
+    warnings.extend(preset_warnings);
+    let mut extra_params = Vec::new();
+    // Supports and details first: one body per part, placed against the shell, never joined to
+    // it, so nothing they make depends on the shells. Built before them they stay ahead of every
+    // shell and nozzle in the timeline, and a rebuilt shell (a moved nozzle) does not replay them
+    // (Plan-2 D1: a hollow limpet coil takes over a second a turn to sweep).
+    let mut built_supports = Vec::new();
+    for g in &supports {
+        let kept = previous.parts.get(&g.id).filter(|_| !rebuild(&g.id));
+        let report = match kept {
+            Some(rec) => {
+                parts.insert(g.id.clone(), rec.clone());
+                rec.report.clone()
+            }
+            None => {
+                cancelled()?;
+                stage += 1;
+                progress::set(stage, stages, &format!("{} {}", g.kind, g.id));
+                let mut f = Vec::new();
+                let report = build_support(s, g, &mut f, &mut steps);
+                features.extend(f.iter().copied());
+                parts.insert(g.id.clone(), crate::storage::PartRecord { fp: fp_now(&g.id), features: f, joined_to: None, report: report.clone() });
+                rebuilt.push(g.id.clone());
+                if let Some(a) = doc.attachments.iter_mut().find(|a| a.id == g.id) {
+                    a.flags.boolean_failed = report.get("built").and_then(Value::as_str) != Some("built");
+                    let preset = applied.iter().find(|p| p.id == g.id);
+                    a.flags.unverified_table = g.unverified_table || preset.is_some_and(|p| !p.verified.is_trusted());
+                }
+                report
+            }
+        };
+        if let Some(pr) = applied.iter().find(|p| p.id == g.id).filter(|p| !p.verified.is_trusted()) {
+            warnings.push(format!("attachment `{}`: preset {} is {:?} in its table", g.id, pr.row, pr.verified));
+        }
+        warnings.extend(g.warnings.iter().cloned());
+        if let Some(w) = report.get("warning").and_then(Value::as_str) {
+            warnings.push(w.to_string());
+        }
+        extra_params.extend(g.params.iter().cloned());
+        built_supports.push(report);
+    }
     for st in &resolved.stations {
         if !rebuild(&st.id) {
             if let Some(rec) = previous.parts.get(&st.id) {
@@ -771,10 +859,7 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
     }
     // Nozzles, one at a time, each tried on a scratch copy and kept only when the kernel's
     // result measures as expected; otherwise built as separate bodies and flagged.
-    let mut warnings: Vec<String> = resolved.warnings.clone();
-    warnings.extend(preset_warnings);
     let mut built_nozzles = Vec::new();
-    let mut extra_params = Vec::new();
     for mut g in nozzles {
         let Some(host) = resolved.station(&g.host) else { continue };
         let kept = previous.parts.get(&g.id).filter(|_| !rebuild(&g.id));
@@ -815,42 +900,6 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
             }
         }
         built_nozzles.push(report);
-    }
-    // Supports and details: one body per part, placed against the shell, never joined to it.
-    let mut built_supports = Vec::new();
-    for g in &supports {
-        let kept = previous.parts.get(&g.id).filter(|_| !rebuild(&g.id));
-        let report = match kept {
-            Some(rec) => {
-                parts.insert(g.id.clone(), rec.clone());
-                rec.report.clone()
-            }
-            None => {
-                cancelled()?;
-                stage += 1;
-                progress::set(stage, stages, &format!("{} {}", g.kind, g.id));
-                let mut f = Vec::new();
-                let report = build_support(s, g, &mut f, &mut steps);
-                features.extend(f.iter().copied());
-                parts.insert(g.id.clone(), crate::storage::PartRecord { fp: fp_now(&g.id), features: f, joined_to: None, report: report.clone() });
-                rebuilt.push(g.id.clone());
-                if let Some(a) = doc.attachments.iter_mut().find(|a| a.id == g.id) {
-                    a.flags.boolean_failed = report.get("built").and_then(Value::as_str) != Some("built");
-                    let preset = applied.iter().find(|p| p.id == g.id);
-                    a.flags.unverified_table = g.unverified_table || preset.is_some_and(|p| !p.verified.is_trusted());
-                }
-                report
-            }
-        };
-        if let Some(pr) = applied.iter().find(|p| p.id == g.id).filter(|p| !p.verified.is_trusted()) {
-            warnings.push(format!("attachment `{}`: preset {} is {:?} in its table", g.id, pr.row, pr.verified));
-        }
-        warnings.extend(g.warnings.iter().cloned());
-        if let Some(w) = report.get("warning").and_then(Value::as_str) {
-            warnings.push(w.to_string());
-        }
-        extra_params.extend(g.params.iter().cloned());
-        built_supports.push(report);
     }
     warnings.extend(pending);
     cancelled()?;
@@ -916,8 +965,10 @@ fn run_calls(s: &mut Session, calls: &[CommandCall], features: &mut Vec<u64>, st
     let mut replies: Vec<Value> = Vec::with_capacity(calls.len());
     for call in calls {
         let params = substitute(&call.params, &replies)?;
+        let started = web_time::Instant::now();
         let reply = sub(s, &CommandCall { id: call.id.clone(), params: params.clone() })
             .map_err(|e| EngineError::Other(format!("vessel step `{}`: {e}", call.id)))?;
+        let ms = started.elapsed().as_secs_f64() * 1e3;
         for key in ["sketch", "feature"] {
             if let Some(id) = reply.get(key).and_then(Value::as_u64)
                 && call.id != "sketch.finish"
@@ -926,7 +977,7 @@ fn run_calls(s: &mut Session, calls: &[CommandCall], features: &mut Vec<u64>, st
                 features.push(id);
             }
         }
-        steps.push(json!({"command": call.id, "params": params, "reply": reply}));
+        steps.push(json!({"command": call.id, "params": params, "reply": reply, "ms": (ms * 10.0).round() / 10.0}));
         replies.push(reply);
     }
     Ok(())

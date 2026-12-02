@@ -235,6 +235,71 @@ fn upgrade_fields(rng: &mut Rng, doc: &mut Value) {
     if rng.below(4) == 0 {
         doc["template"] = json!({"id": hostile(rng, &Value::Null), "version": 1});
     }
+    if rng.below(2) == 0 {
+        d1_fields(rng, doc);
+    }
+}
+
+/// Plan-2 D1 fields, plausible or hostile, on some elements and attachments.
+fn d1_fields(rng: &mut Rng, doc: &mut Value) {
+    let element: [Value; 6] = [
+        json!({"plates": {"plate_width_mm": 1500, "long_seams": 2, "first_seam_deg": 30}}),
+        json!({"plates": {"plate_width_mm": 0, "long_seams": 4_000_000_000u64, "stagger_deg": 1e308}}),
+        json!({"ratio": 3}),
+        json!({"eccentric": {"flat_side_deg": 90}}),
+        json!({"gasket": {"kind": "spiral_wound"}, "bolting": {"nuts": 2}, "gasket_gap_mm": 4.5}),
+        json!({"preset": "ellipsoidal", "ratio": -1}),
+    ];
+    let nozzle: [Value; 10] = [
+        json!({"fitting": {"type": "coupling", "class": 3000}, "flange": null}),
+        json!({"fitting": {"type": "outlet", "weight": "STD"}, "flange": null}),
+        json!({"neck_type": "lwn"}),
+        json!({"neck_type": "heavy_barrel", "neck_od_mm": 160, "bore_mm": 90}),
+        json!({"extra_pads": [{"width_mm": 50, "thickness_mm": 10}, {"width_mm": 1e308, "thickness_mm": -1}]}),
+        json!({"internal": {"length_mm": 400, "elbow": {"turn": "down", "leg_mm": 600}, "perforations": {"count": 10, "dia_mm": 10}, "capped": true}}),
+        json!({"vortex_breaker": {}}),
+        json!({"gasket": {"kind": "ring_joint"}, "bolting": {}}),
+        json!({"manway": {"davit": true, "hinge": true}}),
+        json!({"internal": {"length_mm": 1e308, "perforations": {"count": 4_000_000_000u64, "dia_mm": 0}}}),
+    ];
+    // Each field goes on the kind it belongs to, mostly valid: the editing commands still need
+    // documents `vessel.new` accepts.
+    let fits = |kind: &str, add: &Value| match add.as_object().and_then(|o| o.keys().next()).map(String::as_str) {
+        Some("plates") => matches!(kind, "cylinder" | "cone" | "skirt"),
+        Some("ratio" | "preset") => kind == "head",
+        Some("eccentric") => kind == "cone",
+        Some("gasket") if add.get("bolting").is_some() && add.get("gasket_gap_mm").is_some() => kind == "body_flange",
+        _ => kind == "nozzle",
+    };
+    for (list, extra) in [("elements", &element[..]), ("attachments", &nozzle[..])] {
+        if let Some(items) = doc.get_mut(list).and_then(Value::as_array_mut) {
+            for item in items.iter_mut() {
+                if rng.below(4) != 0 {
+                    continue;
+                }
+                let add = if rng.below(12) == 0 { json!({"fitting": hostile(rng, &Value::Null)}) } else { extra[rng.below(extra.len())].clone() };
+                let kind = item.get("kind").and_then(Value::as_str).unwrap_or("");
+                if rng.below(8) != 0 && !fits(kind, &add) {
+                    continue;
+                }
+                if let (Some(m), Some(a)) = (item.as_object_mut(), add.as_object()) {
+                    for (k, v) in a {
+                        m.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+    }
+    if rng.below(3) == 0
+        && let Some(items) = doc.get_mut("attachments").and_then(Value::as_array_mut)
+    {
+        let host = doc_first_cylinder(items);
+        items.push(json!({"id": "JX", "kind": "jacket", "host": host, "axial": {"ref": "host_from", "mm": 100}, "gap_mm": 50, "thickness_mm": 8, "length_mm": 500}));
+    }
+}
+
+fn doc_first_cylinder(items: &[Value]) -> Value {
+    items.first().and_then(|a| a.get("host")).cloned().unwrap_or(json!("S1"))
 }
 
 fn ids(doc: &Value, list: &str) -> Vec<String> {
@@ -264,7 +329,7 @@ fn command(rng: &mut Rng, doc: &Value) -> (&'static str, Value) {
         json!({"origin": [5000.0 * a.cos(), 5000.0 * a.sin(), num(rng, 8000.0)], "dir": [-a.cos(), -a.sin(), num(rng, 0.2)]})
     };
     let some_ids = |rng: &mut Rng| if rng.below(3) == 0 { json!([one_of(rng, &both), one_of(rng, &at)]) } else { one_of(rng, &at) };
-    match rng.below(11) {
+    match rng.below(12) {
         0 => ("vessel.place", json!({"kind": (["nozzle", "manway", "nameplate", "lifting_lug", "x"][rng.below(5)]), "at": spot(rng)})),
         1 => ("vessel.place", json!({"kind": "nozzle", "ray": ray(rng), "mark": hostile(rng, &Value::Null)})),
         2 => ("vessel.move", json!({"ids": some_ids(rng), "by": {"axial_mm": num(rng, 500.0), "angle_deg": num(rng, 90.0)}})),
@@ -282,6 +347,26 @@ fn command(rng: &mut Rng, doc: &Value) -> (&'static str, Value) {
         8 => (
             "vessel.renumber",
             json!({"kind": (["nozzle", "manway", "support", "detail", "x"][rng.below(5)]), "prefix": (["N".to_string(), String::new(), "x".repeat(MAX_ID_LEN)][rng.below(3)].clone()), "start": num(rng, 10.0), "order": (["elevation", "angle", "current", "x"][rng.below(4)])}),
+        ),
+        10 => (
+            "vessel.flange_pair.insert",
+            if rng.below(4) == 0 {
+                json!({"host": one_of(rng, &el), "at_mm": num(rng, 2000.0), "flange": {"explicit": {"od_mm": num(rng, 1300.0), "bolt_circle_mm": num(rng, 1200.0),
+                    "bolt_count": num(rng, 32.0), "bolt_hole_mm": num(rng, 33.0), "thickness_mm": num(rng, 60.0)}, "gasket_gap_mm": num(rng, 3.0),
+                    "gasket": {"kind": "flat"}, "bolting": {}}})
+            } else {
+                // Sized from the host so it fits: a ring 150 mm wide over the shell's outside.
+                let host = one_of(rng, &el);
+                let d = doc["elements"]
+                    .as_array()
+                    .and_then(|e| e.iter().find(|x| x["id"] == host))
+                    .and_then(|x| x["diameter_mm"].as_f64())
+                    .unwrap_or(1600.0);
+                let t = 40.0;
+                json!({"host": host, "at_mm": 1000.0 + 500.0 * rng.unit(), "flange": {"explicit": {"od_mm": d + 2.0 * t + 300.0,
+                    "bolt_circle_mm": d + 2.0 * t + 200.0, "bolt_count": 24, "bolt_hole_mm": 33, "thickness_mm": 60, "hub_od_mm": d + 2.0 * t + 120.0,
+                    "hub_len_mm": 80}, "gasket_gap_mm": 3, "gasket": {"kind": "flat"}, "bolting": {}}})
+            },
         ),
         9 => ("vessel.check", json!({"clearance_mm": num(rng, 50.0), "seam_clearance_mm": num(rng, 100.0)})),
         _ => ("vessel.storage", json!({"to": (["metadata", "plugin_data", "x"][rng.below(3)])})),
