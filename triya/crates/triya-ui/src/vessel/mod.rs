@@ -1,19 +1,41 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
-//! The Vessel panel: a side panel docked on the viewport's left edge while the `VESSEL` tab is
-//! active, drawn by the Triya app shells after `SolveApp::ui`. It reads the vessel document from
-//! the design and acts only through `app.run("vessel.*", …)` ([`edits::Action`]); every change to
-//! the document is a `vessel.set {patch}` of JSON pointers, the same JSON a script or MCP client
-//! sends. Pages: Stack (the element editor, T5.2), Attachments (nozzles, supports and details,
-//! T5.3), Plan (the orientation widget, T5.4), Drawing (the GA sheet and its export, T6.7, which
-//! runs `vessel.ga.*`) and JSON (the whole document).
+//! The Vessel workspace (Plan-2 phase C): what the Triya app shells draw over SolveApp's
+//! viewport while the `VESSEL` tab is active. A native upstream workspace would need a new
+//! `ViewKind` (a format change) or about 20 seam lines (Plan-2 A.8, decision T5), so the
+//! workspace is a set of docked panels around the 3D view:
+//!
+//! - a toolbar over the view: templates, quick add, place tools, supports, units, regenerate
+//!   status, x-ray and labels ([`workspace`]);
+//! - the component tree on the left ([`tree`]);
+//! - the inspector on the right, with the live checks, the nozzle schedule, the drawing and the
+//!   JSON as further pages ([`inspector`], [`checks`], [`schedule`], [`drawing`]);
+//! - the elevation strip and the orientation wheel along the bottom ([`strip`], [`wheel`]);
+//! - ghosts, handles and mark labels drawn on the 3D view ([`view3d`]).
+//!
+//! It reads the vessel document from the design and acts only through `app.run("vessel.*", …)`
+//! ([`edits::Action`]); every change to the document is a `vessel.*` command, the same JSON a
+//! script or MCP client sends. The strip, the wheel and the 3D ghosts are analytic and update
+//! at once; the solid follows by an incremental `vessel.regenerate` off the window thread
+//! ([`regen`]).
 
 mod attach;
+pub mod checks;
 pub mod drawing;
 pub mod edits;
+pub mod gallery;
+pub mod inspector;
+pub mod keys;
 pub mod plan;
 pub mod regen;
+pub mod schedule;
 mod stack;
+pub mod strip;
+pub mod tree;
+pub mod units;
+pub mod view3d;
+pub mod wheel;
+pub mod workspace;
 
 pub use attach::owner_of;
 
@@ -26,48 +48,59 @@ use egui::RichText;
 use serde_json::{Value, json};
 use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
-use solidcraft_ui_egui::ui_kit::{Container, Surface};
 use triya_vessel::eval::Resolved;
 use triya_vessel::model::VesselDoc;
 
 use edits::Action;
+use units::Units;
 
-/// Widest the docked panel grows (upstream's wide docked dialogs used the same limit).
-const PANEL_MAX_W: f32 = 560.0;
-
-/// The ribbon card's height: upstream's `toolbar::ribbon_height` is crate-private, so this mirrors
-/// it from the public constants (the icon-only group is 62 px).
-fn ribbon_height(app: &SolveApp) -> f32 {
-    use solidcraft_ui_egui::toolbar::{RIBBON_HEIGHT, TAB_ROW_HEIGHT};
-    if app.preferences.ribbon_labels { RIBBON_HEIGHT } else { TAB_ROW_HEIGHT + 62.0 + 1.0 }
-}
-
-/// The panel's pages.
+/// The right-hand dock's pages.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Page {
+    /// The selected vessel, element or attachment.
     #[default]
+    Inspector,
+    /// Live geometry checks (`vessel.check`).
+    Checks,
+    /// The nozzle schedule grid, with paste from a spreadsheet.
+    Schedule,
+    /// The elements as one table (the Phase 5 stack editor).
     Stack,
+    /// The attachments as one table (the Phase 5 attachment page).
     Attachments,
+    /// The orientation widget at full size.
     Plan,
     Drawing,
     Json,
 }
 
+/// What the inspector shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Focus {
+    /// The vessel's own settings.
+    #[default]
+    Vessel,
+    /// `selected_element`.
+    Element,
+    /// `selected_attachment`.
+    Attachment,
+}
+
 type SavePick = Pin<Box<dyn Future<Output = Option<String>>>>;
 
-/// The Vessel panel's own state.
-#[derive(Default)]
+/// The Vessel workspace's own state (the type keeps its Phase 5 name: the shells hold one).
 pub struct VesselPanel {
     pub page: Page,
+    pub focus: Focus,
     /// The document and its stations as of `synced_revision`.
     doc: Option<VesselDoc>,
     resolved: Option<Result<Resolved, String>>,
     synced_revision: Option<u64>,
-    /// The element the stack editor shows in detail.
+    /// The element selected (also the host the next attachment goes on).
     pub selected_element: Option<String>,
-    /// The attachment the attachment page shows in detail.
+    /// The attachment selected.
     pub selected_attachment: Option<String>,
-    /// The body the 3D selection named last frame (the panel follows changes).
+    /// The body the 3D selection named last frame (the workspace follows changes).
     last_selection: Option<String>,
     /// Don't follow the 3D selection / don't snap angles (both on by default).
     pub no_follow: bool,
@@ -80,10 +113,11 @@ pub struct VesselPanel {
     text: String,
     error: Option<String>,
     note: Option<String>,
-    regen: regen::Regen,
-    /// Regenerate joins nozzles into their hosts (`join_nozzles`); unset: yes, in the browser too
-    /// since v0.53's solidcore (vessel A joined: 25 s in Chrome, was 24 min; Plan-2 A.5).
+    pub regen: regen::Regen,
+    /// Regenerate joins nozzles into their hosts (`join_nozzles`); unset: yes.
     pub join_nozzles: Option<bool>,
+    /// Regenerate by itself after each change (on by default).
+    pub no_auto_regen: bool,
     /// A save dialog in flight: the command to run with its `path`, and its other parameters.
     save_pick: Option<(SavePick, &'static str, Value)>,
     /// The Drawing page.
@@ -91,6 +125,101 @@ pub struct VesselPanel {
     /// Commands queued by the widgets this frame, run after drawing.
     queued: Vec<Action>,
     show_about: bool,
+    /// Lengths are shown in the vessel's display unit.
+    pub units: Units,
+    /// The place tool, while it runs.
+    pub place: Option<view3d::PlaceTool>,
+    /// The size the place tool gives new nozzles.
+    pub place_nps: String,
+    pub place_class: u32,
+    /// A drag in progress on the strip, the wheel or a 3D handle (its preview value).
+    pub drag: Option<view3d::Drag>,
+    /// The view's visual style before x-ray turned it to hidden edges.
+    xray_from: Option<u8>,
+    /// Mark labels on the 3D view (on by default).
+    pub no_labels: bool,
+    /// The docks a person folded away.
+    pub hide_tree: bool,
+    pub hide_inspector: bool,
+    pub hide_strip: bool,
+    pub gallery: gallery::Gallery,
+    pub schedule: schedule::Schedule,
+    pub checks: checks::Checks,
+    pub show_keys: bool,
+    /// The storage migration note was shown once.
+    migration_noted: bool,
+    /// The `VESSEL` tab was active last frame.
+    was_active: bool,
+    /// The standards tables (shipped and private) as of the last sync.
+    pub tables: Option<std::rc::Rc<triya_stdlib::TableSet>>,
+    /// The design has a private flange table (searched first).
+    pub private_flanges: bool,
+    /// The preset row each support or detail takes, by attachment id.
+    pub applied: HashMap<String, inspector::Source>,
+    /// Where the vessel is stored: (`plugin_data` | `metadata`, a beta layout, upgraded from).
+    pub storage: Option<(String, bool, Option<&'static str>)>,
+    /// A plain `.json` save was refused for the vessel's plugin file (the workspace offers to
+    /// keep the vessel in metadata instead).
+    pub json_refused: bool,
+    /// A new vessel was started: frame it once its solid is there.
+    fit_pending: bool,
+    /// The vessel's overall length and diameter when the view last framed it.
+    framed: Option<(f64, f64)>,
+    /// The part of the viewport the docks leave free (last frame).
+    view_rect: Option<egui::Rect>,
+}
+
+impl Default for VesselPanel {
+    fn default() -> Self {
+        VesselPanel {
+            page: Page::default(),
+            focus: Focus::default(),
+            doc: None,
+            resolved: None,
+            synced_revision: None,
+            selected_element: None,
+            selected_attachment: None,
+            last_selection: None,
+            no_follow: false,
+            no_snap: false,
+            pipe_sizes: Vec::new(),
+            editing: HashMap::new(),
+            text: String::new(),
+            error: None,
+            note: None,
+            regen: regen::Regen::default(),
+            join_nozzles: None,
+            no_auto_regen: false,
+            save_pick: None,
+            drawing: drawing::DrawingPage::default(),
+            queued: Vec::new(),
+            show_about: false,
+            units: Units::default(),
+            place: None,
+            place_nps: "6".into(),
+            place_class: 150,
+            drag: None,
+            xray_from: None,
+            no_labels: false,
+            hide_tree: false,
+            hide_inspector: false,
+            hide_strip: false,
+            gallery: gallery::Gallery::default(),
+            schedule: schedule::Schedule::default(),
+            checks: checks::Checks::default(),
+            show_keys: false,
+            migration_noted: false,
+            was_active: false,
+            tables: None,
+            private_flanges: false,
+            applied: HashMap::new(),
+            storage: None,
+            json_refused: false,
+            fit_pending: false,
+            framed: None,
+            view_rect: None,
+        }
+    }
 }
 
 impl VesselPanel {
@@ -99,18 +228,39 @@ impl VesselPanel {
         self.doc.as_ref()
     }
 
-    /// Re-read the design's vessel when the design changed under the panel.
+    /// The last error a command or a field gave, if any.
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
+    /// Re-read the design's vessel when the design changed under the workspace.
     pub fn sync(&mut self, app: &SolveApp) {
         if self.synced_revision == Some(app.session.revision) {
             return;
         }
         self.synced_revision = Some(app.session.revision);
         let has = app.session.doc.metadata.get(triya_vessel::commands::METADATA_KEY).is_some();
-        self.doc = if has { triya_vessel::commands::stored_doc(&app.session).ok() } else { None };
+        let loaded = if has { triya_vessel::storage::load(&app.session).ok() } else { None };
+        self.storage = loaded.as_ref().map(|l| (l.store.name().to_string(), l.legacy, l.migrated_from));
+        if !self.migration_noted
+            && let Some(from) = loaded.as_ref().and_then(|l| l.migrated_from)
+        {
+            self.migration_noted = true;
+            self.note = Some(format!("This vessel was made as {from}; it is read as model 1.0 and saved that way from the next change."));
+        }
+        self.doc = loaded.map(|l| l.doc);
+        let private = triya_vessel::presets::private_support_tables(&app.session);
+        self.private_flanges = app.session.doc.metadata.get(triya_vessel::presets::TABLES_KEY).and_then(|v| v.get("flanges")).is_some();
+        self.tables = triya_vessel::presets::tables(&app.session).ok().map(std::rc::Rc::new);
+        self.applied = match (&self.doc, &self.tables) {
+            (Some(d), Some(t)) => inspector::applied(d, t, private),
+            _ => HashMap::new(),
+        };
         self.resolved = self.doc.as_ref().map(|d| triya_vessel::eval::resolve(d).map_err(|e| e.to_string()));
+        self.units = Units(self.doc.as_ref().map(|d| d.units.display).unwrap_or_default());
         self.text = match &self.doc {
             Some(d) => d.to_value().ok().and_then(|v| serde_json::to_string_pretty(&v).ok()).unwrap_or_default(),
-            None => "(no vessel: New Vessel makes a 1000 × 10 × 2000 cylinder)".into(),
+            None => "(no vessel: Templates or New Vessel start one)".into(),
         };
         if let (Some(d), Some(sel)) = (&self.doc, &self.selected_element)
             && d.element(sel).is_none()
@@ -122,12 +272,57 @@ impl VesselPanel {
         {
             self.selected_attachment = None;
         }
+        self.focus = match self.focus {
+            Focus::Attachment if self.selected_attachment.is_none() => {
+                if self.selected_element.is_some() {
+                    Focus::Element
+                } else {
+                    Focus::Vessel
+                }
+            }
+            Focus::Element if self.selected_element.is_none() => Focus::Vessel,
+            f => f,
+        };
+        if self.doc.is_none() {
+            self.place = None;
+        }
+        self.checks.stale = true;
         self.editing.clear();
     }
 
     /// The stations, when the document resolves.
-    fn resolved(&self) -> Option<&Resolved> {
+    pub fn resolved(&self) -> Option<&Resolved> {
         self.resolved.as_ref().and_then(|r| r.as_ref().ok())
+    }
+
+    /// Select an element: the inspector shows it and the next attachment goes on it.
+    pub fn select_element(&mut self, id: &str) {
+        self.selected_element = Some(id.to_string());
+        self.selected_attachment = None;
+        self.focus = Focus::Element;
+        if self.page != Page::Inspector && !matches!(self.page, Page::Checks | Page::Schedule) {
+            self.page = Page::Inspector;
+        }
+    }
+
+    /// Select an attachment (and its host).
+    pub fn select_attachment(&mut self, id: &str) {
+        let host = self.doc.as_ref().and_then(|d| d.attachments.iter().find(|a| a.id == id)).map(|a| a.host.clone());
+        self.selected_attachment = Some(id.to_string());
+        if host.is_some() {
+            self.selected_element = host;
+        }
+        self.focus = Focus::Attachment;
+        if self.page != Page::Inspector && !matches!(self.page, Page::Checks | Page::Schedule) {
+            self.page = Page::Inspector;
+        }
+    }
+
+    /// Select the vessel itself.
+    pub fn select_vessel(&mut self) {
+        self.selected_attachment = None;
+        self.selected_element = None;
+        self.focus = Focus::Vessel;
     }
 
     /// Queue a command for the end of this frame.
@@ -139,11 +334,15 @@ impl VesselPanel {
 
     /// Run one command now and read the design back on the next frame.
     pub fn run(&mut self, app: &mut SolveApp, a: Action) -> Option<Value> {
+        let changes = edits::changes_model(a.id);
         let r = app.run(a.id, a.params);
         self.synced_revision = None;
         match r {
             Ok(v) => {
                 self.error = None;
+                if changes {
+                    self.regen.model_changed(app);
+                }
                 Some(v)
             }
             Err(e) => {
@@ -158,31 +357,75 @@ impl VesselPanel {
         std::mem::take(&mut self.queued)
     }
 
-    fn flush(&mut self, app: &mut SolveApp) {
+    /// Run what the widgets queued, and follow what each made.
+    pub fn flush(&mut self, app: &mut SolveApp) {
         for a in self.take_queued() {
             let id = a.id;
             let Some(v) = self.run(app, a) else { break };
-            let added = v.get("id").and_then(Value::as_str).map(str::to_string);
-            match id {
-                "vessel.element.add" => self.selected_element = added,
-                "vessel.attachment.add" | "vessel.support.add" => {
-                    self.selected_attachment = added;
-                    self.page = Page::Attachments;
-                }
-                _ => {}
-            }
+            self.after(id, &v);
             if id == "vessel.inspect" {
                 app.session.echo(serde_json::to_string(&v).unwrap_or_default());
             }
         }
     }
 
+    /// Select what a command made.
+    fn after(&mut self, id: &str, v: &Value) {
+        let added = v.get("id").and_then(Value::as_str).map(str::to_string);
+        let first_new = v.get("ids").and_then(Value::as_array).and_then(|a| a.first()).and_then(Value::as_str).map(str::to_string);
+        // The reply's document is the one stored: select from it (the next frame re-reads it).
+        if let Some((d, _)) = v.get("doc").and_then(|d| VesselDoc::from_value_migrating(d).ok()) {
+            self.doc = Some(d);
+        }
+        match id {
+            "vessel.element.add" => {
+                if let Some(e) = added {
+                    self.select_element(&e);
+                }
+            }
+            "vessel.attachment.add" | "vessel.support.add" | "vessel.place" => {
+                if let Some(a) = added {
+                    self.select_attachment(&a);
+                }
+            }
+            "vessel.copy" | "vessel.mirror" => {
+                if let Some(a) = first_new {
+                    self.select_attachment(&a);
+                }
+            }
+            "vessel.template.new" | "vessel.new" => {
+                self.fit_pending = true;
+                // The main course: the first cylinder (the place most edits start from).
+                let first_cyl = self.doc.as_ref().and_then(|d| {
+                    d.elements.iter().find(|e| matches!(e.kind, triya_vessel::model::ElementKind::Cylinder { .. })).map(|e| e.id.clone())
+                });
+                match first_cyl {
+                    Some(e) => self.select_element(&e),
+                    None => self.select_vessel(),
+                }
+                self.page = Page::Inspector;
+            }
+            _ => {}
+        }
+    }
+
     /// A numeric field committed on Enter or when focus leaves: `Some(None)` clears it (empty
-    /// text), `Some(Some(x))` sets it.
+    /// text), `Some(Some(x))` sets it. Not a length: shown and read as typed (angles, counts).
     fn num_field(&mut self, ui: &mut egui::Ui, key: &str, current: Option<f64>, hint: &str, width: f32) -> Option<Option<f64>> {
-        let shown = current.map(edits::fmt_num).unwrap_or_default();
+        self.field(ui, key, current, hint, width, false)
+    }
+
+    /// A length field: shown and read in the display unit, given in millimetres.
+    fn len_field(&mut self, ui: &mut egui::Ui, key: &str, current_mm: Option<f64>, hint: &str, width: f32) -> Option<Option<f64>> {
+        self.field(ui, key, current_mm, hint, width, true)
+    }
+
+    fn field(&mut self, ui: &mut egui::Ui, key: &str, current: Option<f64>, hint: &str, width: f32, length: bool) -> Option<Option<f64>> {
+        let units = self.units;
+        let shown = current.map(|x| if length { units.show(x) } else { edits::fmt_num(x) }).unwrap_or_default();
         let mut text = self.editing.get(key).cloned().unwrap_or_else(|| shown.clone());
         let r = ui.add(egui::TextEdit::singleline(&mut text).hint_text(hint).desired_width(width));
+        solidcraft_ui_egui::scenario::publish_rect(&format!("triya:field:{key}"), r.rect);
         if r.changed() {
             self.editing.insert(key.to_string(), text.clone());
         }
@@ -194,7 +437,8 @@ impl VesselPanel {
             if typed.trim().is_empty() {
                 return Some(None);
             }
-            match edits::parse_mm(&typed) {
+            let parsed = if length { units.parse(&typed) } else { edits::parse_mm(&typed) };
+            match parsed {
                 Some(x) => return Some(Some(x)),
                 None => self.error = Some(format!("`{}` is not a number", typed.trim())),
             }
@@ -206,6 +450,7 @@ impl VesselPanel {
     fn text_field(&mut self, ui: &mut egui::Ui, key: &str, current: &str, hint: &str, width: f32) -> Option<String> {
         let mut text = self.editing.get(key).cloned().unwrap_or_else(|| current.to_string());
         let r = ui.add(egui::TextEdit::singleline(&mut text).hint_text(hint).desired_width(width));
+        solidcraft_ui_egui::scenario::publish_rect(&format!("triya:field:{key}"), r.rect);
         if r.changed() {
             self.editing.insert(key.to_string(), text.clone());
         }
@@ -249,15 +494,38 @@ impl VesselPanel {
         }
     }
 
+    /// Frame the vessel after it was started, or when its size changed by more than a fifth
+    /// since the view last framed it (a stack edit grew it out of the view).
+    fn frame_if_grown(&mut self, app: &mut SolveApp) {
+        let Some(r) = self.resolved() else { return };
+        let size = (r.z_max - r.z_min, r.stations.iter().map(|s| 2.0 * (s.r_from.max(s.r_to) + s.thickness)).fold(0.0, f64::max));
+        let changed = |a: f64, b: f64| (a - b).abs() > 0.2 * b.max(1.0);
+        let grown = self.framed.is_none_or(|(l, d)| changed(size.0, l) || changed(size.1, d));
+        if std::mem::take(&mut self.fit_pending) || grown {
+            self.framed = Some(size);
+            view3d::frame(self, app);
+        }
+    }
+
+    /// Start a regeneration now (the Regenerate button, `R`).
+    pub fn regenerate(&mut self, app: &mut SolveApp, full: bool) {
+        self.regen.start(app, self.join_nozzles.unwrap_or(true), full, false);
+    }
+
     fn take_regen(&mut self, app: &mut SolveApp, ctx: &egui::Context) {
+        if !self.no_auto_regen && self.doc.is_some() && self.regen.due(app) {
+            self.regen.start(app, self.join_nozzles.unwrap_or(true), false, true);
+        }
         if let Some(done) = self.regen.poll(app, ctx) {
             self.synced_revision = None;
             match done {
                 regen::Finished::Done(v) => {
                     let w = v.get("warnings").and_then(Value::as_array).map_or(0, Vec::len);
-                    let msg = format!("Vessel regenerated in {:.0} s ({w} warnings)", self.regen.elapsed_s());
+                    let rebuilt = v.get("rebuilt").and_then(Value::as_array).map_or(0, Vec::len);
+                    let msg = format!("Regenerated in {:.1} s · {rebuilt} parts rebuilt · {w} warnings", self.regen.last_s);
                     app.set_status(msg.clone(), false);
                     self.note = Some(msg);
+                    self.frame_if_grown(app);
                     self.error = None;
                 }
                 regen::Finished::Failed(e) => self.error = Some(e),
@@ -265,99 +533,79 @@ impl VesselPanel {
         }
     }
 
-    /// Draw the panel (only while the `VESSEL` tab is active) and run what it queued.
+    /// Draw the workspace (only while the `VESSEL` tab is active) and run what it queued.
     pub fn show(&mut self, app: &mut SolveApp, ctx: &egui::Context) {
+        self.watch_status(app);
         self.take_regen(app, ctx);
         self.poll_save(app, ctx);
-        if app.ui.tab != triya_vessel::commands::TAB || app.home.open {
+        let active = app.ui.tab == triya_vessel::commands::TAB && !app.home.open;
+        if !active {
+            if self.was_active {
+                view3d::leave(self, app);
+            }
+            self.was_active = false;
             return;
         }
+        self.was_active = true;
         self.sync(app);
-        let vp = app.viewport.rect.unwrap_or_else(|| ctx.content_rect());
-        let container = Container::new(ctx, Surface::Panel);
-        // In the floating layout the ribbon card lies over the viewport's top; start below it.
-        let top = if container.floating() { vp.top() + 2.0 * container.gap() + ribbon_height(app) } else { vp.top() + 8.0 };
-        let anchor = egui::pos2(vp.left() + 8.0, top);
-        let max_height = (vp.bottom() - top - 8.0).max(120.0);
-        let frame = container.frame(ctx, Tokens::get().panel, solidcraft_ui_egui::frame::Side::Left).inner_margin(egui::Margin::same(8));
-        container.area(egui::Id::unique("triya_vessel_panel")).fixed_pos(anchor).constrain(false).show(ctx, |ui| {
-            frame.show(ui, |ui| {
-                ui.set_max_width(PANEL_MAX_W);
-                ui.set_max_height(max_height);
-                self.contents(app, ui);
-            });
-        });
+        workspace::show(self, app, ctx);
         self.flush(app);
     }
 
-    /// The panel's contents (also drawn by the tests into a bare `Ui`).
+    /// Reword what upstream says about the vessel's storage: on opening, upstream reads the
+    /// `triya/` plugin files as a plugin's that is not installed ("Install the plugin to edit
+    /// it"), which is wrong here; and a plain `.json` save it refuses for them can be met by
+    /// keeping the vessel in metadata (`vessel.storage {to: "metadata"}`).
+    fn watch_status(&mut self, app: &mut SolveApp) {
+        let Some((text, _, error)) = app.status.clone() else { return };
+        if !error && is_triya_plugin_notice(&text) {
+            app.set_status("This design has a vessel: the VESSEL tab edits it (its data is kept in the design's triya files).", false);
+            return;
+        }
+        if error && app.status_save_sc && text.contains("plugin") && self.storage.as_ref().is_some_and(|s| s.0 == "plugin_data") {
+            self.json_refused = true;
+        }
+    }
+
+    /// Keep the vessel in the design's metadata, so a plain `.json` save takes it.
+    pub fn keep_in_metadata(&mut self, app: &mut SolveApp) {
+        if self.run(app, Action { id: "vessel.storage", params: json!({"to": "metadata"}) }).is_some() {
+            self.json_refused = false;
+            self.note = Some("The vessel is kept in the design's metadata now: save as .json again.".into());
+            app.set_status("Vessel kept in metadata: a plain .json save takes it now", false);
+        }
+    }
+
+    /// The right dock's contents (also drawn by the tests into a bare `Ui`).
     pub fn contents(&mut self, app: &mut SolveApp, ui: &mut egui::Ui) {
         let t = Tokens::get();
         attach::follow_selection(self, app);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("VESSEL").strong());
-            if let Some(d) = &self.doc {
-                ui.label(RichText::new(format!("{} {}", d.id, d.title.clone().unwrap_or_default())).color(t.text_dim));
-            }
-        });
-        let busy = self.regen.busy();
-        ui.horizontal(|ui| {
-            if ui.add_enabled(!busy, egui::Button::new("New")).on_hover_text("vessel.new: a one-cylinder vessel (replaces the current one)").clicked()
-            {
-                self.queue(Some(Action { id: "vessel.new", params: json!({"replace": true}) }));
-            }
-            let has = self.doc.is_some();
-            if ui
-                .add_enabled(has && !busy, egui::Button::new("Regenerate"))
-                .on_hover_text("vessel.regenerate: build the bodies (one undo step), off the window thread")
-                .clicked()
-            {
-                self.regen.start(app, self.join_nozzles.unwrap_or(true));
-            }
-            let mut join = self.join_nozzles.unwrap_or(true);
-            if ui
-                .add_enabled(has && !busy, egui::Checkbox::new(&mut join, "Join nozzles"))
-                .on_hover_text("Join each nozzle into its shell; off: nozzles are separate bodies, a quicker look")
-                .changed()
-            {
-                self.join_nozzles = Some(join);
-            }
-            if ui.add_enabled(has, egui::Button::new("Export BOM…")).on_hover_text("vessel.bom.export: the BOM as CSV").clicked() {
-                self.export_bom(app);
-            }
-            ui.separator();
-            ui.selectable_value(&mut self.page, Page::Stack, "Stack");
-            ui.selectable_value(&mut self.page, Page::Attachments, "Attachments");
-            ui.selectable_value(&mut self.page, Page::Plan, "Plan");
-            ui.selectable_value(&mut self.page, Page::Drawing, "Drawing");
-            ui.selectable_value(&mut self.page, Page::Json, "JSON");
-        });
-        self.regen.show(ui);
-        if let Some(e) = &self.error {
-            ui.label(RichText::new(e).color(t.error));
-        } else if let Some(n) = &self.note {
-            ui.label(RichText::new(n).color(t.text_dim));
-        }
+        workspace::page_tabs(self, ui);
+        self.messages(ui);
         if let Some(Err(e)) = &self.resolved {
             ui.label(RichText::new(e).color(t.warning));
         }
         ui.separator();
+        let busy = self.regen.blocking();
         ui.add_enabled_ui(!busy, |ui| match self.page {
+            Page::Inspector => inspector::show(self, app, ui),
+            Page::Checks => checks::show(self, app, ui),
+            Page::Schedule => schedule::show(self, app, ui),
             Page::Stack => stack::show(self, ui),
             Page::Attachments => attach::show(self, app, ui),
             Page::Plan => plan::show(self, ui),
             Page::Drawing => drawing::show(self, app, ui),
             Page::Json => self.json_page(ui),
         });
-        ui.separator();
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(triya_brand::APP_NAME).strong());
-            if ui.small_button("About").clicked() {
-                self.show_about = !self.show_about;
-            }
-        });
-        if self.show_about {
-            ui.label(RichText::new(crate::about_text()).color(t.text_dim).size(11.0));
+    }
+
+    /// The last error or note.
+    fn messages(&self, ui: &mut egui::Ui) {
+        let t = Tokens::get();
+        if let Some(e) = &self.error {
+            ui.label(RichText::new(e).color(t.error));
+        } else if let Some(n) = &self.note {
+            ui.label(RichText::new(n).color(t.text_dim).size(11.0));
         }
     }
 
@@ -376,5 +624,28 @@ impl VesselPanel {
         egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
             ui.add(egui::TextEdit::multiline(&mut self.text).code_editor().desired_width(f32::INFINITY).desired_rows(18));
         });
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(triya_brand::APP_NAME).strong());
+            if ui.small_button("About").clicked() {
+                self.show_about = !self.show_about;
+            }
+        });
+        if self.show_about {
+            ui.label(RichText::new(crate::about_text()).color(Tokens::get().text_dim).size(11.0));
+        }
     }
+}
+
+/// Upstream's note that the design holds the data of a plugin that is not installed, for the
+/// vessel's own files (`triya/meta.json` names them [`triya_brand::APP_NAME`], else `triya`).
+pub fn is_triya_plugin_notice(text: &str) -> bool {
+    [triya_brand::APP_NAME, triya_vessel::storage::PLUGIN_ID].iter().any(|name| notice_names(text, name))
+}
+
+fn notice_names(text: &str, name: &str) -> bool {
+    let plain = solidcraft_ui_text::format("plugin_data.missing_unversioned", &[("name", name), ("version", "")]);
+    let versioned = solidcraft_ui_text::format("plugin_data.missing", &[("name", name), ("version", "\u{1}")]);
+    let head = versioned.split('\u{1}').next().unwrap_or_default();
+    text == plain || (!head.is_empty() && text.starts_with(head))
 }

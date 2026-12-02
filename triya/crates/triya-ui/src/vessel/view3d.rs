@@ -1,0 +1,659 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Triya CAD 3D contributors
+//! On the 3D view (Plan-2 C.3): the place tool's ghost, handles on the selected nozzle, mark
+//! labels, and x-ray. All of it is analytic: the ghost and the handles come from the same
+//! `triya_vessel::nozzle` geometry the generator builds from, projected with upstream's
+//! camera (`viewport::projection`), so they move at once while the solid regenerates behind.
+//!
+//! - **Place tool**: the pointer's ray meets the vessel (`triya_vessel::shapes::pick`); a ghost
+//!   nozzle shows where a click drops it, snapped to 5° and 10 mm (Shift: 22.5° and 50 mm). The
+//!   click runs `vessel.place` (on a head: the ray itself, the nozzle parallel to the axis).
+//! - **Handles** on the selected nozzle: the elevation arrow (along the vessel axis), the
+//!   azimuth knob (round the shell), the projection arrow (along the nozzle). A drag previews,
+//!   the release commits one `vessel.move` / `vessel.set`; with Ctrl held it is a `vessel.copy`.
+//! - **Marks**: each attachment's mark beside it.
+//! - **X-ray**: the view's hidden-edges style while on (restored when the workspace is left).
+
+use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, vec2};
+use serde_json::json;
+use solidcraft_engine::kernel::api::Vec3;
+use solidcraft_theme::Tokens;
+use solidcraft_ui_egui::SolveApp;
+use solidcraft_ui_egui::viewport::Proj;
+use triya_vessel::eval::Resolved;
+use triya_vessel::model::{Attachment, AttachmentKind, Frame, VesselDoc};
+use triya_vessel::nozzle::{self, NozzleGeom, V3};
+
+use super::edits::{self, Action, fmt_num};
+use super::units::snap_to;
+use super::workspace::publish;
+use super::{VesselPanel, tree};
+
+/// The place tool's state.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlaceTool {
+    /// `nozzle`, `manway`, `saddle`, `lifting_lug`, `clip`.
+    pub kind: &'static str,
+    /// Where the pointer meets the vessel, snapped (host, axial from the datum, angle).
+    pub hover: Option<Spot>,
+}
+
+impl PlaceTool {
+    pub fn new(kind: &str) -> PlaceTool {
+        let kind = super::workspace::PLACE_KINDS.iter().map(|(_, k, _)| *k).find(|k| *k == kind).unwrap_or("nozzle");
+        PlaceTool { kind, hover: None }
+    }
+
+    /// The attachment kind the command makes.
+    pub fn attachment_kind(&self) -> &'static str {
+        if self.kind == "manway" { "nozzle" } else { self.kind }
+    }
+}
+
+/// A spot on the vessel.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Spot {
+    pub host: String,
+    pub host_kind: &'static str,
+    pub axial_mm: f64,
+    pub angle_deg: f64,
+    pub radius_mm: f64,
+    /// The ray that found it (heads place along it).
+    pub ray: (V3, V3),
+}
+
+/// What a drag changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DragWhat {
+    /// An attachment's elevation (mm from the datum).
+    Axial,
+    /// An attachment's azimuth.
+    Angle,
+    /// A nozzle's projection.
+    Projection,
+    /// An element's length (a seam on the strip).
+    Length,
+}
+
+/// A drag in progress: the item, what changes, its value now.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drag {
+    pub id: String,
+    pub what: DragWhat,
+    pub start: f64,
+    pub value: f64,
+    /// Ctrl held: the release copies instead of moving.
+    pub copy: bool,
+}
+
+impl Drag {
+    /// The command its release runs.
+    pub fn commit(&self, doc: &VesselDoc) -> Option<Action> {
+        if (self.value - self.start).abs() < 1e-6 {
+            return None;
+        }
+        let delta = self.value - self.start;
+        match (self.what, self.copy) {
+            (DragWhat::Axial, false) => Some(Action { id: "vessel.move", params: json!({"ids": self.id, "to": {"axial_mm": self.value}}) }),
+            (DragWhat::Angle, false) => Some(Action { id: "vessel.move", params: json!({"ids": self.id, "to": {"angle_deg": self.value}}) }),
+            (DragWhat::Axial, true) => Some(Action { id: "vessel.copy", params: json!({"ids": self.id, "by": {"axial_mm": delta}}) }),
+            (DragWhat::Angle, true) => Some(Action { id: "vessel.copy", params: json!({"ids": self.id, "by": {"angle_deg": delta}}) }),
+            (DragWhat::Projection, _) => edits::attachment_field(doc, &self.id, &["projection", "mm"], Some(json!(self.value))),
+            (DragWhat::Length, _) => {
+                let e = doc.element(&self.id)?;
+                let field = match e.kind {
+                    triya_vessel::model::ElementKind::Skirt { .. } => "height_mm",
+                    _ => "length_mm",
+                };
+                edits::element_field(doc, &self.id, &[field], Some(json!(self.value)))
+            }
+        }
+    }
+}
+
+/// The document as the drag in progress would leave it (for the analytic views), and its stations.
+pub fn preview(p: &VesselPanel) -> Option<(VesselDoc, Resolved)> {
+    let mut doc = p.doc.clone()?;
+    if let Some(d) = &p.drag
+        && !d.copy
+    {
+        apply(&mut doc, p.resolved(), d);
+    }
+    let r = triya_vessel::eval::resolve(&doc).ok().or_else(|| p.resolved().cloned())?;
+    Some((doc, r))
+}
+
+fn apply(doc: &mut VesselDoc, r: Option<&Resolved>, d: &Drag) {
+    use triya_vessel::model::{AxialRef, ElementKind};
+    if d.what == DragWhat::Length {
+        if let Some(e) = doc.elements.iter_mut().find(|e| e.id == d.id) {
+            match &mut e.kind {
+                ElementKind::Cylinder { length_mm, .. } | ElementKind::Cone { length_mm, .. } => *length_mm = d.value,
+                ElementKind::Skirt { height_mm, .. } => *height_mm = d.value,
+                _ => {}
+            }
+        }
+        return;
+    }
+    let Some(a) = doc.attachments.iter_mut().find(|a| a.id == d.id) else { return };
+    match d.what {
+        DragWhat::Angle => a.angle_deg = d.value.rem_euclid(360.0),
+        DragWhat::Axial => {
+            let from = r.and_then(|r| r.station(&a.host)).map_or(0.0, |s| s.z_from);
+            a.axial.mm = if a.axial.reference == AxialRef::Datum { d.value } else { d.value - from };
+        }
+        DragWhat::Projection => {
+            if let AttachmentKind::Nozzle { projection, .. } = &mut a.kind {
+                projection.mm = d.value;
+            }
+        }
+        DragWhat::Length => {}
+    }
+}
+
+/// An attachment's elevation from the datum.
+pub fn elevation(r: &Resolved, a: &Attachment) -> f64 {
+    let from = r.station(&a.host).map_or(0.0, |s| s.z_from);
+    match a.axial.reference {
+        triya_vessel::model::AxialRef::Datum => a.axial.mm,
+        triya_vessel::model::AxialRef::HostFrom => a.axial.mm + from,
+    }
+}
+
+fn v3(p: V3) -> Vec3 {
+    Vec3 { x: p[0], y: p[1], z: p[2] }
+}
+
+fn add(a: V3, b: V3) -> V3 {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+fn mul(a: V3, k: f64) -> V3 {
+    [a[0] * k, a[1] * k, a[2] * k]
+}
+
+/// A circle of radius `r` about `c` square to the unit `n`, on the screen.
+fn circle(proj: &Proj, c: V3, n: V3, r: f64) -> Vec<Pos2> {
+    let (u, v) = nozzle::perpendiculars(n);
+    (0..=48)
+        .filter_map(|i| {
+            let a = i as f64 / 48.0 * std::f64::consts::TAU;
+            proj.to_screen(v3(add(c, add(mul(u, r * a.cos()), mul(v, r * a.sin())))))
+        })
+        .collect()
+}
+
+/// A nozzle's outline: the neck from the shell to the face and the flange.
+fn draw_nozzle(painter: &egui::Painter, proj: &Proj, g: &NozzleGeom, stroke: Stroke) {
+    let f = &g.frame;
+    let r = g.neck_od / 2.0;
+    let (u, v) = nozzle::perpendiculars(f.dir);
+    for (s, rr) in [(f.s_outer, r), (g.s_neck_end, r)] {
+        painter.add(egui::Shape::line(circle(proj, f.at(s), f.dir, rr), stroke));
+    }
+    for k in 0..4 {
+        let a = k as f64 * std::f64::consts::FRAC_PI_2;
+        let off = add(mul(u, r * a.cos()), mul(v, r * a.sin()));
+        if let (Some(p0), Some(p1)) = (proj.to_screen(v3(add(f.at(f.s_outer), off))), proj.to_screen(v3(add(f.at(g.s_neck_end), off)))) {
+            painter.line_segment([p0, p1], stroke);
+        }
+    }
+    if let Some(fl) = &g.flange {
+        let ro = fl.od / 2.0;
+        painter.add(egui::Shape::line(circle(proj, f.at(g.s_face), f.dir, ro), stroke));
+        painter.add(egui::Shape::line(circle(proj, f.at(g.s_face - fl.thickness), f.dir, ro), stroke));
+    }
+}
+
+/// Is `pos` over the bare 3D view (no panel, card or window on it)?
+fn over_view(ctx: &egui::Context, view: Rect, pos: Pos2) -> bool {
+    view.contains(pos) && ctx.layer_id_at(pos).is_none_or(|l| l.order == egui::Order::Background)
+}
+
+/// The spot under the pointer, snapped.
+fn spot_at(doc: &VesselDoc, r: &Resolved, ray: (V3, V3), coarse: bool, units: super::units::Units) -> Option<Spot> {
+    let hit = triya_vessel::shapes::pick(doc, r, ray.0, ray.1)?;
+    let angle_step = if coarse { 22.5 } else { 5.0 };
+    let angle = edits::snap(hit.angle_deg.unwrap_or(0.0), angle_step);
+    Some(Spot {
+        host: hit.host,
+        host_kind: hit.kind,
+        axial_mm: snap_to(hit.axial_mm, units.snap_mm(coarse)),
+        angle_deg: angle,
+        radius_mm: snap_to(hit.radius_mm, units.snap_mm(coarse)),
+        ray,
+    })
+}
+
+/// The new attachment's fields for the place tool (the size picked for nozzles).
+pub fn place_fields(p: &VesselPanel, kind: &str) -> serde_json::Value {
+    match kind {
+        "nozzle" => json!({
+            "nps": p.place_nps, "schedule": "STD",
+            "flange": {"standard": "B16.5", "class": p.place_class, "type": "wn", "facing": "rf"},
+        }),
+        "manway" => json!({
+            "nps": "20", "schedule": "STD", "manway": {"davit": true},
+            "flange": {"standard": "B16.5", "class": p.place_class, "type": "wn", "facing": "rf"},
+            "projection": {"from": "od", "mm": 250.0},
+        }),
+        _ => json!({}),
+    }
+}
+
+/// The command a click with the place tool runs at `s`.
+pub fn place_action(p: &VesselPanel, tool: &PlaceTool, s: &Spot) -> Action {
+    let kind = tool.attachment_kind();
+    let mut params = json!({"kind": kind, "attachment": place_fields(p, tool.kind)});
+    // A manway takes the next free `M` mark (as `vessel.renumber` gives manways).
+    if tool.kind == "manway"
+        && let Some(doc) = p.doc.as_ref()
+    {
+        let used = |m: &str| doc.attachments.iter().any(|a| tree::mark(a) == m || a.id == m);
+        if let Some(m) = (1..1000).map(|k| format!("M{k}")).find(|m| !used(m)) {
+            params["mark"] = json!(m);
+        }
+    }
+    if s.host_kind == "head" && kind == "nozzle" {
+        // On a head, snapped like the shell: the azimuth and the distance from the axis.
+        params["at"] = json!({"host": s.host, "angle_deg": s.angle_deg});
+        params["attachment"]["axial"] = json!({"ref": "host_from", "mm": 0.0});
+        params["attachment"]["frame"] = json!({"type": "parallel_to_axis", "radius_mm": s.radius_mm});
+    } else if s.host_kind == "head" {
+        params["ray"] = json!({"origin": s.ray.0, "dir": s.ray.1});
+    } else {
+        params["at"] = json!({"host": s.host, "axial_mm": s.axial_mm, "angle_deg": s.angle_deg});
+    }
+    Action { id: "vessel.place", params }
+}
+
+/// The ghost attachment at a spot (a nozzle of the picked size), for drawing.
+fn ghost(p: &VesselPanel, doc: &VesselDoc, r: &Resolved, tool: &PlaceTool, s: &Spot) -> Option<NozzleGeom> {
+    if tool.attachment_kind() != "nozzle" {
+        return None;
+    }
+    let tables = p.tables.as_deref()?;
+    let host = r.station(&s.host)?;
+    let mut v = place_fields(p, tool.kind);
+    v["id"] = json!("ghost");
+    v["kind"] = json!("nozzle");
+    v["host"] = json!(s.host);
+    v["angle_deg"] = json!(s.angle_deg);
+    if s.host_kind == "head" {
+        v["axial"] = json!({"ref": "host_from", "mm": 0.0});
+        v["frame"] = json!({"type": "parallel_to_axis", "radius_mm": (s.radius_mm * 10.0).floor() / 10.0});
+    } else {
+        v["axial"] = json!({"ref": "host_from", "mm": s.axial_mm - host.z_from});
+        v["frame"] = json!({"type": "radial"});
+    }
+    if v.get("projection").is_none() {
+        v["projection"] = json!({"from": "od", "mm": 200.0});
+    }
+    let a: Attachment = serde_json::from_value(v).ok()?;
+    nozzle::resolve(doc, r, &a, tables).ok()
+}
+
+/// Draw the 3D overlay and run the place tool and the handles.
+pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context, view: Rect) {
+    let Some(vp) = app.viewport.rect else { return };
+    let Some((doc, r)) = preview(p) else { return };
+    let proj = solidcraft_ui_egui::viewport::projection(app, vp);
+    let t = Tokens::get();
+    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::unique("triya_view3d"))).with_clip_rect(view);
+    let tables = p.tables.clone();
+    // Nozzle geometry for marks and the selected one's outline.
+    let geoms: Vec<NozzleGeom> = match tables.as_deref() {
+        Some(tb) => doc
+            .attachments
+            .iter()
+            .filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. }))
+            .filter_map(|a| nozzle::resolve(&doc, &r, a, tb).ok())
+            .collect(),
+        None => Vec::new(),
+    };
+    // The selected attachment's outline.
+    if let Some(sel) = &p.selected_attachment
+        && let Some(g) = geoms.iter().find(|g| &g.id == sel)
+    {
+        draw_nozzle(&painter, &proj, g, Stroke::new(2.0, t.accent));
+    }
+    // Marks.
+    if !p.no_labels {
+        for a in &doc.attachments {
+            let at = match geoms.iter().find(|g| g.id == a.id) {
+                Some(g) => g.frame.at(g.s_face + 40.0),
+                None => match support_point(&doc, &r, a) {
+                    Some(p) => p,
+                    None => continue,
+                },
+            };
+            if let Some(s) = proj.to_screen(v3(at))
+                && view.contains(s)
+            {
+                let selected = p.selected_attachment.as_deref() == Some(a.id.as_str());
+                let col = if selected { t.accent } else { t.text };
+                let galley = painter.layout_no_wrap(tree::mark(a).to_string(), FontId::proportional(12.0), col);
+                let rect = Align2::LEFT_BOTTOM.anchor_size(s + vec2(4.0, -4.0), galley.size()).expand(2.0);
+                painter.rect_filled(rect, 3.0, t.panel.gamma_multiply(0.85));
+                painter.galley(rect.min + vec2(2.0, 2.0), galley, col);
+                publish(&format!("mark:{}", a.id), rect);
+            }
+        }
+    }
+    place_tool(p, app, ctx, &proj, &painter, &doc, &r, view);
+    handles(p, ctx, &proj, &painter, &doc, &r, &geoms, view);
+}
+
+/// A support's or detail's label point: on the shell at its elevation and angle.
+fn support_point(doc: &VesselDoc, r: &Resolved, a: &Attachment) -> Option<V3> {
+    let st = r.station(&a.host)?;
+    let z = elevation(r, a);
+    let axis = nozzle::vessel_axis(doc.global.orientation);
+    let u = nozzle::azimuth(&doc.global, a.angle_deg);
+    let rad = st.r_from.max(st.r_to) + st.thickness + 60.0;
+    Some(add(mul(axis, z), mul(u, rad)))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn place_tool(
+    p: &mut VesselPanel,
+    app: &mut SolveApp,
+    ctx: &egui::Context,
+    proj: &Proj,
+    painter: &egui::Painter,
+    doc: &VesselDoc,
+    r: &Resolved,
+    view: Rect,
+) {
+    let Some(mut tool) = p.place.clone() else { return };
+    let t = Tokens::get();
+    let (pos, coarse, clicked) =
+        ctx.input(|i| (i.pointer.hover_pos(), i.modifiers.shift, i.pointer.primary_clicked() && !i.pointer.is_decidedly_dragging()));
+    tool.hover = pos.filter(|q| over_view(ctx, view, *q)).and_then(|q| {
+        let (o, d) = proj.ray(q);
+        spot_at(doc, r, ([o.x, o.y, o.z], [d.x, d.y, d.z]), coarse, p.units)
+    });
+    if let Some(s) = &tool.hover {
+        match ghost(p, doc, r, &tool, s) {
+            Some(g) => draw_nozzle(painter, proj, &g, Stroke::new(2.0, t.accent.gamma_multiply(0.8))),
+            None => {
+                if let Some(q) = pos {
+                    painter.circle_stroke(q, 8.0, Stroke::new(2.0, t.accent));
+                }
+            }
+        }
+        if let Some(q) = pos {
+            let text = if s.host_kind == "head" {
+                format!("{} · R {}", s.host, p.units.show_with(s.radius_mm))
+            } else {
+                format!("{} · {} · {}°", s.host, p.units.show_with(s.axial_mm), fmt_num(s.angle_deg))
+            };
+            painter.text(q + vec2(14.0, 14.0), Align2::LEFT_TOP, text, FontId::proportional(12.0), t.accent);
+        }
+        ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
+        if clicked {
+            let a = place_action(p, &tool, s);
+            p.queue(Some(a));
+        }
+    }
+    let _ = app;
+    if p.place.is_some() {
+        p.place = Some(tool);
+    }
+}
+
+/// The size picker and hints while the place tool runs.
+pub fn place_options(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
+    let t = Tokens::get();
+    let Some(tool) = p.place.clone() else { return };
+    let name = super::workspace::PLACE_KINDS.iter().find(|(_, k, _)| *k == tool.kind).map_or("Nozzle", |(l, _, _)| *l);
+    ui.label(RichText::new(format!("Placing: {name}")).strong());
+    if tool.kind == "nozzle" {
+        if p.pipe_sizes.is_empty() {
+            p.pipe_sizes = super::attach::pipe_sizes(app);
+        }
+        let sizes: Vec<String> = p.pipe_sizes.iter().map(|(n, _)| n.clone()).collect();
+        let r = egui::ComboBox::from_id_salt("triya_place_nps").selected_text(format!("NPS {}", p.place_nps)).width(80.0).show_ui(ui, |ui| {
+            for s in &sizes {
+                let r = ui.selectable_value(&mut p.place_nps, s.clone(), format!("NPS {s}"));
+                publish(&format!("place:nps:{s}"), r.rect);
+            }
+        });
+        publish("place:nps", r.response.rect);
+    }
+    if matches!(tool.kind, "nozzle" | "manway") {
+        for c in [150u32, 300, 600] {
+            if super::workspace::toggle(ui, p.place_class == c, &format!("Cl {c}"), "Flange class (B16.5 WN RF)", &format!("place:class:{c}")) {
+                p.place_class = c;
+            }
+        }
+    }
+    ui.label(RichText::new("Click the vessel · Shift: 22.5° / 50 mm steps · Esc stops").color(t.text_dim).size(11.0));
+    if super::workspace::button(ui, "Done", "Stop placing (Esc)", "place:done") {
+        p.place = None;
+    }
+}
+
+use egui::RichText;
+
+/// One handle: a knob the pointer can drag without turning the view.
+fn knob(ctx: &egui::Context, name: &str, at: Pos2, colour: Color32) -> egui::Response {
+    let id = egui::Id::unique(("triya_handle", name));
+    let size = 18.0;
+    egui::Area::new(id)
+        .order(egui::Order::Foreground)
+        .fixed_pos(at - vec2(size / 2.0, size / 2.0))
+        .constrain(false)
+        .show(ctx, |ui| {
+            let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::drag());
+            let hot = resp.hovered() || resp.dragged();
+            ui.painter().circle(rect.center(), if hot { 8.0 } else { 6.5 }, colour, Stroke::new(1.5, Color32::WHITE));
+            publish(&format!("handle:{name}"), rect);
+            resp.on_hover_cursor(egui::CursorIcon::Grab)
+        })
+        .inner
+}
+
+/// Screen pixels per mm along `dir` at world point `at`, and the screen direction.
+fn screen_axis(proj: &Proj, at: V3, dir: V3) -> Option<(f32, egui::Vec2)> {
+    let a = proj.to_screen(v3(at))?;
+    let b = proj.to_screen(v3(add(at, mul(dir, 100.0))))?;
+    let d = b - a;
+    let len = d.length();
+    (len > 1e-3).then(|| (len / 100.0, d / len))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handles(
+    p: &mut VesselPanel,
+    ctx: &egui::Context,
+    proj: &Proj,
+    painter: &egui::Painter,
+    doc: &VesselDoc,
+    r: &Resolved,
+    geoms: &[NozzleGeom],
+    view: Rect,
+) {
+    if p.place.is_some() {
+        return;
+    }
+    let t = Tokens::get();
+    let Some(sel) = p.selected_attachment.clone() else { return };
+    let Some(a) = doc.attachments.iter().find(|a| a.id == sel) else { return };
+    let Some(g) = geoms.iter().find(|g| g.id == sel) else { return };
+    let on_head = matches!(a.frame, Frame::ParallelToAxis { .. } | Frame::HeadRadialAtR { .. });
+    let axis = nozzle::vessel_axis(doc.global.orientation);
+    let base = g.frame.at(g.frame.s_outer);
+    let (ctrl, coarse) = ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl, i.modifiers.shift));
+    let lstep = p.units.snap_mm(coarse);
+    let astep = if coarse { 22.5 } else { 5.0 };
+    let pointer = ctx.pointer_interact_pos();
+    // Elevation arrow: along the vessel axis, beside the nozzle's root.
+    if !on_head && let Some((ppmm, dir)) = screen_axis(proj, base, axis) {
+        let side = proj.to_screen(v3(add(base, mul(g.frame.dir, g.neck_od))));
+        if let Some(at) = side.filter(|s| view.contains(*s)) {
+            painter.arrow(at, dir * 36.0, Stroke::new(2.0, t.accent));
+            painter.arrow(at, -dir * 36.0, Stroke::new(2.0, t.accent));
+            let resp = knob(ctx, "elevation", at, t.accent);
+            let z = elevation(r, a);
+            drag(p, &resp, &sel, DragWhat::Axial, z, ctrl, |start, d| snap_to(start + f64::from(d.dot(dir)) / f64::from(ppmm), lstep));
+        }
+    }
+    // Azimuth knob: on a ring round the shell at the nozzle's elevation.
+    if let Some(st) = r.station(&a.host) {
+        let rr = st.r_from.max(st.r_to) + st.thickness + g.neck_od;
+        let z = nozzle::dot(base, axis);
+        let ring_c = mul(axis, z);
+        painter.add(egui::Shape::dashed_line(&circle(proj, ring_c, axis, rr), Stroke::new(1.0, t.accent.gamma_multiply(0.6)), 6.0, 4.0));
+        let u = nozzle::azimuth(&doc.global, a.angle_deg);
+        if let Some(at) = proj.to_screen(v3(add(ring_c, mul(u, rr)))).filter(|s| view.contains(*s)) {
+            let resp = knob(ctx, "azimuth", at, t.accent);
+            if (resp.dragged() || resp.drag_stopped())
+                && let Some(q) = pointer
+            {
+                // The ring point nearest the pointer.
+                let mut best = (f32::INFINITY, a.angle_deg);
+                for i in 0..720 {
+                    let ang = i as f64 * 0.5;
+                    if let Some(s) = proj.to_screen(v3(add(ring_c, mul(nozzle::azimuth(&doc.global, ang), rr)))) {
+                        let d = (s - q).length();
+                        if d < best.0 {
+                            best = (d, ang);
+                        }
+                    }
+                }
+                let value = edits::snap(best.1, astep);
+                drag_to(p, &resp, &sel, DragWhat::Angle, a.angle_deg, value, ctrl);
+            } else {
+                drag_to(p, &resp, &sel, DragWhat::Angle, a.angle_deg, a.angle_deg, ctrl);
+            }
+        }
+    }
+    // Projection arrow: along the nozzle at its face.
+    if let AttachmentKind::Nozzle { projection, .. } = &a.kind
+        && let Some((ppmm, dir)) = screen_axis(proj, g.frame.at(g.s_face), g.frame.dir)
+        && let Some(at) = proj.to_screen(v3(g.frame.at(g.s_face + 30.0))).filter(|s| view.contains(*s))
+    {
+        painter.arrow(at, dir * 30.0, Stroke::new(2.0, t.warning));
+        let resp = knob(ctx, "projection", at, t.warning);
+        drag(p, &resp, &sel, DragWhat::Projection, projection.mm, false, |start, d| {
+            snap_to(start + f64::from(d.dot(dir)) / f64::from(ppmm), lstep).max(0.0)
+        });
+    }
+    if let Some(d) = &p.drag
+        && let Some(q) = pointer
+    {
+        let text = match d.what {
+            DragWhat::Angle => format!("{}°", fmt_num(d.value)),
+            _ => p.units.show_with(d.value),
+        };
+        let text = if d.copy { format!("Copy to {text}") } else { text };
+        painter.text(q + vec2(16.0, -16.0), Align2::LEFT_BOTTOM, text, FontId::proportional(13.0), t.accent);
+    }
+}
+
+/// Follow a handle's drag: the value is `f(start, total drag)`; the release commits.
+fn drag(p: &mut VesselPanel, resp: &egui::Response, id: &str, what: DragWhat, current: f64, copy: bool, f: impl Fn(f64, egui::Vec2) -> f64) {
+    let total = resp.ctx.input(|i| i.pointer.press_origin().zip(i.pointer.interact_pos()).map(|(a, b)| b - a)).unwrap_or_default();
+    let start = p.drag.as_ref().filter(|d| d.id == id && d.what == what).map_or(current, |d| d.start);
+    drag_to(p, resp, id, what, start, f(start, total), copy);
+}
+
+fn drag_to(p: &mut VesselPanel, resp: &egui::Response, id: &str, what: DragWhat, current: f64, value: f64, copy: bool) {
+    if resp.drag_started() {
+        p.drag = Some(Drag { id: id.to_string(), what, start: current, value: current, copy });
+    }
+    if resp.dragged()
+        && let Some(d) = p.drag.as_mut().filter(|d| d.id == id && d.what == what)
+    {
+        d.value = value;
+        d.copy = copy;
+    }
+    if resp.drag_stopped()
+        && let Some(mut d) = p.drag.take().filter(|d| d.id == id && d.what == what)
+    {
+        d.value = value;
+        d.copy = copy;
+        if let Some(doc) = p.doc.clone() {
+            p.queue(d.commit(&doc));
+        }
+    }
+}
+
+/// X-ray is on (the view shows hidden edges because the workspace asked it to).
+/// Frame the whole vessel in the part of the view the docks leave free: upstream's fit frames a
+/// box into the whole viewport, so the box is the vessel's, grown by how much of the viewport the
+/// docks cover.
+pub fn frame(p: &VesselPanel, app: &mut SolveApp) {
+    let Some(r) = p.resolved() else { return };
+    let Some(doc) = p.doc.as_ref() else { return };
+    let rad = r.stations.iter().map(|s| s.r_from.max(s.r_to) + s.thickness).fold(0.0, f64::max);
+    let axis = nozzle::vessel_axis(doc.global.orientation);
+    let (z0, z1) = (r.z_min, r.z_max);
+    let mut b = solidcraft_engine::geom::Aabb3::EMPTY;
+    for z in [z0, z1] {
+        for (u, v) in [(-1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (1.0, -1.0)] {
+            let pt = add(mul(axis, z), [0.0, 0.0, 0.0]);
+            let off = match doc.global.orientation {
+                triya_vessel::model::Orientation::Vertical => [u * rad, v * rad, 0.0],
+                triya_vessel::model::Orientation::Horizontal => [0.0, u * rad, v * rad],
+            };
+            b.add(v3(add(pt, off)));
+        }
+    }
+    let k = match (app.viewport.rect, p.view_rect) {
+        (Some(vp), Some(view)) if view.width() > 1.0 && view.height() > 1.0 => {
+            f64::from((vp.width() / view.width()).max(vp.height() / view.height())).clamp(1.0, 4.0)
+        }
+        _ => 1.0,
+    };
+    let c = [(b.min.x + b.max.x) / 2.0, (b.min.y + b.max.y) / 2.0, (b.min.z + b.max.z) / 2.0];
+    let half = [(b.max.x - b.min.x) / 2.0 * k, (b.max.y - b.min.y) / 2.0 * k, (b.max.z - b.min.z) / 2.0 * k];
+    let grown = solidcraft_engine::geom::Aabb3 {
+        min: v3([c[0] - half[0], c[1] - half[1], c[2] - half[2]]),
+        max: v3([c[0] + half[0], c[1] + half[1], c[2] + half[2]]),
+    };
+    app.fit_bounds(grown);
+}
+
+pub fn xray_on(p: &VesselPanel) -> bool {
+    p.xray_from.is_some()
+}
+
+/// Turn x-ray on (hidden edges through the shell) or back to the style it replaced.
+pub fn toggle_xray(p: &mut VesselPanel, app: &mut SolveApp) {
+    match p.xray_from.take() {
+        Some(old) => app.ui.visual_style = old,
+        None => {
+            p.xray_from = Some(app.ui.visual_style);
+            app.ui.visual_style = 3;
+        }
+    }
+}
+
+/// Leaving the workspace: the place tool stops, x-ray goes off, a drag is dropped.
+pub fn leave(p: &mut VesselPanel, app: &mut SolveApp) {
+    p.place = None;
+    p.drag = None;
+    if let Some(old) = p.xray_from.take() {
+        app.ui.visual_style = old;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drag_commits_one_command() {
+        let doc = VesselDoc::from_json(include_str!("../../../triya-vessel/tests/reference/vessel-a.json")).unwrap();
+        let d = Drag { id: "N1".into(), what: DragWhat::Angle, start: 0.0, value: 135.0, copy: false };
+        assert_eq!(d.commit(&doc).unwrap().params, json!({"ids": "N1", "to": {"angle_deg": 135.0}}));
+        let d = Drag { copy: true, ..d };
+        assert_eq!(d.commit(&doc).unwrap(), Action { id: "vessel.copy", params: json!({"ids": "N1", "by": {"angle_deg": 135.0}}) });
+        let d = Drag { id: "E2".into(), what: DragWhat::Length, start: 3000.0, value: 3200.0, copy: false };
+        assert_eq!(d.commit(&doc).unwrap().params["patch"][0]["path"], "/elements/2/length_mm");
+        let d = Drag { id: "N1".into(), what: DragWhat::Axial, start: 600.0, value: 600.0, copy: false };
+        assert!(d.commit(&doc).is_none(), "no move, no command");
+    }
+}

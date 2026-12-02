@@ -18,9 +18,31 @@ pub struct Action {
 }
 
 impl Action {
-    fn set(ops: Vec<Value>) -> Action {
+    pub fn set(ops: Vec<Value>) -> Action {
         Action { id: "vessel.set", params: json!({ "patch": ops }) }
     }
+}
+
+/// The command changes the vessel model (so the solid is owed a regeneration).
+pub fn changes_model(id: &str) -> bool {
+    matches!(
+        id,
+        "vessel.new"
+            | "vessel.set"
+            | "vessel.template.new"
+            | "vessel.element.add"
+            | "vessel.attachment.add"
+            | "vessel.support.add"
+            | "vessel.place"
+            | "vessel.move"
+            | "vessel.copy"
+            | "vessel.pattern"
+            | "vessel.mirror"
+            | "vessel.renumber"
+            | "vessel.datum"
+            | "vessel.import_tables"
+            | "vessel.flange_pair.insert"
+    )
 }
 
 /// A JSON pointer from plain segments.
@@ -115,6 +137,11 @@ pub fn delete_element(doc: &VesselDoc, r: Option<&Resolved>, id: &str) -> Option
 pub fn delete_attachment(doc: &VesselDoc, id: &str) -> Option<Action> {
     let j = attachment_index(doc, id)?;
     Some(Action::set(vec![json!({"op": "remove", "path": pointer(&["attachments", &j.to_string()])})]))
+}
+
+/// Delete attachment `id` of `doc`, when there is a document.
+pub fn delete_attachment_by_id(doc: Option<&VesselDoc>, id: &str) -> Option<Action> {
+    delete_attachment(doc?, id)
 }
 
 /// Change element `id` to another kind: the id, wall, diameter, material and description stay;

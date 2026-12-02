@@ -19,6 +19,9 @@ solidcraft-theme = { workspace = true }
 solidcraft-ui-text = { workspace = true }
 triya-vessel = { workspace = true }
 triya-drawing = { workspace = true }
+triya-stdlib = { workspace = true }
+# The profile pieces the elevation strip and the gallery draw (Plan-2 C.2).
+triya-shapes = { path = "../triya-shapes" }
 triya-brand = { workspace = true }
 egui = { workspace = true }
 serde_json = { workspace = true }

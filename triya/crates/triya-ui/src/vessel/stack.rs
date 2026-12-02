@@ -39,6 +39,8 @@ fn preset_label(p: HeadPresetId) -> &'static str {
         HeadPresetId::Torispherical8010 => "Torispherical 80:10",
         HeadPresetId::Hemispherical => "Hemispherical",
         HeadPresetId::CustomTorispherical => "Custom torispherical",
+        #[allow(unreachable_patterns)]
+        _ => "Head",
     }
 }
 
@@ -57,7 +59,7 @@ fn kind_label(kind: &str) -> &'static str {
 /// The element's "length" column: what sets its axial size.
 fn length_of(e: &Element) -> Option<(&'static str, f64)> {
     match &e.kind {
-        ElementKind::Cylinder { length_mm } => Some(("length_mm", *length_mm)),
+        ElementKind::Cylinder { length_mm, .. } => Some(("length_mm", *length_mm)),
         ElementKind::Cone { length_mm, .. } => Some(("length_mm", *length_mm)),
         ElementKind::Skirt { height_mm, .. } => Some(("height_mm", *height_mm)),
         _ => None,
@@ -98,16 +100,16 @@ pub fn show(p: &mut VesselPanel, ui: &mut egui::Ui) {
                     p.selected_element = Some(e.id.clone());
                 }
                 ui.label(kind_label(e.kind.name()));
-                let inherited = st.as_ref().map(|s| fmt_num(s.diameter_mm)).unwrap_or_default();
-                if let Some(v) = p.num_field(ui, &format!("{}/d", e.id), e.diameter_mm, &inherited, FIELD_W) {
+                let inherited = st.as_ref().map(|s| p.units.show(s.diameter_mm)).unwrap_or_default();
+                if let Some(v) = p.len_field(ui, &format!("{}/d", e.id), e.diameter_mm, &inherited, FIELD_W) {
                     actions.push(edits::element_field(&doc, &e.id, &["diameter_mm"], v.map(|x| json!(x))));
                 }
-                if let Some(Some(v)) = p.num_field(ui, &format!("{}/t", e.id), Some(e.thickness_mm), "", 44.0) {
+                if let Some(Some(v)) = p.len_field(ui, &format!("{}/t", e.id), Some(e.thickness_mm), "", 44.0) {
                     actions.push(edits::element_field(&doc, &e.id, &["thickness_mm"], Some(json!(v))));
                 }
                 match length_of(e) {
                     Some((field, l)) => {
-                        if let Some(Some(v)) = p.num_field(ui, &format!("{}/l", e.id), Some(l), "", FIELD_W) {
+                        if let Some(Some(v)) = p.len_field(ui, &format!("{}/l", e.id), Some(l), "", FIELD_W) {
                             actions.push(edits::element_field(&doc, &e.id, &[field], Some(json!(v))));
                         }
                     }
@@ -168,7 +170,7 @@ pub fn show(p: &mut VesselPanel, ui: &mut egui::Ui) {
     }
 }
 
-fn settings(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc) {
+pub(super) fn settings(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc) {
     let g = &doc.global;
     ui.horizontal_wrapped(|ui| {
         let mut o = g.orientation;
@@ -209,7 +211,7 @@ fn settings(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDo
         }
         if g.datum == Datum::PlantElevation {
             ui.label("at");
-            if let Some(Some(v)) = p.num_field(ui, "global/plant", Some(g.plant_elevation_mm), "mm", FIELD_W) {
+            if let Some(Some(v)) = p.len_field(ui, "global/plant", Some(g.plant_elevation_mm), "", FIELD_W) {
                 p.queue(Some(Action { id: "vessel.datum", params: json!({"plant_elevation_mm": v}) }));
             }
         }
@@ -231,11 +233,11 @@ fn settings(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDo
             p.queue(Some(edits::global_field("default_material", json!(m))));
         }
         ui.label("CA");
-        if let Some(Some(v)) = p.num_field(ui, "global/ca", Some(g.corrosion_allowance_mm), "mm", 40.0) {
+        if let Some(Some(v)) = p.len_field(ui, "global/ca", Some(g.corrosion_allowance_mm), "", 40.0) {
             p.queue(Some(edits::global_field("corrosion_allowance_mm", json!(v))));
         }
         ui.label("Insulation");
-        if let Some(Some(v)) = p.num_field(ui, "global/ins", Some(g.insulation_thickness_mm), "mm", 40.0) {
+        if let Some(Some(v)) = p.len_field(ui, "global/ins", Some(g.insulation_thickness_mm), "", 40.0) {
             p.queue(Some(edits::global_field("insulation_thickness_mm", json!(v))));
         }
     });
@@ -252,12 +254,12 @@ struct Ed<'a> {
 fn opt_num(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, label: &str, field: &[&str], value: Option<f64>, hint: &str) {
     ui.label(label);
     let key = format!("{}/{}", ed.e.id, field.join("/"));
-    if let Some(v) = p.num_field(ui, &key, value, hint, FIELD_W) {
+    if let Some(v) = p.len_field(ui, &key, value, hint, FIELD_W) {
         ed.actions.push(edits::element_field(ed.doc, &ed.e.id, field, v.map(|x| json!(x))));
     }
 }
 
-fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc, e: &Element, actions: &mut Vec<Option<Action>>) {
+pub(super) fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc, e: &Element, actions: &mut Vec<Option<Action>>) {
     let t = Tokens::get();
     ui.horizontal(|ui| {
         ui.label(RichText::new(format!("{} ·", e.id)).strong());
@@ -287,7 +289,8 @@ fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc,
                 }
                 ui.end_row();
                 let sf = preset.default_straight_flange(e.thickness_mm);
-                opt_num(p, ui, &mut ed, "Straight flange", &["straight_flange_mm"], *straight_flange_mm, &fmt_num(sf));
+                let sf = p.units.show(sf);
+                opt_num(p, ui, &mut ed, "Straight flange", &["straight_flange_mm"], *straight_flange_mm, &sf);
                 ui.end_row();
                 if *preset == HeadPresetId::CustomTorispherical || crown_radius_mm.is_some() || knuckle_radius_mm.is_some() {
                     opt_num(p, ui, &mut ed, "Crown radius", &["crown_radius_mm"], *crown_radius_mm, "inside");
@@ -296,11 +299,7 @@ fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc,
                     ui.end_row();
                 }
             }
-            ElementKind::Cone { diameter_small_mm, diameter_large_mm, knuckle_large_mm, knuckle_small_mm, .. } => {
-                opt_num(p, ui, &mut ed, "Large end D", &["diameter_large_mm"], Some(*diameter_large_mm), "");
-                ui.end_row();
-                opt_num(p, ui, &mut ed, "Small end D", &["diameter_small_mm"], Some(*diameter_small_mm), "");
-                ui.end_row();
+            ElementKind::Cone { knuckle_large_mm, knuckle_small_mm, .. } => {
                 opt_num(p, ui, &mut ed, "Knuckle (large)", &["knuckle_large_mm"], *knuckle_large_mm, "none");
                 ui.end_row();
                 opt_num(p, ui, &mut ed, "Knuckle (small)", &["knuckle_small_mm"], *knuckle_small_mm, "none");
@@ -316,7 +315,7 @@ fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc,
                 opt_num(p, ui, &mut ed, "Top below TL", &["top_offset_mm"], *top_offset_mm, "auto");
                 ui.end_row();
             }
-            ElementKind::FlatCover { bolted } => {
+            ElementKind::FlatCover { bolted, .. } => {
                 ui.label("Bolted");
                 let mut b = *bolted;
                 if ui.checkbox(&mut b, "").changed() {
@@ -324,7 +323,7 @@ fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc,
                 }
                 ui.end_row();
             }
-            ElementKind::BodyFlange { flange_ref, explicit, gasket_gap_mm } => {
+            ElementKind::BodyFlange { flange_ref, explicit, gasket_gap_mm, .. } => {
                 if let Some(f) = flange_ref {
                     ui.label("Table row");
                     ui.label(format!("{} NPS {} Cl {:?} {:?}", f.standard, f.nps_or_dn, f.class, f.kind));
@@ -346,7 +345,7 @@ fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc,
                 opt_num(p, ui, &mut ed, "Gasket gap", &["gasket_gap_mm"], Some(*gasket_gap_mm), "");
                 ui.end_row();
             }
-            ElementKind::Cylinder { .. } => {}
+            _ => {}
         }
         ui.label("Material");
         let current = e.material.clone().unwrap_or_default();

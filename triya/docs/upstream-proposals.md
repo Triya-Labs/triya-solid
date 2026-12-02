@@ -127,3 +127,45 @@ after #1 is accepted, or fold it into that issue.
 
 (Context as above: Triya CAD 3D, https://github.com/shubhs650/triya-cad-3d, based on SolidCraft,
 not affiliated.)
+
+---
+
+## 5. Hand an evaluated model back from the compute worker
+
+**Title:** Let a web app run a long command in the compute worker and take its evaluated result back
+
+In the browser, `vessel.regenerate` (our command that builds a pressure vessel from many features
+inside one undo step) takes seconds on the window thread. On the desktop we run it on a scratch
+session (`Session::scratch`) on another thread and install the result with
+`Session::accept_computed`, so the window stays live. The web shell's compute worker can run
+commands, but there is no public way to send the evaluated state (`EvalCache`, bodies, the
+undo step) from the worker's session back to the page's: the worker can only return JSON. So a
+web app either blocks the window or re-evaluates the whole design on the page after the worker
+finishes, which costs the same time.
+
+Proposal: a serialisable "computed result" (the document plus the evaluated bodies, as
+`accept_computed` already takes from a scratch session) that the worker protocol can return and
+the page can install, or a `compute_worker::run_command(id, params) -> Future<Result<…>>` that
+does both ends. We would use it for any long command registered from outside the crate.
+
+(Context: Triya CAD 3D, https://github.com/shubhs650/triya-cad-3d, a downstream fork based on
+SolidCraft v0.53.0, not affiliated with the project.)
+
+---
+
+## 6. A hook for a workspace drawn by the app
+
+**Title:** Let an app add a workspace (dock layout and a viewport overlay) without a new `ViewKind`
+
+Our VESSEL tab draws a component tree, an inspector and an elevation strip as docked areas around
+the 3D view, after `SolveApp::ui`. To stay out of the way we read `app.viewport.rect`, guess the
+ribbon card's height (`toolbar::ribbon_height` is crate-private) and check
+`ctx.layer_id_at(pos)` to see whether a click reached the bare view (`viewport.layer` is
+crate-private). Upstream's own browser and view cube keep their places, so the docks are fitted
+around them by fixed offsets.
+
+Proposal: a small public surface: `toolbar::ribbon_height(app)`, `viewport::is_bare_view(app, pos)`
+and a per-tab flag to hide the model browser while a tab is active (or a `Workspace` trait an
+app can register for a tab, drawing into the same docks upstream's workspaces use).
+
+(Context as above.)

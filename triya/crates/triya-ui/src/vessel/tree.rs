@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Triya CAD 3D contributors
+//! The component tree (Plan-2 C.1): the vessel, its elements in stack order, and under each
+//! element what sits on it (nozzles, manways, supports, details) by mark. A click selects (the
+//! inspector follows; an element is also where the next quick add and attachment go); the
+//! context menu moves, copies, patterns, mirrors and deletes, each one `vessel.*` command.
+
+use egui::{RichText, Sense};
+use serde_json::json;
+use solidcraft_theme::Tokens;
+use solidcraft_ui_egui::SolveApp;
+use triya_vessel::model::{Attachment, AttachmentKind, Element, ElementKind, Orientation};
+
+use super::edits::{self, Action, fmt_num};
+use super::units::Units;
+use super::workspace::publish;
+use super::{Focus, VesselPanel};
+
+/// A head preset's short name.
+pub fn preset_short(e: &Element) -> String {
+    let v = serde_json::to_value(e).unwrap_or_default();
+    match v.get("preset").and_then(|p| p.as_str()) {
+        Some("asme_fd") => "F&D head".into(),
+        Some("ellipsoidal_2_1") => "2:1 head".into(),
+        Some("ellipsoidal_2_1_ug32_approx") => "2:1 head (0.9D/0.17D)".into(),
+        Some("hemispherical") => "Hemi head".into(),
+        Some("kloepper_din28011") => "Klöpper head".into(),
+        Some("korbbogen_din28013") => "Korbbogen head".into(),
+        Some("torispherical_80_10") => "80:10 head".into(),
+        Some(other) => format!("{} head", other.replace('_', " ")),
+        None => "Head".into(),
+    }
+}
+
+/// One line for an element: kind and its main sizes.
+pub fn element_line(p: &VesselPanel, e: &Element) -> String {
+    let u: Units = p.units;
+    let d = p.resolved().and_then(|r| r.station(&e.id)).map(|s| s.diameter_mm).or(e.diameter_mm);
+    let ds = d.map(|d| u.show(d)).unwrap_or_else(|| "?".into());
+    match &e.kind {
+        ElementKind::Cylinder { length_mm, .. } => format!("Cylinder {ds} × {}", u.show(*length_mm)),
+        ElementKind::Cone { length_mm, diameter_small_mm, diameter_large_mm, .. } => {
+            // Lower end first, as the stack goes.
+            let (a, b) = match p.resolved().and_then(|r| r.station(&e.id)) {
+                Some(s) if s.r_from <= s.r_to => (*diameter_small_mm, *diameter_large_mm),
+                _ => (*diameter_large_mm, *diameter_small_mm),
+            };
+            format!("Cone {}→{} × {}", u.show(a), u.show(b), u.show(*length_mm))
+        }
+        ElementKind::Head { .. } => format!("{} {ds}", preset_short(e)),
+        ElementKind::Skirt { height_mm, .. } => format!("Skirt {ds} × {}", u.show(*height_mm)),
+        ElementKind::FlatCover { .. } => format!("Flat cover {ds}"),
+        ElementKind::BodyFlange { .. } => format!("Body flange {ds}"),
+        #[allow(unreachable_patterns)]
+        _ => e.kind.name().replace('_', " "),
+    }
+}
+
+/// An attachment's display mark: its `mark`, else its id.
+pub fn mark(a: &Attachment) -> &str {
+    a.mark.as_deref().unwrap_or(&a.id)
+}
+
+/// One line for an attachment.
+pub fn attachment_line(a: &Attachment) -> String {
+    let angle = format!("{}°", fmt_num(a.angle_deg));
+    match &a.kind {
+        AttachmentKind::Nozzle { nps, flange, manway, service, .. } => {
+            let rating = flange.as_ref().map(|f| format!(" Cl{}", f.class)).unwrap_or_default();
+            let what = if manway.is_some() { " manway" } else { "" };
+            let svc = service.as_deref().map(|s| format!(" · {s}")).unwrap_or_default();
+            format!("{nps}″{rating}{what} · {angle}{svc}")
+        }
+        AttachmentKind::Leg { count, .. } => format!("Legs ×{count}"),
+        AttachmentKind::Bracket { count, .. } => format!("Brackets ×{count}"),
+        AttachmentKind::AnchorChair { count, .. } => format!("Anchor chairs ×{count}"),
+        AttachmentKind::Saddle { .. } => format!("Saddle · {angle}"),
+        AttachmentKind::StiffeningRing { .. } => "Stiffening ring".into(),
+        AttachmentKind::InsulationRing { .. } => "Insulation ring".into(),
+        AttachmentKind::LimpetCoil { .. } => "Limpet coil".into(),
+        AttachmentKind::LiftingLug { .. } => format!("Lifting lug · {angle}"),
+        AttachmentKind::Clip { .. } => format!("Clip · {angle}"),
+        #[allow(unreachable_patterns)]
+        _ => a.kind.name().replace('_', " "),
+    }
+}
+
+pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
+    let t = Tokens::get();
+    let Some(doc) = p.doc.clone() else {
+        ui.label(RichText::new("Vessel").strong());
+        ui.label(RichText::new("No vessel in this design. Templates… starts one; New Vessel makes a single course.").color(t.text_dim));
+        if super::workspace::button(ui, "Templates…", "Start from a template", "tree:templates") {
+            p.gallery.open = true;
+        }
+        return;
+    };
+    let _ = app;
+    let vessel_sel = p.focus == Focus::Vessel;
+    let title = format!("{} · {}", doc.id, doc.title.clone().unwrap_or_else(|| "Vessel".into()));
+    let r = ui.selectable_label(vessel_sel, RichText::new(title).strong()).on_hover_text("The vessel's settings in the inspector");
+    publish("tree:vessel", r.rect);
+    if r.clicked() {
+        p.select_vessel();
+        p.page = super::Page::Inspector;
+    }
+    let along = if doc.global.orientation == Orientation::Horizontal { "left → right" } else { "bottom → top" };
+    ui.label(RichText::new(format!("Elements, {along}")).color(t.text_dim).size(11.0));
+    let mut actions: Vec<Option<Action>> = Vec::new();
+    let n = doc.elements.len();
+    egui::ScrollArea::vertical().id_salt("triya_tree_scroll").auto_shrink([false, false]).show(ui, |ui| {
+        for (i, e) in doc.elements.iter().enumerate() {
+            let selected = p.focus == Focus::Element && p.selected_element.as_deref() == Some(e.id.as_str());
+            let host_of_sel = p.focus == Focus::Attachment && p.selected_element.as_deref() == Some(e.id.as_str());
+            let text = RichText::new(format!("{}  {}", e.mark.as_deref().unwrap_or(&e.id), element_line(p, e)));
+            let text = if host_of_sel { text.color(t.accent) } else { text };
+            let r = ui.selectable_label(selected, text);
+            publish(&format!("tree:{}", e.id), r.rect);
+            if r.clicked() {
+                p.select_element(&e.id);
+            }
+            r.context_menu(|ui| {
+                if ui.add_enabled(i > 0, egui::Button::new("Move toward the start")).clicked() {
+                    actions.push(edits::move_element(&doc, p.resolved(), &e.id, -1));
+                    ui.close();
+                }
+                if ui.add_enabled(i + 1 < n, egui::Button::new("Move toward the end")).clicked() {
+                    actions.push(edits::move_element(&doc, p.resolved(), &e.id, 1));
+                    ui.close();
+                }
+                if ui.add_enabled(n > 1, egui::Button::new("Delete (with what sits on it)")).clicked() {
+                    actions.push(edits::delete_element(&doc, p.resolved(), &e.id));
+                    ui.close();
+                }
+            });
+            for a in doc.attachments.iter().filter(|a| a.host == e.id) {
+                attachment_row(p, ui, a, &mut actions);
+            }
+        }
+        // Attachments whose host is gone (a hand-edited document): still listed, to fix or delete.
+        let orphans: Vec<&Attachment> = doc.attachments.iter().filter(|a| doc.element(&a.host).is_none()).collect();
+        if !orphans.is_empty() {
+            ui.label(RichText::new("Not on any element").color(t.warning).size(11.0));
+            for a in orphans {
+                attachment_row(p, ui, a, &mut actions);
+            }
+        }
+    });
+    for a in actions {
+        p.queue(a);
+    }
+}
+
+fn attachment_row(p: &mut VesselPanel, ui: &mut egui::Ui, a: &Attachment, actions: &mut Vec<Option<Action>>) {
+    let t = Tokens::get();
+    let selected = p.focus == Focus::Attachment && p.selected_attachment.as_deref() == Some(a.id.as_str());
+    let r = ui
+        .horizontal(|ui| {
+            ui.add_space(16.0);
+            let r = ui.selectable_label(selected, format!("{}  {}", mark(a), attachment_line(a)));
+            if a.flags.boolean_failed {
+                ui.label(RichText::new("separate").color(t.warning).size(10.0)).on_hover_text("The kernel's join failed: built as a separate body");
+            }
+            if a.flags.unverified_table {
+                ui.label(RichText::new("unverified").color(t.warning).size(10.0))
+                    .on_hover_text("A dimension came from a table row not marked verified");
+            }
+            r
+        })
+        .inner;
+    publish(&format!("tree:{}", a.id), r.rect);
+    if r.clicked() {
+        p.select_attachment(&a.id);
+    }
+    let r = r.interact(Sense::click());
+    r.context_menu(|ui| {
+        if ui.button("Copy (next to it)").clicked() {
+            actions.push(Some(Action { id: "vessel.copy", params: json!({"ids": a.id, "by": {"angle_deg": 45.0}}) }));
+            ui.close();
+        }
+        for n in [2u32, 4, 8] {
+            if ui.button(format!("Pattern ×{n} around")).clicked() {
+                actions.push(Some(Action { id: "vessel.pattern", params: json!({"id": a.id, "count": n}) }));
+                ui.close();
+            }
+        }
+        if ui.button("Mirror across the 0°–180° plane").clicked() {
+            actions.push(Some(Action { id: "vessel.mirror", params: json!({"ids": a.id, "about": {"angle_deg": 0.0}}) }));
+            ui.close();
+        }
+        if ui.button("Delete").clicked() {
+            actions.push(edits::delete_attachment_by_id(p.doc.as_ref(), &a.id));
+            ui.close();
+        }
+    });
+}
