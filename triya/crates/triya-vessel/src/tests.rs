@@ -22,11 +22,12 @@ fn head(id: &str, preset: HeadPresetId, sf: Option<f64>) -> Element {
     Element {
         id: id.into(),
         mark: None,
-        kind: ElementKind::Head { preset, straight_flange_mm: sf, crown_radius_mm: None, knuckle_radius_mm: None, orientation: None },
+        kind: ElementKind::Head { preset, straight_flange_mm: sf, crown_radius_mm: None, knuckle_radius_mm: None, orientation: None, ratio: None },
         thickness_mm: 10.0,
         diameter_mm: Some(1000.0),
         material: None,
         description: None,
+        plates: None,
     }
 }
 
@@ -728,11 +729,13 @@ fn outside_basis_and_steep_cones() {
             diameter_large_mm: 1020.0,
             knuckle_large_mm: None,
             knuckle_small_mm: None,
+            eccentric: None,
         },
         thickness_mm: 10.0,
         diameter_mm: None,
         material: None,
         description: None,
+        plates: None,
     });
     let r = eval::resolve(&doc).unwrap();
     assert_eq!(r.station("S1").map(|s| s.r_from), Some(500.0));
@@ -775,7 +778,7 @@ fn head_depths_match_the_din_worked_examples() {
     };
     assert_eq!((sf("H0"), sf("H1")), (30.0, 35.0));
     // ASME F&D's knuckle is at least 3 t: ID 200, t 10 → r = 30, not 12.
-    let (shape, _) = eval::head_dish(HeadPresetId::AsmeFd, 200.0, 10.0, None, None).unwrap();
+    let (shape, _) = eval::head_dish(HeadPresetId::AsmeFd, 200.0, 10.0, None, None, None).unwrap();
     assert_eq!(shape, crate::eval::HeadShape::Torispherical { crown_r: 200.0, knuckle_r: 30.0 });
 }
 
@@ -844,11 +847,12 @@ fn head_el(preset: HeadPresetId, sf: f64, crown: Option<f64>, knuckle: Option<f6
     Element {
         id: "H1".into(),
         mark: None,
-        kind: ElementKind::Head { preset, straight_flange_mm: Some(sf), crown_radius_mm: crown, knuckle_radius_mm: knuckle, orientation: None },
+        kind: ElementKind::Head { preset, straight_flange_mm: Some(sf), crown_radius_mm: crown, knuckle_radius_mm: knuckle, orientation: None, ratio: None },
         thickness_mm: 10.0,
         diameter_mm: None,
         material: None,
         description: None,
+        plates: None,
     }
 }
 
@@ -906,11 +910,13 @@ fn cone_el(knuckle_large: Option<f64>, knuckle_small: Option<f64>) -> Element {
             diameter_large_mm: 1000.0,
             knuckle_large_mm: knuckle_large,
             knuckle_small_mm: knuckle_small,
+            eccentric: None,
         },
         thickness_mm: 10.0,
         diameter_mm: None,
         material: None,
         description: None,
+        plates: None,
     }
 }
 
@@ -968,6 +974,7 @@ fn flat_cover_matches_analytic_volume() {
         diameter_mm: None,
         material: None,
         description: None,
+        plates: None,
     };
     // A disc out to the shell's outside radius 510, 40 thick.
     let (v, r) = build_and_measure(cover, None);
@@ -1092,6 +1099,7 @@ fn explicit_body_flange_matches_analytic_volume_and_bolt_count() {
         diameter_mm: None,
         material: None,
         description: None,
+        plates: None,
     });
     let r = eval::resolve(&doc).unwrap();
     let (f1, f2) = (r.station("F1").unwrap(), r.station("F2").unwrap());

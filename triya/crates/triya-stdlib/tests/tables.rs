@@ -131,3 +131,18 @@ fn shipped_rows_pass_the_sanity_rules() {
         assert!(decimals_at_most(r.od, 1) && decimals_at_most(r.wall, 2), "{}", r.size_key());
     }
 }
+
+#[test]
+fn fitting_tables_load_with_provenance_d1_7() {
+    let t = triya_stdlib::TableSet::embedded().unwrap();
+    let g = t.gasket("4", "150").unwrap();
+    assert_eq!((g.sealing_id, g.sealing_od, g.centering_od, g.inner_ring_id), (127.0, 149.4, 174.8, Some(106.4)));
+    let r = t.ring_groove("6", "600").unwrap();
+    assert_eq!((r.ring.as_str(), r.pitch_d, r.depth, r.width), ("R45", 211.12, 7.92, 11.91));
+    assert!(t.ring_groove("6", "150").is_none());
+    let c = t.coupling("1", "3000").unwrap();
+    assert!((c.od() - (33.925 + 2.0 * 5.35)).abs() < 1e-9 && c.full_length() == 39.0 && c.half_length() == 42.0, "{c:?}");
+    let o = t.outlet("2", "std").unwrap();
+    assert_eq!((o.height, o.base_d, o.verified), (38.1, 88.9, triya_stdlib::Verified::TwoSource));
+    assert!(!t.is_illustrative());
+}
