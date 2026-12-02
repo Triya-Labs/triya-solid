@@ -12,6 +12,7 @@ this file explains the shape and the rules.
 │ UPSTREAM (read-only except seams)          TRIYA OVERLAY (triya/)                │
 │ crates/geom     L0                         triya/crates/triya-brand   standalone  │
 │ crates/sketch kernel render  L1            triya/crates/triya-stdlib  L0          │
+│                                            triya/crates/triya-shapes  L1 (analytic picks, clash) │
 │ crates/doc      L2                                                               │
 │ crates/io       L3                                                               │
 │ crates/engine   L4  ◀── triya_extra slot ── triya/crates/triya-vessel L4 (after engine) │

@@ -21,6 +21,7 @@ fn run(s: &mut Session, cmd: &str, p: Value) -> Value {
 fn head(id: &str, preset: HeadPresetId, sf: Option<f64>) -> Element {
     Element {
         id: id.into(),
+        mark: None,
         kind: ElementKind::Head { preset, straight_flange_mm: sf, crown_radius_mm: None, knuckle_radius_mm: None, orientation: None },
         thickness_mm: 10.0,
         diameter_mm: Some(1000.0),
@@ -208,6 +209,7 @@ fn vessel_commands_never_panic_on_hostile_params() {
             None,
         )),
     ];
+    let states: Vec<Box<dyn Fn(&mut Session)>> = states.into_iter().chain(plugin_states()).collect();
     let mut internal = Vec::new();
     for spec in commands::COMMANDS {
         for v in &hostile {
@@ -218,6 +220,135 @@ fn vessel_commands_never_panic_on_hostile_params() {
                         let mut s = Session::default();
                         prepare(&mut s);
                         if let Err(EngineError::Internal(id, msg)) = s.execute(spec.id, &p) {
+                            internal.push(format!("{id} {label} state {state} {p}: {msg}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(internal.is_empty(), "commands panicked:\n{}", internal.join("\n"));
+}
+
+/// A vessel in plugin data whose files someone broke (Plan-2 B.2/B.6).
+fn plugin_states() -> Vec<Box<dyn Fn(&mut Session)>> {
+    use crate::storage::{MODEL_KEY, REGEN_KEY};
+    let broken = |marker: Value, files: Vec<(&'static str, Vec<u8>)>| {
+        move |s: &mut Session| {
+            let _ = s.execute("vessel.new", &json!({}));
+            let mut m = s.doc.metadata.clone();
+            let _ = m.set(Owner::Design, commands::METADATA_KEY, marker.clone());
+            s.doc_mut().metadata = m;
+            for (k, v) in &files {
+                s.doc_mut().plugin_data.insert((*k).to_string(), v.clone().into());
+            }
+        }
+    };
+    let marker = json!({"schema": "triya.vessel/1.0", "store": "plugin_data", "model": MODEL_KEY});
+    let cyl = VesselDoc::cylinder("S1", 1000.0, 10.0, 2000.0).to_value().unwrap().to_string().into_bytes();
+    vec![
+        Box::new(|s: &mut Session| {
+            let _ = s.execute("vessel.new", &json!({}));
+            s.doc_mut().plugin_data.clear();
+        }),
+        Box::new(broken(marker.clone(), vec![(MODEL_KEY, vec![0xff, 0xfe, b'{'])])),
+        Box::new(broken(marker.clone(), vec![(MODEL_KEY, br#"{"schema": "triya.vessel/9.0", "elements": []}"#.to_vec())])),
+        Box::new(broken(json!({"store": 7}), vec![])),
+        Box::new(broken(
+            marker,
+            vec![
+                (MODEL_KEY, cyl),
+                (REGEN_KEY, json!({"features": [u64::MAX, -1], "parts": {"S1": {"fp": "zz", "features": [-1, u64::MAX], "joined_to": "S1"}, "N9": {"fp": "1", "joined_to": "N9"}}}).to_string().into_bytes()),
+            ],
+        )),
+    ]
+}
+
+/// Plan-2 B.5/B.6: the editing commands, with their own keys, on every state above.
+#[test]
+fn editing_commands_never_panic_on_hostile_params() {
+    registered();
+    let new_ids = [
+        "vessel.place",
+        "vessel.move",
+        "vessel.copy",
+        "vessel.pattern",
+        "vessel.mirror",
+        "vessel.renumber",
+        "vessel.template.new",
+        "vessel.template.list",
+        "vessel.check",
+        "vessel.storage",
+    ];
+    for id in new_ids {
+        assert!(commands::COMMANDS.iter().any(|c| c.id == id), "{id}");
+    }
+    let keys = [
+        "kind",
+        "attachment",
+        "at",
+        "ray",
+        "mark",
+        "ids",
+        "to",
+        "by",
+        "count",
+        "id",
+        "angle_step_deg",
+        "axial_step_mm",
+        "about",
+        "copy",
+        "prefix",
+        "start",
+        "order",
+        "template",
+        "title",
+        "diameter_mm",
+        "length_mm",
+        "replace",
+        "clearance_mm",
+        "seam_clearance_mm",
+        "full",
+    ];
+    let nested = [
+        json!({"origin": [1e308, 0, 0], "dir": [0, 0, 0]}),
+        json!({"origin": [0, 0, 1000], "dir": [1, 0, 0]}),
+        json!({"origin": [3000, 0, 1000], "dir": [-1, 0, 0]}),
+        json!({"host": "S1", "axial_mm": 1e308, "angle_deg": -1e308}),
+        json!({"host": "S1", "axial_mm": 500, "angle_deg": 90}),
+        json!({"host": "nope", "from_host_mm": 1}),
+        json!({"axial_mm": -1e300, "angle_deg": f64::MAX}),
+        json!({"angle_deg": 45, "axial_mm": 100}),
+        json!(["N1", "N1", "S1", ""]),
+        json!(4_000_000_000u64),
+        json!("triya.vessel/0.1"),
+        json!("vertical-skirt"),
+        json!("plugin_data"),
+        json!("metadata"),
+        json!("elevation"),
+        json!({"id": "N1", "kind": "nozzle", "host": "S1", "axial": {"ref": "host_from", "mm": 500}, "angle_deg": 0, "frame": {"type": "radial"}, "nps": "2", "projection": {"from": "cl", "mm": 700}}),
+    ];
+    let hostile: Vec<Value> =
+        [Value::Null, json!(-1), json!(0), json!(1e308), json!(""), json!([]), json!({}), json!("x".repeat(70 * 1024)), deep(300)]
+            .into_iter()
+            .chain(nested)
+            .collect();
+    // A vessel with a nozzle, so moves and copies have something to act on.
+    let with_nozzle = |s: &mut Session| {
+        let _ = s.execute("vessel.new", &json!({}));
+        let _ = s.execute("vessel.place", &json!({"kind": "nozzle", "at": {"host": "S1", "axial_mm": 500, "angle_deg": 0}}));
+    };
+    let mut states: Vec<Box<dyn Fn(&mut Session)>> = vec![Box::new(|_: &mut Session| {}), Box::new(with_nozzle)];
+    states.extend(plugin_states());
+    let mut internal = Vec::new();
+    for id in new_ids {
+        for v in &hostile {
+            for k in keys {
+                for (label, p) in [("keyed", json!({ k: v.clone() })), ("whole", v.clone())] {
+                    for (state, prepare) in states.iter().enumerate() {
+                        let mut s = Session::default();
+                        prepare(&mut s);
+                        if let Err(EngineError::Internal(id, msg)) = s.execute(id, &p) {
                             internal.push(format!("{id} {label} state {state} {p}: {msg}"));
                         }
                     }
@@ -251,9 +382,11 @@ fn regenerate_builds_the_cylinder_in_one_undo_step() {
     let mut s = Session::default();
     let before_undo = s.undo.len();
     run(&mut s, "vessel.new", json!({"diameter_mm": 1000, "thickness_mm": 10, "length_mm": 2000, "name": "Drum"}));
-    let stored = s.doc.metadata.get(commands::METADATA_KEY).expect("vessel kept in metadata");
-    assert_eq!(stored["doc"]["schema"], json!("triya.vessel/0.1"));
-    assert_eq!(stored["doc"]["title"], json!("Drum"));
+    let stored = commands::stored_doc(&s).unwrap().to_value().unwrap();
+    assert_eq!(stored["schema"], json!("triya.vessel/1.0"));
+    assert_eq!(stored["title"], json!("Drum"));
+    assert!(s.doc.plugin_data.contains_key(crate::storage::MODEL_KEY), "kept in plugin data (Plan-2 B.2)");
+    assert!(s.doc.metadata.get(commands::METADATA_KEY).is_some(), "with the metadata marker");
     assert!(s.execute("vessel.new", &json!({})).is_err(), "a second vessel is refused without replace");
 
     let inspect = run(&mut s, "vessel.inspect", json!({}));
@@ -294,9 +427,8 @@ fn regenerate_builds_the_cylinder_in_one_undo_step() {
     assert!((m.bbox.max.z - 2000.0).abs() < 1e-6, "{:?}", m.bbox);
 
     // A design with the vessel round-trips through JSON with the vessel intact.
-    let text = s.doc.to_json();
-    let back = solidcraft_engine::doc::Document::from_json(&text).unwrap();
-    assert_eq!(back.metadata.get(commands::METADATA_KEY).map(|v| v["doc"]["elements"][0]["id"].clone()), Some(json!("S1")));
+    let back = reopen(&s);
+    assert_eq!(commands::stored_doc(&Session::new(back)).map(|d| d.elements[0].id.clone()).ok(), Some("S1".to_string()));
 }
 
 #[test]
@@ -383,7 +515,9 @@ fn reference_vessels_round_trip() {
     let mut frames = std::collections::BTreeSet::new();
     for (name, text) in REFERENCE {
         let doc = VesselDoc::from_json(text).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let input: Value = serde_json::from_str(text).unwrap();
+        let mut input: Value = serde_json::from_str(text).unwrap();
+        // The references are 0.1 documents; read, they are 1.0 (Plan-2 B.1).
+        input["schema"] = json!(crate::model::SCHEMA);
         let out = doc.to_value().unwrap();
         assert_kept(&input, &out, name);
         let back = VesselDoc::from_value(&out).unwrap();
@@ -437,10 +571,8 @@ fn reference_vessel_survives_the_design_file() {
     let doc: Value = serde_json::from_str(REFERENCE[0].1).unwrap();
     let mut s = Session::default();
     run(&mut s, "vessel.new", json!({"doc": doc}));
-    let text = s.doc.to_json();
-    let back = solidcraft_engine::doc::Document::from_json(&text).unwrap();
-    let stored = back.metadata.get(commands::METADATA_KEY).map(|v| v["doc"].clone()).unwrap_or_default();
-    assert_eq!(VesselDoc::from_value(&stored).unwrap(), VesselDoc::from_json(REFERENCE[0].1).unwrap());
+    let stored = commands::stored_doc(&Session::new(reopen(&s))).unwrap();
+    assert_eq!(stored, VesselDoc::from_json(REFERENCE[0].1).unwrap());
 }
 
 #[test]
@@ -589,6 +721,7 @@ fn outside_basis_and_steep_cones() {
     doc.global.diameter_basis = crate::model::DiameterBasis::Outside;
     doc.elements.push(Element {
         id: "K1".into(),
+        mark: None,
         kind: ElementKind::Cone {
             length_mm: 200.0,
             diameter_small_mm: 420.0,
@@ -710,6 +843,7 @@ fn within(measured: f64, analytic: f64, what: &str) {
 fn head_el(preset: HeadPresetId, sf: f64, crown: Option<f64>, knuckle: Option<f64>) -> Element {
     Element {
         id: "H1".into(),
+        mark: None,
         kind: ElementKind::Head { preset, straight_flange_mm: Some(sf), crown_radius_mm: crown, knuckle_radius_mm: knuckle, orientation: None },
         thickness_mm: 10.0,
         diameter_mm: None,
@@ -765,6 +899,7 @@ fn torispherical_heads_match_analytic_volume() {
 fn cone_el(knuckle_large: Option<f64>, knuckle_small: Option<f64>) -> Element {
     Element {
         id: "K1".into(),
+        mark: None,
         kind: ElementKind::Cone {
             length_mm: 600.0,
             diameter_small_mm: 600.0,
@@ -827,6 +962,7 @@ fn cones_match_analytic_volume() {
 fn flat_cover_matches_analytic_volume() {
     let cover = Element {
         id: "F1".into(),
+        mark: None,
         kind: ElementKind::FlatCover { bolted: false },
         thickness_mm: 40.0,
         diameter_mm: None,
@@ -950,6 +1086,7 @@ fn explicit_body_flange_matches_analytic_volume_and_bolt_count() {
     doc.elements.push(flange("F2", Some(dims), None, 8.0));
     doc.elements.push(Element {
         id: "S2".into(),
+        mark: None,
         kind: ElementKind::Cylinder { length_mm: 500.0 },
         thickness_mm: 8.0,
         diameter_mm: None,
@@ -1046,8 +1183,9 @@ fn regenerate_replaces_only_its_own_features() {
     assert_eq!(r1["group"], json!(group.id));
     assert_eq!(body_names(&s).len(), 3, "{:?}", body_names(&s));
 
-    // Regenerating again replaces the vessel's features and nothing else.
-    let r2 = run(&mut s, "vessel.regenerate", json!({}));
+    // Regenerating again (in full: unchanged parts are otherwise kept) replaces the vessel's
+    // features and nothing else.
+    let r2 = run(&mut s, "vessel.regenerate", json!({"full": true}));
     assert_eq!(s.doc.features.len(), count, "regenerate twice: feature count unchanged");
     assert_ne!(r2["features"], r1["features"]);
     assert_eq!(r2["group"], json!(group.id), "the same folder is reused");
@@ -1088,9 +1226,7 @@ fn a_saved_design_regenerates_in_place_after_opening() {
     run(&mut s, "vessel.new", json!({"doc": small_vessel().to_value().unwrap()}));
     run(&mut s, "vessel.regenerate", json!({}));
     let count = s.doc.features.len();
-    let text = s.doc.to_json();
-    let back = solidcraft_engine::doc::Document::from_json(&text).unwrap();
-    let mut s2 = Session::new(back);
+    let mut s2 = Session::new(reopen(&s));
     let inspect = run(&mut s2, "vessel.inspect", json!({}));
     assert_eq!(VesselDoc::from_value(&inspect["doc"]).unwrap(), small_vessel(), "save/open keeps the JSON");
     run(&mut s2, "vessel.regenerate", json!({}));
@@ -1109,6 +1245,12 @@ fn big_vessel(kib: usize) -> VesselDoc {
     doc
 }
 
+/// Save the design as a container and open it again (plugin data needs the container).
+fn reopen(s: &Session) -> solidcraft_engine::doc::Document {
+    let bytes = solidcraft_engine::io::write_design_container(&s.doc).unwrap();
+    solidcraft_engine::io::read_design(&bytes).unwrap()
+}
+
 fn chunk_keys(s: &Session) -> Vec<String> {
     (1..=commands::MAX_CHUNKS + 1).map(commands::chunk_key).filter(|k| s.doc.metadata.get(k).is_some()).collect()
 }
@@ -1119,6 +1261,8 @@ fn a_70_kib_document_is_chunked_and_round_trips() {
     let doc = big_vessel(70);
     let mut s = Session::default();
     run(&mut s, "vessel.new", json!({"doc": doc.to_value().unwrap()}));
+    // The metadata layout (the plain-JSON fallback) chunks a big document.
+    run(&mut s, "vessel.storage", json!({"to": "metadata"}));
     let head = s.doc.metadata.get(commands::METADATA_KEY).cloned().unwrap();
     assert!(head.get("doc").is_none() && head["chunks"] == json!(2), "{}", head);
     assert_eq!(chunk_keys(&s).len(), 2);

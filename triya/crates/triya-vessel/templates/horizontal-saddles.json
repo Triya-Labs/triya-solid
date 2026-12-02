@@ -1,0 +1,18 @@
+{
+  "schema": "triya.vessel/1.0",
+  "id": "V-103",
+  "title": "Horizontal drum on saddles",
+  "template": {"id": "horizontal-saddles", "version": 1},
+  "global": {"orientation": "horizontal", "datum": "left_tl", "diameter_basis": "inside", "angle_zero": "plus_y", "angle_sense": "clockwise_from_above", "default_material": "SA-516 Gr.70", "corrosion_allowance_mm": 1.5},
+  "elements": [
+    {"id": "E1", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1200, "thickness_mm": 10, "straight_flange_mm": 40},
+    {"id": "E2", "kind": "cylinder", "length_mm": 5000, "thickness_mm": 10},
+    {"id": "E3", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 10, "straight_flange_mm": 40}
+  ],
+  "attachments": [
+    {"id": "S1", "mark": "S1", "kind": "saddle", "host": "E2", "axial": {"ref": "datum", "mm": 1000}, "angle_deg": 180, "width_mm": 200, "height_mm": 800, "contact_angle_deg": 120, "web_thk_mm": 12, "rib_count": 4, "rib_thk_mm": 10, "base_plate": {"len_mm": 1100, "wid_mm": 200, "thk_mm": 16}, "wear_plate": {"thk_mm": 10, "width_mm": 300, "angle_deg": 132}, "anchor_bolts": {"count": 2, "dia_mm": 24}},
+    {"id": "S2", "mark": "S2", "kind": "saddle", "host": "E2", "axial": {"ref": "datum", "mm": 4000}, "angle_deg": 180, "width_mm": 200, "height_mm": 800, "contact_angle_deg": 120, "web_thk_mm": 12, "rib_count": 4, "rib_thk_mm": 10, "base_plate": {"len_mm": 1100, "wid_mm": 200, "thk_mm": 16}, "wear_plate": {"thk_mm": 10, "width_mm": 300, "angle_deg": 132}, "anchor_bolts": {"count": 2, "dia_mm": 24}},
+    {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E2", "axial": {"ref": "datum", "mm": 500}, "angle_deg": 0, "nps": "4", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Inlet"},
+    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E2", "axial": {"ref": "datum", "mm": 4500}, "angle_deg": 180, "nps": "4", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 1000}, "service": "Outlet"}
+  ]
+}

@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
-//! The vessel document: what the user describes, as JSON (`schema: "triya.vessel/0.1"`),
+//! The vessel document: what the user describes, as JSON (`schema: "triya.vessel/1.0"`),
 //! field for field as `triya/docs/vessel-schema.md` lays it out.
+//!
+//! # 1.0 (Plan-2 B.1)
+//! Over 0.1, a document gains: a `mark` on every element and attachment (the label drawings and
+//! schedules show, `N1`, which `vessel.renumber` rewrites; the `id` stays the stable key that
+//! hosts and commands refer to), `units` (the length unit values are *shown* in; the document
+//! itself is always millimetres), an `exchanger` block (a TEMA shell-and-tube exchanger's own
+//! data, kept as it comes until Phase E1 defines it) and `template` (which template the vessel
+//! started from). A 0.1 document reads as 1.0 unchanged apart from its tag
+//! ([`VesselDoc::from_value_migrating`]): every 1.0 field is optional.
 //!
 //! Lengths are millimetres, angles degrees, masses kilograms (the document is for people; the
 //! engine's radians are the emitter's business). Every numeric field is hostile until
@@ -27,7 +36,11 @@ use triya_stdlib::{FlangeKind, HeadPreset, RatioBasis, StandardRef};
 use crate::{Result, VesselError};
 
 /// The schema tag every document carries.
-pub const SCHEMA: &str = "triya.vessel/0.1";
+pub const SCHEMA: &str = "triya.vessel/1.0";
+/// The schema of the beta (Phases 2 to 7), read and upgraded to [`SCHEMA`].
+pub const SCHEMA_0_1: &str = "triya.vessel/0.1";
+/// Largest serialised size of the `exchanger` block.
+pub const MAX_EXCHANGER_BYTES: usize = 512 * 1024;
 /// Most shell elements one vessel may have.
 pub const MAX_ELEMENTS: usize = 200;
 /// Most attachments one vessel may have.
@@ -42,6 +55,8 @@ pub const MAX_TEXT_LEN: usize = 4096;
 pub const MAX_NOTES: usize = 200;
 /// Largest count in a pattern (legs, ribs, bolts, segments).
 pub const MAX_COUNT: u32 = 1000;
+/// Largest vessel JSON text read.
+pub const MAX_JSON_BYTES: usize = 4 << 20;
 /// Largest serialised size of `extra` and of the unknown top-level fields together.
 pub const MAX_EXTRA_BYTES: usize = 16 * 1024;
 
@@ -52,7 +67,7 @@ fn default_vessel_id() -> String {
 /// A whole vessel.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct VesselDoc {
-    /// Always `triya.vessel/0.1`.
+    /// Always `triya.vessel/1.0` (a `triya.vessel/0.1` document is upgraded when it is read).
     pub schema: String,
     /// The vessel tag (`V-101`); generated parameter names start with it.
     #[serde(default = "default_vessel_id")]
@@ -61,6 +76,15 @@ pub struct VesselDoc {
     pub title: Option<String>,
     #[serde(default)]
     pub global: Global,
+    /// How lengths are shown (the document is always in millimetres).
+    #[serde(default, skip_serializing_if = "Units::is_default")]
+    pub units: Units,
+    /// The template the vessel was started from (`vessel.template.new`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<TemplateOrigin>,
+    /// A shell-and-tube exchanger's own data (Phase E1); absent for a plain vessel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exchanger: Option<Exchanger>,
     /// The axisymmetric stack, bottom → top (vertical) or left → right (horizontal).
     #[serde(default)]
     pub elements: Vec<Element>,
@@ -80,6 +104,50 @@ pub struct VesselDoc {
     /// Top-level fields this version does not know, kept as they were.
     #[serde(flatten)]
     pub unknown: BTreeMap<String, Value>,
+}
+
+// ---------------------------------------------------------------------------------------------
+// §1.1 units, template, exchanger (1.0)
+
+/// A display length unit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LengthUnit {
+    #[default]
+    Mm,
+    Inch,
+}
+
+/// How the vessel's values are shown. Values are stored in millimetres whatever this says.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Units {
+    #[serde(default)]
+    pub display: LengthUnit,
+}
+
+impl Units {
+    pub fn is_default(&self) -> bool {
+        *self == Units::default()
+    }
+}
+
+/// Which template a vessel was started from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TemplateOrigin {
+    pub id: String,
+    #[serde(default)]
+    pub version: u32,
+}
+
+/// A TEMA shell-and-tube exchanger's own data. Phase E1 defines its fields; until then the block
+/// is kept as it comes (at most [`MAX_EXCHANGER_BYTES`]).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Exchanger {
+    /// The TEMA designation (front head, shell, rear head), e.g. `AES`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub designation: Option<String>,
+    #[serde(flatten)]
+    pub fields: BTreeMap<String, Value>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -191,8 +259,11 @@ impl Default for Global {
 /// One element of the axisymmetric stack.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Element {
-    /// `E1`, `E2`, … (unique across elements and attachments).
+    /// `E1`, `E2`, … (unique across elements and attachments; never renumbered).
     pub id: String,
+    /// The label drawings show; the id when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark: Option<String>,
     #[serde(flatten)]
     pub kind: ElementKind,
     /// Wall (or plate) thickness.
@@ -393,8 +464,11 @@ pub struct FlangeDims {
 /// One nozzle, support or detail.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Attachment {
-    /// `N1`, `M1`, `L1`, … (unique across elements and attachments).
+    /// `N1`, `M1`, `L1`, … (unique across elements and attachments; never renumbered).
     pub id: String,
+    /// The label drawings and schedules show (`vessel.renumber` writes it); the id when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark: Option<String>,
     #[serde(flatten)]
     pub kind: AttachmentKind,
     /// The element it sits on (`Element::id`).
@@ -955,6 +1029,9 @@ impl VesselDoc {
             id: default_vessel_id(),
             title,
             global: Global::default(),
+            units: Units::default(),
+            template: None,
+            exchanger: None,
             elements: Vec::new(),
             attachments: Vec::new(),
             design_data: DesignData::default(),
@@ -970,6 +1047,7 @@ impl VesselDoc {
         let mut doc = VesselDoc::new(None);
         doc.elements.push(Element {
             id: id.into(),
+            mark: None,
             kind: ElementKind::Cylinder { length_mm: l },
             thickness_mm: t,
             diameter_mm: Some(d),
@@ -980,15 +1058,46 @@ impl VesselDoc {
     }
 
     pub fn from_json(text: &str) -> Result<VesselDoc> {
-        if text.len() > 1 << 20 {
-            return Err(VesselError::Json("vessel JSON is larger than 1 MiB".into()));
+        if text.len() > MAX_JSON_BYTES {
+            return Err(VesselError::Json(format!("vessel JSON is larger than {} MiB", MAX_JSON_BYTES >> 20)));
         }
-        let doc: VesselDoc = serde_json::from_str(text)?;
-        doc.validate()?;
-        Ok(doc)
+        let v: Value = serde_json::from_str(text)?;
+        VesselDoc::from_value(&v)
     }
 
+    /// Read a document (1.0, or 0.1 upgraded to 1.0) and validate it.
     pub fn from_value(v: &serde_json::Value) -> Result<VesselDoc> {
+        VesselDoc::from_value_migrating(v).map(|(d, _)| d)
+    }
+
+    /// As [`VesselDoc::from_value`], also saying which older schema the document was upgraded
+    /// from. 0.1 → 1.0 changes only the tag: every field 1.0 adds is optional, and nothing 0.1
+    /// had changed meaning. A newer or unknown schema is refused (its fields could mean
+    /// something this version would silently drop).
+    pub fn from_value_migrating(v: &serde_json::Value) -> Result<(VesselDoc, Option<&'static str>)> {
+        let schema = v.get("schema").and_then(Value::as_str).unwrap_or_default();
+        let from = match schema {
+            SCHEMA => None,
+            SCHEMA_0_1 => Some(SCHEMA_0_1),
+            s if s.starts_with("triya.vessel/") => {
+                return Err(VesselError::Invalid(format!(
+                    "`{}` was made by a newer Triya (this one reads {SCHEMA_0_1} and {SCHEMA})",
+                    s.chars().take(40).collect::<String>()
+                )));
+            }
+            s => {
+                return Err(VesselError::Invalid(format!("schema must be `{SCHEMA}` (got `{}`)", s.chars().take(40).collect::<String>())));
+            }
+        };
+        let mut doc = VesselDoc::from_value_unchecked(v)?;
+        if from.is_some() {
+            doc.schema = SCHEMA.into();
+        }
+        doc.validate()?;
+        Ok((doc, from))
+    }
+
+    fn from_value_unchecked(v: &serde_json::Value) -> Result<VesselDoc> {
         // Refuse oversized lists before copying them into the model.
         let len = |key: &str| v.get(key).and_then(serde_json::Value::as_array).map_or(0, Vec::len);
         if len("elements") > MAX_ELEMENTS {
@@ -997,9 +1106,7 @@ impl VesselDoc {
         if len("attachments") > MAX_ATTACHMENTS {
             return Err(VesselError::Invalid(format!("at most {MAX_ATTACHMENTS} attachments (got {})", len("attachments"))));
         }
-        let doc: VesselDoc = serde_json::from_value(v.clone())?;
-        doc.validate()?;
-        Ok(doc)
+        Ok(serde_json::from_value(v.clone())?)
     }
 
     pub fn to_value(&self) -> Result<serde_json::Value> {
@@ -1012,6 +1119,16 @@ impl VesselDoc {
 
     pub fn attachment(&self, id: &str) -> Option<&Attachment> {
         self.attachments.iter().find(|a| a.id == id)
+    }
+
+    /// The label an attachment or element shows: its mark, else its id.
+    pub fn mark_of<'a>(&'a self, id: &'a str) -> &'a str {
+        self.attachments
+            .iter()
+            .find(|a| a.id == id)
+            .and_then(|a| a.mark.as_deref())
+            .or_else(|| self.elements.iter().find(|e| e.id == id).and_then(|e| e.mark.as_deref()))
+            .unwrap_or(id)
     }
 
     /// The JSON schema of the document (what `vessel-schema.json` holds).
@@ -1052,6 +1169,31 @@ impl VesselDoc {
         }
         self.global.validate()?;
         self.design_data.validate()?;
+        if let Some(t) = &self.template {
+            ident("template", "id", &t.id)?;
+        }
+        if let Some(x) = &self.exchanger {
+            if let Some(d) = &x.designation {
+                ident("exchanger", "designation", d)?;
+            }
+            if serde_json::to_string(x).map_or(usize::MAX, |s| s.len()) > MAX_EXCHANGER_BYTES {
+                return Err(VesselError::Invalid(format!("the `exchanger` block must be at most {} KiB", MAX_EXCHANGER_BYTES / 1024)));
+            }
+        }
+        // Marks are labels: unique among the elements, and among the attachments.
+        let mut marks: Vec<(&str, bool)> = Vec::new();
+        for (m, attachment) in self
+            .elements
+            .iter()
+            .filter_map(|e| e.mark.as_deref().map(|m| (m, false)))
+            .chain(self.attachments.iter().filter_map(|a| a.mark.as_deref().map(|m| (m, true))))
+        {
+            ident("vessel", "mark", m)?;
+            if marks.contains(&(m, attachment)) {
+                return Err(VesselError::Invalid(format!("mark `{m}` is used twice")));
+            }
+            marks.push((m, attachment));
+        }
         let mut ids: Vec<&str> = Vec::with_capacity(self.elements.len() + self.attachments.len());
         for e in &self.elements {
             e.validate()?;

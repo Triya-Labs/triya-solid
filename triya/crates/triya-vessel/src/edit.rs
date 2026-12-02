@@ -258,7 +258,7 @@ fn attachment_defaults(
 }
 
 /// Build one attachment of `kind` from its defaults with `given` laid over them.
-fn make_attachment(
+pub(crate) fn make_attachment(
     cmd: &str,
     s: &Session,
     doc: &VesselDoc,
@@ -289,7 +289,7 @@ fn make_attachment(
     Ok(a)
 }
 
-fn resolved(doc: &VesselDoc) -> solidcraft_engine::Result<Resolved> {
+pub(crate) fn resolved(doc: &VesselDoc) -> solidcraft_engine::Result<Resolved> {
     Ok(eval::resolve(doc)?)
 }
 

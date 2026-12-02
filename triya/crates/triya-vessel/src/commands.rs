@@ -14,7 +14,6 @@
 use std::f64::consts::PI;
 
 use serde_json::{Value, json};
-use solidcraft_engine::doc::metadata::Owner;
 use solidcraft_engine::params::{bad, num, str_};
 use solidcraft_engine::{CommandSpec, EngineError, Session};
 
@@ -22,8 +21,8 @@ use crate::emit::{CommandCall, substitute};
 use crate::model::{AttachmentKind, VesselDoc};
 use crate::{VesselError, bom, emit, eval, nozzle, presets, support};
 
-/// The reverse-DNS metadata key the vessel JSON is kept under.
-pub const METADATA_KEY: &str = "in.openengtools.triya.vessel";
+/// The reverse-DNS metadata key of the vessel's marker (see [`crate::storage`]).
+pub use crate::storage::METADATA_KEY;
 
 /// Toolbar tab. Upstream's tab names are upper-case (`SOLID`, `SHEET METAL`) and the UI translates
 /// them with `tr_label`; the `VESSEL` tab is added to `toolbar::TABS` by the overlay's seam, and its
@@ -38,11 +37,14 @@ pub const PANELS: [&str; 4] = ["CREATE", "INSERT", "MODIFY", "INSPECT"];
 /// In ribbon order: each panel lists its commands in this order (the first two get buttons).
 pub static COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("vessel.new", "New Vessel", new).at(TAB, "CREATE").icon("cylinder").doc_only().params(
-        "doc?: a triya.vessel/0.1 document (replaces any vessel in the design); or diameter_mm, thickness_mm, length_mm (a one-cylinder \
+        "doc?: a triya.vessel/1.0 document (or 0.1, upgraded; replaces any vessel in the design); or diameter_mm, thickness_mm, length_mm (a one-cylinder \
          vessel; default 1000 × 10 × 2000), name?; replace?: bool (default false: refused when the design already has a vessel) → doc",
     ),
+    crate::place::specs::TEMPLATE_NEW_SPEC,
+    crate::place::specs::TEMPLATE_LIST_SPEC,
     crate::edit::specs::ELEMENT_ADD,
     crate::edit::specs::ATTACHMENT_ADD,
+    crate::place::specs::PLACE_SPEC,
     crate::edit::specs::SUPPORT_ADD,
     CommandSpec::new("vessel.import_tables", "Import Standard Tables", import_tables).at(TAB, "INSERT").icon("import").doc_only().params(
         "tables: {flanges?: <flange table>, supports?: <support-preset table>} (the shipped JSON table format, `docs/standards-library.md`; \
@@ -50,8 +52,9 @@ pub static COMMANDS: &[CommandSpec] = &[
          Kept in the design, searched before the shipped tables; rows without `verified` count as unverified. At most 60 KiB → private_tables",
     ),
     CommandSpec::new("vessel.regenerate", "Regenerate Vessel", regenerate).at(TAB, "MODIFY").icon("compute").enabled(has_vessel).params(
-        "join_nozzles?: bool (default true; false builds every nozzle as its own body without the boolean, a quick look) \
-         → steps: [{command, params, reply}], features: [ids] (what it built, kept in the timeline folder `Vessel <id>` → group; only \
+        "join_nozzles?: bool (default true; false builds every nozzle as its own body without the boolean, a quick look); full?: bool \
+         (default false: only the parts whose inputs changed are rebuilt, a moved nozzle taking its host and the nozzles on it; true: \
+         all) → rebuilt, kept, removed: [part ids]; steps: [{command, params, reply}], features: [ids] (what it built, kept in the timeline folder `Vessel <id>` → group; only \
          the features of the previous regeneration are deleted first). One undo step. Also writes every dimension as a user parameter \
          V<vessel>_<element>_<field> (mm) → parameters. Nozzles are cut and joined into their host and kept when the host's measured \
          volume matches the reference; otherwise built as a separate body with flags.boolean_failed → nozzles: [{id, built: \
@@ -59,12 +62,19 @@ pub static COMMANDS: &[CommandSpec] = &[
          cannot be placed is an error and nothing changes",
     ),
     crate::edit::specs::DATUM,
+    crate::place::specs::MOVE_SPEC,
+    crate::place::specs::COPY_SPEC,
+    crate::place::specs::PATTERN_SPEC,
+    crate::place::specs::MIRROR_SPEC,
+    crate::place::specs::RENUMBER_SPEC,
+    crate::place::specs::STORAGE_SPEC,
     CommandSpec::new("vessel.set", "Change Vessel", set).at(TAB, "MODIFY").icon("params").doc_only().params(
-        "doc: a whole triya.vessel/0.1 document; or patch: [{op: add|remove|replace|move|copy|test, path: JSON pointer, value?, from?}] \
+        "doc: a whole triya.vessel/1.0 document (0.1 upgraded); or patch: [{op: add|remove|replace|move|copy|test, path: JSON pointer, value?, from?}] \
          (RFC 6902 on the stored document, e.g. replace /elements/1/length_mm; what the vessel panels send); element: {id, …} (added, or \
          replaced by id), attachment: {id, …} (likewise), remove: id (an element or attachment), global: {…} (fields to change); the \
          result is validated before it is stored → doc",
     ),
+    crate::place::specs::CHECK_SPEC,
     crate::edit::specs::BOM_EXPORT,
     CommandSpec::new("vessel.bom", "Vessel BOM and Weights", bom_cmd).at(TAB, "INSPECT").icon("measure").noundo().enabled(has_vessel).params(
         "→ items: [{item, id, body, description, material, qty, basis: measured|measured less nozzles|computed|not built, density_kg_m3, \
@@ -73,7 +83,7 @@ pub static COMMANDS: &[CommandSpec] = &[
          warnings. Weights from the measured bodies (regenerate first) × the material's density; handbook values from the dimensions",
     ),
     CommandSpec::new("vessel.inspect", "Inspect Vessel", inspect).at(TAB, "INSPECT").icon("measure").noundo().doc_only().params(
-        "→ doc, stations: [{id, kind, z_from, z_to, r_from, r_to, thickness, diameter_mm, envelope, tl, half_apex_deg, profile, detail}], \
+        "→ doc, storage: {store: plugin_data|metadata, legacy, migrated_from, schema}, parts: {id: {fp, features}}, stations: [{id, kind, z_from, z_to, r_from, r_to, thickness, diameter_mm, envelope, tl, half_apex_deg, profile, detail}], \
          extent: {z_min, z_max, tl_bottom, tl_top, tl_to_tl}, warnings (parameter drift included), flags: [{id, boolean_failed, unverified_table}], parameters: \
          [{name, value, unit}], plan: [{command, params}] | plan_error, nozzles: [{id, host, origin, dir, s_inner, s_outer, s_start, s_face, \
          neck_od, neck_wall, pad, error?}], generated: [feature ids], group",
@@ -84,114 +94,21 @@ pub(crate) fn has_vessel(s: &Session) -> std::result::Result<(), String> {
     if s.doc.metadata.get(METADATA_KEY).is_some() { Ok(()) } else { Err("the design has no vessel (vessel.new first)".into()) }
 }
 
-/// The features a regeneration made, and the timeline folder that holds them.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Generated {
-    pub features: Vec<u64>,
-    /// The timeline folder (`Vessel <id>`) the features sit in; the metadata entry is the tag.
-    pub group: Option<u64>,
-}
+pub use crate::storage::{CHUNK_BYTES, Generated, MAX_CHUNKS, chunk_key};
 
-/// The vessel JSON goes into numbered chunk keys when the document serialises to more than this
-/// (one metadata value is limited to 64 KiB upstream).
-pub const CHUNK_BYTES: usize = 60 * 1024;
-/// At most this many chunks (upstream limits all metadata to 256 KiB).
-pub const MAX_CHUNKS: usize = 4;
-
-/// The metadata key of chunk `n` (1-based); it holds `{"text": <a piece of the JSON>}`.
-pub fn chunk_key(n: usize) -> String {
-    format!("{METADATA_KEY}.chunk-{n}")
-}
-
-/// `text` split into pieces whose JSON string form stays within `limit` bytes.
-fn split_escaped(text: &str, limit: usize) -> Vec<String> {
-    let mut pieces = Vec::new();
-    let mut piece = String::new();
-    let mut cost = 2; // the quotes
-    for c in text.chars() {
-        let n = match c {
-            '"' | '\\' | '\n' | '\r' | '\t' => 2,
-            c if (c as u32) < 0x20 => 6,
-            c => c.len_utf8(),
-        };
-        if cost + n > limit && !piece.is_empty() {
-            pieces.push(std::mem::take(&mut piece));
-            cost = 2;
-        }
-        piece.push(c);
-        cost += n;
-    }
-    if !piece.is_empty() {
-        pieces.push(piece);
-    }
-    pieces
-}
-
-/// The design's vessel document (inline or chunked), for panels that read it.
+/// The design's vessel document (either layout), for panels that read it.
 pub fn stored_doc(s: &Session) -> solidcraft_engine::Result<VesselDoc> {
-    load(s).map(|(d, _)| d)
+    crate::storage::load(s).map(|l| l.doc)
 }
 
 /// The stored vessel and what its last regeneration made.
 pub(crate) fn load(s: &Session) -> solidcraft_engine::Result<(VesselDoc, Generated)> {
-    let v = s.doc.metadata.get(METADATA_KEY).ok_or_else(|| EngineError::Other("the design has no vessel (vessel.new first)".into()))?;
-    let doc = match (v.get("doc"), v.get("chunks").and_then(Value::as_u64)) {
-        (Some(doc), _) => VesselDoc::from_value(doc)?,
-        (None, Some(n)) if (1..=MAX_CHUNKS as u64).contains(&n) => {
-            let mut text = String::new();
-            for i in 1..=n as usize {
-                let part = s.doc.metadata.get(&chunk_key(i)).and_then(|c| c.get("text")).and_then(Value::as_str);
-                text.push_str(part.ok_or_else(|| EngineError::Other(format!("the vessel's chunk {i} of {n} is missing")))?);
-            }
-            VesselDoc::from_json(&text)?
-        }
-        (None, Some(n)) => return Err(EngineError::Other(format!("the vessel is stored in {n} chunks; at most {MAX_CHUNKS} are read"))),
-        (None, None) => return Err(EngineError::Other(format!("`{METADATA_KEY}` holds no `doc`"))),
-    };
-    let g = v.get("generated");
-    let features = g
-        .and_then(|g| g.get("features"))
-        .and_then(Value::as_array)
-        .map(|a| a.iter().take(crate::emit::MAX_STEPS).filter_map(Value::as_u64).collect())
-        .unwrap_or_default();
-    let group = g.and_then(|g| g.get("group")).and_then(Value::as_u64);
-    Ok((doc, Generated { features, group }))
+    crate::storage::load(s).map(|l| (l.doc, l.generated))
 }
 
-/// Store the vessel (validated) and what was generated in the design's metadata: inline when
-/// the document is small, else as up to [`MAX_CHUNKS`] text chunks of its JSON.
+/// Store the vessel (validated) and what was generated, in the layout the design uses.
 pub(crate) fn store(s: &mut Session, doc: &VesselDoc, generated: &Generated) -> solidcraft_engine::Result<()> {
-    doc.validate()?;
-    let value = doc.to_value()?;
-    let text = serde_json::to_string(&value).map_err(|e| EngineError::Other(e.to_string()))?;
-    let gen_ = json!({"features": generated.features, "group": generated.group});
-    let mut next = s.doc.metadata.clone();
-    for i in 1..=MAX_CHUNKS {
-        next.remove(&chunk_key(i));
-    }
-    let fail = |e: solidcraft_engine::doc::DocError| EngineError::Other(format!("cannot store the vessel: {e}"));
-    let head = if text.len() <= CHUNK_BYTES {
-        json!({"schema": crate::model::SCHEMA, "doc": value, "generated": gen_})
-    } else {
-        // Upstream wants an object under each key: `{"text": …}`, the wrapper inside the budget.
-        let pieces = split_escaped(&text, CHUNK_BYTES - 16);
-        if pieces.len() > MAX_CHUNKS {
-            return Err(EngineError::Other(format!(
-                "the vessel document is {} KiB; at most {} KiB can be kept in a design",
-                text.len() / 1024,
-                MAX_CHUNKS * CHUNK_BYTES / 1024
-            )));
-        }
-        for (i, piece) in pieces.iter().enumerate() {
-            next.set(Owner::Design, &chunk_key(i + 1), json!({"text": piece})).map_err(fail)?;
-        }
-        json!({"schema": crate::model::SCHEMA, "chunks": pieces.len(), "generated": gen_})
-    };
-    next.set(Owner::Design, METADATA_KEY, head).map_err(fail)?;
-    if next != s.doc.metadata {
-        s.doc_mut().metadata = next;
-    }
-    Ok(())
+    crate::storage::store(s, doc, generated)
 }
 
 fn new(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
@@ -539,7 +456,8 @@ fn import_tables(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value>
     if next.as_object().is_some_and(serde_json::Map::is_empty) {
         meta.remove(presets::TABLES_KEY);
     } else {
-        meta.set(Owner::Design, presets::TABLES_KEY, next).map_err(|e| bad(cmd, format!("cannot keep the tables: {e}")))?;
+        meta.set(solidcraft_engine::doc::metadata::Owner::Design, presets::TABLES_KEY, next)
+            .map_err(|e| bad(cmd, format!("cannot keep the tables: {e}")))?;
     }
     if meta != s.doc.metadata {
         s.doc_mut().metadata = meta;
@@ -548,7 +466,10 @@ fn import_tables(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value>
 }
 
 fn inspect(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<Value> {
-    let (mut doc, generated) = load(s)?;
+    let loaded = crate::storage::load(s)?;
+    let storage =
+        json!({"store": loaded.store.name(), "legacy": loaded.legacy, "migrated_from": loaded.migrated_from, "schema": crate::model::SCHEMA});
+    let (mut doc, generated) = (loaded.doc, loaded.generated);
     let tables = presets::tables(s)?;
     let (applied, preset_warnings) = presets::apply(&mut doc, &tables, presets::private_support_tables(s))?;
     let flags: Vec<Value> = doc
@@ -563,6 +484,8 @@ fn inspect(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<Value> {
         "stations": [], "plan": null, "plan_error": null, "warnings": [], "parameters": [], "nozzles": [], "supports": [],
         "presets": applied.iter().map(presets::Applied::to_json).collect::<Vec<_>>(),
         "private_tables": private_summary(s),
+        "storage": storage,
+        "parts": generated.parts.iter().map(|(id, p)| (id.clone(), json!({"fp": format!("{:016x}", p.fp), "features": p.features}))).collect::<serde_json::Map<_, _>>(),
     });
     match eval::resolve_with(&doc, &tables) {
         Ok(r) => {
@@ -664,13 +587,39 @@ pub mod progress {
 }
 
 fn regenerate(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
-    // `join_nozzles: false` builds every nozzle as its own body without trying the boolean (the
-    // slow part in this kernel: minutes a nozzle), for a quick look (T7.2).
-    let join_nozzles = match p.get("join_nozzles") {
-        None | Some(Value::Null) => true,
-        Some(Value::Bool(b)) => *b,
-        Some(_) => return Err(bad("vessel.regenerate", "join_nozzles must be true or false")),
-    };
+    let r = regenerate_inner(s, p);
+    crate::regen::cancel::clear();
+    r
+}
+
+fn flag(p: &Value, key: &str, default: bool) -> solidcraft_engine::Result<bool> {
+    match p.get(key) {
+        None | Some(Value::Null) => Ok(default),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(bad("vessel.regenerate", format!("`{key}` must be true or false"))),
+    }
+}
+
+fn cancelled() -> solidcraft_engine::Result<()> {
+    if crate::regen::cancel::requested() { Err(EngineError::Other("vessel.regenerate: cancelled".into())) } else { Ok(()) }
+}
+
+/// Whether the user parameter `name` already holds this value, unit and comment.
+fn parameter_current(s: &Session, p: &emit::Param) -> bool {
+    s.doc.params.iter().any(|q| {
+        q.name == p.name
+            && q.unit == p.unit
+            && q.comment == p.comment
+            && q.expr.trim().parse::<f64>().is_ok_and(|v| v == p.value || (v - p.value).abs() <= 1e-12 * p.value.abs().max(1.0))
+    })
+}
+
+fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+    // `join_nozzles: false` builds every nozzle as its own body without trying the boolean, for a
+    // quick look (T7.2); `full: true` rebuilds every part even when nothing it is built from
+    // changed (Plan-2 B.4).
+    let join_nozzles = flag(p, "join_nozzles", true)?;
+    let full = flag(p, "full", false)?;
     let (mut doc, previous) = load(s)?;
     let tables = presets::tables(s)?;
     // Presets first: an attachment with a `size_key` takes its row's fields (private table
@@ -685,7 +634,7 @@ fn regenerate(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
             nozzles.push(nozzle::resolve(&doc, &resolved, a, &tables)?);
         }
     }
-    // Likewise every support and detail; a kind the beta does not build yet is reported.
+    // Likewise every support and detail; a kind not built yet is reported.
     let mut supports = Vec::new();
     let mut pending = Vec::new();
     for a in &doc.attachments {
@@ -698,36 +647,78 @@ fn regenerate(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
             Err(e) => return Err(e.into()),
         }
     }
-    let plan = emit::plan(&resolved)?;
-    // Only what the last regeneration made goes (sketches take their revolves with them); a
-    // feature the user added, even one moved into the vessel's folder, stays.
-    let stale: Vec<u64> = previous.features.iter().copied().filter(|id| s.doc.feature(*id).is_some()).collect();
+    // Every part and its fingerprint (see `regen`).
+    let mut plans: Vec<crate::regen::PartPlan> = Vec::new();
+    let mut element_calls: std::collections::BTreeMap<String, Vec<CommandCall>> = std::collections::BTreeMap::new();
+    let mut steps_planned = 0usize;
+    for st in &resolved.stations {
+        let calls = emit::plan_station(st, &resolved, 0)?;
+        steps_planned += calls.len();
+        if steps_planned > emit::MAX_STEPS {
+            return Err(VesselError::Invalid(format!("the plan exceeds {} steps", emit::MAX_STEPS)).into());
+        }
+        let text = serde_json::to_string(&calls.iter().map(|c| json!([c.id, c.params])).collect::<Vec<_>>())
+            .map_err(|e| EngineError::Other(e.to_string()))?;
+        plans.push(crate::regen::PartPlan { id: st.id.clone(), fp: crate::regen::fingerprint(&["element", &st.id, &text]), host: None });
+        element_calls.insert(st.id.clone(), calls);
+    }
+    let fp_of = |plans: &[crate::regen::PartPlan], id: &str| plans.iter().find(|p| p.id == id).map_or(0, |p| p.fp);
+    for g in &nozzles {
+        let host_fp = format!("{:016x}", fp_of(&plans, &g.host));
+        let fp = crate::regen::fingerprint(&["nozzle", &format!("{g:?}"), if join_nozzles { "join" } else { "separate" }, &host_fp]);
+        plans.push(crate::regen::PartPlan { id: g.id.clone(), fp, host: Some(g.host.clone()) });
+    }
+    for g in &supports {
+        plans.push(crate::regen::PartPlan { id: g.id.clone(), fp: crate::regen::fingerprint(&["support", &format!("{g:?}")]), host: None });
+    }
+    let alive = |f: u64| s.doc.feature(f).is_some();
+    let keep = crate::regen::keep(&previous.parts, &plans, full, &alive);
+    // What goes: the features of every part not kept, and anything a regeneration before
+    // part records (the beta) made. A feature the user added, even inside the vessel's folder,
+    // stays.
+    let covered: std::collections::BTreeSet<u64> = previous.parts.values().flat_map(|r| r.features.iter().copied()).collect();
+    let mut stale: Vec<u64> = Vec::new();
+    for (id, rec) in &previous.parts {
+        if !keep.contains(id) {
+            stale.extend(rec.features.iter().copied());
+        }
+    }
+    stale.extend(previous.features.iter().copied().filter(|f| !covered.contains(f)));
+    stale.sort_unstable();
+    stale.dedup();
+    stale.retain(|f| s.doc.feature(*f).is_some());
     if !stale.is_empty() {
         sub(s, &CommandCall { id: "timeline.delete".into(), params: json!({"features": stale}) })?;
     }
-    let stages = nozzles.len() + supports.len() + 2;
+    let rebuild = |id: &str| !keep.contains(id);
+    let to_build = plans.iter().filter(|p| rebuild(&p.id)).count();
+    let stages = to_build + 2;
     let mut stage = 0;
     progress::set(stage, stages, "shell");
-    let mut replies: Vec<Value> = Vec::with_capacity(plan.len());
-    let mut steps: Vec<Value> = Vec::with_capacity(plan.len());
+    let mut steps: Vec<Value> = Vec::new();
     let mut features: Vec<u64> = Vec::new();
-    for call in &plan {
-        let params = substitute(&call.params, &replies)?;
-        let reply = sub(s, &CommandCall { id: call.id.clone(), params: params.clone() })
-            .map_err(|e| EngineError::Other(format!("vessel step `{}`: {e}", call.id)))?;
-        for key in ["sketch", "feature"] {
-            if let Some(id) = reply.get(key).and_then(Value::as_u64)
-                && call.id != "sketch.finish"
-                && !features.contains(&id)
-            {
-                features.push(id);
+    let mut parts: std::collections::BTreeMap<String, crate::storage::PartRecord> = std::collections::BTreeMap::new();
+    let mut rebuilt: Vec<String> = Vec::new();
+    let fp_now = |id: &str| plans.iter().find(|p| p.id == id).map_or(0, |p| p.fp);
+    for st in &resolved.stations {
+        if !rebuild(&st.id) {
+            if let Some(rec) = previous.parts.get(&st.id) {
+                parts.insert(st.id.clone(), rec.clone());
             }
+            continue;
         }
-        steps.push(json!({"command": call.id, "params": params, "reply": reply}));
-        replies.push(reply);
+        cancelled()?;
+        stage += 1;
+        progress::set(stage, stages, &format!("element {}", st.id));
+        let mut f = Vec::new();
+        let calls = element_calls.get(&st.id).map(Vec::as_slice).unwrap_or_default();
+        run_calls(s, calls, &mut f, &mut steps)?;
+        // A sketch left open by a failed plan would be odd; the plan closes its own.
+        s.active_sketch = None;
+        features.extend(f.iter().copied());
+        parts.insert(st.id.clone(), crate::storage::PartRecord { fp: fp_now(&st.id), features: f, joined_to: None, report: Value::Null });
+        rebuilt.push(st.id.clone());
     }
-    // A sketch left open by a failed plan would be odd; the plan closes its own.
-    s.active_sketch = None;
     // Nozzles, one at a time, each tried on a scratch copy and kept only when the kernel's
     // result measures as expected; otherwise built as separate bodies and flagged.
     let mut warnings: Vec<String> = resolved.warnings.clone();
@@ -735,17 +726,37 @@ fn regenerate(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     let mut built_nozzles = Vec::new();
     let mut extra_params = Vec::new();
     for mut g in nozzles {
-        stage += 1;
-        progress::set(stage, stages, &format!("nozzle {}", g.id));
         let Some(host) = resolved.station(&g.host) else { continue };
-        let report = build_nozzle(s, &doc, &resolved, host, &mut g, join_nozzles, &mut features, &mut steps);
+        let kept = previous.parts.get(&g.id).filter(|_| !rebuild(&g.id));
+        let report = match kept {
+            Some(rec) => {
+                // Planned again only to adjust `g` as the build did (parameters and warnings).
+                let _ = nozzle::plan(&doc.global, &resolved, host, &mut g);
+                parts.insert(g.id.clone(), rec.clone());
+                rec.report.clone()
+            }
+            None => {
+                cancelled()?;
+                stage += 1;
+                progress::set(stage, stages, &format!("nozzle {}", g.id));
+                let mut f = Vec::new();
+                let report = build_nozzle(s, &doc, &resolved, host, &mut g, join_nozzles, &mut f, &mut steps);
+                let joined_to = (report.get("built").and_then(Value::as_str) == Some("joined")).then(|| g.host.clone());
+                features.extend(f.iter().copied());
+                parts.insert(g.id.clone(), crate::storage::PartRecord { fp: fp_now(&g.id), features: f, joined_to, report: report.clone() });
+                rebuilt.push(g.id.clone());
+                if let Some(a) = doc.attachments.iter_mut().find(|a| a.id == g.id) {
+                    let flange_ok = report.get("flange").is_none_or(|f| f == "built");
+                    let built = report.get("built").and_then(Value::as_str);
+                    // Not joined on request is not a failure.
+                    a.flags.boolean_failed = !(built == Some("joined") || (!join_nozzles && built == Some("separate"))) || !flange_ok;
+                    a.flags.unverified_table = g.unverified_table;
+                }
+                report
+            }
+        };
         warnings.extend(g.warnings.iter().cloned());
-        if let Some(a) = doc.attachments.iter_mut().find(|a| a.id == g.id) {
-            let flange_ok = report.get("flange").is_none_or(|f| f == "built");
-            let built = report.get("built").and_then(Value::as_str);
-            // Not joined on request is not a failure.
-            a.flags.boolean_failed = !(built == Some("joined") || (!join_nozzles && built == Some("separate"))) || !flange_ok;
-            a.flags.unverified_table = g.unverified_table;
+        if let Some(a) = doc.attachments.iter().find(|a| a.id == g.id) {
             extra_params.extend(nozzle::parameters(&doc.id, &doc.global, a, &g));
         }
         for key in ["warning", "flange_warning"] {
@@ -758,16 +769,31 @@ fn regenerate(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     // Supports and details: one body per part, placed against the shell, never joined to it.
     let mut built_supports = Vec::new();
     for g in &supports {
-        stage += 1;
-        progress::set(stage, stages, &format!("{} {}", g.kind, g.id));
-        let report = build_support(s, g, &mut features, &mut steps);
-        if let Some(a) = doc.attachments.iter_mut().find(|a| a.id == g.id) {
-            a.flags.boolean_failed = report.get("built").and_then(Value::as_str) != Some("built");
-            let preset = applied.iter().find(|p| p.id == g.id);
-            a.flags.unverified_table = g.unverified_table || preset.is_some_and(|p| !p.verified.is_trusted());
-            if let Some(p) = preset.filter(|p| !p.verified.is_trusted()) {
-                warnings.push(format!("attachment `{}`: preset {} is {:?} in its table", g.id, p.row, p.verified));
+        let kept = previous.parts.get(&g.id).filter(|_| !rebuild(&g.id));
+        let report = match kept {
+            Some(rec) => {
+                parts.insert(g.id.clone(), rec.clone());
+                rec.report.clone()
             }
+            None => {
+                cancelled()?;
+                stage += 1;
+                progress::set(stage, stages, &format!("{} {}", g.kind, g.id));
+                let mut f = Vec::new();
+                let report = build_support(s, g, &mut f, &mut steps);
+                features.extend(f.iter().copied());
+                parts.insert(g.id.clone(), crate::storage::PartRecord { fp: fp_now(&g.id), features: f, joined_to: None, report: report.clone() });
+                rebuilt.push(g.id.clone());
+                if let Some(a) = doc.attachments.iter_mut().find(|a| a.id == g.id) {
+                    a.flags.boolean_failed = report.get("built").and_then(Value::as_str) != Some("built");
+                    let preset = applied.iter().find(|p| p.id == g.id);
+                    a.flags.unverified_table = g.unverified_table || preset.is_some_and(|p| !p.verified.is_trusted());
+                }
+                report
+            }
+        };
+        if let Some(pr) = applied.iter().find(|p| p.id == g.id).filter(|p| !p.verified.is_trusted()) {
+            warnings.push(format!("attachment `{}`: preset {} is {:?} in its table", g.id, pr.row, pr.verified));
         }
         warnings.extend(g.warnings.iter().cloned());
         if let Some(w) = report.get("warning").and_then(Value::as_str) {
@@ -777,37 +803,56 @@ fn regenerate(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
         built_supports.push(report);
     }
     warnings.extend(pending);
-    // The features go into the vessel's own timeline folder: the previous one when it is still
-    // there (the user may have renamed or moved it), else a new one.
-    let built: Vec<u64> = features.iter().copied().filter(|id| s.doc.feature(*id).is_some()).collect();
+    cancelled()?;
+    // Every feature of the vessel, kept ones first in timeline order, then the new ones.
+    let mut all: Vec<u64> =
+        previous.features.iter().copied().filter(|f| parts.values().any(|r| r.features.contains(f)) && !features.contains(f)).collect();
+    for r in parts.values() {
+        for f in &r.features {
+            if !all.contains(f) && !features.contains(f) {
+                all.push(*f);
+            }
+        }
+    }
+    all.extend(features.iter().copied());
+    // The new features go into the vessel's own timeline folder: the previous one when it is
+    // still there (the user may have renamed or moved it), else a new one.
+    let new_built: Vec<u64> = features.iter().copied().filter(|id| s.doc.feature(*id).is_some()).collect();
+    let all_built: Vec<u64> = all.iter().copied().filter(|id| s.doc.feature(*id).is_some()).collect();
     let new_group = |s: &mut Session, built: &[u64]| -> solidcraft_engine::Result<Option<u64>> {
         let r = sub(s, &CommandCall { id: "timeline.group".into(), params: json!({"name": group_name(&doc), "features": built}) })?;
         Ok(r.get("group").and_then(Value::as_u64))
     };
-    let kept = previous.group.filter(|g| s.doc.timeline_groups.iter().any(|x| x.id == *g));
-    let group = match kept {
-        _ if built.is_empty() => kept,
+    let kept_group = previous.group.filter(|g| s.doc.timeline_groups.iter().any(|x| x.id == *g));
+    let group = match kept_group {
+        _ if new_built.is_empty() => kept_group,
         Some(g) => {
             // Refused when the folder would stop being one run (the user put a feature of their
-            // own in it): the new features get a folder of their own.
-            let moved = sub(s, &CommandCall { id: "timeline.move_to_group".into(), params: json!({"features": built, "group": g}) });
-            if moved.is_ok() { Some(g) } else { new_group(s, &built)? }
+            // own after it): the vessel's features get a folder of their own.
+            let moved = sub(s, &CommandCall { id: "timeline.move_to_group".into(), params: json!({"features": new_built, "group": g}) });
+            if moved.is_ok() { Some(g) } else { new_group(s, &all_built)? }
         }
-        None => new_group(s, &built)?,
+        None => new_group(s, &all_built)?,
     };
-    // Every dimension as a user parameter (created or updated; nothing drives from them yet).
+    // Every dimension as a user parameter (created or updated when it changed; nothing drives
+    // from them yet).
     progress::set(stages - 1, stages, "parameters");
     let mut parameters = Vec::new();
-    for p in emit::parameters(&doc.id, &resolved).into_iter().chain(extra_params) {
-        let params = json!({"name": p.name, "expression": p.value, "unit": p.unit, "comment": p.comment});
-        sub(s, &CommandCall { id: "parameters.change".into(), params })
-            .map_err(|e| EngineError::Other(format!("vessel parameter `{}`: {e}", p.name)))?;
-        parameters.push(p.name);
+    for prm in emit::parameters(&doc.id, &resolved).into_iter().chain(extra_params) {
+        if !parameter_current(s, &prm) {
+            let params = json!({"name": prm.name, "expression": prm.value, "unit": prm.unit, "comment": prm.comment});
+            sub(s, &CommandCall { id: "parameters.change".into(), params })
+                .map_err(|e| EngineError::Other(format!("vessel parameter `{}`: {e}", prm.name)))?;
+        }
+        parameters.push(prm.name);
     }
-    store(s, &doc, &Generated { features: features.clone(), group })?;
+    let kept_ids: Vec<&String> = plans.iter().map(|p| &p.id).filter(|id| keep.contains(*id)).collect();
+    let removed: Vec<&String> = previous.parts.keys().filter(|id| !plans.iter().any(|p| &&p.id == id)).collect();
+    store(s, &doc, &Generated { features: all.clone(), group, parts })?;
     progress::set(stages, stages, "done");
-    Ok(json!({"steps": steps, "features": features, "group": group, "parameters": parameters, "nozzles": built_nozzles,
-        "supports": built_supports, "presets": applied.iter().map(presets::Applied::to_json).collect::<Vec<_>>(), "warnings": warnings}))
+    Ok(json!({"steps": steps, "features": all, "group": group, "parameters": parameters, "nozzles": built_nozzles,
+        "supports": built_supports, "presets": applied.iter().map(presets::Applied::to_json).collect::<Vec<_>>(), "warnings": warnings,
+        "rebuilt": rebuilt, "kept": kept_ids, "removed": removed}))
 }
 
 /// The host body's measured volume.

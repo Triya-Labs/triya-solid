@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
 //! T7.3: a regenerated vessel with a GA sheet survives save and open. The saved `.sc` holds
-//! native features only (sketches, revolves) plus two metadata entries, so opening it needs no
+//! native features only (sketches, revolves), the vessel's plugin files and two metadata entries, so opening it needs no
 //! vessel command: the geometry, the vessel JSON and the sheet options come back, and the sheet
 //! exports to the same SVG. The browser saves the same bytes to OPFS through upstream's VFS. The
 //! check against an unmodified upstream v0.22.0 build is `triya/ci/upstream-roundtrip.sh`.
@@ -52,6 +52,12 @@ fn saved_vessel_opens_with_geometry_vessel_and_sheet() {
     std::fs::create_dir_all(&dir).unwrap();
     for (name, format) in [("vessel-a-shell.sc", "container"), ("vessel-a-shell.solidcraft", "container"), ("vessel-a-shell.json", "json")] {
         let path = dir.join(name).to_string_lossy().to_string();
+        if format == "json" {
+            // A plain-JSON design can't carry plugin files: the vessel moves to the metadata
+            // fallback first (Plan-2 B.2, ADR-0005 amendment 1).
+            assert!(s.execute("file.save_as", &json!({"path": path, "format": format})).is_err());
+            run(&mut s, "vessel.storage", json!({"to": "metadata"}));
+        }
         run(&mut s, "file.save_as", json!({"path": path, "format": format}));
 
         let mut o = Session::default();
@@ -65,6 +71,7 @@ fn saved_vessel_opens_with_geometry_vessel_and_sheet() {
         for key in [METADATA_KEY, SHEET_KEY] {
             assert_eq!(o.doc.metadata.get(key), s.doc.metadata.get(key), "{format}: {key}");
         }
+        assert_eq!(o.doc.plugin_data, s.doc.plugin_data, "{format}: the vessel's plugin files");
         let again = run(&mut o, "vessel.ga.export", json!({}))["text"].as_str().unwrap().to_string();
         assert_eq!(again, svg, "{format}: the sheet exports the same SVG after opening");
         // The vessel is still editable after opening (stored features are found again).
