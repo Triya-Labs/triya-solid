@@ -125,7 +125,9 @@ jobs:
   upstream-roundtrip:
     name: Opens in unmodified upstream v0.53.0 (ADR-0006)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 90: two cold debug builds (Triya's CLI and upstream's at the tag); ~45 min before phase B,
+    # over 60 once triya-shapes joined the CLI and the shared cache came from another job.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Fetch upstream baseline tag
