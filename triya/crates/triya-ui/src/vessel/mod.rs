@@ -6,7 +6,7 @@
 //! the document is a `vessel.set {patch}` of JSON pointers, the same JSON a script or MCP client
 //! sends. Pages: Stack (the element editor, T5.2), Attachments (nozzles, supports and details,
 //! T5.3), Plan (the orientation widget, T5.4), Drawing (the GA sheet and its export, T6.7, which
-//! runs `drawing.*`) and JSON (the whole document).
+//! runs `vessel.ga.*`) and JSON (the whole document).
 
 mod attach;
 pub mod drawing;
@@ -24,8 +24,8 @@ use std::task::{Context, Poll, Waker};
 
 use egui::RichText;
 use serde_json::{Value, json};
+use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
-use solidcraft_ui_egui::theme::Tokens;
 use solidcraft_ui_egui::ui_kit::{Container, Surface};
 use triya_vessel::eval::Resolved;
 use triya_vessel::model::VesselDoc;
@@ -81,8 +81,8 @@ pub struct VesselPanel {
     error: Option<String>,
     note: Option<String>,
     regen: regen::Regen,
-    /// Regenerate joins nozzles into their hosts (`join_nozzles`); unset: yes on the desktop, no
-    /// in the browser, where a nozzle boolean holds the window for minutes (T7.2).
+    /// Regenerate joins nozzles into their hosts (`join_nozzles`); unset: yes, in the browser too
+    /// since v0.53's solidcore (vessel A joined: 25 s in Chrome, was 24 min; Plan-2 A.5).
     pub join_nozzles: Option<bool>,
     /// A save dialog in flight: the command to run with its `path`, and its other parameters.
     save_pick: Option<(SavePick, &'static str, Value)>,
@@ -280,7 +280,7 @@ impl VesselPanel {
         let anchor = egui::pos2(vp.left() + 8.0, top);
         let max_height = (vp.bottom() - top - 8.0).max(120.0);
         let frame = container.frame(ctx, Tokens::get().panel, solidcraft_ui_egui::frame::Side::Left).inner_margin(egui::Margin::same(8));
-        container.area(egui::Id::new("triya_vessel_panel")).fixed_pos(anchor).constrain(false).show(ctx, |ui| {
+        container.area(egui::Id::unique("triya_vessel_panel")).fixed_pos(anchor).constrain(false).show(ctx, |ui| {
             frame.show(ui, |ui| {
                 ui.set_max_width(PANEL_MAX_W);
                 ui.set_max_height(max_height);
@@ -312,12 +312,12 @@ impl VesselPanel {
                 .on_hover_text("vessel.regenerate: build the bodies (one undo step), off the window thread")
                 .clicked()
             {
-                self.regen.start(app, self.join_nozzles.unwrap_or(!cfg!(target_arch = "wasm32")));
+                self.regen.start(app, self.join_nozzles.unwrap_or(true));
             }
-            let mut join = self.join_nozzles.unwrap_or(!cfg!(target_arch = "wasm32"));
+            let mut join = self.join_nozzles.unwrap_or(true);
             if ui
                 .add_enabled(has && !busy, egui::Checkbox::new(&mut join, "Join nozzles"))
-                .on_hover_text("Cut and join each nozzle into its shell (minutes a nozzle); off: nozzles are separate bodies, a quick look")
+                .on_hover_text("Join each nozzle into its shell; off: nozzles are separate bodies, a quicker look")
                 .changed()
             {
                 self.join_nozzles = Some(join);

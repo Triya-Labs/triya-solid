@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
-//! The DXF plotter (T6.6): upstream's public writer `solidcraft_io::write_dxf_drawing` (AutoCAD
+//! The DXF plotter (T6.6): upstream's public writer `solidcraft_io::write_dxf_drawing_units` (AutoCAD
 //! 2000, exact arcs, circles and ellipses, dashed layers, TEXT) has every entity a beta sheet
 //! needs, so no DXF crate is added. Layers `OUTLINE`, `HIDDEN` (hidden linetype), `CENTER`
 //! (dashed: the writer has no centre linetype), `DIM`, `HATCH`, `TEXT`, `TITLE`; dimensions are
 //! exploded into lines, arrowheads (closed polylines) and TEXT; hatching is LINEs on `HATCH`.
 
-use solidcraft_geom::Vec2;
-use solidcraft_io::{DxfEntity, DxfLayer, DxfLinetype, DxfShape, write_dxf_drawing};
+use solidcraft_engine::kernel::api::Vec2;
+use solidcraft_io::{DxfEntity, DxfLayer, DxfLinetype, DxfShape, write_dxf_drawing_units};
 
 use crate::model::{Layer, LineStyle, P2};
 use crate::plot::{Align, Plotter, text_width};
 use crate::{DrawingError, Result};
+
+/// `$INSUNITS` 4: the sheet is drawn in millimetres.
+const INSUNITS_MM: i32 = 4;
 
 /// Most entities in one drawing (a hostile sheet cannot make the file unbounded).
 pub const MAX_ENTITIES: usize = 2_000_000;
@@ -61,7 +64,7 @@ impl DxfPlotter {
 
     /// The DXF text, or why the writer refused the entities.
     pub fn finish(self) -> Result<String> {
-        write_dxf_drawing(&layers(), &self.entities).map_err(|e| DrawingError::Invalid(format!("cannot write the DXF: {e}")))
+        write_dxf_drawing_units(&layers(), &self.entities, INSUNITS_MM).map_err(|e| DrawingError::Invalid(format!("cannot write the DXF: {e}")))
     }
 }
 
@@ -124,8 +127,8 @@ impl Plotter for DxfPlotter {
             Align::Right => -w / 2.0,
         };
         let c = P2::new(at.x + shift * angle.cos(), at.y + shift * angle.sin());
-        let text = text.replace('°', "%%d");
-        self.push(DxfShape::Text { at: v(c), height, angle_deg: angle.to_degrees(), text });
+        // Since v0.53 upstream's writer escapes the degree sign (`%%d`) and other non-ASCII itself.
+        self.push(DxfShape::Text { at: v(c), height, angle_deg: angle.to_degrees(), text: text.to_string() });
     }
 }
 
@@ -147,6 +150,6 @@ mod tests {
             assert!(s.contains(&format!("\n{name}\n")), "{name}");
         }
         assert!(s.contains("\nLINE\n") && s.contains("\nARC\n") && s.contains("\nELLIPSE\n") && s.contains("\nTEXT\n"));
-        assert!(s.contains("90%%d"));
+        assert!(s.contains("\n90%%d\n"), "the degree sign once, not escaped twice");
     }
 }

@@ -112,7 +112,7 @@ Resolved + measured weights ──► vessel_views (analytic elevation/plan/sect
                                                                    │
                                                   egui preview paints Edges directly (epaint)
 ```
-Sheet stored next to the vessel JSON (`in.openengtools.triya.sheet`); `drawing.export` downloads
+Sheet stored next to the vessel JSON (`in.openengtools.triya.sheet`); `vessel.ga.export` downloads
 in the browser (Rust `web-sys`), writes a file on desktop. **DXF**: upstream exposes
 `solidcraft_io::{DxfLayer, DxfEntity, DxfShape, write_dxf_drawing}` (`crates/io/src/dxf_out.rs`);
 the DXF `Plotter` targets it first and adds the `dxf` crate only for missing entities
@@ -140,7 +140,7 @@ the beta vessel size within the DoD.
 `triya-cli mcp` = upstream MCP with Triya commands registered and `serverInfo.name =
 "triya-cad-3d"`; vessel and drawing commands appear in `list_commands` automatically because they
 are registered `CommandSpec`s. Typical agent flow: `execute vessel.new` → `execute vessel.set
-{doc}` → `execute vessel.regenerate` → `inspect_design`/`measure` → `execute drawing.generate_ga`
+{doc}` → `execute vessel.regenerate` → `inspect_design`/`measure` → `execute vessel.ga.generate`
 → `export`.
 
 ## 8. Testing strategy

@@ -93,10 +93,10 @@ impl Regen {
             let rev = *rev;
             self.job = None;
             Some(match outcome {
-                Ok((computed, reply)) if app.session.revision == rev => {
-                    app.session.accept_computed(computed);
-                    Finished::Done(reply)
-                }
+                Ok((computed, reply)) if app.session.revision == rev => match app.session.accept_computed(computed) {
+                    Ok(()) => Finished::Done(reply),
+                    Err(e) => Finished::Failed(format!("the regenerated vessel could not be installed: {e}")),
+                },
                 Ok(_) => Finished::Failed("the design changed while the vessel regenerated; Regenerate again".into()),
                 Err(e) => Finished::Failed(e),
             })

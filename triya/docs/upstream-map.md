@@ -1,6 +1,44 @@
 # Upstream map: SolidCraft for the Triya CAD 3D fork
 
-## v0.25.1 delta (base since 2026-10-28)
+## v0.53.0 delta (base since 2026-12-01)
+
+Upstream `3e72c48`, ~19,100 commits after v0.25.1; design format 41 → 76. Merged with a merge
+commit (Phase A of `triya/PLAN-2.md`; 10 text conflicts).
+
+- **Kernel**: truck is gone; `solidcore/` (Apache-2.0) is the kernel. Never enable the optional
+  `backend-occt` feature (LGPL). `Body::mesh(&kernel::MeshTolerance::chord(x))` replaces
+  `tessellate`; `Vec3`/`Vec2` are `solidcore_record` types (`solidcraft_engine::geom::Vec3` is gone).
+- **Registry**: `all_command_specs()` caches `gather_command_specs()` in a `OnceLock`; seam 23
+  returns `triya_extra::gathered()` (rebuilt on every `register`) when a slice is registered.
+  `find_command` has a by-id cache that falls back to a scan.
+- **Sessions**: `Session::accept_computed(scratch)` returns `Result` (install can fail).
+- **Drawings**: a full Drawing workspace (`drawing.*`, ~100 commands; `drawing.export {sheet,
+  format: svg|png|pdf|dxf}`). Triya's GA commands are `vessel.ga.*` (plan T4).
+  `solidcraft_io::write_dxf_drawing_units(layers, entities, insunits)` (4 = mm).
+- **App chrome**: the app bar is laid out by ui-kit from `app_bar::AppBar { mark, name, … }`
+  (seams 16–17); the OS window title (`documents.rs` `WindowTitle`), the startup splash
+  (`starting.rs`) and pop-out view windows (`view_windows.rs`) name the product too (seams 24–26).
+- **Theme**: `Tokens` moved to the `solidcraft_theme` crate (`solidcraft_theme::Tokens::get()`);
+  day/night theme slots (`theme_day`, `theme_night`); the default is still `dark`.
+- **Text**: `tr!` comes from `solidcraft-ui-text-macros`, re-exported as `solidcraft_ui_egui::tr!`.
+- **egui**: `egui::Id::new` deprecated in favour of `Id::unique` for the same use.
+- **Startup**: a shell calls `kernel::start()`, `i18n::install()`, `solidcraft_look::install_tables()`,
+  `workspace::install_tabs()` and `navigation_slots::install()` before the first frame.
+- **CLI**: `apps/solidcraft-cli` is a library (`solidcraft_cli::run()`); `main.rs` is one line.
+- **Workspaces**: tied to the saved `ViewKind` (Model, Sheet, Render, Animation); a new
+  workspace means a new `ViewKind` (format change). Plan T5 fallback taken: VESSEL tab.
+- **Plugins / plugin data**: `Document.plugin_data` (`"<plugin-id>/<path>"` → bytes) round-trips
+  through containers; a plain-JSON design save refuses a design that has plugin data.
+- **Web shell**: compute worker (`compute-worker.js`, `compute_worker.rs`), release channels
+  (`channel.rs`, `channel-storage.txt`), the `web-release` cargo profile, support tickets
+  (`tickets.rs`, not copied by Triya), optional usage statistics (feature, off in Triya).
+- **Brand**: `LICENSE-BRAND` covers the SolidCraft name, logo, app icon and ~500 interface icon
+  masters (`crates/look/icons/design/svg`, compiled in by `solidcraft_look::icons::install`):
+  development use allowed, distribution needs SolidCraft's written permission.
+- **New xtask gates**: `mesh-decisions`, `app-geometry`, `skills`, `ui-text-ids` (Triya CI's
+  `upstream-gates` runs them).
+
+## v0.25.1 delta (base 2026-10-28 to 2026-12-01)
 
 Upstream `37a586d`, 571 commits after v0.22.0; design format 35 → 41.
 

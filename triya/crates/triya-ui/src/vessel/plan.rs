@@ -9,7 +9,7 @@
 
 use egui::{Color32, Pos2, Sense, Stroke, Vec2, vec2};
 use serde_json::json;
-use solidcraft_ui_egui::theme::Tokens;
+use solidcraft_theme::Tokens;
 use triya_vessel::model::{AngleSense, AngleZero, AttachmentKind, Frame, Global, Orientation};
 use triya_vessel::nozzle::azimuth;
 

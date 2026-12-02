@@ -8,7 +8,7 @@
 
 use egui::RichText;
 use serde_json::{Value, json};
-use solidcraft_ui_egui::theme::Tokens;
+use solidcraft_theme::Tokens;
 use triya_vessel::edit::ELEMENT_KINDS;
 use triya_vessel::model::{Datum, DiameterBasis, Element, ElementKind, HeadPresetId, Orientation};
 
@@ -143,7 +143,7 @@ pub fn show(p: &mut VesselPanel, ui: &mut egui::Ui) {
     });
     // Add / insert.
     ui.horizontal(|ui| {
-        let key = egui::Id::new("triya_stack_new_kind");
+        let key = egui::Id::unique("triya_stack_new_kind");
         let mut kind: String = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_else(|| "cylinder".into());
         egui::ComboBox::from_id_salt("triya_stack_kind").selected_text(kind_label(&kind)).show_ui(ui, |ui| {
             for k in ELEMENT_KINDS {

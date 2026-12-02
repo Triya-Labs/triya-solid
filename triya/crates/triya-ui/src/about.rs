@@ -10,8 +10,8 @@
 //! this one. Upstream draws its own window in the frame of that click, so it can flash for a frame.
 
 use egui::{RichText, vec2};
+use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
-use solidcraft_ui_egui::theme::Tokens;
 
 /// Window title (also its egui id source).
 pub const TITLE: &str = "About Triya CAD 3D";
@@ -73,7 +73,7 @@ impl About {
             })
             .clone();
         let mut copy = false;
-        let closed = solidcraft_ui_egui::ui_kit::Window::new(egui::Id::new("triya_about"), "help", TITLE).show_body(ctx, |ui| {
+        let closed = solidcraft_ui_egui::ui_kit::Window::new(egui::Id::unique("triya_about"), "help", TITLE).show_body(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.add(egui::Image::new(&mark).fit_to_exact_size(vec2(56.0, 56.0)));
                 ui.vertical(|ui| {
@@ -99,7 +99,7 @@ impl About {
                     ui.label(RichText::new(ATTRIBUTION).monospace().size(11.0));
                 });
                 egui::CollapsingHeader::new("Fonts").show(ui, |ui| {
-                    ui.label(solidcraft_ui_egui::i18n::tr("help.font_details"));
+                    ui.label(solidcraft_ui_egui::tr!("help.font_details"));
                 });
                 egui::CollapsingHeader::new("Licences").show(ui, |ui| {
                     use solidcraft_engine::licences::{LICENSE_APACHE, LICENSE_MIT, NOTICE, THIRD_PARTY};

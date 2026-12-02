@@ -35,7 +35,7 @@ pub fn window_icon(size: u32) -> Option<egui::IconData> {
 /// The texture is made once per context and kept in its memory.
 pub fn paint_app_bar_mark(painter: &egui::Painter, c: egui::Pos2) {
     let ctx = painter.ctx();
-    let id = egui::Id::new("triya_app_bar_mark");
+    let id = egui::Id::unique("triya_app_bar_mark");
     let texture = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)).or_else(|| {
         let image = mark_image(64)?;
         let t = ctx.load_texture("triya-app-bar-mark", image, egui::TextureOptions::LINEAR);

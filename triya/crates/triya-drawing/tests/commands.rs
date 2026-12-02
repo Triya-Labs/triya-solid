@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
-//! The `drawing.*` commands through the engine (T6.7): generate and export on a reference
+//! The `vessel.ga.*` commands through the engine (T6.7): generate and export on a reference
 //! vessel, one undo step, and the sibling of upstream's `hostile_params_never_panic` (upstream's
 //! test cannot see runtime-registered commands).
 
@@ -26,10 +26,10 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 fn generate_and_export_the_ga_of_vessel_a() {
     registered();
     let mut s = Session::default();
-    assert!(s.execute("drawing.generate_ga", &json!({})).is_err(), "no vessel yet");
+    assert!(s.execute("vessel.ga.generate", &json!({})).is_err(), "no vessel yet");
     run(&mut s, "vessel.new", json!({"doc": reference_a()}));
     let undo = s.undo.len();
-    let g = run(&mut s, "drawing.generate_ga", json!({"title_block": {"checked_by": "QA"}}));
+    let g = run(&mut s, "vessel.ga.generate", json!({"title_block": {"checked_by": "QA"}}));
     assert_eq!(g["size"], json!("A1"));
     assert_eq!(g["scale"], json!("1:30"));
     assert_eq!(g["views"].as_array().map(Vec::len), Some(3));
@@ -39,36 +39,36 @@ fn generate_and_export_the_ga_of_vessel_a() {
     assert_eq!(s.undo.len(), undo + 1, "one undo step");
 
     // Export rebuilds the sheet from the stored options: the checker is on it.
-    let svg = run(&mut s, "drawing.export", json!({}));
+    let svg = run(&mut s, "vessel.ga.export", json!({}));
     assert_eq!(svg["format"], json!("svg"));
     assert_eq!(svg["filename"], json!("V-101-GA-001.svg"));
     let text = svg["text"].as_str().unwrap();
     assert!(text.starts_with("<svg") && text.contains(">QA</text>"));
-    let dxf = run(&mut s, "drawing.export", json!({"format": "dxf"}));
+    let dxf = run(&mut s, "vessel.ga.export", json!({"format": "dxf"}));
     assert!(dxf["text"].as_str().unwrap().contains("\nOUTLINE\n"));
-    let pdf = run(&mut s, "drawing.export", json!({"format": "pdf"}));
+    let pdf = run(&mut s, "vessel.ga.export", json!({"format": "pdf"}));
     assert!(pdf["base64"].as_str().unwrap().starts_with("JVBERi0xLjQ"), "%PDF-1.4");
-    let model = run(&mut s, "drawing.export", json!({"format": "json"}));
+    let model = run(&mut s, "vessel.ga.export", json!({"format": "json"}));
     assert_eq!(model["sheet"]["size"], json!("a1"));
     assert_eq!(s.undo.len(), undo + 1, "exports are not undo steps");
 
     // To a file, the format from the extension.
     let path = std::env::temp_dir().join(format!("triya-ga-{}.pdf", std::process::id()));
     let p = path.to_string_lossy().to_string();
-    let w = run(&mut s, "drawing.export", json!({"path": p}));
+    let w = run(&mut s, "vessel.ga.export", json!({"path": p}));
     assert_eq!(w["format"], json!("pdf"));
     let bytes = std::fs::read(&path).unwrap();
     assert!(bytes.starts_with(b"%PDF-1.4") && bytes.len() == w["bytes"].as_u64().unwrap() as usize);
     let _ = std::fs::remove_file(&path);
 
     // Options: a smaller sheet without the BOM, a forced scale; bad ones are refused.
-    let g = run(&mut s, "drawing.generate_ga", json!({"size": "a2", "tables": ["notes"], "scale": "1:50", "sheet": true}));
+    let g = run(&mut s, "vessel.ga.generate", json!({"size": "a2", "tables": ["notes"], "scale": "1:50", "sheet": true}));
     assert_eq!((g["size"].as_str(), g["scale"].as_str()), (Some("A2"), Some("1:50")));
     assert_eq!(g["sheet"]["tables"].as_array().map(Vec::len), Some(1));
     for bad in [json!({"size": "B1"}), json!({"views": []}), json!({"views": ["iso"]}), json!({"scale": 0}), json!({"template": "<svg"}), json!(7)] {
-        assert!(s.execute("drawing.generate_ga", &bad).is_err(), "{bad}");
+        assert!(s.execute("vessel.ga.generate", &bad).is_err(), "{bad}");
     }
-    assert!(s.execute("drawing.export", &json!({"format": "dwg"})).is_err());
+    assert!(s.execute("vessel.ga.export", &json!({"format": "dwg"})).is_err());
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(commands::stored_options(&s).size, triya_drawing::model::SheetSize::A1, "undo restores the previous options");
 }
@@ -80,8 +80,23 @@ fn drawing_commands_are_registered_on_the_inspect_panel() {
     let all = solidcraft_engine::command_specs();
     for spec in triya_drawing::COMMANDS {
         assert_eq!(all.iter().filter(|c| c.id == spec.id).count(), 1, "{}", spec.id);
-        assert_eq!((spec.tab, spec.panel), (triya_vessel::commands::TAB, "INSPECT"));
+        if spec.id.starts_with("vessel.ga.") {
+            assert_eq!((spec.tab, spec.panel), (triya_vessel::commands::TAB, "INSPECT"));
+        }
     }
+    // Upstream 0.53 owns `drawing.export`; ours is `vessel.ga.export` (plan T4).
+    assert!(triya_drawing::COMMANDS.iter().all(|c| c.id != "drawing.export"));
+}
+
+/// Plan T4: the 0.1 name `drawing.generate_ga` still generates the GA, for one release.
+#[test]
+fn the_old_generate_name_is_an_alias() {
+    registered();
+    let mut s = Session::default();
+    run(&mut s, "vessel.new", json!({"doc": reference_a()}));
+    let old = run(&mut s, "drawing.generate_ga", json!({"size": "A2"}));
+    let new = run(&mut s, "vessel.ga.generate", json!({"size": "A2"}));
+    assert_eq!((old["size"].as_str(), old["scale"].as_str()), (new["size"].as_str(), new["scale"].as_str()));
 }
 
 fn deep(n: usize) -> Value {
@@ -93,9 +108,9 @@ fn deep(n: usize) -> Value {
 #[test]
 fn drawing_commands_never_panic_on_hostile_params() {
     registered();
-    let known: Vec<&str> = solidcraft_engine::command_specs().iter().map(|c| c.id).filter(|id| id.starts_with("drawing.")).collect();
-    let ours: Vec<&str> = triya_drawing::COMMANDS.iter().map(|c| c.id).collect();
-    assert_eq!(known, ours, "a drawing command outside COMMANDS would escape this test");
+    let known: Vec<&str> = solidcraft_engine::command_specs().iter().map(|c| c.id).filter(|id| id.starts_with("vessel.ga.")).collect();
+    let ours: Vec<&str> = triya_drawing::COMMANDS.iter().map(|c| c.id).filter(|id| id.starts_with("vessel.ga.")).collect();
+    assert_eq!(known, ours, "a GA command outside COMMANDS would escape this test");
     let keys = ["size", "views", "tables", "scale", "template", "title_block", "sheet", "format", "path"];
     let hostile = [
         Value::Null,

@@ -24,6 +24,7 @@ mod control_server;
 
 use solidcraft_engine::{Session, io};
 use solidcraft_ui_egui::{Services, SolveApp};
+use std::io::Write;
 
 const DEPTH_BITS: u8 = 24;
 /// The section cap marks where it shows in the stencil.
@@ -162,8 +163,16 @@ fn main() -> eframe::Result {
     }
     // Commands first: every session made from here on knows `vessel.*`.
     if let Err(e) = triya_ui::register() {
-        eprintln!("{}: {e}", triya_brand::APP_NAME);
+        let _ = writeln!(std::io::stderr(), "{}: {e}", triya_brand::APP_NAME);
     }
+    // Upstream's start sequence (apps/solidcraft, v0.53): the kernel's fix set, the message
+    // catalogs, the look's tables (icons, glyphs, built-in themes, before preferences are read),
+    // the workspace tabs and the navigation slots.
+    solidcraft_engine::kernel::start();
+    solidcraft_ui_egui::i18n::install();
+    solidcraft_look::install_tables();
+    solidcraft_ui_egui::workspace::install_tabs();
+    solidcraft_ui_egui::navigation_slots::install();
     let crashed = solidcraft_engine::crash::default_dir()
         .map(|dir| {
             let build = solidcraft_engine::crash::Build {
@@ -174,12 +183,24 @@ fn main() -> eframe::Result {
             solidcraft_engine::crash::install(dir, build)
         })
         .unwrap_or_default();
+    let wake_hook = control_server::Wake::default();
     let options = eframe::NativeOptions {
         viewport: viewport(),
         depth_buffer: DEPTH_BITS,
         stencil_buffer: STENCIL_BITS,
         multisampling: MSAA,
         persistence_path: settings_dir().map(|d| d.join("app.ron")),
+        // As upstream (#743): the control channel gets the event loop's proxy, so a request runs a
+        // logic pass at once instead of waiting for a frame.
+        event_loop_ready: Some(Box::new({
+            let wake_hook = wake_hook.clone();
+            move |proxy| {
+                let proxy = proxy.clone();
+                wake_hook.set(move || {
+                    let _ = proxy.send_event(eframe::UserEvent::RunLogicNow { viewport_id: egui::ViewportId::ROOT });
+                });
+            }
+        })),
         ..Default::default()
     };
     let result = eframe::run_native(
@@ -194,18 +215,23 @@ fn main() -> eframe::Result {
             // A new install starts on Triya's light theme; saved preferences load unchanged.
             triya_ui::load_prefs_or_defaults(&mut app, cc.storage.and_then(|s| solidcraft_ui_egui::prefs::stored(|k| s.get_string(k))));
             if let Some(rs) = &cc.wgpu_render_state {
-                app.set_wgpu(rs, DEPTH_BITS, STENCIL_BITS, rs.msaa_samples);
+                app.set_wgpu(rs, DEPTH_BITS, STENCIL_BITS, u32::from(MSAA));
                 solidcraft_ui_egui::gpu::install_picture_renderer(rs);
             }
-            // `--control`/the environment name a port; otherwise upstream's preference (on by
-            // default) opens the default one (docs/control-protocol.md).
-            if let Some(listen_on) = solidcraft_engine::control_auth::plan(control_port, app.preferences.agent_control) {
-                let rx = control_server::start(listen_on, cc.egui_ctx.clone());
-                app = app.with_control(rx);
-            }
+            // `--control`/the environment name a port for this run; otherwise upstream's preference
+            // opens its port, and turning it off or on later takes effect at once
+            // (docs/control-protocol.md).
+            let wake = wake_hook;
+            let ctx = cc.egui_ctx.clone();
+            let control_wake = wake.clone();
+            solidcraft_ui_egui::control_switch::launch(
+                &mut app,
+                Box::new(move |listen| control_server::start(listen, ctx.clone(), control_wake.clone())),
+                control_port,
+            );
             // The agent chat's MCP bridge reaches the app through an endpoint of its own.
             let ctx = cc.egui_ctx.clone();
-            app.agent_chat.control_starter = Some(Box::new(move |tx| control_server::listen_agent(tx, ctx.clone())));
+            app.agent_chat.control_starter = Some(Box::new(move |tx| control_server::listen_agent(tx, ctx.clone(), &wake)));
             if sample {
                 if let Err(e) = app.session.run_script(&solidcraft_engine::sample::script()) {
                     app.set_status(format!("sample: {e}"), true);

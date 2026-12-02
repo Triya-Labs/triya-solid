@@ -114,10 +114,10 @@ sheets `vessel_{a,b,c}_ga` (vessel A also as DXF and PDF; `TRIYA_UPDATE_GOLDEN=1
 need ATTRIBUTION rows ("generated test fixture") or `cargo xtask assets` fails.
 
 ## 8. Commands
-`drawing.generate_ga {size, views, tables, scale, template, title_block, sheet?}` → stores the
+`vessel.ga.generate {size, views, tables, scale, template, title_block, sheet?}` → stores the
 *options* in `Document.metadata["in.openengtools.triya.sheet"]` (a whole sheet exceeds the 64 KiB
 value cap and would go stale; the sheet is rebuilt from the vessel each time) and returns a
-summary (`sheet: true` adds the sheet) · `drawing.export {format: svg|dxf|pdf|json, path?}` →
+summary (`sheet: true` adds the sheet) · `vessel.ga.export {format: svg|dxf|pdf|json, path?}` →
 a file on desktop, a download for `/downloads/<name>` in the browser, else the text (base64 for
 PDF, the sheet model for json). There is no `drawing.preview` command (programmatic calls never
 open dialogs): the preview is the Vessel panel's Drawing page.

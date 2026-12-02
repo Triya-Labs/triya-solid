@@ -14,6 +14,9 @@ workspace = true
 [dependencies]
 solidcraft-engine = { workspace = true }
 solidcraft-ui-egui = { workspace = true }
+# The theme tokens and the message catalogs (moved out of ui-egui in v0.5x).
+solidcraft-theme = { workspace = true }
+solidcraft-ui-text = { workspace = true }
 triya-vessel = { workspace = true }
 triya-drawing = { workspace = true }
 triya-brand = { workspace = true }
@@ -22,3 +25,5 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 png = { workspace = true }
+# The look's built-in themes, installed as the app shells do (first_start.rs).
+solidcraft-look = { workspace = true }

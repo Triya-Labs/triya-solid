@@ -4,6 +4,7 @@
 //! ring, clip) regenerate whole, nozzles included, with every support and detail built, and
 //! their BOM weighs within 2 % of the handbook (vessel A's supports and BOM are checked in the
 //! Phase 3 exit, which regenerates it whole).
+#![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;

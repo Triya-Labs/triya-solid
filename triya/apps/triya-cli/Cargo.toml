@@ -7,19 +7,19 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-build = "build.rs"
 
 [lints]
 workspace = true
 
-# The binary is upstream's CLI source, compiled here (build.rs); its unit tests stay upstream's.
-# tests/cli.rs runs the built binary.
+# The binary calls upstream's CLI library (`solidcraft_cli::run`) after registering the overlay's
+# commands; its unit tests stay upstream's. tests/cli.rs runs the built binary.
 [[bin]]
 name = "triya-cli"
 path = "src/main.rs"
 test = false
 
 [dependencies]
+solidcraft-cli = { path = "../../../apps/solidcraft-cli" }
 solidcraft-engine = { workspace = true }
 solidcraft-gpu = { workspace = true }
 solidcraft-mcp = { workspace = true }

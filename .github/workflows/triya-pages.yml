@@ -7,9 +7,13 @@
 name: Triya Pages
 
 on:
-  push:
-    branches: [main]
-    paths: ['triya/**', 'crates/**', 'apps/**', 'Cargo.*', '.github/workflows/triya-pages.yml']
+  # Deploys are manual-only since the v0.53.0 merge: SolidCraft's interface icons are under the
+  # SolidCraft Brand Licence (LICENSE-BRAND) since Nov 2026, so Triya may not ship them; the owner
+  # chose to replace them with Triya's own (triya/PROGRESS.md, "Owner decisions", 2026-12-01).
+  # Restore the push trigger once the replacement has landed.
+  # push:
+  #   branches: [main]
+  #   paths: ['triya/**', 'crates/**', 'apps/**', 'Cargo.*', '.github/workflows/triya-pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -28,7 +32,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -40,6 +44,12 @@ jobs:
           mkdir -p "$HOME/.local/bin"
           curl -sSL "https://github.com/trunk-rs/trunk/releases/download/${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: More swap (wasm-bindgen needs more than 16 GB for the ~310 MB linked wasm since v0.53)
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/triya-swap && sudo chmod 600 /mnt/triya-swap
+          sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
+          free -g
       - name: Build the web app
         working-directory: triya/apps/triya-web
         # Relative URLs (Trunk.toml public_url = "./"): the same build serves at /<repo>/app/ here and

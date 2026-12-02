@@ -57,6 +57,24 @@ fn sample_seg(call: &CommandCall) -> Option<Vec<[f64; 2]>> {
                     .collect(),
             )
         }
+        "sketch.arc.center_point" => {
+            // Counter-clockwise from start to end about the centre (upstream's default).
+            let (c, a, b) = (p2(call.params.get("center"))?, p2(call.params.get("start"))?, p2(call.params.get("end"))?);
+            let r = (a[0] - c[0]).hypot(a[1] - c[1]);
+            let t0 = (a[1] - c[1]).atan2(a[0] - c[0]);
+            let mut sweep = (b[1] - c[1]).atan2(b[0] - c[0]) - t0;
+            if sweep <= 0.0 {
+                sweep += std::f64::consts::TAU;
+            }
+            Some(
+                (0..=16)
+                    .map(|i| {
+                        let t = t0 + sweep * f64::from(i) / 16.0;
+                        [c[0] + r * t.cos(), c[1] + r * t.sin()]
+                    })
+                    .collect(),
+            )
+        }
         _ => None,
     }
 }
@@ -81,7 +99,7 @@ pub fn draw_part(wire: &mut Wire, calls: &[CommandCall], layer: Layer) {
                 };
                 segs.clear();
             }
-            "sketch.line" | "sketch.conic" => {
+            "sketch.line" | "sketch.conic" | "sketch.arc.center_point" => {
                 if let Some(s) = sample_seg(call) {
                     segs.push(s);
                 }

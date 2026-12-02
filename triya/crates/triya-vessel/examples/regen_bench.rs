@@ -14,6 +14,7 @@
 //! drops the named ones; `--no-join` builds nozzles as separate bodies (`join_nozzles: false`);
 //! `--steps-out FILE` writes the steps the regeneration ran, and `--replay FILE` runs such steps one
 //! by one, naming each on stderr (to find the step that stops a WebAssembly run).
+#![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;

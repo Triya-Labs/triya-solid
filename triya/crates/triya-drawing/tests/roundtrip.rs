@@ -43,10 +43,10 @@ fn saved_vessel_opens_with_geometry_vessel_and_sheet() {
     let mut s = Session::default();
     run(&mut s, "vessel.new", json!({"doc": shell_of_vessel_a()}));
     run(&mut s, "vessel.regenerate", json!({}));
-    run(&mut s, "drawing.generate_ga", json!({"size": "A3", "title_block": {"checked_by": "RT"}}));
+    run(&mut s, "vessel.ga.generate", json!({"size": "A3", "title_block": {"checked_by": "RT"}}));
     let before = volumes(&mut s);
     assert!(!before.is_empty());
-    let svg = run(&mut s, "drawing.export", json!({}))["text"].as_str().unwrap().to_string();
+    let svg = run(&mut s, "vessel.ga.export", json!({}))["text"].as_str().unwrap().to_string();
 
     let dir = std::env::temp_dir().join(format!("triya-roundtrip-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -65,7 +65,7 @@ fn saved_vessel_opens_with_geometry_vessel_and_sheet() {
         for key in [METADATA_KEY, SHEET_KEY] {
             assert_eq!(o.doc.metadata.get(key), s.doc.metadata.get(key), "{format}: {key}");
         }
-        let again = run(&mut o, "drawing.export", json!({}))["text"].as_str().unwrap().to_string();
+        let again = run(&mut o, "vessel.ga.export", json!({}))["text"].as_str().unwrap().to_string();
         assert_eq!(again, svg, "{format}: the sheet exports the same SVG after opening");
         // The vessel is still editable after opening (stored features are found again).
         let inspect = run(&mut o, "vessel.inspect", json!({}));

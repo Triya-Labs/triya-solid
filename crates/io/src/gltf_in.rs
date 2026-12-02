@@ -17,19 +17,18 @@
 //! sRGB here), alpha (blended materials only) and metallic/roughness factors give the body's
 //! look. Textures are not read.
 
+use solidcraft_geom::prelude::*;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 
 use gltf::accessor::{DataType, Dimensions};
 use gltf::mesh::Mode;
+use solidcore_record::Vec3;
 use solidcraft_doc::appearance::Look;
 use solidcraft_doc::{Mat, MeshData, mat_mul};
-use solidcraft_geom::Vec3;
 
-use crate::{IoError, MAX_3MF_BYTES, MeshFeature, Result};
+use crate::{IoError, MeshFeature, Result};
 
-/// Largest `.glb` / `.gltf` file read.
-pub const MAX_GLTF_BYTES: usize = MAX_3MF_BYTES;
 /// Most bytes of external and embedded buffers read for one file.
 const MAX_BUFFER_BYTES: usize = 1 << 30;
 /// Most vertices and triangles, over all bodies.
@@ -37,6 +36,9 @@ const MAX_VERTICES: usize = 20_000_000;
 const MAX_TRIANGLES: usize = 20_000_000;
 /// Most node placements followed (a node tree that shares or loops is cut off here).
 const MAX_PLACEMENTS: usize = 100_000;
+/// A key examines up to nine levels, counting both nodes and child references.
+/// Bound that work separately from the placements actually created.
+const MAX_KEY_WORK: usize = 18 * MAX_PLACEMENTS;
 /// Deepest nesting kept as components; deeper nodes are baked into their parent's.
 const MAX_COMPONENT_DEPTH: usize = 32;
 /// Deepest nesting followed at all.
@@ -58,6 +60,9 @@ pub struct PlanPlace {
     pub slot: usize,
     pub parent: Option<usize>,
     pub transform: Mat,
+    /// The occurrence's own name (a KiCad footprint's reference, such as `R33`); `None`: the
+    /// component's name and a number, as any occurrence.
+    pub name: Option<String>,
 }
 
 /// How a glTF file's nodes become components below the import's own: `slots` are the
@@ -101,6 +106,19 @@ impl GltfImport {
         if let solidcraft_doc::FeatureKind::MeshImport { meshes, .. } = &mut self.feature.kind {
             for (m, slot) in meshes.iter_mut().zip(&self.plan.bodies) {
                 let Some(frame) = slot.and_then(|s| world.get(s).copied().flatten()) else { continue };
+                // Placements are rigid, so shading normals turn with the rotation alone.
+                if !m.corner_normals.is_empty() {
+                    m.corner_normals = m
+                        .corner_normals
+                        .as_chunks::<3>()
+                        .0
+                        .iter()
+                        .flat_map(|n| {
+                            let v = solidcraft_doc::apply_vector(&frame, Vec3::new(n[0], n[1], n[2]));
+                            [v.x, v.y, v.z]
+                        })
+                        .collect();
+                }
                 m.positions = m
                     .positions
                     .as_chunks::<3>()
@@ -122,11 +140,10 @@ impl GltfImport {
 pub type Loader<'a> = &'a mut dyn FnMut(&str) -> std::result::Result<Vec<u8>, String>;
 
 /// Read a `.glb` or `.gltf` file (`file` names it; its stem names the meshes when nothing in the
-/// file does). External buffers are read through `load`.
+/// file does). External buffers are read through `load`. The file may be as large as the limit for
+/// STEP and import files ([`crate::limits`], #17446).
 pub fn read_gltf(bytes: &[u8], file: &str, load: Loader<'_>) -> Result<GltfImport> {
-    if bytes.len() > MAX_GLTF_BYTES {
-        return Err(IoError::Invalid(format!("glTF file too large ({} MB)", bytes.len() >> 20)));
-    }
+    crate::limits::check(crate::limits::Kind::Step, bytes.len() as u64).map_err(|e| IoError::Invalid(format!("glTF {e}")))?;
     let (json, blob) = if bytes.starts_with(b"glTF") { split_glb(bytes)? } else { (bytes, None) };
     let doc = parse_document(json)?;
     let stem = std::path::Path::new(file)
@@ -145,6 +162,7 @@ pub fn read_gltf(bytes: &[u8], file: &str, load: Loader<'_>) -> Result<GltfImpor
         open: Vec::new(),
         slot_meshes: Vec::new(),
         placements: 0,
+        key_work: 0,
         vertices: 0,
         triangles: 0,
         skipped: Vec::new(),
@@ -485,6 +503,13 @@ fn clean_name(s: &str) -> String {
     s.trim().chars().filter(|c| !c.is_control()).take(128).collect()
 }
 
+/// Refuse a key that cannot be completed within the aggregate traversal budget.
+/// A truncated key could make unrelated components appear identical.
+fn charge_key_work(work: &mut usize) -> Result<()> {
+    *work = work.checked_add(1).filter(|n| *n <= MAX_KEY_WORK).ok_or_else(|| IoError::Invalid("glTF component key work limit exceeded".into()))?;
+    Ok(())
+}
+
 struct Reader<'d, 'a, 'l> {
     doc: &'d gltf::Document,
     buffers: Buffers<'a, 'l>,
@@ -499,6 +524,7 @@ struct Reader<'d, 'a, 'l> {
     /// The components being filled (the current node's ancestors).
     open: Vec<usize>,
     placements: usize,
+    key_work: usize,
     vertices: usize,
     triangles: usize,
     /// What was left out, and why.
@@ -554,7 +580,7 @@ impl<'d> Reader<'d, '_, '_> {
             // No component of its own: built where its parent is.
             return self.walk_flat(index, parent, &local, depth);
         };
-        let key = self.key(index, &rest, 0);
+        let key = self.key(index, &rest, 0)?;
         if let Some(&slot) = self.keys.get(&key) {
             if self.open.contains(&slot) {
                 // A node inside itself (the file's tree loops): not followed.
@@ -569,7 +595,7 @@ impl<'d> Reader<'d, '_, '_> {
             {
                 own.clone_from(mesh);
             }
-            self.plan.places.push(PlanPlace { slot, parent, transform: place });
+            self.plan.places.push(PlanPlace { slot, parent, transform: place, name: None });
             return Ok(());
         }
         let slot = self.plan.slots.len();
@@ -577,7 +603,7 @@ impl<'d> Reader<'d, '_, '_> {
         let name = name.or_else(|| node.mesh().and_then(|m| m.name().map(clean_name)).filter(|n| !n.is_empty()));
         self.plan.slots.push(name.unwrap_or_else(|| format!("Node {index}")));
         self.slot_meshes.push(node.mesh().and_then(|m| m.name().map(clean_name)).filter(|n| !n.is_empty()));
-        self.plan.places.push(PlanPlace { slot, parent, transform: place });
+        self.plan.places.push(PlanPlace { slot, parent, transform: place, name: None });
         self.keys.insert(key, slot);
         self.node_meshes(index, Some(slot), &rest)?;
         let children: Vec<usize> = node.children().map(|c| c.index()).collect();
@@ -612,23 +638,24 @@ impl<'d> Reader<'d, '_, '_> {
 
     /// What makes two placements the same component: the node's mesh, how it is baked, and the
     /// same children placed the same way below it.
-    fn key(&mut self, index: usize, rest: &Mat, depth: usize) -> u64 {
+    fn key(&mut self, index: usize, rest: &Mat, depth: usize) -> Result<u64> {
+        charge_key_work(&mut self.key_work)?;
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        let Some(node) = self.node(index) else { return 0 };
+        let Some(node) = self.node(index) else { return Ok(0) };
         node.mesh().map(|m| m.index()).hash(&mut h);
         hash_mat(rest, &mut h);
         if depth < 8 {
-            let children: Vec<usize> = node.children().map(|c| c.index()).collect();
-            for c in children {
+            for child in node.children() {
+                charge_key_work(&mut self.key_work)?;
+                let c = child.index();
                 if !self.subtree_has_mesh(c, 0) {
                     continue;
                 }
-                let Some(child) = self.node(c) else { continue };
                 let local = mat_mul(rest, &node_matrix(&child));
                 match split_rigid(&local) {
                     Some((place, child_rest)) => {
                         hash_mat(&place, &mut h);
-                        self.key(c, &child_rest, depth + 1).hash(&mut h);
+                        self.key(c, &child_rest, depth + 1)?.hash(&mut h);
                     }
                     None => c.hash(&mut h),
                 }
@@ -637,7 +664,7 @@ impl<'d> Reader<'d, '_, '_> {
             // Too deep to compare: only the very same node is the same.
             index.hash(&mut h);
         }
-        h.finish()
+        Ok(h.finish())
     }
 
     /// Bodies of node `index`'s mesh, baked with `bake` (its frame in component `slot`).
@@ -703,6 +730,7 @@ impl<'d> Reader<'d, '_, '_> {
                 positions: positions.iter().flat_map(|p| [p.x, p.y, p.z]).collect(),
                 triangles: triangles.iter().flatten().copied().collect(),
                 color: look.as_ref().map(Look::rgb),
+                corner_normals: Default::default(),
             });
             self.looks.push(look);
             self.plan.bodies.push(slot);
@@ -839,17 +867,16 @@ impl<'d> Reader<'d, '_, '_> {
     }
 }
 
-/// Linear to sRGB (0–1).
-fn srgb(c: f32) -> f32 {
-    let c = if c.is_finite() { c.clamp(0.0, 1.0) } else { 0.8 };
-    if c <= 0.003_130_8 { 12.92 * c } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 }
+/// A linear base colour channel as an 8-bit sRGB code; one that isn't a number reads as 0.8.
+fn srgb(c: f32) -> u8 {
+    solidcraft_color::srgb::encode8(if c.is_finite() { f64::from(c) } else { 0.8 })
 }
 
 /// A material's look: base colour, alpha when blended, metallic/roughness when opaque.
 fn look_of(m: &gltf::Material<'_>) -> Look {
     let pbr = m.pbr_metallic_roughness();
     let [r, g, b, a] = pbr.base_color_factor();
-    let color = [r, g, b].map(|c| (srgb(c) * 255.0).round() as u8);
+    let color = [r, g, b].map(srgb);
     let opacity = match m.alpha_mode() {
         gltf::material::AlphaMode::Blend if a.is_finite() => f64::from(a).clamp(0.0, 1.0),
         _ => 1.0,

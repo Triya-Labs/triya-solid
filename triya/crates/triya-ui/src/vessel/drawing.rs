@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
 //! The Drawing page (PLAN T6.1, T6.7): the vessel's GA sheet painted with epaint, Generate
-//! (`drawing.generate_ga {size, sheet: true}`) and Export SVG / DXF / PDF (`drawing.export
+//! (`vessel.ga.generate {size, sheet: true}`) and Export SVG / DXF / PDF (`vessel.ga.export
 //! {path}`; in the browser the save picker answers `/downloads/<name>`, which becomes a
 //! download). The page only runs those commands; the sheet it paints is the one the command
 //! returned, through [`EguiPlotter`], the same `Plotter` calls the SVG, DXF and PDF writers get.
@@ -9,8 +9,8 @@
 
 use egui::{Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2, pos2, vec2};
 use serde_json::{Value, json};
+use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
-use solidcraft_ui_egui::theme::Tokens;
 use triya_drawing::Sheet;
 use triya_drawing::model::{Layer, LineStyle, P2, SheetSize};
 use triya_drawing::plot::{Align, Plotter, plot_sheet};
@@ -260,7 +260,7 @@ impl SheetPreview {
 #[derive(Default)]
 pub struct DrawingPage {
     pub size: Option<SheetSize>,
-    /// The sheet `drawing.generate_ga` returned, and the design revision it was built from.
+    /// The sheet `vessel.ga.generate` returned, and the design revision it was built from.
     pub sheet: Option<Sheet>,
     built_at: Option<u64>,
     pub summary: String,
@@ -271,10 +271,10 @@ pub struct DrawingPage {
 }
 
 impl DrawingPage {
-    /// Generate the sheet now: `drawing.generate_ga {size, sheet: true}`.
+    /// Generate the sheet now: `vessel.ga.generate {size, sheet: true}`.
     pub fn generate(panel: &mut VesselPanel, app: &mut SolveApp) {
         let size = panel.drawing.size.unwrap_or_else(|| triya_drawing::commands::stored_options(&app.session).size);
-        let a = Action { id: "drawing.generate_ga", params: json!({"size": size.name(), "sheet": true}) };
+        let a = Action { id: "vessel.ga.generate", params: json!({"size": size.name(), "sheet": true}) };
         let Some(v) = panel.run(app, a) else { return };
         let d = &mut panel.drawing;
         d.sheet = v.get("sheet").and_then(|s| serde_json::from_value(s.clone()).ok());
@@ -303,7 +303,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
         });
         p.drawing.size = Some(size);
         let label = if p.drawing.sheet.is_some() { "Update" } else { "Generate" };
-        if ui.button(label).on_hover_text("drawing.generate_ga: the GA sheet from the vessel (no regenerate needed)").clicked() {
+        if ui.button(label).on_hover_text("vessel.ga.generate: the GA sheet from the vessel (no regenerate needed)").clicked() {
             DrawingPage::generate(p, app);
         }
         if ui.add_enabled(p.drawing.sheet.is_some(), egui::Button::new("Open large")).clicked() {
@@ -313,13 +313,13 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.label("Export");
         for (fmt, hint) in [
-            ("svg", "drawing.export: SVG"),
-            ("dxf", "drawing.export: DXF (layers OUTLINE, HIDDEN, CENTER, DIM, HATCH, TEXT, TITLE)"),
-            ("pdf", "drawing.export: one-page PDF"),
+            ("svg", "vessel.ga.export: SVG"),
+            ("dxf", "vessel.ga.export: DXF (layers OUTLINE, HIDDEN, CENTER, DIM, HATCH, TEXT, TITLE)"),
+            ("pdf", "vessel.ga.export: one-page PDF"),
         ] {
             if ui.button(fmt.to_ascii_uppercase()).on_hover_text(hint).clicked() {
                 let stem = p.drawing.sheet.as_ref().map_or_else(|| "drawing".to_string(), |s| s.title_block.drawing_number.clone());
-                p.save_as(app, &format!("{stem}.{fmt}"), fmt, "drawing.export", json!({ "format": fmt }));
+                p.save_as(app, &format!("{stem}.{fmt}"), fmt, "vessel.ga.export", json!({ "format": fmt }));
             }
         }
     });
@@ -347,7 +347,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
         let mut open = true;
         let preview = &mut p.drawing.window_preview;
         egui::Window::new(format!("GA drawing {}", sheet.title_block.drawing_number))
-            .id(egui::Id::new("triya_drawing_window"))
+            .id(egui::Id::unique("triya_drawing_window"))
             .open(&mut open)
             .default_size([1100.0, 800.0])
             .resizable(true)

@@ -19,9 +19,16 @@ fn commands_lists_the_vessel_and_drawing_commands_and_upstreams() {
     let out = cli().arg("commands").output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let text = String::from_utf8_lossy(&out.stdout);
-    for id in
-        ["vessel.new", "vessel.set", "vessel.regenerate", "vessel.inspect", "drawing.generate_ga", "drawing.export", "solid.revolve", "sketch.create"]
-    {
+    for id in [
+        "vessel.new",
+        "vessel.set",
+        "vessel.regenerate",
+        "vessel.inspect",
+        "vessel.ga.generate",
+        "vessel.ga.export",
+        "solid.revolve",
+        "sketch.create",
+    ] {
         assert!(text.contains(&format!("\"{id}\"")), "{id} missing from `triya-cli commands`");
     }
 }
@@ -44,8 +51,8 @@ fn run_writes_the_ga_drawing_of_a_script_as_pdf() {
     let script = dir.join(format!("triya-cli-ga-{}.json", std::process::id()));
     let steps = serde_json::json!({"commands": [
         {"command": "vessel.new", "params": {"diameter_mm": 1000, "thickness_mm": 10, "length_mm": 2000, "name": "Drum"}},
-        {"command": "drawing.generate_ga", "params": {"size": "A3"}},
-        {"command": "drawing.export", "params": {"path": pdf.to_string_lossy()}}
+        {"command": "vessel.ga.generate", "params": {"size": "A3"}},
+        {"command": "vessel.ga.export", "params": {"path": pdf.to_string_lossy()}}
     ]});
     std::fs::write(&script, steps.to_string()).unwrap();
     let out = cli().arg("run").arg(&script).arg("--quiet").output().unwrap();

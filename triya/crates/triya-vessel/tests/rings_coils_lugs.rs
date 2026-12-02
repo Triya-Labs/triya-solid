@@ -4,6 +4,7 @@
 //! lifting lugs (longitudinal on a pad, circumferential, trunnion), an insulation support ring
 //! and four clips on one course. Every body's measured volume matches its closed form; the coil's
 //! developed length is within 1 % of π·D·n / cos(helix).
+#![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;

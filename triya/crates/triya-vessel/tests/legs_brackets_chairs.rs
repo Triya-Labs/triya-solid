@@ -4,6 +4,7 @@
 //! bracket lugs (gussets, top plate with its bolt hole, bottom plate) and anchor chairs on a
 //! skirt's base ring. Every body's measured volume matches its closed form, and each pattern has
 //! as many copies as its `count`.
+#![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
@@ -63,7 +64,8 @@ fn vessel_c_stands_on_four_pipe_legs_and_carries_two_brackets() {
     // Under the hemispherical bottom head (inside radius 450): the legs stand at 45°, 135°, …
     // with their outer face on the inside radius; their tops on the head's outside.
     let st = s.model.state();
-    let leg1 = st.bodies.iter().find(|b| b.name == "Vessel LG1 leg 1").unwrap().body.tessellate(0.1).unwrap();
+    let leg1 =
+        st.bodies.iter().find(|b| b.name == "Vessel LG1 leg 1").unwrap().body.mesh(&solidcraft_engine::kernel::MeshTolerance::chord(0.1)).unwrap();
     let top = leg1.positions.iter().map(|p| p.z).fold(f64::MIN, f64::max);
     let (rho_in, ro) = (450.0 - 114.3, 458.0_f64);
     let tl = 0.0; // the bottom head's tangent line is the datum

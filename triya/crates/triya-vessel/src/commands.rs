@@ -871,9 +871,12 @@ fn build_nozzle(
         }
         Ok((f, st, trial, expected, change))
     })();
+    // Installing the trial can still be refused (the session changed under it): that counts as a
+    // failed join, so the separate-body fallback runs.
+    let joined =
+        joined.and_then(|(f, st, trial, expected, change)| s.accept_computed(trial).map(|()| (f, st, expected, change)).map_err(|e| e.to_string()));
     let mut out = match joined {
-        Ok((f, st, trial, expected, change)) => {
-            s.accept_computed(trial);
+        Ok((f, st, expected, change)) => {
             features.extend(f.into_iter().filter(|id| !features.contains(id)).collect::<Vec<_>>());
             steps.extend(st);
             json!({"id": g.id, "built": "joined", "expected_mm3": expected, "measured_mm3": change, "manway": g.manway, "davit": g.davit})
@@ -881,9 +884,8 @@ fn build_nozzle(
         Err(why) => {
             let mut trial = s.scratch();
             let (mut f, mut st) = (Vec::new(), Vec::new());
-            match run_calls(&mut trial, &nozzle::plan_separate(g), &mut f, &mut st) {
+            match run_calls(&mut trial, &nozzle::plan_separate(g), &mut f, &mut st).and_then(|()| s.accept_computed(trial)) {
                 Ok(()) => {
-                    s.accept_computed(trial);
                     features.extend(f.into_iter().filter(|id| !features.contains(id)).collect::<Vec<_>>());
                     steps.extend(st);
                     let mut out = json!({"id": g.id, "built": "separate", "manway": g.manway, "davit": g.davit});
@@ -906,9 +908,8 @@ fn build_nozzle(
         for holes in [nozzle::BoltHoles::Pattern, nozzle::BoltHoles::Each, nozzle::BoltHoles::None] {
             let mut trial = s.scratch();
             let (mut f, mut st) = (Vec::new(), Vec::new());
-            match run_calls(&mut trial, &nozzle::flange_calls(&doc.global, g, holes), &mut f, &mut st) {
+            match run_calls(&mut trial, &nozzle::flange_calls(&doc.global, g, holes), &mut f, &mut st).and_then(|()| s.accept_computed(trial)) {
                 Ok(()) => {
-                    s.accept_computed(trial);
                     features.extend(f.into_iter().filter(|id| !features.contains(id)).collect::<Vec<_>>());
                     steps.extend(st);
                     out["flange"] = json!(if holes == nozzle::BoltHoles::None { "without bolt holes" } else { "built" });
@@ -944,9 +945,8 @@ fn build_support(s: &mut Session, g: &support::SupportGeom, features: &mut Vec<u
     let mut degraded = false;
     let mut trial = s.scratch();
     let (mut f, mut st) = (Vec::new(), Vec::new());
-    let all = g.parts.iter().try_for_each(|p| run_calls(&mut trial, &p.calls, &mut f, &mut st));
+    let all = g.parts.iter().try_for_each(|p| run_calls(&mut trial, &p.calls, &mut f, &mut st)).and_then(|()| s.accept_computed(trial));
     if all.is_ok() {
-        s.accept_computed(trial);
         features.extend(f.into_iter().filter(|id| !features.contains(id)).collect::<Vec<_>>());
         steps.extend(st);
         built.extend(g.parts.iter());
@@ -957,9 +957,8 @@ fn build_support(s: &mut Session, g: &support::SupportGeom, features: &mut Vec<u
             while let Some(p) = next {
                 let mut trial = s.scratch();
                 let (mut f, mut st) = (Vec::new(), Vec::new());
-                match run_calls(&mut trial, &p.calls, &mut f, &mut st) {
+                match run_calls(&mut trial, &p.calls, &mut f, &mut st).and_then(|()| s.accept_computed(trial)) {
                     Ok(()) => {
-                        s.accept_computed(trial);
                         features.extend(f.into_iter().filter(|id| !features.contains(id)).collect::<Vec<_>>());
                         steps.extend(st);
                         if !std::ptr::eq(p, first) {

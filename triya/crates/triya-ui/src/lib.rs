@@ -48,10 +48,17 @@ pub fn load_prefs_or_defaults(app: &mut solidcraft_ui_egui::SolveApp, stored: Op
     match stored {
         Some(p) => app.load_prefs(&p),
         None => {
+            // Fixed light mode (not "system"): Clay whatever the OS says. The day slot holds Clay
+            // too, so switching to "follow the system" later starts from it.
             app.preferences.theme = DEFAULT_THEME.into();
+            app.preferences.theme_day = DEFAULT_THEME.into();
             app.ui.dark = false;
         }
     }
+    // Upstream's title bar carries SolidCraft's own Donate and Discord pills (v0.5x, `links.rs`,
+    // Preferences › General › Community); they are SolidCraft's, never Triya's chrome.
+    app.preferences.show_donate_button = false;
+    app.preferences.show_discord_button = false;
 }
 
 /// The brand and attribution line (`triya_brand::about_text`).
@@ -66,14 +73,15 @@ mod tests {
         assert!(super::register().is_ok());
         assert!(super::register().is_ok());
         assert!(solidcraft_engine::find_command("vessel.regenerate").is_some());
-        assert!(solidcraft_engine::find_command("drawing.export").is_some());
+        assert!(solidcraft_engine::find_command("vessel.ga.export").is_some());
         assert_eq!(solidcraft_ui_egui::toolbar::app_name(), (triya_brand::APP_NAME, super::ABOUT_LABEL));
         assert!(super::about_text().contains("SolidCraft"));
         assert!(solidcraft_ui_egui::toolbar::TABS.contains(&triya_vessel::commands::TAB), "the VESSEL tab seam is in place");
         assert_eq!(solidcraft_ui_egui::toolbar::panels(triya_vessel::commands::TAB), triya_vessel::commands::PANELS, "the panels seam is in place");
         // Every vessel command is on one of those panels, so the ribbon shows each of them.
         let lists = solidcraft_ui_egui::toolbar_custom::panel_lists(triya_vessel::commands::TAB);
-        for spec in triya_vessel::COMMANDS.iter().chain(triya_drawing::COMMANDS) {
+        // (`drawing.generate_ga` is the old name's alias, off the ribbon.)
+        for spec in triya_vessel::COMMANDS.iter().chain(triya_drawing::COMMANDS).filter(|c| c.id.starts_with("vessel.")) {
             assert_eq!(lists.iter().filter(|(_, cmds, _)| cmds.iter().any(|c| c.id == spec.id)).count(), 1, "{}", spec.id);
         }
     }
