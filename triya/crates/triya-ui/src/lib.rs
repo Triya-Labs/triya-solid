@@ -7,7 +7,7 @@
 //! `vessel.*` commands appear on the toolbar as soon as they are registered and `TABS` holds
 //! `VESSEL` (the overlay's one-line seam in `crates/ui-egui/src/toolbar.rs`). What this crate adds:
 //!
-//! - [`register`]: puts `triya_vessel::COMMANDS` and `triya_drawing::COMMANDS` into the engine's
+//! - [`register`]: puts `triya_vessel::COMMANDS` and `triya_ga::COMMANDS` into the engine's
 //!   registry (call it once, before the first `Session`).
 //! - [`VesselPanel`]: the side panel shown while the `VESSEL` tab is active ([`vessel`]): the
 //!   stack editor, the vessel JSON, Regenerate off the window thread with a progress bar. It reads
@@ -35,7 +35,7 @@ pub fn register() -> Result<(), String> {
     let _ = solidcraft_ui_egui::toolbar::APP_NAME.set((triya_brand::APP_NAME, ABOUT_LABEL));
     let _ = solidcraft_ui_egui::toolbar::BRAND_MARK.set(icons::paint_app_bar_mark);
     solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS)?;
-    solidcraft_engine::cmd::triya_extra::register(triya_drawing::COMMANDS)
+    solidcraft_engine::cmd::triya_extra::register(triya_ga::COMMANDS)
 }
 
 /// The theme a new install starts on: upstream's built-in Clay, a warm light theme (owner
@@ -80,8 +80,10 @@ mod tests {
         assert_eq!(solidcraft_ui_egui::toolbar::panels(triya_vessel::commands::TAB), triya_vessel::commands::PANELS, "the panels seam is in place");
         // Every vessel command is on one of those panels, so the ribbon shows each of them.
         let lists = solidcraft_ui_egui::toolbar_custom::panel_lists(triya_vessel::commands::TAB);
-        // (`drawing.generate_ga` is the old name's alias, off the ribbon.)
-        for spec in triya_vessel::COMMANDS.iter().chain(triya_drawing::COMMANDS).filter(|c| c.id.starts_with("vessel.")) {
+        // (`drawing.generate_ga` is the old name's alias, `vessel.ga.preview` the Drawing page's and
+        // `vessel.ga.update` the Drawing workspace's: off the VESSEL tab.)
+        let off = ["vessel.ga.preview", "vessel.ga.update"];
+        for spec in triya_vessel::COMMANDS.iter().chain(triya_ga::COMMANDS).filter(|c| c.id.starts_with("vessel.") && !off.contains(&c.id)) {
             assert_eq!(lists.iter().filter(|(_, cmds, _)| cmds.iter().any(|c| c.id == spec.id)).count(), 1, "{}", spec.id);
         }
     }

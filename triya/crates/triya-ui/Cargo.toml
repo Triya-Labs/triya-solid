@@ -19,6 +19,7 @@ solidcraft-theme = { workspace = true }
 solidcraft-ui-text = { workspace = true }
 triya-vessel = { workspace = true }
 triya-drawing = { workspace = true }
+triya-ga = { workspace = true }
 triya-brand = { workspace = true }
 egui = { workspace = true }
 serde_json = { workspace = true }

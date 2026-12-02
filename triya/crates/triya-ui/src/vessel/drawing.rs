@@ -303,7 +303,11 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
         });
         p.drawing.size = Some(size);
         let label = if p.drawing.sheet.is_some() { "Update" } else { "Generate" };
-        if ui.button(label).on_hover_text("vessel.ga.generate: the GA sheet from the vessel (no regenerate needed)").clicked() {
+        if ui
+            .button(label)
+            .on_hover_text("vessel.ga.generate: the GA drawing from the vessel, kept up to date with your edits (opens in the Drawing workspace)")
+            .clicked()
+        {
             DrawingPage::generate(p, app);
         }
         if ui.add_enabled(p.drawing.sheet.is_some(), egui::Button::new("Open large")).clicked() {
@@ -314,8 +318,8 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
         ui.label("Export");
         for (fmt, hint) in [
             ("svg", "vessel.ga.export: SVG"),
-            ("dxf", "vessel.ga.export: DXF (layers OUTLINE, HIDDEN, CENTER, DIM, HATCH, TEXT, TITLE)"),
-            ("pdf", "vessel.ga.export: one-page PDF"),
+            ("dxf", "vessel.ga.export: DXF (layers VISIBLE, THIN, HIDDEN, DASHED, TEXT, FILL)"),
+            ("pdf", "vessel.ga.export: PDF, one page per sheet"),
         ] {
             if ui.button(fmt.to_ascii_uppercase()).on_hover_text(hint).clicked() {
                 let stem = p.drawing.sheet.as_ref().map_or_else(|| "drawing".to_string(), |s| s.title_block.drawing_number.clone());

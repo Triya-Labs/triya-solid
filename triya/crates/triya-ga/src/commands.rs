@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Triya CAD 3D contributors
+//! The `vessel.ga.*` commands (Plan-2 F1, T4), registered next to `triya_vessel::COMMANDS`
+//! through the engine's extension slot. They sit on the `VESSEL` tab's INSPECT panel.
+//!
+//! The GA is an upstream drawing of the design (decision O3): it opens in the Drawing workspace,
+//! exports through upstream's `drawing.export` (PDF, DXF, SVG, PNG), and keeps the user's edits
+//! across `vessel.ga.update`. The design keeps the GA's options and the drawing's id under
+//! [`SHEET_KEY`].
+
+use serde_json::{Value, json};
+use solidcraft_engine::params::{bad, str_};
+use solidcraft_engine::{CommandSpec, EngineError, Session};
+use triya_drawing::commands::{options_from, stored_options};
+use triya_drawing::model::Sheet;
+use triya_vessel::commands::{METADATA_KEY, TAB};
+
+use crate::compose::{self, Report};
+
+macro_rules! params {
+    () => {
+        "size?: A0|A1|A2|A3|A4 (default A1 landscape); views?: [elevation|plan|section] (default all three); tables?: \
+     [design_data|nozzle_schedule|bom|notes|revisions] (default all); scale?: 25 | \"1:25\" | null (default: the largest standard scale \
+     that fits); title_block?: {title, drawing_number, project, organization, drawn_by, checked_by, date, rev} (laid over the values read \
+     from the vessel); sheet?: bool (also return the analytic sheet the layout comes from). Unset keys keep the design's stored options."
+    };
+}
+
+pub static COMMANDS: &[CommandSpec] = &[
+    CommandSpec::new("vessel.ga.generate", "Generate GA Drawing", generate).at(TAB, "INSPECT").icon("dimension").enabled(has_vessel).params(concat!(
+        "The vessel's general arrangement as a drawing of the design (Drawing workspace): views of the regenerated bodies \
+         (elevation, plan, section A-A), dimensions that read the model, nozzle marks, notes, the nozzle schedule, design data, \
+         parts list and revision tables, the OET title block, and the nozzle orientation on a second sheet. Regenerates the vessel \
+         first when it has no bodies. With a GA drawing already made it updates that one, as vessel.ga.update. One undo step. \
+         fresh?: bool (a new drawing even when the design has one); open?: bool (leave the drawing open in the Drawing workspace); ",
+        params!(),
+        " → drawing, sheets, drawing_views, made, replaced, kept, left_out, size, scale, views, tables, options, warnings, sheet?"
+    )),
+    CommandSpec::new("vessel.ga.update", "Update GA Drawing", update).in_drawing().icon("refresh").enabled(has_drawing).params(
+        "With the GA drawing open (Drawing workspace): the drawing brought up to date with the vessel, the user's work kept: views stay where the user put them, a dimension, \
+         note or centre line the user edited stays as it is, one the user deleted is not made again, and what was added by hand is \
+         never touched; the tables, the coil bands and the orientation diagram are drawn again. One undo step of the drawing. Same parameters as \
+         vessel.ga.generate (but fresh) → drawing, sheets, views, made, replaced, kept, left_out, warnings",
+    ),
+    CommandSpec::new("vessel.ga.export", "Export GA Drawing", export).at(TAB, "INSPECT").icon("svg").noundo().enabled(has_drawing).params(
+        "format?: pdf|dxf|svg|png|json (default: from the path's extension, else pdf; json = the analytic sheet the layout comes \
+         from); path?: where to write it (desktop path; in the browser `/downloads/<name>` becomes a download; required for pdf and \
+         png); sheet?: ga|orientation|a sheet's id or name (default ga; a pdf without one holds every sheet); dpi?: png only. \
+         Through upstream's drawing.export → path, filename, bytes, format, report; text (svg, dxf without a path), sheet (json)",
+    ),
+    CommandSpec::new("vessel.ga.preview", "Preview GA Sheet", preview).noundo().enabled(has_vessel).params(
+        "The analytic GA sheet (views, dimensions, tables, title block) the drawing's layout comes from, without making or \
+         changing the drawing: what the Vessel panel's Drawing page shows. Same parameters as vessel.ga.generate → size, scale, \
+         views, tables, options, warnings, sheet",
+    ),
+    // Plan T4: the 0.1 name, kept as an alias until Phase H. Not on the ribbon.
+    CommandSpec::new("drawing.generate_ga", "Generate GA Drawing (old name)", generate)
+        .enabled(has_vessel)
+        .params("deprecated alias of vessel.ga.generate (same parameters and result); removed in Triya 2.0"),
+];
+
+fn has_vessel(s: &Session) -> std::result::Result<(), String> {
+    if s.doc.metadata.get(METADATA_KEY).is_some() { Ok(()) } else { Err("the design has no vessel (vessel.new first)".into()) }
+}
+
+fn has_drawing(s: &Session) -> std::result::Result<(), String> {
+    has_vessel(s)?;
+    if compose::stored_drawing(s).is_some() { Ok(()) } else { Err("the design has no GA drawing (vessel.ga.generate first)".into()) }
+}
+
+fn flag(cmd: &str, p: &Value, key: &str) -> solidcraft_engine::Result<bool> {
+    match p.get(key) {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(bad(cmd, format!("`{key}` is true or false"))),
+    }
+}
+
+/// The analytic sheet's summary (the 0.1 reply's keys).
+fn summary(sheet: &Sheet, opts: &triya_drawing::ga::GaOptions, warnings: &[String]) -> Value {
+    json!({
+        "size": sheet.size.name(),
+        "scale": sheet.title_block.scale,
+        "views": sheet.views.iter().map(|v| json!({"name": v.name, "title": v.title, "scale": triya_drawing::plot::scale_text(v.scale)})).collect::<Vec<_>>(),
+        "tables": sheet.tables.iter().map(|t| json!({"title": t.title, "rows": t.rows.len()})).collect::<Vec<_>>(),
+        "options": serde_json::to_value(opts).unwrap_or(Value::Null),
+        "warnings": warnings,
+    })
+}
+
+fn reply(report: Report, sheet: &Sheet, opts: &triya_drawing::ga::GaOptions, with_sheet: bool) -> solidcraft_engine::Result<Value> {
+    let mut out = summary(sheet, opts, &report.warnings);
+    out["drawing"] = json!(report.drawing);
+    out["sheets"] = report.sheets.iter().map(|(k, v)| (k.clone(), json!(v))).collect::<serde_json::Map<_, _>>().into();
+    out["drawing_views"] = json!(report.views);
+    out["dimensions"] = json!(report.dimensions);
+    out["made"] = json!(report.made);
+    out["replaced"] = json!(report.replaced);
+    out["kept"] = json!(report.kept);
+    out["left_out"] = json!(report.left_out);
+    if with_sheet {
+        out["sheet"] = serde_json::to_value(sheet).map_err(|e| EngineError::Other(e.to_string()))?;
+    }
+    Ok(out)
+}
+
+fn compose_cmd(s: &mut Session, p: &Value, cmd: &str, fresh: bool) -> solidcraft_engine::Result<Value> {
+    if !(p.is_null() || p.is_object()) {
+        return Err(bad(cmd, "parameters must be an object"));
+    }
+    let fresh = fresh || flag(cmd, p, "fresh")?;
+    let open = flag(cmd, p, "open")?;
+    let with_sheet = flag(cmd, p, "sheet")?;
+    let opts = options_from(cmd, stored_options(s), p)?;
+    let (report, sheet) = compose::run(s, &opts, fresh)?;
+    if open && let Some(id) = solidcraft_engine::doc::ids::decode(&report.drawing) {
+        s.open_drawing = Some(id);
+    }
+    reply(report, &sheet, &opts, with_sheet)
+}
+
+fn generate(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+    compose_cmd(s, p, "vessel.ga.generate", false)
+}
+
+fn update(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+    let cmd = "vessel.ga.update";
+    if p.get("fresh").is_some_and(|v| v.as_bool() == Some(true)) {
+        return Err(bad(cmd, "`fresh` makes a new drawing: that is vessel.ga.generate's"));
+    }
+    let Some(ga) = compose::stored_drawing(s) else {
+        return Err(bad(cmd, "the design has no GA drawing (vessel.ga.generate first)"));
+    };
+    // Its undo step is the open drawing's: the GA's, so Undo in the Drawing workspace takes it back.
+    if s.open_drawing != Some(ga) {
+        return Err(bad(cmd, "open the GA drawing first (drawing.open), or run vessel.ga.generate"));
+    }
+    compose_cmd(s, p, cmd, false)
+}
+
+fn preview(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+    let cmd = "vessel.ga.preview";
+    let opts = options_from(cmd, stored_options(s), p)?;
+    let (sheet, warnings) = triya_drawing::commands::sheet(s, &opts)?;
+    let mut out = summary(&sheet, &opts, &warnings);
+    out["sheet"] = serde_json::to_value(&sheet).map_err(|e| EngineError::Other(e.to_string()))?;
+    Ok(out)
+}
+
+/// A file name from the drawing number.
+fn file_stem(s: &Session) -> String {
+    let number = triya_vessel::commands::stored_doc(s)
+        .ok()
+        .map(|d| d.extra.get("drawing_no").and_then(Value::as_str).map_or_else(|| format!("{}-GA-001", d.id), str::to_string))
+        .unwrap_or_default();
+    let raw = if number.trim().is_empty() { "drawing" } else { number.trim() };
+    raw.chars().take(80).map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '_' }).collect()
+}
+
+const FORMATS: [&str; 5] = ["pdf", "dxf", "svg", "png", "json"];
+
+fn export(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+    let cmd = "vessel.ga.export";
+    if !(p.is_null() || p.is_object()) {
+        return Err(bad(cmd, "parameters must be an object"));
+    }
+    let path = str_(p, "path").filter(|t| !t.trim().is_empty());
+    let by_ext = path.and_then(|t| t.rsplit_once('.')).map(|(_, e)| e.to_ascii_lowercase());
+    let format = match str_(p, "format") {
+        Some(f) => f.to_ascii_lowercase(),
+        None => by_ext.filter(|e| FORMATS.contains(&e.as_str())).unwrap_or_else(|| "pdf".into()),
+    };
+    if !FORMATS.contains(&format.as_str()) {
+        return Err(bad(cmd, "`format` is pdf, dxf, svg, png or json"));
+    }
+    let filename = format!("{}.{format}", file_stem(s));
+    if format == "json" {
+        let (sheet, warnings) = triya_drawing::commands::sheet(s, &stored_options(s))?;
+        let bytes = serde_json::to_vec_pretty(&sheet).map_err(|e| EngineError::Other(e.to_string()))?;
+        if let Some(path) = path {
+            solidcraft_engine::io::vfs::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+            return Ok(json!({"path": path, "filename": filename, "bytes": bytes.len(), "format": format, "warnings": warnings}));
+        }
+        return Ok(json!({"filename": filename, "format": format, "bytes": bytes.len(), "sheet": sheet, "warnings": warnings}));
+    }
+    if matches!(format.as_str(), "pdf" | "png") && path.is_none() {
+        return Err(bad(cmd, format!("a {format} is written to a file: give `path`")));
+    }
+    let drawing = compose::stored_drawing(s).ok_or_else(|| bad(cmd, "the design has no GA drawing (vessel.ga.generate first)"))?;
+    let before = s.open_drawing;
+    s.open_drawing = Some(drawing);
+    let result = export_open(s, p, cmd, &format, path);
+    s.open_drawing = before;
+    let mut out = result?;
+    out["filename"] = json!(filename);
+    Ok(out)
+}
+
+fn export_open(s: &mut Session, p: &Value, cmd: &str, format: &str, path: Option<&str>) -> solidcraft_engine::Result<Value> {
+    let reg = crate::registry::Registry::load(s);
+    let sheet = match str_(p, "sheet") {
+        Some(name) => Some(reg.sheets.get(name).cloned().unwrap_or_else(|| name.to_string())),
+        None if format == "pdf" => None,
+        None => Some(reg.sheets.get("ga").cloned().ok_or_else(|| bad(cmd, "the GA drawing has no GA sheet"))?),
+    };
+    let mut q = json!({"format": format});
+    if let Some(sheet) = sheet {
+        q["sheet"] = json!(sheet);
+    } else {
+        // Every sheet, the GA first.
+        let order: Vec<String> = ["ga", "orientation"].iter().filter_map(|k| reg.sheets.get(*k).cloned()).collect();
+        if !order.is_empty() {
+            q["sheets"] = json!(order);
+        }
+    }
+    if let Some(path) = path {
+        q["path"] = json!(path);
+    }
+    if format == "png"
+        && let Some(dpi) = p.get("dpi").filter(|v| !v.is_null())
+    {
+        q["dpi"] = dpi.clone();
+    }
+    let r = crate::call(s, "drawing.export", q)?;
+    let mut out =
+        json!({"format": format, "bytes": r.get("bytes").cloned().unwrap_or(Value::Null), "report": r.get("report").cloned().unwrap_or(Value::Null)});
+    if let Some(path) = path {
+        out["path"] = json!(path);
+    }
+    for k in ["svg", "dxf"] {
+        if let Some(t) = r.get(k) {
+            out["text"] = t.clone();
+        }
+    }
+    if let Some(o) = r.get("outside_sheet").filter(|v| v.as_array().is_some_and(|a| !a.is_empty())) {
+        out["outside_sheet"] = o.clone();
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn commands_are_named_and_on_the_vessel_tab() {
+        let ids: Vec<&str> = COMMANDS.iter().map(|c| c.id).collect();
+        assert_eq!(ids, ["vessel.ga.generate", "vessel.ga.update", "vessel.ga.export", "vessel.ga.preview", "drawing.generate_ga"]);
+        assert!(triya_drawing::commands::SHEET_KEY.starts_with("in.openengtools.triya."));
+    }
+}

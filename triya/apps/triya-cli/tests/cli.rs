@@ -60,9 +60,12 @@ fn run_writes_the_ga_drawing_of_a_script_as_pdf() {
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let bytes = std::fs::read(&pdf).unwrap();
     let _ = std::fs::remove_file(&pdf);
-    assert!(bytes.starts_with(b"%PDF-1.4"), "not a PDF");
-    // One A3 landscape page (420 × 297 mm in points).
-    assert!(String::from_utf8_lossy(&bytes).contains("/MediaBox [0 0 1190.551 841.89]"));
+    assert!(bytes.starts_with(b"%PDF-"), "not a PDF");
+    // Upstream's writer (Plan-2 F1): the GA on one A3 landscape page (420 × 297 mm in points); a
+    // drum without nozzles has no nozzle orientation sheet.
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains("/MediaBox [0 0 1190.55"), "an A3 landscape page");
+    assert_eq!(text.lines().filter(|l| l.trim_end().ends_with("/Type /Page")).count(), 1, "one page");
 }
 
 #[test]
