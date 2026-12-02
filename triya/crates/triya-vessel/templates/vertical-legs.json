@@ -1,0 +1,17 @@
+{
+  "schema": "triya.vessel/1.0",
+  "id": "V-102",
+  "title": "Vertical drum on legs",
+  "template": {"id": "vertical-legs", "version": 1},
+  "global": {"orientation": "vertical", "datum": "bottom_tl", "diameter_basis": "inside", "angle_zero": "plant_north", "angle_sense": "clockwise_from_above", "default_material": "SA-516 Gr.70"},
+  "elements": [
+    {"id": "E1", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1000, "thickness_mm": 8, "straight_flange_mm": 25},
+    {"id": "E2", "kind": "cylinder", "length_mm": 1800, "thickness_mm": 8},
+    {"id": "E3", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 8, "straight_flange_mm": 25}
+  ],
+  "attachments": [
+    {"id": "LG1", "kind": "leg", "host": "E1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 45, "count": 4, "section": {"pipe": {"nps": "4", "schedule": "40"}}, "length_mm": 1200, "attach": "head", "base_plate": {"len_mm": 200, "wid_mm": 200, "thk_mm": 16}, "start_angle_deg": 45},
+    {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 1400}, "angle_deg": 0, "nps": "3", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 150}, "service": "Inlet"},
+    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E3", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "2", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "cl", "mm": 900}, "service": "Vent"}
+  ]
+}

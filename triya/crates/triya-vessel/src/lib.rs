@@ -10,14 +10,11 @@
 //! against a reference volume computed without the kernel.
 //!
 //! # Where the vessel JSON lives
-//! The document is kept in the design's own metadata, under the reverse-DNS key
-//! [`commands::METADATA_KEY`] (`in.openengtools.triya.vessel`), as `{"doc": VesselDoc, "generated":
-//! {"features": [ids]}}`. Upstream's `Document::metadata` is made for exactly this ("another
-//! tool's data goes under its reverse-DNS key", see `crates/doc/src/metadata.rs`): it is saved
-//! with the design file (`.sc`, or a legacy `.solidcraft`), round-trips through older and newer SolidCraft versions untouched,
-//! takes part in undo (a metadata change is a document change) and needs **no design-format
-//! change** (`crates/doc/src/format/pending/`). The limits are upstream's: one key of at most
-//! 64 KiB; a larger vessel is refused with an error, never truncated.
+//! Since model 1.0 the document is the design's plugin file `triya/model.json`, with a marker in
+//! the metadata under [`commands::METADATA_KEY`] (`in.openengtools.triya.vessel`); the beta kept
+//! the document itself in the metadata, which is still read and is the fallback for plain JSON
+//! saves. Both are saved with the design file (`.sc`), kept untouched by upstream whether or not
+//! Triya is there, take part in undo and need **no design-format change**. See [`storage`].
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
@@ -29,7 +26,12 @@ pub mod eval;
 pub mod model;
 pub mod nozzle;
 pub mod patch;
+pub mod place;
 pub mod presets;
+pub mod regen;
+pub mod schema;
+pub mod shapes;
+pub mod storage;
 pub mod support;
 
 pub use commands::COMMANDS;
