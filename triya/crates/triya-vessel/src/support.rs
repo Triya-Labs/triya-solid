@@ -61,6 +61,9 @@ pub struct Part {
     pub volume: f64,
     /// A simpler body to build in its place when the kernel fails on this one.
     pub fallback: Option<Box<Part>>,
+    /// Bodies the part makes: 1, or a pattern of `copies` (the original `name`, the copies
+    /// `name 1` … `name copies−1`), each of `volume`.
+    pub copies: u32,
 }
 
 /// A support or detail, resolved.
@@ -170,7 +173,7 @@ pub fn plate(name: &str, what: &str, origin: V3, x: V3, y: V3, segs: &[Seg], thk
             "operation": "new", "name": name, "body_name": name}),
     });
     let (a, _) = area_moment(segs);
-    Part { name: name.into(), what: what.into(), calls, volume: a * thk, fallback: None }
+    Part { name: name.into(), what: what.into(), calls, volume: a * thk, fallback: None, copies: 1 }
 }
 
 /// A ring (or a sector of one, `angle_deg` < 360 centred on `radial`): `segs` in (distance from
@@ -189,7 +192,7 @@ pub fn ring(name: &str, what: &str, axis: V3, radial: V3, segs: &[Seg], angle_de
     }
     calls.push(CommandCall { id: "solid.revolve".into(), params: p });
     let (_, m) = area_moment(segs);
-    Part { name: name.into(), what: what.into(), calls, volume: m * angle_deg.to_radians(), fallback: None }
+    Part { name: name.into(), what: what.into(), calls, volume: m * angle_deg.to_radians(), fallback: None, copies: 1 }
 }
 
 /// A hole of `dia` through a plate part, along `dir` from `from` over `len` (with 1 mm to spare
@@ -228,6 +231,9 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
         warnings: Vec::new(),
         unverified_table: false,
     };
+    if host.axis_offset != [0.0; 3] {
+        return Err(VesselError::NotSupportedYet(format!("a {} on `{}`, past an eccentric cone", a.kind.name(), host.id)));
+    }
     match &a.kind {
         AttachmentKind::Saddle { .. } => saddle(doc, r, a, host, &mut g)?,
         AttachmentKind::Leg { .. } => legs(doc, r, a, host, tables, &mut g)?,
@@ -238,6 +244,7 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
         AttachmentKind::Clip { .. } => clip(doc, a, host, &mut g)?,
         AttachmentKind::LiftingLug { .. } => lifting_lug(doc, a, host, &mut g)?,
         AttachmentKind::LimpetCoil { .. } => limpet_coil(doc, a, host, tables, &mut g)?,
+        AttachmentKind::Jacket { .. } => jacket(doc, a, host, &mut g)?,
         AttachmentKind::Nozzle { .. } => return Err(invalid(a, "nozzles are built by `nozzle`")),
     }
     if g.parts.len() > MAX_PARTS {
@@ -474,7 +481,7 @@ pub fn angle_size(s: &str) -> Option<(f64, f64, f64)> {
 }
 
 /// A solid rod from `from` along `dir` (unit), `len` long.
-fn rod(name: &str, what: &str, from: V3, dir: V3, radius: f64, len: f64) -> Part {
+pub fn rod(name: &str, what: &str, from: V3, dir: V3, radius: f64, len: f64) -> Part {
     Part {
         name: name.into(),
         what: what.into(),
@@ -484,6 +491,7 @@ fn rod(name: &str, what: &str, from: V3, dir: V3, radius: f64, len: f64) -> Part
         }],
         volume: PI * radius * radius * len,
         fallback: None,
+        copies: 1,
     }
 }
 
@@ -1076,23 +1084,49 @@ fn limpet_coil(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &TableSe
         CommandCall { id: "solid.coil".into(), params: p }
     };
     let length_at = |r: f64| n * (2.0 * PI * r).hypot(*pitch_mm);
-    // The coil is modelled as the solid pipe swept along its centreline: the kernel's booleans
-    // against a helix (the bore, the half-pipe trim) take tens of minutes, so the bore and the
-    // half-pipe split are left to the drawing and the BOM, which use the pipe's real section.
     let what = format!("limpet coil NPS {pipe_nps} sch {schedule}{}", if *half_pipe { " half pipe" } else { "" });
-    g.warnings.push(format!(
-        "`{}`: the coil is modelled as a solid {od} mm rod along its centreline (bore{} not cut: the kernel is too slow on helical booleans)",
-        a.id,
-        if *half_pipe { " and half-pipe split" } else { "" }
-    ));
-    let full = Part {
+    // A whole pipe is the solid rod along its centreline: a hollow section has a hole, which a
+    // coil cannot sweep, and cutting the bore along a helix takes the kernel tens of minutes.
+    let solid = Part {
         name: name.clone(),
         what: format!("{what} (solid)"),
         calls: vec![coil(&name, od, "new")],
         volume: PI * r_o * r_o * length_at(rc),
         fallback: None,
+        copies: 1,
     };
-    g.parts.push(full);
+    if *half_pipe {
+        // The half pipe itself (Plan-2 D1.6): its half-annulus section, sketched on the plane
+        // through the axis at the start angle and swept along the helix. A screw motion keeps
+        // volume as a revolution does: V = 2π · turns · (the section's moment about the axis).
+        let r_i = r_o - wall;
+        let (c, s) = (ro, z0);
+        let segs = vec![
+            Seg::Line([c, s - r_o], [c, s - r_i]),
+            Seg::Arc { c: [c, s], a: [c, s - r_i], b: [c + r_i, s] },
+            Seg::Arc { c: [c, s], a: [c + r_i, s], b: [c, s + r_i] },
+            Seg::Line([c, s + r_i], [c, s + r_o]),
+            Seg::Arc { c: [c, s], a: [c, s + r_o], b: [c + r_o, s] },
+            Seg::Arc { c: [c, s], a: [c + r_o, s], b: [c, s - r_o] },
+        ];
+        let (_, moment) = area_moment(&segs);
+        let (ax, u0, _) = frame_at(doc, *start_angle_deg);
+        let mut calls = vec![CommandCall {
+            id: "sketch.create".into(),
+            params: json!({"name": format!("{name} section"), "plane": {"origin": [0.0, 0.0, 0.0], "x_dir": u0, "y_dir": ax}}),
+        }];
+        calls.extend(segs.iter().map(crate::emit::draw));
+        calls.push(CommandCall { id: "sketch.finish".into(), params: json!({}) });
+        calls.push(CommandCall {
+            id: "solid.coil".into(),
+            params: json!({"sketch": format!("{REF}0.sketch"), "revolutions": n, "pitch": pitch_mm, "base": mul(ax, 0.0), "axis": ax,
+                "clockwise": *hand == Hand::Lh, "operation": "new", "name": name, "body_name": name}),
+        });
+        g.parts.push(Part { name: name.clone(), what, calls, volume: 2.0 * PI * n * moment, fallback: Some(Box::new(solid)), copies: 1 });
+    } else {
+        g.warnings.push(format!("`{}`: a whole-pipe coil is modelled as a solid {od} mm rod along its centreline (bore not cut)", a.id));
+        g.parts.push(solid);
+    }
     push_params(
         doc,
         a,
@@ -1103,6 +1137,49 @@ fn limpet_coil(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &TableSe
             ("turns", n, "", "turns"),
             ("coil_d", 2.0 * rc, "mm", "coil centreline diameter"),
             ("length", length_at(rc), "mm", "developed length along the centreline"),
+        ],
+    );
+    Ok(())
+}
+
+/// A conventional jacket (Plan-2 D1.6): a shell `gap_mm` outside the host from `axial` for
+/// `length_mm`, and a flat closure ring in the gap at each end; three rings, none overlapping.
+fn jacket(doc: &VesselDoc, a: &Attachment, host: &Station, g: &mut SupportGeom) -> Result<()> {
+    let AttachmentKind::Jacket { gap_mm, thickness_mm, length_mm, closure_thk_mm } = &a.kind else { return Err(invalid(a, "not a jacket")) };
+    if !(host.kind == "cylinder" && host.profile == Profile::Straight) {
+        return Err(invalid(a, format!("the host `{}` must be a cylinder", host.id)));
+    }
+    let z0 = axial_z(a, host);
+    let z1 = z0 + length_mm;
+    if !(z0 >= host.z_from - 1e-6 && z1 <= host.z_to + 1e-6) {
+        return Err(invalid(a, format!("the jacket ({z0:.0} … {z1:.0}) runs off its host `{}`", host.id)));
+    }
+    let tc = closure_thk_mm.unwrap_or(*thickness_mm);
+    if !(2.0 * tc < *length_mm) {
+        return Err(invalid(a, "the closure rings are thicker than the jacket is long"));
+    }
+    let ro = host.r_from + host.thickness;
+    let rj = ro + gap_mm;
+    let (ax, u, _) = frame_at(doc, 0.0);
+    g.parts.push(ring(
+        &body_name(&a.id, "shell"),
+        &format!("jacket shell {thickness_mm} thk"),
+        ax,
+        u,
+        &rect([rj, z0], [rj + thickness_mm, z1]),
+        360.0,
+    ));
+    g.parts.push(ring(&body_name(&a.id, "closure 1"), &format!("jacket closure ring {tc} thk"), ax, u, &rect([ro, z0], [rj, z0 + tc]), 360.0));
+    g.parts.push(ring(&body_name(&a.id, "closure 2"), &format!("jacket closure ring {tc} thk"), ax, u, &rect([ro, z1 - tc], [rj, z1]), 360.0));
+    push_params(
+        doc,
+        a,
+        g,
+        &[
+            ("start", z0, "mm", "jacket start from the datum"),
+            ("length", *length_mm, "mm", "jacket length"),
+            ("id", 2.0 * rj, "mm", "jacket inside diameter"),
+            ("thk", *thickness_mm, "mm", "jacket thickness"),
         ],
     );
     Ok(())

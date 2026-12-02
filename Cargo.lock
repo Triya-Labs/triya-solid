@@ -7432,6 +7432,7 @@ dependencies = [
  "triya-brand",
  "triya-shapes",
  "triya-stdlib",
+ "web-time",
 ]
 
 [[package]]

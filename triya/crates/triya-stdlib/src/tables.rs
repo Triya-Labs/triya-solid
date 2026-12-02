@@ -10,6 +10,7 @@
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
+use crate::fittings::{CouplingRow, GasketRow, OutletRow, RingGrooveRow};
 use crate::support::{SupportRow, od_key};
 use crate::{FlangeKind, FlangeRow, HeadPreset, PipeScheduleRow, Result, StandardRef, StdlibError, Verified, canonical_nps};
 
@@ -30,6 +31,10 @@ const B36_10_JSON: &str = include_str!("../data/asme-b36.10.json");
 const B36_19_JSON: &str = include_str!("../data/asme-b36.19.json");
 const HEAD_PRESETS_JSON: &str = include_str!("../data/head_presets.json");
 const SUPPORT_PRESETS_JSON: &str = include_str!("../data/support-presets.json");
+const GASKETS_JSON: &str = include_str!("../data/asme-b16.20-spiral-wound.json");
+const RING_GROOVES_JSON: &str = include_str!("../data/asme-b16.5-ring-grooves.json");
+const COUPLINGS_JSON: &str = include_str!("../data/asme-b16.11-couplings.json");
+const OUTLETS_JSON: &str = include_str!("../data/mss-sp97-weldolets.json");
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Table<R> {
@@ -98,6 +103,61 @@ pub struct TableSet {
     /// Support and detail presets, private ones first.
     #[serde(default)]
     pub supports: Vec<Table<SupportRow>>,
+    /// Spiral-wound gaskets (Plan-2 D1.7).
+    #[serde(default)]
+    pub gaskets: Vec<Table<GasketRow>>,
+    /// Ring-joint grooves.
+    #[serde(default)]
+    pub ring_grooves: Vec<Table<RingGrooveRow>>,
+    /// Socket-weld couplings.
+    #[serde(default)]
+    pub couplings: Vec<Table<CouplingRow>>,
+    /// Weld-on branch outlets.
+    #[serde(default)]
+    pub outlets: Vec<Table<OutletRow>>,
+}
+
+/// What the generic fitting-table parser needs of a row.
+trait FittingRow {
+    fn check(&mut self) -> Result<()>;
+    fn key(&self) -> String;
+    fn provenance(&self) -> (&[String], Verified);
+}
+
+macro_rules! fitting_row {
+    ($t:ty) => {
+        impl FittingRow for $t {
+            fn check(&mut self) -> Result<()> {
+                self.nps = canonical_nps(&self.nps);
+                self.validate()
+            }
+            fn key(&self) -> String {
+                self.size_key()
+            }
+            fn provenance(&self) -> (&[String], Verified) {
+                (&self.source, self.verified)
+            }
+        }
+    };
+}
+fitting_row!(GasketRow);
+fitting_row!(RingGrooveRow);
+fitting_row!(CouplingRow);
+fitting_row!(OutletRow);
+
+fn parse_fitting_table<R: DeserializeOwned + FittingRow>(name: &str, text: &str, strict: bool) -> Result<Table<R>> {
+    let mut t: Table<R> = parse_table(name, text)?;
+    let tname = table_name(&t, name);
+    for (i, r) in t.rows.iter_mut().enumerate() {
+        let checked = r.check();
+        let at = |msg: String| StdlibError::Table { table: tname.clone(), msg: format!("row {i} ({}): {msg}", r.key()) };
+        checked.map_err(|e| at(e.to_string()))?;
+        if strict {
+            let (source, verified) = r.provenance();
+            check_provenance(source, verified).map_err(at)?;
+        }
+    }
+    Ok(t)
 }
 
 fn parse_table<R: DeserializeOwned>(name: &str, text: &str) -> Result<Table<R>> {
@@ -168,6 +228,10 @@ impl TableSet {
             pipe_schedules: vec![parse_pipe_table(B36_10_JSON, true)?, parse_pipe_table(B36_19_JSON, true)?],
             head_presets: parse_table("head_presets", HEAD_PRESETS_JSON)?,
             supports: vec![parse_support_table(SUPPORT_PRESETS_JSON, true)?],
+            gaskets: vec![parse_fitting_table("gaskets", GASKETS_JSON, true)?],
+            ring_grooves: vec![parse_fitting_table("ring_grooves", RING_GROOVES_JSON, true)?],
+            couplings: vec![parse_fitting_table("couplings", COUPLINGS_JSON, true)?],
+            outlets: vec![parse_fitting_table("outlets", OUTLETS_JSON, true)?],
         })
     }
 
@@ -181,6 +245,10 @@ impl TableSet {
             pipe_schedules: pipe_schedules.iter().map(|t| parse_pipe_table(t, true)).collect::<Result<_>>()?,
             head_presets: parse_table("head_presets", head_presets)?,
             supports: Vec::new(),
+            gaskets: Vec::new(),
+            ring_grooves: Vec::new(),
+            couplings: Vec::new(),
+            outlets: Vec::new(),
         })
     }
 
@@ -225,12 +293,40 @@ impl TableSet {
         })
     }
 
+    /// The spiral-wound gasket for a B16.5 flange of that size and class.
+    pub fn gasket(&self, nps: &str, class: &str) -> Option<&GasketRow> {
+        let nps = canonical_nps(nps);
+        self.gaskets.iter().flat_map(|t| t.rows.iter()).find(|r| r.nps == nps && r.class.eq_ignore_ascii_case(class.trim()))
+    }
+
+    /// The ring-joint groove of a B16.5 flange of that size and class.
+    pub fn ring_groove(&self, nps: &str, class: &str) -> Option<&RingGrooveRow> {
+        let nps = canonical_nps(nps);
+        self.ring_grooves.iter().flat_map(|t| t.rows.iter()).find(|r| r.nps == nps && r.classes.iter().any(|c| c.eq_ignore_ascii_case(class.trim())))
+    }
+
+    /// The socket-weld coupling of that size and class (`"3000"`, `"6000"`).
+    pub fn coupling(&self, nps: &str, class: &str) -> Option<&CouplingRow> {
+        let nps = canonical_nps(nps);
+        self.couplings.iter().flat_map(|t| t.rows.iter()).find(|r| r.nps == nps && r.class.eq_ignore_ascii_case(class.trim()))
+    }
+
+    /// The branch outlet of that size and weight (`"STD"`, `"XS"`).
+    pub fn outlet(&self, nps: &str, weight: &str) -> Option<&OutletRow> {
+        let nps = canonical_nps(nps);
+        self.outlets.iter().flat_map(|t| t.rows.iter()).find(|r| r.nps == nps && r.weight.eq_ignore_ascii_case(weight.trim()))
+    }
+
     /// Any table holds placeholder values.
     pub fn is_illustrative(&self) -> bool {
         self.flanges.iter().any(Table::is_illustrative)
             || self.pipe_schedules.iter().any(Table::is_illustrative)
             || self.head_presets.is_illustrative()
             || self.supports.iter().any(Table::is_illustrative)
+            || self.gaskets.iter().any(Table::is_illustrative)
+            || self.ring_grooves.iter().any(Table::is_illustrative)
+            || self.couplings.iter().any(Table::is_illustrative)
+            || self.outlets.iter().any(Table::is_illustrative)
     }
 
     /// Every flange row, in search order.

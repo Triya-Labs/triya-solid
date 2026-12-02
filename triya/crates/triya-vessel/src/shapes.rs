@@ -95,6 +95,115 @@ pub fn seams(r: &Resolved) -> Vec<GirthSeam> {
         .collect()
 }
 
+/// At most this many plate rings per element (a narrower plate is refused by the layout, not
+/// the model: the element is then one ring and a warning says so).
+pub const MAX_PLATE_RINGS: usize = 200;
+
+/// One rolled ring of plates of a shell element (Plan-2 D1.1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlateRing {
+    pub element: String,
+    /// 1 from the element's start.
+    pub ring: usize,
+    pub z_from: f64,
+    pub z_to: f64,
+    /// Plates in the ring (its longitudinal seams).
+    pub plates: u32,
+    /// The longitudinal seams' azimuths (the vessel's angle convention), 0 … 360.
+    pub seams_deg: Vec<f64>,
+    /// Outside radius at the ring's start and end.
+    pub r_from: f64,
+    pub r_to: f64,
+}
+
+/// A longitudinal seam: the straight weld along a ring at one azimuth, from `a` to `b` on the
+/// outside surface (world mm).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LongSeam {
+    pub element: String,
+    pub ring: usize,
+    pub azimuth_deg: f64,
+    pub a: V3,
+    pub b: V3,
+}
+
+/// The plate layout of every element that states one: its rings, the ring seams between them
+/// (girth seams inside the element) and the longitudinal seams. Elements without `plates` are
+/// left out (one ring; no longitudinal seam is known, so none is checked).
+pub fn plate_layout(doc: &VesselDoc, r: &Resolved) -> (Vec<PlateRing>, Vec<GirthSeam>, Vec<LongSeam>, Vec<String>) {
+    let (mut rings, mut girth, mut long, mut warnings) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let ax = vessel_axis(doc.global.orientation);
+    for e in &doc.elements {
+        let Some(layout) = e.plates else { continue };
+        let Some(st) = r.station(&e.id) else { continue };
+        let len = st.z_to - st.z_from;
+        if !(len > 0.0 && len.is_finite()) {
+            continue;
+        }
+        let r_out = |z: f64| st.r_from + (st.r_to - st.r_from) * (z - st.z_from) / len + st.thickness;
+        let off = |z: f64| match st.eccentric {
+            Some((side, shift)) => nozzle::add(st.axis_offset, nozzle::mul(side, shift * (z - st.z_from) / len)),
+            None => st.axis_offset,
+        };
+        let mut cuts = vec![st.z_from];
+        if let Some(w) = layout.plate_width_mm.filter(|w| *w > 0.0 && w.is_finite()) {
+            let n = (len / w).ceil();
+            if n as usize > MAX_PLATE_RINGS {
+                warnings.push(format!("{}: plates {w} mm wide make more than {MAX_PLATE_RINGS} rings; laid out as one ring", e.id));
+            } else {
+                let mut z = st.z_from + w;
+                while z < st.z_to - 1e-6 {
+                    cuts.push(z);
+                    z += w;
+                }
+            }
+        }
+        cuts.push(st.z_to);
+        let n = layout.long_seams.unwrap_or(1).clamp(1, crate::model::MAX_LONG_SEAMS);
+        let stagger = layout.stagger_deg.filter(|x| x.is_finite()).unwrap_or(180.0 / f64::from(n));
+        let first = if layout.first_seam_deg.is_finite() { layout.first_seam_deg } else { 0.0 };
+        for (i, w) in cuts.windows(2).enumerate() {
+            let (z0, z1) = (w[0], w[1]);
+            let seams_deg: Vec<f64> = (0..n)
+                .map(|j| {
+                    let a = (first + i as f64 * stagger + f64::from(j) * 360.0 / f64::from(n)).rem_euclid(360.0);
+                    (a * 1e9).round() / 1e9 % 360.0
+                })
+                .collect();
+            for &deg in &seams_deg {
+                let dir = azimuth(&doc.global, deg);
+                let at = |z: f64| nozzle::add(nozzle::add(off(z), nozzle::mul(ax, z)), nozzle::mul(dir, r_out(z)));
+                long.push(LongSeam { element: e.id.clone(), ring: i + 1, azimuth_deg: deg, a: at(z0), b: at(z1) });
+            }
+            if i > 0 {
+                girth.push(GirthSeam { z: z0, r: r_out(z0), before: format!("{}/{}", e.id, i), after: format!("{}/{}", e.id, i + 1) });
+            }
+            rings.push(PlateRing {
+                element: e.id.clone(),
+                ring: i + 1,
+                z_from: z0,
+                z_to: z1,
+                plates: n,
+                seams_deg,
+                r_from: r_out(z0),
+                r_to: r_out(z1),
+            });
+        }
+    }
+    (rings, girth, long, warnings)
+}
+
+/// The distance from `p` to the segment `a`–`b`, and the segment point's position along the
+/// vessel axis.
+pub fn distance_to_long_seam(p: V3, seam: &LongSeam, axis: V3) -> (f64, f64) {
+    let ab = nozzle::sub(seam.b, seam.a);
+    let l2 = dot(ab, ab);
+    let t = if l2 > 0.0 { (dot(nozzle::sub(p, seam.a), ab) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    let q = nozzle::add(seam.a, nozzle::mul(ab, t));
+    let d = nozzle::norm(nozzle::sub(p, q));
+    (if d.is_finite() { d } else { f64::INFINITY }, dot(q, axis))
+}
+
 fn cylinder(g: &NozzleGeom, s0: f64, s1: f64, r: f64) -> Solid {
     Solid::Cylinder { a: g.frame.at(s0), b: g.frame.at(s1), r }
 }

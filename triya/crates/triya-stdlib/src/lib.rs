@@ -14,12 +14,14 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
+pub mod fittings;
 pub mod flange;
 pub mod head;
 pub mod pipe;
 pub mod support;
 pub mod tables;
 
+pub use fittings::{CouplingRow, GasketRow, OutletRow, RingGrooveRow};
 pub use flange::{FlangeKind, FlangeRow};
 pub use head::{HeadPreset, RatioBasis};
 pub use pipe::PipeScheduleRow;
