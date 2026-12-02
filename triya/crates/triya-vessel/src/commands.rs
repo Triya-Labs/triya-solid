@@ -366,6 +366,52 @@ pub(crate) fn bom_cmd(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<
             });
         }
     }
+    // Details: gaskets, studs and nuts (a pattern's copies are one line), covers, internals.
+    let nozzle_geoms: Vec<nozzle::NozzleGeom> = doc
+        .attachments
+        .iter()
+        .filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. }))
+        .filter_map(|a| nozzle::resolve(&doc, &r, a, &tables).ok())
+        .collect();
+    match crate::detail::resolve_all(&doc, &r, &tables, &nozzle_geoms) {
+        Ok((details, _)) => {
+            for g in &details {
+                let owner = g.id.trim_end_matches("#detail");
+                let material = doc
+                    .attachments
+                    .iter()
+                    .find(|a| a.id == owner)
+                    .map(|a| material_of(&a.material))
+                    .or_else(|| doc.elements.iter().find(|e| e.id == owner).map(|e| material_of(&e.material)))
+                    .unwrap_or_else(|| doc.global.default_material.clone());
+                for p in &g.parts {
+                    let names: Vec<String> =
+                        std::iter::once(p.name.clone()).chain((1..p.copies).map(|i| format!("{} {i}", p.name))).collect();
+                    let found: Vec<f64> = names.iter().filter_map(|n| measured.get(n).copied()).collect();
+                    for n in &names {
+                        used.insert(n.clone());
+                    }
+                    // Studs and nuts are carbon or alloy steel bolting whatever the vessel is.
+                    let material = if p.name.contains(" stud") || p.name.contains(" nut") { "bolting steel".to_string() } else { material.clone() };
+                    let density = bom::density(&material);
+                    let all = found.len() == names.len();
+                    items.push(bom::Item {
+                        id: owner.to_string(),
+                        body: found.first().map(|_| p.name.clone()),
+                        description: p.what.clone(),
+                        material,
+                        qty: p.copies.max(1),
+                        basis: if all { "measured" } else if found.is_empty() { "not built" } else { "measured (some copies missing)" },
+                        volume_mm3: (!found.is_empty()).then(|| found.iter().sum()),
+                        handbook_mm3: Some(p.volume * f64::from(p.copies.max(1))),
+                        handbook_rule: Some("closed form".into()),
+                        density,
+                    });
+                }
+            }
+        }
+        Err(e) => warnings.push(format!("details: {e}")),
+    }
     // Anything else the vessel built (a fallback body) still weighs.
     let default_density = bom::density(&doc.global.default_material);
     for (name, v) in &measured {
@@ -647,6 +693,10 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
             Err(e) => return Err(e.into()),
         }
     }
+    // Gaskets, bolting, covers, internals (Plan-2 D1.3–D1.5): separate bodies, built as supports.
+    let (details, detail_pending) = crate::detail::resolve_all(&doc, &resolved, &tables, &nozzles)?;
+    supports.extend(details);
+    pending.extend(detail_pending);
     // Every part and its fingerprint (see `regen`).
     let mut plans: Vec<crate::regen::PartPlan> = Vec::new();
     let mut element_calls: std::collections::BTreeMap<String, Vec<CommandCall>> = std::collections::BTreeMap::new();

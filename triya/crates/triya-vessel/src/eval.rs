@@ -87,6 +87,8 @@ pub struct FlangeGeom {
     pub hub_len: f64,
     /// Axial gap left at the face for the gasket.
     pub gap: f64,
+    /// Stud diameter: the table row's bolt, else the hole less 3 mm.
+    pub bolt_d: f64,
     /// The hub (weld end) is at `z_from` and the face toward `z_to`; false when the previous
     /// element is a body flange too (the mating flange of a pair faces back).
     pub hub_at_start: bool,
@@ -206,6 +208,34 @@ impl Station {
             ConeFit::new(self.r_to, self.r_from, knuckle_to, knuckle_from, self.length())
         };
         fit.map(|f| (f, large_first))
+    }
+
+    /// Where a point (`rho` from this station's axis, axial `z`) is relative to a cone's wall
+    /// surface `off` out from the inside: negative inside, positive outside, about the distance
+    /// near the surface. Beyond either end the wall carries on as a cylinder of that end's radius.
+    pub fn cone_surface(&self, rho: f64, z: f64, off: f64) -> Option<f64> {
+        let (fit, large_first) = self.cone()?;
+        let u = if large_first { z - self.z_from } else { self.z_to - z };
+        let (sa, ca) = fit.alpha.sin_cos();
+        if u < 0.0 {
+            return Some(rho - (fit.r_l + off));
+        }
+        if u > fit.len {
+            return Some(rho - (fit.r_s + off));
+        }
+        // Along the straight part, from the large end toward the small one.
+        let along = [-sa, ca];
+        let kl = [fit.r_l - fit.k_l, 0.0];
+        let ks = [fit.r_s + fit.k_s, fit.len];
+        let dot = |p: [f64; 2], q: [f64; 2]| p[0] * q[0] + p[1] * q[1];
+        if fit.k_l > 0.0 && dot([rho - kl[0], u - kl[1]], along) < 0.0 {
+            return Some((rho - kl[0]).hypot(u - kl[1]) - (fit.k_l + off));
+        }
+        if fit.k_s > 0.0 && dot([rho - ks[0], u - ks[1]], along) > 0.0 {
+            return Some((fit.k_s - off) - (rho - ks[0]).hypot(u - ks[1]));
+        }
+        let c_in = (fit.r_l - fit.k_l) * ca + fit.k_l;
+        Some(rho * ca + u * sa - (c_in + off))
     }
 
     /// Inside radius at `z` (within this station).
@@ -334,6 +364,7 @@ fn body_flange(tables: &TableSet, e: &Element, r_in: f64, warnings: &mut Vec<Str
             hub_len: f.hub_len_mm,
             gap: *gasket_gap_mm,
             hub_at_start: true,
+            bolt_d: (f.bolt_hole_mm - 3.0).max(0.5 * f.bolt_hole_mm),
         },
         (Some(r), None) => {
             let class = match &r.class {
@@ -363,6 +394,7 @@ fn body_flange(tables: &TableSet, e: &Element, r_in: f64, warnings: &mut Vec<Str
                 hub_len: (row.length_through_hub - row.thickness).max(0.0),
                 gap: *gasket_gap_mm,
                 hub_at_start: true,
+                bolt_d: row.bolt_diameter_mm().unwrap_or((bolt_hole - 3.0).max(0.5 * bolt_hole)),
             }
         }
         (None, None) => return Err(invalid(e, "a body flange needs `flange_ref` or `explicit`")),

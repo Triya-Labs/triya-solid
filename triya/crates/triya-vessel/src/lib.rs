@@ -20,6 +20,7 @@
 
 pub mod bom;
 pub mod commands;
+pub mod detail;
 pub mod edit;
 pub mod emit;
 pub mod eval;

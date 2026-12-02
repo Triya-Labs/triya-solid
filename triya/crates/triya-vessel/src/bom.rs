@@ -142,6 +142,7 @@ pub fn inside_volume(r: &Resolved) -> f64 {
 pub fn flange_volume(f: &NozzleFlangeGeom, neck_id: f64) -> f64 {
     let bore = match f.kind {
         FlangeKind::Blind => 0.0,
+        _ if f.integral => neck_id,
         FlangeKind::Wn | FlangeKind::Lwn => neck_id,
         _ => f.bore,
     };
@@ -155,7 +156,11 @@ pub fn flange_volume(f: &NozzleFlangeGeom, neck_id: f64) -> f64 {
     } else {
         0.0
     };
-    (ring + rf + hub).max(0.0)
+    let groove = f.groove.map_or(0.0, |(p, depth, width)| {
+        let bottom = (width - 2.0 * depth * crate::nozzle::GROOVE_SIDE_DEG.to_radians().tan()).max(0.2 * width);
+        PI * p * (width + bottom) / 2.0 * depth
+    });
+    (ring + rf + hub - groove).max(0.0)
 }
 
 /// One BOM line.
@@ -247,6 +252,10 @@ mod tests {
             rf_d: 157.2,
             rf_h: 2.0,
             bore: 115.9,
+            integral: false,
+            lap: false,
+            groove: None,
+            bolt_d: 16.0,
         };
         assert!((kg(flange_volume(&wn, 114.3 - 2.0 * 6.02), 7850.0) - 7.27).abs() < 0.01);
         // 20 in Cl 150 blind: a solid disc less its 20 holes, plus the raised face.
