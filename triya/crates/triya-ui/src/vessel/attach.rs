@@ -67,6 +67,7 @@ fn kind_label(kind: &str) -> &'static str {
         "lifting_lug" => "Lifting lug",
         "insulation_ring" => "Insulation ring",
         "clip" => "Clip",
+        "jacket" => "Jacket",
         _ => "?",
     }
 }

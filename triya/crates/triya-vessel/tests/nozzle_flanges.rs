@@ -110,31 +110,46 @@ fn blind_class_600_rf() {
 }
 
 #[test]
-fn long_weld_neck_uses_the_weld_neck_row_and_says_so() {
-    let (s, r) = regenerate(vessel(nozzle("lwn", 150, "rf")));
+fn long_weld_neck_is_an_integral_ring_on_its_neck() {
+    let (mut s, r) = regenerate(vessel(nozzle("lwn", 150, "rf")));
     assert_eq!(r["nozzles"][0]["built"], json!("joined"));
-    assert!(r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap_or("").contains("LWN")), "{}", r["warnings"]);
-    let (pts, row) = section(FlangeKind::Wn, "150", true);
-    let expected = revolved(&pts) - f64::from(row.bolt_count) * PI * (row.bolt_hole.unwrap() / 2.0).powi(2) * row.thickness;
-    assert!(((volume(&s, "Vessel N1 flange") - expected) / expected).abs() < 1e-3);
+    // Plan-2 D1.4: the LWN's flange is a ring on a neck as thick as the WN hub, measured against
+    // its table row in the BOM (ring − holes + RF, no hub).
+    let inspect = s.execute("vessel.inspect", &json!({})).unwrap();
+    let n = &inspect["nozzles"][0];
+    assert_eq!(n["flange"]["integral"], json!(true), "{n:#}");
+    assert_eq!(n["neck_od"], n["flange"]["hub_od"], "{n:#}");
+    let bom = s.execute("vessel.bom", &json!({})).unwrap();
+    let line = bom["items"].as_array().unwrap().iter().find(|i| i["description"].as_str().unwrap_or("").starts_with("flange lwn")).cloned();
+    let line = line.unwrap_or_else(|| panic!("{:#}", bom["items"]));
+    assert!(line["delta_pct"].as_f64().unwrap().abs() < 0.2, "{line:#}");
 }
 
 #[test]
-fn a_manway_keeps_its_davit_as_a_reference() {
-    let mut m = nozzle("wn", 150, "rf");
-    m["id"] = json!("M1");
-    m["nps"] = json!("20");
-    m["projection"] = json!({"from": "cl", "mm": 1100});
-    m["manway"] = json!({"davit": true});
-    let mut doc = vessel(m);
-    doc["elements"][0]["diameter_mm"] = json!(1600);
-    let (mut s, r) = regenerate(doc);
+fn a_manway_builds_its_cover_and_davit() {
+    let manway = |m: Value| {
+        let mut n = nozzle("wn", 150, "rf");
+        n["id"] = json!("M1");
+        n["nps"] = json!("20");
+        n["projection"] = json!({"from": "cl", "mm": 1100});
+        n["manway"] = m;
+        let mut doc = vessel(n);
+        doc["elements"][0]["diameter_mm"] = json!(1600);
+        doc
+    };
+    let (mut s, r) = regenerate(manway(json!({"davit": true})));
     let n = &r["nozzles"][0];
     assert_eq!(n["built"], json!("joined"), "{n} {}", r["warnings"]);
     assert_eq!((n["manway"].clone(), n["davit"].clone()), (json!(true), json!(true)));
     let inspect = s.execute("vessel.inspect", &json!({})).unwrap();
     assert_eq!(inspect["nozzles"][0]["davit"], json!(true));
-    // No davit geometry: the manway is its neck and flange only.
+    // Plan-2 D1.5: the blind cover and the davit (post, arm, drop) are the detail M1#detail.
+    let names: Vec<String> = s.model.state().bodies.iter().map(|b| b.name.clone()).collect();
+    for want in ["Vessel S1", "Vessel M1 flange", "Vessel M1 cover", "Vessel M1 davit post", "Vessel M1 davit arm"] {
+        assert!(names.iter().any(|n| n == want), "{want}: {names:?}");
+    }
+    // Without its cover the manway is its neck and flange only.
+    let (s, _) = regenerate(manway(json!({"cover": false})));
     let names: Vec<String> = s.model.state().bodies.iter().map(|b| b.name.clone()).collect();
     assert_eq!(names, vec!["Vessel S1".to_string(), "Vessel M1 flange".to_string()]);
 }

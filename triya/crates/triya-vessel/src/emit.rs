@@ -50,7 +50,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::eval::{Detail, FlangeGeom, HeadShape, HeadSide, Profile, Resolved, Station};
+use crate::eval::{Detail, HeadShape, HeadSide, Profile, Resolved, Station};
 use crate::model::Orientation;
 use crate::{Result, VesselError};
 
@@ -292,14 +292,62 @@ fn set_line_end(segs: &mut [Seg], end: P2) {
     }
 }
 
+/// The revolve axis of a station: the world axis, or a parallel line through its offset.
+fn station_axis(st: &Station, orientation: Orientation) -> Value {
+    let (name, dir) = match orientation {
+        Orientation::Vertical => ("Z", [0.0, 0.0, 1.0]),
+        Orientation::Horizontal => ("X", [1.0, 0.0, 0.0]),
+    };
+    if st.axis_offset == [0.0; 3] { json!(name) } else { json!({"origin": st.axis_offset, "dir": dir}) }
+}
+
+/// An eccentric cone: two annuli (inside and outside radius at each end, the far one on the
+/// shifted axis) lofted (an oblique frustum, whose volume is a right one's: Cavalieri).
+fn eccentric_cone(st: &Station, r: &Resolved, side: [f64; 3], shift: f64, first: usize) -> Vec<CommandCall> {
+    let ax = crate::nozzle::vessel_axis(r.orientation);
+    let (x_dir, y_dir) = match r.orientation {
+        Orientation::Vertical => ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        Orientation::Horizontal => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+    };
+    let t = st.thickness;
+    let mut out = Vec::new();
+    let mut sketches = Vec::new();
+    for (k, (z, rr, off)) in
+        [(st.z_from, st.r_from, st.axis_offset), (st.z_to, st.r_to, crate::nozzle::add(st.axis_offset, crate::nozzle::mul(side, shift)))]
+            .into_iter()
+            .enumerate()
+    {
+        let origin = crate::nozzle::add(off, crate::nozzle::mul(ax, z));
+        sketches.push(json!({"sketch": format!("{REF}{}.sketch", first + out.len())}));
+        out.push(CommandCall {
+            id: "sketch.create".into(),
+            params: json!({"name": format!("Vessel {} end {}", st.id, k + 1), "plane": {"origin": origin, "x_dir": x_dir, "y_dir": y_dir}}),
+        });
+        for radius in [rr + t, rr] {
+            out.push(CommandCall { id: "sketch.circle.center".into(), params: json!({"center": [0.0, 0.0], "radius": radius}) });
+        }
+        out.push(CommandCall { id: "sketch.finish".into(), params: json!({}) });
+    }
+    out.push(CommandCall {
+        id: "solid.loft".into(),
+        params: json!({"sections": sketches, "operation": "new", "name": body_name(st), "body_name": body_name(st)}),
+    });
+    out
+}
+
 /// The commands for one station, numbered from `first` (for `$ref`s).
 pub fn plan_station(st: &Station, r: &Resolved, first: usize) -> Result<Vec<CommandCall>> {
+    if let Some((side, shift)) = st.eccentric {
+        return Ok(eccentric_cone(st, r, side, shift, first));
+    }
     let segs = profile(st)?;
     let sketch_ref = format!("{REF}{first}.sketch");
-    let (plane, axis) = match r.orientation {
-        Orientation::Vertical => (json!({"origin": [0.0, 0.0, 0.0], "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 0.0, 1.0]}), "Z"),
-        Orientation::Horizontal => (json!({"origin": [0.0, 0.0, 0.0], "x_dir": [0.0, 0.0, 1.0], "y_dir": [1.0, 0.0, 0.0]}), "X"),
+    let o = st.axis_offset;
+    let plane = match r.orientation {
+        Orientation::Vertical => json!({"origin": o, "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 0.0, 1.0]}),
+        Orientation::Horizontal => json!({"origin": o, "x_dir": [0.0, 0.0, 1.0], "y_dir": [1.0, 0.0, 0.0]}),
     };
+    let axis = station_axis(st, r.orientation);
     let mut out = vec![CommandCall { id: "sketch.create".into(), params: json!({"name": sketch_name(st), "plane": plane}) }];
     // A plain rectangle stays one command (the skeleton's plan; upstream constrains it as one).
     let rect = match (st.kind, st.profile) {
@@ -320,7 +368,13 @@ pub fn plan_station(st: &Station, r: &Resolved, first: usize) -> Result<Vec<Comm
     });
     if let Detail::Flange(g) = st.detail {
         let at = first + out.len();
-        out.extend(bolt_holes(st, &g, r.orientation, at));
+        let face = if g.hub_at_start { st.z_from + g.hub_len + g.thickness } else { st.z_to - g.hub_len - g.thickness };
+        let drill = crate::eval::Drilling { bolt_circle: g.bolt_circle, bolt_count: g.bolt_count, bolt_hole: g.bolt_hole };
+        out.extend(bolt_holes(st, &drill, face, g.thickness, !g.hub_at_start, r.orientation, at));
+    }
+    if let Some(d) = st.drilling {
+        let at = first + out.len();
+        out.extend(bolt_holes(st, &d, st.z_from, st.thickness, true, r.orientation, at));
     }
     Ok(out)
 }
@@ -328,12 +382,23 @@ pub fn plan_station(st: &Station, r: &Resolved, first: usize) -> Result<Vec<Comm
 /// The bolt holes of a body flange: one hole sketched on the flange face, cut through the ring
 /// and patterned `bolt_count` times about the axis. Holes straddle the centrelines (the first at
 /// 180°/n from the sketch x axis), the usual drilling.
-fn bolt_holes(st: &Station, g: &FlangeGeom, orientation: Orientation, first: usize) -> Vec<CommandCall> {
-    let face = if g.hub_at_start { st.z_from + g.hub_len + g.thickness } else { st.z_to - g.hub_len - g.thickness };
-    let (plane, axis) = match orientation {
-        Orientation::Vertical => (json!({"origin": [0.0, 0.0, face], "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 1.0, 0.0]}), "Z"),
-        Orientation::Horizontal => (json!({"origin": [face, 0.0, 0.0], "x_dir": [0.0, 1.0, 0.0], "y_dir": [0.0, 0.0, 1.0]}), "X"),
+/// `face`: the plane the holes start on; they run `depth` toward +axis (`positive`) or −axis.
+fn bolt_holes(
+    st: &Station,
+    g: &crate::eval::Drilling,
+    face: f64,
+    depth: f64,
+    positive: bool,
+    orientation: Orientation,
+    first: usize,
+) -> Vec<CommandCall> {
+    let ax = crate::nozzle::vessel_axis(orientation);
+    let origin = crate::nozzle::add(st.axis_offset, crate::nozzle::mul(ax, face));
+    let plane = match orientation {
+        Orientation::Vertical => json!({"origin": origin, "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 1.0, 0.0]}),
+        Orientation::Horizontal => json!({"origin": origin, "x_dir": [0.0, 1.0, 0.0], "y_dir": [0.0, 0.0, 1.0]}),
     };
+    let axis = station_axis(st, orientation);
     let a = std::f64::consts::PI / f64::from(g.bolt_count.max(1));
     let centre = [g.bolt_circle / 2.0 * a.cos(), g.bolt_circle / 2.0 * a.sin()];
     let hole = format!("Vessel {} bolt hole", st.id);
@@ -344,7 +409,7 @@ fn bolt_holes(st: &Station, g: &FlangeGeom, orientation: Orientation, first: usi
         CommandCall { id: "sketch.finish".into(), params: json!({}) },
         CommandCall {
             id: "solid.extrude".into(),
-            params: json!({"sketch": sketch_ref, "distance": g.thickness, "direction": if g.hub_at_start { "negative" } else { "positive" },
+            params: json!({"sketch": sketch_ref, "distance": depth, "direction": if positive { "positive" } else { "negative" },
                 "operation": "cut", "targets": [body_name(st)], "name": hole}),
         },
     ];

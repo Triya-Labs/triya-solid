@@ -39,6 +39,7 @@ fn preset_label(p: HeadPresetId) -> &'static str {
         HeadPresetId::Torispherical8010 => "Torispherical 80:10",
         HeadPresetId::Hemispherical => "Hemispherical",
         HeadPresetId::CustomTorispherical => "Custom torispherical",
+        HeadPresetId::Ellipsoidal => "Ellipsoidal (any ratio)",
         #[allow(unreachable_patterns)]
         _ => "Head",
     }

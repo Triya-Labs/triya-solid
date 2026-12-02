@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copyright (c) 2026 Triya CAD 3D contributors
+[package]
+name = "triya-hx"
+description = "Triya CAD 3D TEMA shell-and-tube exchangers: the designation, the exchanger's stack and parts on the vessel engine, and the hx.* commands"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+solidcraft-engine = { workspace = true }
+triya-vessel = { workspace = true }
+triya-stdlib = { workspace = true }
+schemars = "1.2"
+serde = { workspace = true }
+serde_json = { workspace = true }

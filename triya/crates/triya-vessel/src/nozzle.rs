@@ -53,8 +53,8 @@ use triya_stdlib::{FlangeKind, TableSet};
 use crate::emit::CommandCall;
 use crate::eval::{HeadShape, HeadSide, Profile, Resolved, Station};
 use crate::model::{
-    AngleSense, AngleZero, Attachment, AttachmentKind, AxialRef, Facing, FlangeStandard, Frame, Global, NozzleAttach, Orientation, ProjectionFrom,
-    VesselDoc,
+    AngleSense, AngleZero, Attachment, AttachmentKind, AxialRef, Facing, Fitting, FlangeStandard, Frame, Global, NeckType, NozzleAttach, Orientation,
+    ProjectionFrom, VesselDoc,
 };
 use crate::{Result, VesselError};
 
@@ -84,7 +84,7 @@ pub fn norm(a: V3) -> f64 {
     dot(a, a).sqrt()
 }
 
-fn unit(a: V3) -> Option<V3> {
+pub fn unit(a: V3) -> Option<V3> {
     let n = norm(a);
     (n > 1e-12 && n.is_finite()).then(|| mul(a, 1.0 / n))
 }
@@ -150,12 +150,15 @@ pub fn surface(st: &Station, rho: f64, z: f64, off: f64) -> Option<f64> {
                 }
             })
         }
+        ("cone", Profile::Conical { .. }) => st.cone_surface(rho, z, off),
         _ => None,
     }
 }
 
-/// The host surface `off` at the point `p`.
+/// The host surface `off` at the point `p` (world coordinates; the host's axis may sit off the
+/// vessel's, past an eccentric cone).
 fn surface_at(st: &Station, axis: V3, p: V3, off: f64) -> Option<f64> {
+    let p = sub(p, st.axis_offset);
     let z = dot(p, axis);
     let rho = norm(sub(p, mul(axis, z)));
     surface(st, rho, z, off)
@@ -217,6 +220,14 @@ fn head_tl(st: &Station) -> Option<(f64, f64, f64)> {
     match st.profile {
         Profile::Head { side: HeadSide::CrownAtStart, sf, .. } => Some((st.z_to - sf, -1.0, st.r_to)),
         Profile::Head { side: HeadSide::CrownAtEnd, sf, .. } => Some((st.z_from + sf, 1.0, st.r_from)),
+        // A conical head: its large end, toward the apex.
+        Profile::Conical { .. } if st.closes() => {
+            if st.r_from <= 0.0 {
+                Some((st.z_to, -1.0, st.r_to))
+            } else {
+                Some((st.z_from, 1.0, st.r_from))
+            }
+        }
         _ => None,
     }
 }
@@ -226,14 +237,26 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
     let ax = vessel_axis(g.orientation);
     let u = azimuth(g, a.angle_deg);
     let t = cross(ax, u);
-    let ri = host.r_from;
-    let ro = ri + host.thickness;
-    let (origin, dir, s_cavity) = match (host.kind, a.frame) {
+    let cyl_like = matches!(host.kind, "cylinder" | "cone");
+    let head_like = host.kind == "head" || host.closes();
+    let cyl_frame = matches!(a.frame, Frame::Radial | Frame::Hillside { .. } | Frame::Tangential { .. } | Frame::Tilted { .. });
+    let kind = match (cyl_frame, cyl_like, head_like) {
+        (true, true, _) => "cylinder",
+        (false, _, true) => "head",
+        (true, false, true) => return Err(invalid(a, "on a head, use `parallel_to_axis` or `head_radial_at_r`")),
+        (false, true, false) => return Err(invalid(a, "`parallel_to_axis` and `head_radial_at_r` are for nozzles on heads")),
+        _ => return Err(VesselError::NotSupportedYet(format!("nozzle `{}` on a {} (`{}`)", a.id, host.kind, host.id))),
+    };
+    let mut ro = host.r_from + host.thickness;
+    let (origin, dir, s_cavity) = match (kind, a.frame) {
         ("cylinder", f) => {
             let z = match a.axial.reference {
                 AxialRef::Datum => a.axial.mm,
                 AxialRef::HostFrom => host.z_from + a.axial.mm,
             };
+            // A cone's radius at the elevation (its wall measured square to the cone).
+            let ri = host.radius_at(z).ok_or_else(|| invalid(a, format!("at {z:.1} mm it is not on its host `{}`", host.id)))?;
+            ro = ri + host.thickness / host.half_apex_deg.map_or(1.0, |d| d.to_radians().cos());
             let on_axis = mul(ax, z);
             match f {
                 Frame::Radial => (on_axis, u, 0.0),
@@ -307,6 +330,7 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
         }
         (kind, _) => return Err(VesselError::NotSupportedYet(format!("nozzle `{}` on a {kind} (`{}`)", a.id, host.id))),
     };
+    let origin = add(origin, host.axis_offset);
     let reach = 4.0 * (ro + host.thickness) + 1000.0;
     let s_inner = crossing(host, ax, origin, dir, s_cavity, s_cavity + reach, 0.0)
         .ok_or_else(|| invalid(a, "the axis does not meet the host's inside surface"))?;
@@ -342,6 +366,14 @@ pub struct NozzleFlangeGeom {
     pub rf_h: f64,
     /// Bore of a slip-on, lap-joint or socket-weld flange (the weld neck's is the neck's bore).
     pub bore: f64,
+    /// Forged with its neck (long weld neck, heavy barrel): the ring only, the neck runs to its back.
+    pub integral: bool,
+    /// A lap-joint flange behind its stub end's lap: no raised face (`rf_h` is the lap's thickness).
+    pub lap: bool,
+    /// An RTJ groove in the face: pitch diameter, depth, width at the face.
+    pub groove: Option<(f64, f64, f64)>,
+    /// Stud diameter: the row's bolt size, else the hole less 3 mm.
+    pub bolt_d: f64,
 }
 
 impl NozzleFlangeGeom {
@@ -382,8 +414,19 @@ pub struct NozzleGeom {
     pub inside_projection: f64,
     pub pad: Option<PadGeom>,
     pub manway: bool,
-    /// A manway with a davit: a reference for the drawing and BOM (no davit geometry in the beta).
+    /// A manway with a davit (its cover hangs from it, Plan-2 D1.5).
     pub davit: bool,
+    /// The neck's outside diameter at the face when it tapers (a branch outlet: `neck_od` at the
+    /// host's outside, this at the face).
+    pub neck_top_od: Option<f64>,
+    /// A socket counterbored into the face: diameter and depth (a socket-weld coupling).
+    pub socket: Option<(f64, f64)>,
+    /// A stub end's lap at the face: diameter and thickness (a lap-joint flange sits behind it).
+    pub lap: Option<(f64, f64)>,
+    /// Pads stacked on `pad` (each `od` and `thickness`).
+    pub extra_pads: Vec<PadGeom>,
+    /// A forged fitting in place of the pipe neck: `coupling 3000 full`, `outlet STD`.
+    pub fitting: Option<String>,
     /// The neck came from a table row not marked verified.
     pub unverified_table: bool,
     pub warnings: Vec<String>,
@@ -398,11 +441,69 @@ impl NozzleGeom {
     pub fn footprint_r(&self) -> f64 {
         self.pad.map_or(self.neck_od / 2.0, |p| p.od / 2.0)
     }
+
+    /// The neck's outside radius at `s` (a tapered outlet runs from `neck_od` at the host's
+    /// outside to `neck_top_od` at the face, straight on beyond both).
+    pub fn neck_r(&self, s: f64) -> f64 {
+        match self.neck_top_od {
+            Some(top) if self.s_face > self.frame.s_outer => {
+                let k = (s - self.frame.s_outer) / (self.s_face - self.frame.s_outer);
+                (self.neck_od + (top - self.neck_od) * k) / 2.0
+            }
+            _ => self.neck_od / 2.0,
+        }
+    }
+
+    /// The bore's radius at `s` (a socket counterbore near the face).
+    pub fn bore_r(&self, s: f64) -> f64 {
+        match self.socket {
+            Some((d, depth)) if s >= self.s_face - depth => d / 2.0,
+            _ => self.neck_id() / 2.0,
+        }
+    }
+
+    /// Where the nozzle's own metal ends: the face with a lap, else the neck's end.
+    pub fn s_end(&self) -> f64 {
+        if self.lap.is_some() { self.s_face } else { self.s_neck_end }
+    }
+
+    /// Every pad, innermost first: (outside diameter, its underside and its top as offsets from
+    /// the host's inside surface).
+    pub fn pads(&self, host_t: f64) -> Vec<(f64, f64, f64)> {
+        let mut out = Vec::new();
+        let mut base = host_t;
+        for p in self.pad.iter().chain(self.extra_pads.iter()) {
+            out.push((p.od, base, base + p.thickness));
+            base += p.thickness;
+        }
+        out
+    }
+
+    /// All the pads' thickness.
+    pub fn pads_thickness(&self) -> f64 {
+        self.pad.iter().chain(self.extra_pads.iter()).map(|p| p.thickness).sum()
+    }
 }
 
 /// Nozzle `a` of `doc` against its resolved host, with pipe rows from `tables`.
 pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet) -> Result<NozzleGeom> {
-    let AttachmentKind::Nozzle { nps, schedule, neck_thk_mm, projection, inside_projection_mm, attach, pad, manway, flange, neck_type, .. } = &a.kind
+    let AttachmentKind::Nozzle {
+        nps,
+        schedule,
+        neck_thk_mm,
+        projection,
+        inside_projection_mm,
+        attach,
+        pad,
+        manway,
+        flange,
+        neck_type,
+        neck_od_mm,
+        bore_mm,
+        fitting,
+        extra_pads,
+        ..
+    } = &a.kind
     else {
         return Err(VesselError::Invalid(format!("attachment `{}` is not a nozzle", a.id)));
     };
@@ -410,7 +511,7 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
     let mut warnings = Vec::new();
     let mut unverified_table = false;
     let canonical = triya_stdlib::canonical_nps(nps);
-    let (od, wall) = match (schedule, neck_thk_mm) {
+    let (pipe_od, pipe_wall) = match (schedule, neck_thk_mm) {
         (_, Some(t)) => {
             let row = tables.pipe_rows().find(|p| p.nps == canonical).ok_or_else(|| invalid(a, format!("no pipe NPS {nps} in the tables")))?;
             (row.od, *t)
@@ -424,22 +525,99 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
             (row.od, row.wall)
         }
         (None, None) => {
-            let row = tables.pipe(nps, "STD").ok_or_else(|| invalid(a, format!("give `schedule` or `neck_thk_mm` (no NPS {nps} STD pipe)")))?;
-            warnings.push(format!("nozzle `{}`: no schedule given; STD wall {} mm", a.id, row.wall));
+            let weight = match fitting {
+                Some(Fitting::Outlet { weight }) => weight.as_str(),
+                _ => "STD",
+            };
+            let row = tables.pipe(nps, weight).ok_or_else(|| invalid(a, format!("give `schedule` or `neck_thk_mm` (no NPS {nps} {weight} pipe)")))?;
+            if fitting.is_none() {
+                warnings.push(format!("nozzle `{}`: no schedule given; STD wall {} mm", a.id, row.wall));
+            }
             (row.od, row.wall)
         }
     };
+    if !(pipe_wall > 0.0 && 2.0 * pipe_wall < pipe_od) {
+        return Err(invalid(a, format!("neck wall {pipe_wall} mm does not fit OD {pipe_od}")));
+    }
+    let pipe_bore = bore_mm.unwrap_or(pipe_od - 2.0 * pipe_wall);
+    let integral = matches!(neck_type, NeckType::Lwn | NeckType::HeavyBarrel) || flange.as_ref().is_some_and(|f| f.kind == FlangeKind::Lwn);
+    // The neck: pipe, a forged neck (its OD the WN row's hub, or `neck_od_mm`), or a fitting.
+    let mut neck_top_od = None;
+    let mut socket = None;
+    let mut fitting_name = None;
+    let mut fitting_height = None;
+    let (od, wall) = match fitting {
+        Some(Fitting::Coupling { class, full }) => {
+            let row = tables
+                .coupling(nps, &class.to_string())
+                .ok_or_else(|| invalid(a, format!("no B16.11 class {class} coupling NPS {nps} in the tables")))?;
+            if !row.verified.is_trusted() {
+                unverified_table = true;
+                warnings.push(format!("nozzle `{}`: coupling row {} is {:?} in its table", a.id, row.size_key(), row.verified));
+            }
+            socket = Some((row.socket_bore, row.socket_depth));
+            fitting_name = Some(format!("coupling {class} {}", if *full { "full" } else { "half" }));
+            fitting_height = Some(if *full { row.full_length() } else { row.half_length() });
+            (row.od(), (row.od() - row.bore) / 2.0)
+        }
+        Some(Fitting::Outlet { weight }) => {
+            let row = tables.outlet(nps, weight).ok_or_else(|| invalid(a, format!("no MSS SP-97 {weight} outlet NPS {nps} in the tables")))?;
+            if !row.verified.is_trusted() {
+                unverified_table = true;
+                warnings.push(format!("nozzle `{}`: outlet row {} is {:?} in its table", a.id, row.size_key(), row.verified));
+            }
+            if !(row.base_d > pipe_od) {
+                return Err(invalid(a, format!("outlet row {} has a base {} no wider than the pipe {pipe_od}", row.size_key(), row.base_d)));
+            }
+            neck_top_od = Some(pipe_od);
+            fitting_name = Some(format!("outlet {weight}"));
+            fitting_height = Some(row.height);
+            (row.base_d, (row.base_d - pipe_bore) / 2.0)
+        }
+        None if integral => {
+            let hub = match (neck_od_mm, flange) {
+                (Some(d), _) => *d,
+                (None, Some(f)) => {
+                    let row = tables
+                        .flange_in(standard_name(f.standard), nps, &f.class.to_string(), FlangeKind::Wn)
+                        .ok_or_else(|| invalid(a, format!("no WN flange row {nps}/{} for the forged neck's OD (give `neck_od_mm`)", f.class)))?;
+                    row.hub_od
+                }
+                (None, None) => return Err(invalid(a, "a forged neck needs `neck_od_mm` (or a flange whose WN hub sets it)")),
+            };
+            (hub, (hub - pipe_bore) / 2.0)
+        }
+        None => match bore_mm {
+            Some(b) => (pipe_od, (pipe_od - b) / 2.0),
+            None => (pipe_od, pipe_wall),
+        },
+    };
     if !(wall > 0.0 && 2.0 * wall < od) {
-        return Err(invalid(a, format!("neck wall {wall} mm does not fit OD {od}")));
+        return Err(invalid(a, format!("the bore leaves no wall in a neck of OD {od}")));
+    }
+    if let Some((b, _)) = socket
+        && !(b < od)
+    {
+        return Err(invalid(a, "the coupling's socket is wider than its body"));
     }
     let f = frame(&doc.global, a, host, od)?;
-    let s_face = match projection.from {
+    let mut s_face = match projection.from {
         ProjectionFrom::Cl => projection.mm,
         ProjectionFrom::Od => f.s_outer + projection.mm,
         ProjectionFrom::Insulation => f.s_outer + doc.global.insulation_thickness_mm + projection.mm,
     };
-    let pad = pad.map(|p| PadGeom { od: od + 2.0 * p.width_mm, thickness: p.thickness_mm });
-    let clear = f.s_outer + pad.map_or(0.0, |p| p.thickness);
+    if let (Some(Fitting::Outlet { .. }), Some(h)) = (fitting, fitting_height) {
+        // An outlet's height is its table's: the face is that far off the host's outside.
+        if (s_face - (f.s_outer + h)).abs() > 1.0 {
+            warnings.push(format!("nozzle `{}`: the outlet's face is its table height {h} mm off the shell; the projection is not used", a.id));
+        }
+        s_face = f.s_outer + h;
+    }
+    let pads: Vec<PadGeom> = pad.iter().chain(extra_pads.iter()).map(|p| PadGeom { od: od + 2.0 * p.width_mm, thickness: p.thickness_mm }).collect();
+    let pad = pads.first().copied();
+    let extra: Vec<PadGeom> = pads.iter().skip(1).copied().collect();
+    let pads_t: f64 = pads.iter().map(|p| p.thickness).sum();
+    let clear = f.s_outer + pads_t;
     if !(s_face > clear + 1.0) {
         return Err(invalid(
             a,
@@ -449,30 +627,65 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
             ),
         ));
     }
-    let flange = match flange {
-        Some(f) => Some(nozzle_flange(a, tables, nps, f, od, wall, &mut warnings, &mut unverified_table)?),
+    let mut flange = match flange {
+        Some(fl) => Some(nozzle_flange(a, tables, nps, fl, od, wall, &mut warnings, &mut unverified_table)?),
         None => None,
     };
-    if *neck_type != crate::model::NeckType::Pipe {
-        warnings.push(format!("nozzle `{}`: {:?} neck modelled as pipe of the same OD and wall in the beta", a.id, neck_type));
+    let mut lap = None;
+    if let Some(fl) = flange.as_mut() {
+        if integral {
+            // The ring only: the forged neck runs to its back.
+            fl.integral = true;
+            fl.hub_od = od;
+            fl.hub_weld_d = od;
+            fl.length_through_hub = fl.thickness;
+            if !(od / 2.0 < fl.bolt_circle / 2.0 - fl.bolt_hole / 2.0) {
+                return Err(invalid(a, format!("the forged neck (OD {od}) reaches the bolt holes")));
+            }
+        }
+        if fl.kind == FlangeKind::Lj {
+            // The stub end's lap (its OD the raised face's, as thick as the pipe) carries the
+            // gasket; the flange sits loose behind it.
+            let d = if fl.rf_d > od { fl.rf_d } else { (od + fl.bolt_circle - fl.bolt_hole) / 2.0 };
+            lap = Some((d, wall));
+            fl.lap = true;
+            fl.rf_h = wall;
+            fl.rf_d = 0.0;
+        }
+    }
+    if *neck_type == NeckType::Forged {
+        warnings.push(format!("nozzle `{}`: forged neck modelled as pipe of the same OD and wall", a.id));
+    }
+    if let (Some(Fitting::Coupling { .. }), Some(h)) = (fitting, fitting_height) {
+        let from = if *attach == NozzleAttach::SetOn { f.s_outer } else { f.s_inner };
+        if ((s_face - from) - h).abs() > 2.0 {
+            warnings.push(format!(
+                "nozzle `{}`: the coupling is {:.1} mm long here, its table length is {h} mm (check the projection)",
+                a.id,
+                s_face - from
+            ));
+        }
     }
     let s_neck_end = match flange {
         None => s_face,
-        Some(f) => match f.kind {
-            FlangeKind::Wn | FlangeKind::Lwn | FlangeKind::Blind => f.back(s_face),
+        Some(fl) if fl.integral => fl.ring(s_face).1,
+        Some(fl) => match fl.kind {
+            FlangeKind::Wn | FlangeKind::Lwn | FlangeKind::Blind => fl.back(s_face),
+            // The stub runs to the lap's back.
+            FlangeKind::Lj => s_face - wall,
             // The pipe stops one wall short of the ring face inside a slip-on (fillet weld).
-            FlangeKind::So | FlangeKind::Lj | FlangeKind::Sw => f.ring(s_face).0 - wall,
+            FlangeKind::So | FlangeKind::Sw => fl.ring(s_face).0 - wall,
         },
     };
-    if let Some(f) = flange
-        && !(f.back(s_face) > clear + 1.0)
+    if let Some(fl) = flange
+        && !(fl.back(s_face) > clear + 1.0)
     {
         return Err(invalid(
             a,
             format!(
                 "the {} flange's back ({:.1} mm along the axis) is not outside the shell ({clear:.1}); lengthen the projection",
-                f.kind.code(),
-                f.back(s_face)
+                fl.kind.code(),
+                fl.back(s_face)
             ),
         ));
     }
@@ -496,6 +709,11 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
         pad,
         manway: manway.is_some(),
         davit: manway.is_some_and(|m| m.davit),
+        neck_top_od,
+        socket,
+        lap,
+        extra_pads: extra,
+        fitting: fitting_name,
         unverified_table,
         warnings,
     };
@@ -504,7 +722,7 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
 }
 
 /// The standard as the tables name it.
-fn standard_name(s: FlangeStandard) -> &'static str {
+pub fn standard_name(s: FlangeStandard) -> &'static str {
     match s {
         FlangeStandard::B16_5 => "B16.5",
         FlangeStandard::B16_47A => "B16.47A",
@@ -526,13 +744,9 @@ fn nozzle_flange(
 ) -> Result<NozzleFlangeGeom> {
     let standard = standard_name(f.standard);
     let class = f.class.to_string();
-    // Long weld necks are not in the tables: the WN row's ring and drilling, the hub as WN.
-    let kind = if f.kind == FlangeKind::Lwn {
-        warnings.push(format!("nozzle `{}`: LWN modelled with the WN row's dimensions in the beta", a.id));
-        FlangeKind::Wn
-    } else {
-        f.kind
-    };
+    // Long weld necks are not in the tables: the WN row's ring and drilling; the neck is forged
+    // with the ring (its OD the WN hub's).
+    let kind = if f.kind == FlangeKind::Lwn { FlangeKind::Wn } else { f.kind };
     let row = tables
         .flange_in(standard, nps, &class, kind)
         .ok_or_else(|| invalid(a, format!("no {standard} flange row {nps}/{class}/{} in the loaded tables", kind.code())))?;
@@ -545,9 +759,28 @@ fn nozzle_flange(
         Facing::Ff => 0.0,
         Facing::Rf | Facing::Rtj => row.raised_face_h,
     };
-    if f.facing == Facing::Rtj {
-        warnings.push(format!("nozzle `{}`: RTJ facing modelled as a raised face (no ring groove) in the beta", a.id));
-    }
+    // The ring-joint groove (ASME B16.5 Table 5, `fittings` rows): a trapezoid of 23° sides cut
+    // into the face at the ring's pitch diameter.
+    let groove = if f.facing == Facing::Rtj {
+        match tables.ring_groove(nps, &class) {
+            Some(g) => {
+                if !g.verified.is_trusted() {
+                    *unverified = true;
+                    warnings.push(format!("nozzle `{}`: ring groove row {} is {:?} in its table", a.id, g.size_key(), g.verified));
+                }
+                Some((g.pitch_d, g.depth, g.width, g.raised_d))
+            }
+            None => {
+                warnings.push(format!("nozzle `{}`: no ring-groove row for NPS {nps} class {class}; the face is drawn without its groove", a.id));
+                None
+            }
+        }
+    } else {
+        None
+    };
+    // An RTJ face is raised to K (the ring-groove row's), else to just past the groove (3 mm).
+    let rtj_rf_d = groove.map(|(p, _, w, k)| k.unwrap_or((p + w + 6.0).max(row.raised_face_d)));
+    let groove = groove.map(|(p, d, w, _)| (p, d, w));
     let g = NozzleFlangeGeom {
         kind: f.kind,
         od: row.od,
@@ -558,16 +791,23 @@ fn nozzle_flange(
         hub_od: row.hub_od,
         hub_weld_d: row.hub_weld_d.unwrap_or(neck_od),
         length_through_hub: row.length_through_hub,
-        rf_d: if rf_h > 0.0 { row.raised_face_d } else { 0.0 },
+        rf_d: if rf_h > 0.0 { rtj_rf_d.unwrap_or(row.raised_face_d) } else { 0.0 },
         rf_h,
         bore: row.bore.unwrap_or(neck_od + 1.6),
+        integral: false,
+        lap: false,
+        groove,
+        bolt_d: row.bolt_diameter_mm().unwrap_or((bolt_hole - 3.0).max(0.5 * bolt_hole)),
     };
     let fits = g.thickness > 0.0
         && g.bolt_count > 0
         && g.bolt_circle / 2.0 + g.bolt_hole / 2.0 < g.od / 2.0
         && (kind == FlangeKind::Blind || g.hub_od / 2.0 < g.bolt_circle / 2.0 - g.bolt_hole / 2.0)
         && (g.rf_h == 0.0 || g.rf_d / 2.0 < g.bolt_circle / 2.0 - g.bolt_hole / 2.0)
-        && (kind == FlangeKind::Blind || g.hub_weld_d / 2.0 > neck_od / 2.0 - wall);
+        && (kind == FlangeKind::Blind || g.hub_weld_d / 2.0 > neck_od / 2.0 - wall)
+        && g.groove.is_none_or(|(p, d, w)| {
+            p / 2.0 - w / 2.0 > neck_od / 2.0 - wall && p / 2.0 + w / 2.0 < g.bolt_circle / 2.0 - g.bolt_hole / 2.0 && d < g.thickness
+        });
     if !fits {
         return Err(invalid(a, format!("flange row {} does not fit a neck of OD {neck_od}", row.size_key())));
     }
@@ -616,7 +856,8 @@ pub fn expected_change(gl: &Global, host: &Station, g: &NozzleGeom, n: usize) ->
     let r_foot = g.footprint_r();
     let (r_od, r_id) = (g.neck_od / 2.0, g.neck_id() / 2.0);
     let t = host.thickness;
-    let (lo, hi) = (g.frame.s_cavity, g.s_neck_end);
+    let (lo, hi) = (g.frame.s_cavity, g.s_end());
+    let pads = g.pads(t);
     let n = n.clamp(8, 2000);
     let step = (t / 6.0).clamp(0.02, 1.0);
     let samples = ((hi - lo) / step).ceil();
@@ -627,6 +868,12 @@ pub fn expected_change(gl: &Global, host: &Station, g: &NozzleGeom, n: usize) ->
     // A polar grid whose rings break exactly at the bore, the neck and the pad, so the only
     // error left is that of a smooth integrand.
     let mut breaks = vec![0.0, r_id, r_od, r_foot];
+    breaks.extend(g.neck_top_od.map(|d| d / 2.0));
+    breaks.extend(g.socket.map(|(d, _)| d / 2.0));
+    breaks.extend(g.lap.map(|(d, _)| d / 2.0));
+    breaks.extend(pads.iter().map(|p| p.0 / 2.0));
+    breaks.retain(|r| r.is_finite() && *r >= 0.0);
+    breaks.sort_by(f64::total_cmp);
     breaks.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
     let per_ring = (n / 4).max(2);
     let mut cells = Vec::with_capacity(per_ring * 3 * n);
@@ -654,14 +901,15 @@ pub fn expected_change(gl: &Global, host: &Station, g: &NozzleGeom, n: usize) ->
                 let p = add(o, mul(g.frame.dir, s));
                 let (inner, outer) = (surface_at(host, ax, p, 0.0)?, surface_at(host, ax, p, t)?);
                 let metal = inner >= 0.0 && outer < 0.0;
-                let pad =
-                    g.pad.is_some_and(|pd| outer >= 0.0 && rr <= pd.od / 2.0 && surface_at(host, ax, p, t + pd.thickness).is_some_and(|v| v < 0.0));
+                let pad = outer >= 0.0 && pads.iter().any(|&(od, _, top)| rr <= od / 2.0 && surface_at(host, ax, p, top).is_some_and(|v| v < 0.0));
                 // The neck: from its start (a set-in neck fills the wall; inside the vessel only
                 // as far as its inside projection) to the face.
-                let neck = rr <= r_od && s <= g.s_neck_end && (outer >= 0.0 || (s >= g.s_start && (inner >= 0.0 || g.inside_projection > 0.0)));
-                // The bore is cut from inside the vessel (`s_cavity`) to the neck's end.
-                let bore = rr <= r_id && s <= g.s_neck_end;
-                Some((metal || pad || neck) && !bore)
+                let neck =
+                    rr <= g.neck_r(s) && s <= g.s_neck_end && (outer >= 0.0 || (s >= g.s_start && (inner >= 0.0 || g.inside_projection > 0.0)));
+                let lap = g.lap.is_some_and(|(d, th)| rr <= d / 2.0 && s >= g.s_face - th && s <= g.s_face);
+                // The bore is cut from inside the vessel (`s_cavity`) to the nozzle's end.
+                let bore = rr <= g.bore_r(s) && s <= g.s_end();
+                Some((metal || pad || neck || lap) && !bore)
             };
             let len = |f: &dyn Fn(f64) -> Option<bool>| -> Option<f64> {
                 let mut sum = 0.0;
@@ -722,6 +970,12 @@ fn crossing_range(gl: &Global, host: &Station, g: &NozzleGeom, r: f64, off: f64)
     Some((lo, hi))
 }
 
+/// The range of `s` at which lines through the footprint of radius `r` meet the host's inside
+/// surface (the deepest, the highest): where something inside the vessel can start.
+pub fn inside_range(gl: &Global, host: &Station, g: &NozzleGeom, r: f64) -> Option<(f64, f64)> {
+    crossing_range(gl, host, g, r, 0.0)
+}
+
 /// A plane across the axis that lies within the wall over the whole footprint of radius `r`
 /// (a rod starting there needs no trim to end flush with the inside), if there is one.
 fn plane_in_wall(gl: &Global, host: &Station, g: &NozzleGeom, r: f64) -> Option<f64> {
@@ -767,7 +1021,7 @@ fn mid_wall_cut(gl: &Global, r: &Resolved, host: &Station, g: &NozzleGeom, targe
             let (z0, z1) = (r.z_min - 1000.0, r.z_max + 1000.0);
             Some(CommandCall {
                 id: "solid.cylinder".into(),
-                params: json!({"radius": host.r_from + mid, "height": z1 - z0, "base": mul(ax, z0), "axis": ax, "operation": "cut", "targets": [target], "name": name}),
+                params: json!({"radius": host.r_from + mid, "height": z1 - z0, "base": add(host.axis_offset, mul(ax, z0)), "axis": ax, "operation": "cut", "targets": [target], "name": name}),
             })
         }
         ("head", Profile::Head { shape: HeadShape::Torispherical { crown_r: l, knuckle_r: kr }, .. }) => {
@@ -785,7 +1039,7 @@ fn mid_wall_cut(gl: &Global, r: &Resolved, host: &Station, g: &NozzleGeom, targe
             });
             ok.then(|| CommandCall {
                 id: "solid.sphere".into(),
-                params: json!({"radius": l + mid, "center": mul(ax, tl - out * c), "operation": "cut", "targets": [target], "name": name}),
+                params: json!({"radius": l + mid, "center": add(host.axis_offset, mul(ax, tl - out * c)), "operation": "cut", "targets": [target], "name": name}),
             })
         }
         _ => None,
@@ -801,57 +1055,59 @@ pub fn plan(gl: &Global, r: &Resolved, host: &Station, g: &mut NozzleGeom) -> Re
     let host_body = format!("Vessel {}", host.id);
     let hb = host_body.as_str();
     let mut out = Vec::new();
-    if let Some(pad) = g.pad {
-        if host.kind != "cylinder" {
-            g.warnings.push(format!("nozzle `{id}`: the pad is not built on a {} (not supported yet; drawn on the sheet)", host.kind));
-            g.pad = None;
-        } else {
-            let rp = pad.od / 2.0;
-            let pad_body = body_name(&id, "pad");
-            let trim_body = body_name(&id, "pad trim");
-            let (_, top) = crossing_range(gl, host, g, rp, host.thickness + pad.thickness)
-                .ok_or_else(|| VesselError::Invalid(format!("nozzle `{id}`: the pad does not fit its host")))?;
-            let s0 = match plane_in_wall(gl, host, g, rp) {
-                Some(s0) => {
-                    out.push(rod(&pad_body, Some(&pad_body), g, rp, s0, top + 1.0, "new", &[]));
-                    s0
-                }
-                None => {
-                    out.push(rod(&pad_body, Some(&pad_body), g, rp, g.frame.s_cavity, top + 1.0, "new", &[]));
-                    out.extend(mid_wall_cut(gl, r, host, g, &pad_body, &body_name(&id, "pad inner trim")));
-                    g.frame.s_cavity
-                }
-            };
-            // The outside of the pad: everything beyond the host's OD + pad thickness goes. The
-            // trim tube only spans the pad rod (with 10 mm to spare): a tube as long as the course
-            // made the kernel's cut fail, slowly, on a 3 m course (vessel A, 18 Oct).
-            let ax = vessel_axis(gl.orientation);
-            let ends = [g.frame.at(s0), g.frame.at(top + 1.0)];
-            let spread = rp * (1.0 - dot(g.frame.dir, ax).powi(2)).max(0.0).sqrt();
-            let zs = ends.map(|p| dot(p, ax));
-            let z0 = zs[0].min(zs[1]) - spread - 10.0;
-            let z1 = zs[0].max(zs[1]) + spread + 10.0;
-            let reach = ends.iter().map(|p| norm(sub(*p, mul(ax, dot(*p, ax))))).fold(0.0, f64::max) + rp + 10.0;
-            let r_out = host.r_from + host.thickness + pad.thickness;
-            out.push(CommandCall {
-                id: "solid.cylinder".into(),
-                params: json!({"radius": reach.max(r_out + 10.0), "height": z1 - z0, "base": mul(ax, z0), "axis": ax, "operation": "new",
-                    "name": trim_body, "body_name": trim_body}),
-            });
-            out.push(CommandCall {
-                id: "solid.cylinder".into(),
-                params: json!({"radius": r_out, "height": z1 - z0 + 2.0, "base": mul(ax, z0 - 1.0), "axis": ax, "operation": "cut",
-                    "targets": [trim_body], "name": body_name(&id, "pad trim bore")}),
-            });
-            out.push(CommandCall {
-                id: "solid.combine".into(),
-                params: json!({"target": pad_body, "tools": [trim_body], "operation": "cut", "name": body_name(&id, "pad shape")}),
-            });
-            out.push(CommandCall {
-                id: "solid.combine".into(),
-                params: json!({"target": hb, "tools": [pad_body], "operation": "join", "name": body_name(&id, "pad join")}),
-            });
-        }
+    if g.pad.is_some() && host.kind != "cylinder" {
+        g.warnings.push(format!("nozzle `{id}`: the pad is not built on a {} (not supported yet; drawn on the sheet)", host.kind));
+        g.pad = None;
+        g.extra_pads.clear();
+    }
+    let ax = vessel_axis(gl.orientation);
+    let off = host.axis_offset;
+    for (k, (od, _, top_off)) in g.pads(host.thickness).into_iter().enumerate() {
+        let rp = od / 2.0;
+        let label = if k == 0 { "pad".to_string() } else { format!("pad {}", k + 1) };
+        let pad_body = body_name(&id, &label);
+        let trim_body = body_name(&id, &format!("{label} trim"));
+        let (_, top) = crossing_range(gl, host, g, rp, top_off)
+            .ok_or_else(|| VesselError::Invalid(format!("nozzle `{id}`: the {label} does not fit its host")))?;
+        let s0 = match plane_in_wall(gl, host, g, rp) {
+            Some(s0) => {
+                out.push(rod(&pad_body, Some(&pad_body), g, rp, s0, top + 1.0, "new", &[]));
+                s0
+            }
+            None => {
+                out.push(rod(&pad_body, Some(&pad_body), g, rp, g.frame.s_cavity, top + 1.0, "new", &[]));
+                out.extend(mid_wall_cut(gl, r, host, g, &pad_body, &body_name(&id, &format!("{label} inner trim"))));
+                g.frame.s_cavity
+            }
+        };
+        // The outside of the pad: everything beyond the host's inside + this pad's top goes. The
+        // trim tube only spans the pad rod (with 10 mm to spare): a tube as long as the course
+        // made the kernel's cut fail, slowly, on a 3 m course (vessel A, 18 Oct).
+        let ends = [g.frame.at(s0), g.frame.at(top + 1.0)].map(|p| sub(p, off));
+        let spread = rp * (1.0 - dot(g.frame.dir, ax).powi(2)).max(0.0).sqrt();
+        let zs = ends.map(|p| dot(p, ax));
+        let z0 = zs[0].min(zs[1]) - spread - 10.0;
+        let z1 = zs[0].max(zs[1]) + spread + 10.0;
+        let reach = ends.iter().map(|p| norm(sub(*p, mul(ax, dot(*p, ax))))).fold(0.0, f64::max) + rp + 10.0;
+        let r_out = host.r_from + top_off;
+        out.push(CommandCall {
+            id: "solid.cylinder".into(),
+            params: json!({"radius": reach.max(r_out + 10.0), "height": z1 - z0, "base": add(off, mul(ax, z0)), "axis": ax, "operation": "new",
+                "name": trim_body, "body_name": trim_body}),
+        });
+        out.push(CommandCall {
+            id: "solid.cylinder".into(),
+            params: json!({"radius": r_out, "height": z1 - z0 + 2.0, "base": add(off, mul(ax, z0 - 1.0)), "axis": ax, "operation": "cut",
+                "targets": [trim_body], "name": body_name(&id, &format!("{label} trim bore"))}),
+        });
+        out.push(CommandCall {
+            id: "solid.combine".into(),
+            params: json!({"target": pad_body, "tools": [trim_body], "operation": "cut", "name": body_name(&id, &format!("{label} shape"))}),
+        });
+        out.push(CommandCall {
+            id: "solid.combine".into(),
+            params: json!({"target": hb, "tools": [pad_body], "operation": "join", "name": body_name(&id, &format!("{label} join"))}),
+        });
     }
     let r_od = g.neck_od / 2.0;
     let start = if g.inside_projection > 0.0 {
@@ -876,9 +1132,9 @@ pub fn plan(gl: &Global, r: &Resolved, host: &Station, g: &mut NozzleGeom) -> Re
     };
     let neck = body_name(&id, "neck");
     match start {
-        Start::Plane(s0) => out.push(rod(&neck, None, g, r_od, s0, g.s_neck_end, "join", &[hb])),
+        Start::Plane(s0) => out.push(neck_rod(&neck, None, g, s0, g.s_neck_end, "join", &[hb])),
         Start::Trimmed => {
-            out.push(rod(&neck, Some(&neck), g, r_od, g.frame.s_cavity, g.s_neck_end, "new", &[]));
+            out.push(neck_rod(&neck, Some(&neck), g, g.frame.s_cavity, g.s_neck_end, "new", &[]));
             out.extend(mid_wall_cut(gl, r, host, g, &neck, &body_name(&id, "neck trim")));
             out.push(CommandCall {
                 id: "solid.combine".into(),
@@ -886,8 +1142,39 @@ pub fn plan(gl: &Global, r: &Resolved, host: &Station, g: &mut NozzleGeom) -> Re
             });
         }
     }
-    out.push(rod(&body_name(&id, "bore"), None, g, g.neck_id() / 2.0, g.frame.s_cavity, g.s_neck_end + 1.0, "cut", &[hb]));
+    out.extend(ends(g, hb, None, g.frame.s_cavity));
     Ok(out)
+}
+
+/// A neck rod: a cylinder, or the frustum of a tapered outlet.
+fn neck_rod(name: &str, body: Option<&str>, g: &NozzleGeom, from: f64, to: f64, operation: &str, targets: &[&str]) -> CommandCall {
+    if g.neck_top_od.is_none() {
+        return rod(name, body, g, g.neck_od / 2.0, from, to, operation, targets);
+    }
+    let mut p = json!({"radius": g.neck_r(from), "top_radius": g.neck_r(to), "height": to - from, "base": g.frame.at(from), "axis": g.frame.dir,
+        "operation": operation, "name": name});
+    if let Some(b) = body {
+        p["body_name"] = json!(b);
+    }
+    if !targets.is_empty() {
+        p["targets"] = json!(targets);
+    }
+    CommandCall { id: "solid.cone".into(), params: p }
+}
+
+/// The nozzle's outer end on body `target`: a stub end's lap joined, the bore cut from `from`
+/// through to the face, a socket counterbored. `suffix` tells the separate body's names apart.
+fn ends(g: &NozzleGeom, target: &str, suffix: Option<&str>, from: f64) -> Vec<CommandCall> {
+    let name = |part: &str| body_name(&g.id, &suffix.map_or(part.to_string(), |x| format!("{part} {x}")));
+    let mut out = Vec::new();
+    if let Some((d, th)) = g.lap {
+        out.push(rod(&name("lap"), None, g, d / 2.0, g.s_face - th, g.s_face, "join", &[target]));
+    }
+    out.push(rod(&name("bore"), None, g, g.neck_id() / 2.0, from, g.s_end() + 1.0, "cut", &[target]));
+    if let Some((d, depth)) = g.socket {
+        out.push(rod(&name("socket"), None, g, d / 2.0, g.s_face - depth, g.s_face + 1.0, "cut", &[target]));
+    }
+    out
 }
 
 /// The fallback (T3.5): the neck as its own body, square from where it meets the host to the
@@ -895,10 +1182,9 @@ pub fn plan(gl: &Global, r: &Resolved, host: &Station, g: &mut NozzleGeom) -> Re
 pub fn plan_separate(g: &NozzleGeom) -> Vec<CommandCall> {
     let body = body_name(&g.id, "neck (separate)");
     let from = separate_from(g);
-    vec![
-        rod(&body, Some(&body), g, g.neck_od / 2.0, from, g.s_neck_end, "new", &[]),
-        rod(&body_name(&g.id, "bore (separate)"), None, g, g.neck_id() / 2.0, from - 1.0, g.s_neck_end + 1.0, "cut", &[body.as_str()]),
-    ]
+    let mut out = vec![neck_rod(&body, Some(&body), g, from, g.s_neck_end, "new", &[])];
+    out.extend(ends(g, &body, Some("(separate)"), from - 1.0));
+    out
 }
 
 /// Where the separate neck of [`plan_separate`] starts along the axis.
@@ -916,6 +1202,7 @@ pub fn flange_section(g: &NozzleGeom) -> Option<Vec<[f64; 2]>> {
     let hub_back = f.back(g.s_face);
     let mut pts = match f.kind {
         FlangeKind::Blind => vec![[0.0, back], [f.od / 2.0, back], [f.od / 2.0, face]],
+        _ if f.integral => vec![[g.neck_id() / 2.0, back], [f.od / 2.0, back], [f.od / 2.0, face]],
         FlangeKind::Wn | FlangeKind::Lwn => {
             let rb = g.neck_id() / 2.0;
             vec![[rb, hub_back], [f.hub_weld_d / 2.0, hub_back], [f.hub_od / 2.0, back], [f.od / 2.0, back], [f.od / 2.0, face]]
@@ -934,18 +1221,43 @@ pub fn flange_section(g: &NozzleGeom) -> Option<Vec<[f64; 2]>> {
             v
         }
     };
-    if f.rf_h > 0.0 {
+    if f.rf_h > 0.0 && !f.lap {
         pts.push([f.rf_d / 2.0, face]);
         pts.push([f.rf_d / 2.0, g.s_face]);
     }
     let inner = match f.kind {
         FlangeKind::Blind => 0.0,
+        _ if f.integral => g.neck_id() / 2.0,
         FlangeKind::Wn | FlangeKind::Lwn => g.neck_id() / 2.0,
         _ => f.bore / 2.0,
     };
-    pts.push([inner, g.s_face]);
+    pts.push([inner, if f.lap { face } else { g.s_face }]);
     pts.dedup();
     Some(pts)
+}
+
+/// Side angle of a ring-joint groove (ASME B16.5: 23°).
+pub const GROOVE_SIDE_DEG: f64 = 23.0;
+
+/// An RTJ groove's section (radius from the nozzle axis, `s`): a trapezoid at the pitch radius,
+/// `width` at the face, its sides at 23°, `depth` deep.
+pub fn groove_section(g: &NozzleGeom) -> Option<Vec<[f64; 2]>> {
+    let (p, depth, width) = g.flange?.groove?;
+    let (rp, f) = (p / 2.0, g.s_face);
+    let bottom = (width - 2.0 * depth * GROOVE_SIDE_DEG.to_radians().tan()).max(0.2 * width);
+    Some(vec![[rp - width / 2.0, f + 0.5], [rp + width / 2.0, f + 0.5], [rp + bottom / 2.0, f - depth], [rp - bottom / 2.0, f - depth]])
+}
+
+/// The groove's volume (Pappus: the trapezoid is symmetric about the pitch radius), measured
+/// from the face.
+pub fn groove_volume(g: &NozzleGeom) -> f64 {
+    match g.flange.and_then(|f| f.groove) {
+        Some((p, depth, width)) => {
+            let bottom = (width - 2.0 * depth * GROOVE_SIDE_DEG.to_radians().tan()).max(0.2 * width);
+            std::f64::consts::PI * p * (width + bottom) / 2.0 * depth
+        }
+        None => 0.0,
+    }
 }
 
 /// The plane the flange is sketched on: through the nozzle axis, its x along the vessel axis
@@ -990,6 +1302,24 @@ pub fn flange_calls(gl: &Global, g: &NozzleGeom, holes: BoltHoles) -> Vec<Comman
         id: "solid.revolve".into(),
         params: json!({"sketch": format!("{}0.sketch", crate::emit::REF), "axis": "y", "angle": "360 deg", "operation": "new", "name": body, "body_name": body}),
     });
+    if let Some(pts) = groove_section(g) {
+        let at = out.len();
+        out.push(CommandCall {
+            id: "sketch.create".into(),
+            params: json!({"name": body_name(&g.id, "ring groove section"), "plane": {"origin": g.frame.origin, "x_dir": x, "y_dir": y}}),
+        });
+        for i in 0..pts.len() {
+            if let (Some(a), Some(b)) = (pts.get(i), pts.get((i + 1) % pts.len())) {
+                out.push(CommandCall { id: "sketch.line".into(), params: json!({"points": [a, b]}) });
+            }
+        }
+        out.push(CommandCall { id: "sketch.finish".into(), params: json!({}) });
+        out.push(CommandCall {
+            id: "solid.revolve".into(),
+            params: json!({"sketch": format!("{}{at}.sketch", crate::emit::REF), "axis": "y", "angle": "360 deg", "operation": "cut", "targets": [body],
+                "name": body_name(&g.id, "ring groove")}),
+        });
+    }
     let (face, back) = f.ring(g.s_face);
     let n = f.bolt_count.max(1);
     let z = cross(y, x);

@@ -20,9 +20,11 @@
 
 pub mod bom;
 pub mod commands;
+pub mod detail;
 pub mod edit;
 pub mod emit;
 pub mod eval;
+pub mod ext;
 pub mod model;
 pub mod nozzle;
 pub mod patch;
