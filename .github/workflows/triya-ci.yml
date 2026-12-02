@@ -56,7 +56,9 @@ jobs:
   triya-crates:
     name: Triya crates (clippy + tests)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 120: since v0.53 a cold run's clippy + tests take ~55 min, and the CLI examples then rebuild
+    # with other features (the cache is only saved after a run that finished).
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
