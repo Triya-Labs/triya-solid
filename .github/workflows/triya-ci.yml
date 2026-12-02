@@ -162,8 +162,15 @@ jobs:
           cargo xtask app-geometry
           cargo xtask skills
           cargo xtask ui-text-ids
+      - name: More swap (since v0.53 the workspace clippy outgrows the runner's 16 GB and the runner is lost)
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/triya-swap && sudo chmod 600 /mnt/triya-swap
+          sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
+          free -g
       - name: Clippy (workspace)
-        run: cargo clippy --workspace --all-targets --profile ci --locked -- -D warnings
+        # Three rustc at a time: four at once on solidcraft-engine and ui-egui starved the runner.
+        run: cargo clippy -j 3 --workspace --all-targets --profile ci --locked -- -D warnings
       - name: Tests of the crates with seams
         run: |
           # The ci profile, as upstream: egui's debug assertions trip in headless UI tests otherwise.
