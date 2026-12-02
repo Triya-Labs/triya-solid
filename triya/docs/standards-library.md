@@ -48,6 +48,10 @@ override shipped rows of the same key. Private rows without `verified` count as 
 | `saddle-preset` | width/height/web/base plate ranges by OD (600–3000) | public handbook proportions; BS 5276-2 size ranges (described, not copied) | derived |
 | `leg-preset`, `bracket-preset`, `lug-preset`, `chair-preset`, `ring-preset`, `clip-preset` | typical proportions by vessel OD/weight class | handbook proportions | derived |
 | `materials` | density and BOM names | public | — |
+| `asme-b16.20-spiral-wound` Cl 150–2500 NPS ½–24 (Plan-2 D1.7) | sealing element ID/OD, centering ring OD, inner ring ID, thicknesses | wermac.org | single-source (a second table is an open item) |
+| `asme-b16.5-ring-grooves` R11–R79, Cl 300/600 | ring number per NPS, groove pitch diameter, depth, width; octagonal ring size | wermac.org + blog.projectmaterials.com (ring numbers) | single-source |
+| `asme-b16.11-couplings` Cl 3000/6000 NPS ⅛–4 | socket bore, bore, socket wall and depth, laying lengths | wermac.org | single-source |
+| `mss-sp97-weldolets` STD/XS NPS ¼–24 size on size | height A, base diameter B | wermac.org + hardhatengineer.com | two-source where both agree, else single-source |
 
 ## 3. Keys
 - Flange: `size_key = "{nps}/{class}/{kind}"` (e.g. `4/150/wn`, `1-1/4/300/so`), the key the vessel
@@ -104,6 +108,11 @@ company standard) reach a design only this way: the repository ships no EIL valu
 
 | B36.19M stainless, NPS ⅛–30, 5S/10S/40S/80S (T4.5, 93 rows, 93 two-source) | wermac.org `dim_b36.19_pipes.html` (mm) | en.wikipedia.org Nominal Pipe Size wall tables (inches × 25.4) | none beyond 0.05 mm; wermac lists no 5S wall for NPS ⅛–⅜ ("Note 1"), so those rows are left out. Added when reference vessel C (10S and 40S nozzles) was first regenerated whole |
 
+| B16.20 spiral-wound gaskets for B16.5, Cl 150/300/600/900/1500/2500 (Plan-2 D1.7, 76 rows) | wermac.org `gaskets/dim_gaskets_sw{,300,600,1500}.html` (mm) | — | single-source: no second public table with the same columns was found in the session; Cl 900 NPS ½–2½ use the Cl 1500 gaskets and Cl 400 NPS ½–3 the Cl 600 ones, as the flanges do. Thicknesses: winding 4.45, rings 3.18 (mid of 2.97–3.33) |
+| B16.5 ring-joint grooves, Cl 300/600 (Plan-2 D1.7, 19 rows) | wermac.org `flanges/dimensions_ring-joint-facings_flanges_asme-b16.5.html` (P, E, F) | blog.projectmaterials.com ring numbers per NPS | the groove sizes come from one table, so `single-source`; the raised portion K is not in the table: the RTJ flange's raised face is taken as the larger of the flange row's RF diameter and P + F + 6 mm (a model rule, recorded in PROGRESS.md) |
+| B16.11 socket-weld couplings, Cl 3000/6000 (Plan-2 D1.7, 15 rows) | wermac.org `fittings/dim_sw_coupling.html` | — | single-source; threaded couplings use the same body in the model |
+| MSS SP-97 weldolets, STD and XS, size on size (Plan-2 D1.7, 40 rows) | wermac.org `fittings/dimensions_weldolet_size-on-size_{std,xs}-wt.html` | hardhatengineer.com weldolet chart | 18 rows agree in both (`two-source`); the rest have one table only. The model's outlet is a cone from B at the shell to the pipe OD at the face (the real fitting is contoured) |
+
 B16.47 is not monotonic in NPS (Series A sizes 26–36 come from MSS SP-44, 38–60 from API 605), so
 the sanity rules check monotonicity on B16.5 only.
 
@@ -122,4 +131,7 @@ say where each value came from.
 - `triya/crates/triya-stdlib/data/asme-b36.19.json` — wermac.org + Wikipedia, facts of the public standard (T4.5).
 - `triya/crates/triya-stdlib/data/support-presets.json` — Triya's own proportional rules (T4.4).
 - `triya/crates/triya-vessel/tests/fixtures/fictional-private-supports.json` — invented test data (T4.4).
+- `triya/crates/triya-stdlib/data/asme-b16.20-spiral-wound.json`, `asme-b16.5-ring-grooves.json`,
+  `asme-b16.11-couplings.json`, `mss-sp97-weldolets.json` — facts of the public standards re-keyed
+  from wermac.org (with blog.projectmaterials.com and hardhatengineer.com cross-checks), Plan-2 D1.7.
 - Triya icons — drawn in code in `triya-ui::icons`, original; any rasterised icon files, too.

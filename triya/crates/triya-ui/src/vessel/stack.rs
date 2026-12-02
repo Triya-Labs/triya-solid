@@ -39,6 +39,7 @@ fn preset_label(p: HeadPresetId) -> &'static str {
         HeadPresetId::Torispherical8010 => "Torispherical 80:10",
         HeadPresetId::Hemispherical => "Hemispherical",
         HeadPresetId::CustomTorispherical => "Custom torispherical",
+        HeadPresetId::Ellipsoidal => "Ellipsoidal (any ratio)",
     }
 }
 
@@ -324,7 +325,7 @@ fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc,
                 }
                 ui.end_row();
             }
-            ElementKind::BodyFlange { flange_ref, explicit, gasket_gap_mm } => {
+            ElementKind::BodyFlange { flange_ref, explicit, gasket_gap_mm, .. } => {
                 if let Some(f) = flange_ref {
                     ui.label("Table row");
                     ui.label(format!("{} NPS {} Cl {:?} {:?}", f.standard, f.nps_or_dn, f.class, f.kind));

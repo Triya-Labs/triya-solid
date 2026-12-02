@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
-//! T4.3 acceptance: a stiffening ring (bar outside, angle inside), a half-pipe limpet coil, three
+//! T4.3 acceptance: a stiffening ring (bar outside, angle inside), a hollow half-pipe limpet coil, three
 //! lifting lugs (longitudinal on a pad, circumferential, trunnion), an insulation support ring
 //! and four clips on one course. Every body's measured volume matches its closed form; the coil's
 //! developed length is within 1 % of π·D·n / cos(helix).
@@ -62,12 +62,16 @@ fn rings_coil_lugs_and_clips_match_their_closed_forms() {
     for n in 1..=4 {
         close(&format!("clip {n}"), vol(&s, &format!("Vessel CL1 clip {n}")), 150.0 * 100.0 * 10.0, 1e-3);
     }
-    // The coil: 2 in sch 40 (60.3 OD), its centreline on the shell's outside, 12 turns at 150
-    // pitch, modelled as the solid pipe. Its developed length is π·D·n / cos(atan(p / (π·D))).
-    let (d, n, p) = (2.0 * ro, 12.0, 150.0);
+    // The coil: 2 in sch 40 (60.3 × 3.91), a hollow half pipe with its flat side on the shell's
+    // outside, 12 turns at 150 pitch (Plan-2 D1.6). Its volume is the half annulus swept along
+    // the helix through the section's centroid: π·D·n / cos(atan(p / (π·D))) long.
+    let (rp, rq) = (30.15_f64, 30.15_f64 - 3.91);
+    let area = PI / 2.0 * (rp * rp - rq * rq);
+    let d = 2.0 * (ro + 4.0 * (rp.powi(3) - rq.powi(3)) / (3.0 * PI * (rp * rp - rq * rq)));
+    let (n, p) = (12.0, 150.0);
     let length = PI * d * n / (p / (PI * d)).atan().cos();
     assert!(r["parameters"].as_array().unwrap().iter().any(|x| x == "VT11_C1_length"), "{:#}", r["parameters"]);
-    let measured_length = vol(&s, "Vessel C1 coil") / (PI * 30.15 * 30.15);
+    let measured_length = vol(&s, "Vessel C1 coil") / area;
     close("coil developed length", measured_length, length, 1e-2);
 }
 

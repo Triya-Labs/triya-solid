@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Triya CAD 3D contributors
+//! Plan-2 D1.4/D1.5 acceptance: every new nozzle type and detail on one vessel. Each nozzle joins
+//! its host by the volume it should add (`nozzle::expected_change`, checked by the build), each
+//! flange and detail body measures as its closed form, the elbow turns the right way, and the
+//! BOM carries a line for each.
+#![allow(clippy::print_stderr)] // measurements go to the test log
+
+use serde_json::{Value, json};
+use solidcraft_engine::Session;
+use std::collections::BTreeMap;
+
+fn at(mm: f64) -> Value {
+    json!({"ref": "datum", "mm": mm})
+}
+
+fn radial(id: &str, angle: f64, z: f64, nps: &str, extra: Value) -> Value {
+    let mut v = json!({"id": id, "kind": "nozzle", "host": "S1", "axial": at(z), "angle_deg": angle, "frame": {"type": "radial"}, "nps": nps,
+        "projection": {"from": "od", "mm": 250}});
+    for (k, x) in extra.as_object().unwrap() {
+        v[k] = x.clone();
+    }
+    v
+}
+
+fn flange(class: u32, kind: &str, facing: &str) -> Value {
+    json!({"standard": "B16.5", "class": class, "type": kind, "facing": facing})
+}
+
+fn vessel() -> Value {
+    json!({"schema": "triya.vessel/0.1", "id": "D14",
+        "elements": [
+            {"id": "H0", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1600, "thickness_mm": 12, "straight_flange_mm": 40},
+            {"id": "S1", "kind": "cylinder", "length_mm": 3000, "thickness_mm": 12},
+            {"id": "H1", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 12, "straight_flange_mm": 40}],
+        "attachments": [
+            radial("N1", 0.0, 600.0, "4", json!({"schedule": "80", "flange": flange(300, "lwn", "rf")})),
+            radial("N2", 90.0, 600.0, "4", json!({"schedule": "160", "neck_type": "heavy_barrel", "neck_od_mm": 160, "bore_mm": 90,
+                "flange": flange(600, "wn", "rtj"), "gasket": {"kind": "ring_joint"}, "bolting": {}})),
+            radial("N3", 180.0, 600.0, "1", json!({"attach": "set_on", "fitting": {"type": "coupling", "class": 3000}, "projection": {"from": "od", "mm": 42}})),
+            radial("N4", 270.0, 600.0, "2", json!({"fitting": {"type": "outlet", "weight": "STD"}, "projection": {"from": "od", "mm": 38.1}})),
+            radial("N5", 45.0, 1500.0, "6", json!({"schedule": "40", "pad": {"width_mm": 100, "thickness_mm": 12},
+                "extra_pads": [{"width_mm": 50, "thickness_mm": 10}], "flange": flange(150, "so", "rf")})),
+            radial("N6", 135.0, 1500.0, "3", json!({"schedule": "40", "flange": flange(150, "lj", "ff"), "gasket": {"kind": "flat"}, "bolting": {}})),
+            radial("N7", 225.0, 2000.0, "20", json!({"schedule": "STD", "flange": flange(150, "wn", "rf"), "manway": {"davit": true}, "bolting": {},
+                "projection": {"from": "od", "mm": 300}})),
+            radial("N8", 315.0, 2000.0, "8", json!({"schedule": "40", "flange": flange(150, "wn", "rf"), "manway": {"kind": "handhole", "hinge": true}})),
+            radial("N9", 0.0, 2400.0, "3", json!({"schedule": "40", "flange": flange(150, "wn", "rf"),
+                "internal": {"length_mm": 400, "elbow": {"turn": "down", "leg_mm": 600}, "perforations": {"count": 10, "dia_mm": 10}, "capped": true}})),
+            {"id": "N10", "kind": "nozzle", "host": "H0", "axial": at(0.0), "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "4", "schedule": "40",
+             "projection": {"from": "od", "mm": 300}, "flange": flange(150, "wn", "rf"), "vortex_breaker": {}}]})
+}
+
+fn coms(s: &mut Session) -> BTreeMap<String, [f64; 3]> {
+    let m = s.execute("inspect.measure", &json!({})).unwrap();
+    let mut out = BTreeMap::new();
+    for b in m["bodies"].as_array().unwrap() {
+        let c = &b["center_of_mass"];
+        out.insert(b["name"].as_str().unwrap().to_string(), [0, 1, 2].map(|i| c[i].as_f64().unwrap_or(f64::NAN)));
+    }
+    out
+}
+
+#[test]
+fn d1_4_d1_5_every_nozzle_type_and_detail_builds() {
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": vessel()})).unwrap();
+    let t = std::time::Instant::now();
+    let r = s.execute("vessel.regenerate", &json!({})).unwrap_or_else(|e| panic!("{e}"));
+    eprintln!("regenerate {:?}\nwarnings: {:#}", t.elapsed(), r["warnings"]);
+    for n in r["nozzles"].as_array().unwrap() {
+        eprintln!("{} {} expected {} measured {} flange {}", n["id"], n["built"], n["expected_mm3"], n["measured_mm3"], n["flange"]);
+        assert_eq!(n["built"], "joined", "{n:#}");
+        if n.get("flange").is_some() {
+            assert_eq!(n["flange"], "built", "{n:#}");
+        }
+    }
+    let mut parts = 0;
+    for sp in r["supports"].as_array().unwrap() {
+        assert_eq!(sp["built"], "built", "{sp:#}");
+        for p in sp["parts"].as_array().unwrap() {
+            let (e, m) = (p["expected_mm3"].as_f64().unwrap(), p["measured_mm3"].as_f64().unwrap_or(f64::NAN));
+            eprintln!("{}: measured {m:.0} expected {e:.0} ({:+.4} %)", p["name"], (m - e) / e * 100.0);
+            assert!(((m - e) / e).abs() < 5e-3, "{p:#}");
+            parts += 1;
+        }
+    }
+    assert!(sp_has(&r, "N7#detail", &["Vessel N7 cover", "Vessel N7 davit post", "Vessel N7 gasket", "Vessel N7 stud"]));
+    assert!(sp_has(&r, "N8#detail", &["Vessel N8 cover", "Vessel N8 hinge pin", "Vessel N8 hinge lug 1"]));
+    assert!(sp_has(&r, "N9#detail", &["Vessel N9 internal pipe", "Vessel N9 elbow", "Vessel N9 leg", "Vessel N9 cap"]));
+    assert!(sp_has(&r, "N10#detail", &["Vessel N10 vortex plate 1", "Vessel N10 vortex plate 2a"]));
+    assert!(sp_has(&r, "N2#detail", &["Vessel N2 gasket", "Vessel N2 stud", "Vessel N2 nut"]));
+    assert!(parts >= 20, "{parts}");
+    // The elbow carries the pipe on inward (−Y from the inside surface at 800) and turns down.
+    let c = coms(&mut s);
+    let elbow = c["Vessel N9 elbow"];
+    let leg = c["Vessel N9 leg"];
+    assert!(elbow[1] < 800.0 - 400.0 && elbow[2] < 2400.0, "elbow centre {elbow:?}");
+    assert!(leg[2] < 2400.0 - 100.0 && (leg[1] - elbow[1]).abs() < 100.0, "leg centre {leg:?}");
+    // The BOM: a line for each detail, studs counted.
+    let bom = s.execute("vessel.bom", &json!({})).unwrap();
+    let items = bom["items"].as_array().unwrap();
+    let find = |what: &str| items.iter().find(|i| i["description"].as_str().unwrap_or("").contains(what)).cloned();
+    for what in ["davit post", "90° elbow", "vortex breaker", "hinge pin", "manway cover", "handhole cover", "octagonal ring", "stud bolt"] {
+        assert!(find(what).is_some(), "no BOM line for {what}: {:#}", bom["items"]);
+    }
+    // Flanges (an integral ring, an RTJ groove, a lap-joint flange behind its lap) against their
+    // table rows.
+    for i in items.iter().filter(|i| i["description"].as_str().unwrap_or("").starts_with("flange ")) {
+        let d = i["delta_pct"].as_f64().unwrap();
+        eprintln!("{} {}: {} kg, handbook {} kg ({d:+.2} %)", i["id"], i["description"], i["weight_kg"], i["handbook_kg"]);
+        assert!(d.abs() < 0.2, "{i:#}");
+    }
+    let studs = items.iter().filter(|i| i["id"] == "N2" && i["description"].as_str().unwrap_or("").starts_with("stud bolt")).count();
+    assert_eq!(studs, 1);
+    assert!(bom["warnings"].as_array().unwrap().is_empty(), "{:#}", bom["warnings"]);
+}
+
+fn sp_has(r: &Value, id: &str, names: &[&str]) -> bool {
+    let Some(sp) = r["supports"].as_array().unwrap().iter().find(|x| x["id"] == id) else { return false };
+    names.iter().all(|n| sp["parts"].as_array().unwrap().iter().any(|p| p["name"] == *n))
+}
+
+/// Plan-2 D1 exit: vessel A rebuilt with every new nozzle type and detail beside its own six
+/// nozzles, a plate layout on its bottom shell and a girth flange pair in its upper shell.
+#[test]
+fn d1_exit_vessel_a_with_every_new_nozzle_type() {
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let mut doc: Value = serde_json::from_str(include_str!("reference/vessel-a.json")).unwrap();
+    let on = |id: &str, host: &str, z: f64, angle: f64, nps: &str, extra: Value| {
+        let mut v = json!({"id": id, "kind": "nozzle", "host": host, "axial": {"ref": "host_from", "mm": z}, "angle_deg": angle,
+            "frame": {"type": "radial"}, "nps": nps, "projection": {"from": "od", "mm": 250}});
+        for (k, x) in extra.as_object().unwrap() {
+            v[k] = x.clone();
+        }
+        v
+    };
+    let added = [
+        on("N11", "E3", 400.0, 0.0, "3", json!({"schedule": "80", "flange": flange(300, "lwn", "rf")})),
+        on(
+            "N12",
+            "E3",
+            400.0,
+            180.0,
+            "4",
+            json!({"schedule": "160", "neck_type": "heavy_barrel", "neck_od_mm": 160, "bore_mm": 90,
+            "flange": flange(600, "wn", "rtj"), "gasket": {"kind": "ring_joint"}, "bolting": {}}),
+        ),
+        on(
+            "N13",
+            "E3",
+            2000.0,
+            0.0,
+            "1",
+            json!({"attach": "set_on", "fitting": {"type": "coupling", "class": 3000}, "projection": {"from": "od", "mm": 42}}),
+        ),
+        on("N14", "E3", 2000.0, 180.0, "2", json!({"fitting": {"type": "outlet", "weight": "STD"}, "projection": {"from": "od", "mm": 38.1}})),
+        on(
+            "N15",
+            "E5",
+            500.0,
+            0.0,
+            "6",
+            json!({"schedule": "40", "pad": {"width_mm": 100, "thickness_mm": 14},
+            "extra_pads": [{"width_mm": 50, "thickness_mm": 10}], "flange": flange(150, "so", "rf")}),
+        ),
+        on("N16", "E5", 500.0, 180.0, "3", json!({"schedule": "40", "flange": flange(150, "lj", "ff"), "gasket": {"kind": "flat"}, "bolting": {}})),
+        on(
+            "N17",
+            "E5",
+            1500.0,
+            0.0,
+            "8",
+            json!({"schedule": "40", "flange": flange(150, "wn", "rf"), "manway": {"kind": "handhole", "hinge": true}}),
+        ),
+        on(
+            "N18",
+            "E5",
+            1500.0,
+            180.0,
+            "3",
+            json!({"schedule": "40", "flange": flange(150, "wn", "rf"),
+            "internal": {"length_mm": 600, "elbow": {"turn": "down", "leg_mm": 500}, "perforations": {"count": 12, "dia_mm": 10}, "capped": true}}),
+        ),
+        json!({"id": "N19", "kind": "nozzle", "host": "E1", "axial": {"ref": "host_from", "mm": 0}, "frame": {"type": "parallel_to_axis", "radius_mm": 0},
+            "nps": "4", "schedule": "40", "projection": {"from": "od", "mm": 300}, "flange": flange(150, "wn", "rf"), "vortex_breaker": {}}),
+    ];
+    doc["attachments"].as_array_mut().unwrap().extend(added);
+    doc["elements"][2]["plates"] = json!({"plate_width_mm": 1500, "long_seams": 2, "first_seam_deg": 45});
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": doc})).unwrap();
+    // A girth flange pair 1000 up the upper shell (E3 2500 long; the ring R1 sits at 1250).
+    let pair = json!({"explicit": {"od_mm": 1860, "bolt_circle_mm": 1770, "bolt_count": 40, "bolt_hole_mm": 33, "thickness_mm": 70,
+        "hub_od_mm": 1680, "hub_len_mm": 100}, "gasket_gap_mm": 3, "gasket": {"kind": "flat"}, "bolting": {}});
+    let r = s.execute("vessel.flange_pair.insert", &json!({"host": "E3", "at_mm": 1000, "flange": pair})).unwrap_or_else(|e| panic!("{e}"));
+    eprintln!("flange pair: {} mm, moved {}", r["pair_mm"], r["moved"]);
+    let check = s.execute("vessel.check", &json!({})).unwrap();
+    eprintln!("check: clashes {} seam_near {}", check["clashes"], check["seam_near"]);
+    assert!(check["clashes"].as_array().unwrap().is_empty(), "{:#}", check["clashes"]);
+    assert_eq!(check["plate_rings"].as_array().unwrap().len(), 2, "{:#}", check["plate_rings"]);
+    let t = std::time::Instant::now();
+    let r = s.execute("vessel.regenerate", &json!({})).unwrap_or_else(|e| panic!("{e}"));
+    eprintln!("regenerate {:?}\nwarnings: {:#}", t.elapsed(), r["warnings"]);
+    for n in r["nozzles"].as_array().unwrap() {
+        eprintln!("{} {} expected {} measured {}", n["id"], n["built"], n["expected_mm3"], n["measured_mm3"]);
+        assert_eq!(n["built"], "joined", "{n:#}");
+    }
+    let mut parts = 0;
+    for sp in r["supports"].as_array().unwrap() {
+        assert_eq!(sp["built"], "built", "{sp:#}");
+        for p in sp["parts"].as_array().unwrap() {
+            let (e, m) = (p["expected_mm3"].as_f64().unwrap(), p["measured_mm3"].as_f64().unwrap_or(f64::NAN));
+            assert!(((m - e) / e).abs() < 5e-3, "{p:#}");
+            parts += 1;
+        }
+    }
+    for id in ["N12#detail", "N16#detail", "N17#detail", "N18#detail", "N19#detail", "M1#detail"] {
+        assert!(r["supports"].as_array().unwrap().iter().any(|x| x["id"] == id), "no {id}");
+    }
+    assert!(parts >= 30, "{parts}");
+    let bom = s.execute("vessel.bom", &json!({})).unwrap();
+    assert!(bom["warnings"].as_array().unwrap().is_empty(), "{:#}", bom["warnings"]);
+    assert_eq!(bom["plates"].as_array().unwrap().len(), 2);
+    let (mut w, mut h) = (0.0, 0.0);
+    for it in bom["items"].as_array().unwrap() {
+        if let (Some(x), Some(y)) = (it["weight_kg"].as_f64(), it["handbook_kg"].as_f64()) {
+            w += x;
+            h += y;
+        }
+    }
+    eprintln!("vessel A (D1): {w:.1} kg, handbook {h:.1} kg");
+    assert!((w / h - 1.0).abs() < 0.02, "{w} vs {h}");
+}

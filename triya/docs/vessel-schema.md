@@ -67,16 +67,19 @@ vessels and only of them.
 ## 3. `elements[]` — the axisymmetric stack
 Common fields: `id` (e.g. `"E1"`), `kind`, `thickness_mm`, `material?`, `description?`,
 `diameter_mm?` (inherited from the previous element when omitted; inheritance stops at a cone,
-which must state both ends).
+which must state both ends), `plates?` on cylinders, cones and skirts (Plan-2 D1.1: `{plate_width_mm?,
+long_seams? (1 … 12, default 1), first_seam_deg (0), stagger_deg? (default 180° / long_seams)}`:
+rings `plate_width_mm` wide from the element's start, the last taking the rest; `vessel.check`
+checks nozzles against their ring and longitudinal seams, `vessel.bom` lists the plates).
 
 | `kind` | specific fields | geometry (profile revolved 360° about the axis) |
 |---|---|---|
 | `skirt` | `height_mm` (from the underside of the base ring to the skirt's top), `base_ring {od_mm, id_mm, thickness_mm}`, `top_offset_mm?` (distance below the bottom tangent line where the skirt meets the head, default 0 → attaches at TL); first element only; without `diameter_mm` its OD is the bottom head's OD | cylinder + base annulus |
 | `cylinder` | `length_mm` | rectangle (ID and OD lines) |
-| `head` | `preset` (§3.1), `straight_flange_mm` (default per preset: ≥ 3t), `crown_radius_mm?`, `knuckle_radius_mm?` (override), `orientation` = `up`·`down` (auto from position) | SF line → knuckle arc → crown arc, inside and outside curves |
-| `cone` | `length_mm` (axial), `diameter_small_mm`, `diameter_large_mm`, `knuckle_large_mm?`, `knuckle_small_mm?` (toriconical when > 0) | trapezoid ± knuckle arcs; warning when half-apex > 30° |
-| `flat_cover` | `thickness_mm` (plate), `bolted: bool` | revolved rectangle |
-| `body_flange` | `flange_ref {standard, nps_or_dn, class, type}` or explicit `{od_mm, bolt_circle_mm, bolt_count, bolt_hole_mm, thickness_mm, hub_od_mm, hub_len_mm}`, `gasket_gap_mm` (0) | WN profile revolved + bolt holes (circular pattern, extrude cut) |
+| `head` | `preset` (§3.1), `ratio?` (only with `ellipsoidal`: 1 … 4), `straight_flange_mm` (default per preset: ≥ 3t), `crown_radius_mm?`, `knuckle_radius_mm?` (override), `orientation` = `up`·`down` (auto from position) | SF line → knuckle arc → crown arc, inside and outside curves |
+| `cone` | `length_mm` (axial), `diameter_small_mm`, `diameter_large_mm`, `knuckle_large_mm?`, `knuckle_small_mm?` (toriconical when > 0; both may be given), `eccentric? {flat_side_deg}` (D1.2: no knuckles; the side at that azimuth stays straight and everything after the cone sits on the shifted axis). First or last with `diameter_small_mm: 0`: a **conical head** (apex inside on the axis) | trapezoid ± knuckle arcs; warning when half-apex > 30°; eccentric: a loft of two annuli |
+| `flat_cover` | `thickness_mm` (plate), `bolted: bool` (bolted: the OD and drilling of the body flange next to it) | revolved rectangle (+ bolt holes) |
+| `body_flange` | `flange_ref {standard, nps_or_dn, class, type}` or explicit `{od_mm, bolt_circle_mm, bolt_count, bolt_hole_mm, thickness_mm, hub_od_mm, hub_len_mm}`, `gasket_gap_mm` (0), `gasket? {kind: spiral_wound·flat, …}` (in the gap toward the next element; its thickness is the gap), `bolting? {stud_dia_mm?, nuts (true)}` (studs through this flange and the next element) | WN profile revolved + bolt holes (circular pattern, extrude cut); gasket, studs and nuts as the detail `<id>#detail`. A facing pair is inserted into a cylinder with `vessel.flange_pair.insert` |
 
 ### 3.1 Head presets (`preset`)
 | preset | definition (D = inside diameter unless `diameter_basis = outside`) | depth (inside, excl. SF) |
@@ -89,6 +92,7 @@ which must state both ends).
 | `torispherical_80_10` | L = 0.8·D, r = 0.10·D | formula |
 | `hemispherical` | sphere R = D/2 | D/2 |
 | `custom_torispherical` | explicit `crown_radius_mm`, `knuckle_radius_mm` | formula |
+| `ellipsoidal` (D1.2) | true semi-ellipse a = D/2, b = D/(2·`ratio`) | D/(2·ratio) |
 
 Inside curve: SF of length `straight_flange_mm` at radius D/2; knuckle arc centre
 (D/2 − r, z_sf), radius r; crown arc centre on the axis, tangent to the knuckle (the evaluator
@@ -251,13 +255,14 @@ closed form (0.5 %); a part the kernel cannot build is left out with a warning a
 ### 4.2 Kinds
 | kind | fields |
 |---|---|
-| `nozzle` | `nps` (e.g. `"4"`), `schedule` (`"STD"`, `"XS"`, `"80"`…) or `neck_thk_mm`, `neck_type` = `pipe`·`lwn`·`forged`, `flange {standard: "B16.5"|"B16.47A"|"B16.47B", class, type: wn|so|lwn|blind|lj, facing: rf|ff|rtj}`, `projection {from: cl|od|insulation, mm}`, `inside_projection_mm` (0), `attach` = `set_in`·`set_on`, `pad {width_mm, thickness_mm}?`, `manway {davit: bool}?`, `service` (text for the schedule) |
+| `nozzle` | `nps` (e.g. `"4"`), `schedule` (`"STD"`, `"XS"`, `"80"`…) or `neck_thk_mm`, `neck_type` = `pipe`·`lwn`·`forged`, `flange {standard: "B16.5"|"B16.47A"|"B16.47B", class, type: wn|so|lwn|blind|lj, facing: rf|ff|rtj}`, `projection {from: cl|od|insulation, mm}`, `inside_projection_mm` (0), `attach` = `set_in`·`set_on`, `pad {width_mm, thickness_mm}?`, `manway {davit: bool}?`, `service` (text for the schedule). Plan-2 D1.4/D1.5: `neck_type: heavy_barrel` with `neck_od_mm`, `bore_mm`; `flange.type: lwn` (integral ring) and `lj` (behind a stub-end lap); `fitting {type: coupling, class: 3000·6000, full?} · {type: outlet, weight}` instead of a pipe neck and flange; `extra_pads [{width_mm, thickness_mm}]` stacked on `pad`; RTJ facing cuts the groove from the ring-groove table; `gasket {kind: spiral_wound·flat·ring_joint}`, `bolting {stud_dia_mm?, nuts}`; `internal {length_mm, elbow? {turn: down·up·clockwise·counterclockwise, leg_mm}, perforations? {count, dia_mm}, capped}` (internal pipe, sparger); `vortex_breaker {style: cross·plate}`; `manway {cover (true), davit·hinge, kind: manway·handhole}`. Details build as `<id>#detail` |
 | `saddle` | `width_mm`, `height_mm` (base to vessel bottom), `contact_angle_deg` (120), `web_thk_mm`, `rib_count`, `rib_thk_mm`, `base_plate {len_mm, wid_mm, thk_mm}`, `wear_plate {thk_mm, width_mm, angle_deg}?`, `anchor_bolts {count, dia_mm}?` — host must be a cylinder on a horizontal vessel |
 | `leg` | `count` (pattern), `section` = `pipe {nps, schedule}` · `angle {size}` · `channel {size}`, `length_mm`, `attach` = `head`·`shell`, `base_plate?`, `start_angle_deg` |
 | `bracket` | `count`, `gusset {height_mm, width_mm, thk_mm}`, `top_plate {len_mm, wid_mm, thk_mm}`, `bottom_plate?`, `bolt_holes?` |
 | `anchor_chair` | `count`, `height_mm`, `width_mm`, `gusset_thk_mm`, `top_plate_thk_mm`, `bolt_dia_mm` — host must be a skirt |
 | `stiffening_ring` | `section` = `bar {height_mm, thk_mm}` · `angle {size}`, `inside: bool` (false) |
-| `limpet_coil` | `pipe_nps`, `schedule`, `pitch_mm`, `turns` or `end_axial_mm`, `start_angle_deg`, `hand` = `rh`·`lh`, `half_pipe: true` |
+| `limpet_coil` | `pipe_nps`, `schedule`, `pitch_mm`, `turns` or `end_axial_mm`, `start_angle_deg`, `hand` = `rh`·`lh`, `half_pipe: true` (D1.6: a hollow half pipe, flat side on the shell) |
+| `jacket` (D1.6) | `gap_mm`, `thickness_mm`, `length_mm`: a conventional jacket shell `gap_mm` outside the host with a closure ring at each end |
 | `lifting_lug` | `style` = `longitudinal`·`circumferential`·`trunnion`·`tailing`, `plate {len_mm, height_mm, thk_mm}`, `hole_dia_mm`, `pad?` |
 | `insulation_ring` | `width_mm`, `thk_mm`, `segments` |
 | `clip` | `plate {len_mm, wid_mm, thk_mm}`, `count`, `purpose` (`ladder`·`platform`·`pipe_support`·`earthing`·`nameplate`) |

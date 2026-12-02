@@ -55,6 +55,10 @@ pub const MAX_TEXT_LEN: usize = 4096;
 pub const MAX_NOTES: usize = 200;
 /// Largest count in a pattern (legs, ribs, bolts, segments).
 pub const MAX_COUNT: u32 = 1000;
+/// Longitudinal seams per shell ring (plates per ring).
+pub const MAX_LONG_SEAMS: u32 = 12;
+/// Pads stacked on a nozzle's first pad.
+pub const MAX_PADS: usize = 8;
 /// Largest vessel JSON text read.
 pub const MAX_JSON_BYTES: usize = 4 << 20;
 /// Largest serialised size of `extra` and of the unknown top-level fields together.
@@ -276,6 +280,30 @@ pub struct Element {
     pub material: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// How a cylinder or cone is rolled from plates: plate width along the axis, longitudinal
+    /// seams per ring and their stagger (Plan-2 D1.1). Without it the element is one ring and
+    /// `vessel.check` knows no longitudinal seam on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plates: Option<PlateLayout>,
+}
+
+/// A shell element's plate layout (`vessel-schema.md` §3.4).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PlateLayout {
+    /// Plate width along the axis (the mill width): the element is rolled as rings this wide
+    /// from its start, the last ring taking the rest. Absent: one ring.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plate_width_mm: Option<f64>,
+    /// Longitudinal seams per ring (plates per ring), 1 … 12; default 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub long_seams: Option<u32>,
+    /// Azimuth of the first ring's first longitudinal seam (default 0°).
+    #[serde(default)]
+    pub first_seam_deg: f64,
+    /// How far each ring's seams turn from the previous ring's (default 180° / seams per ring,
+    /// halfway between).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stagger_deg: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -306,8 +334,13 @@ pub enum ElementKind {
         /// Auto from the head's position in the stack when omitted.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         orientation: Option<HeadOrientation>,
+        /// `ellipsoidal` only: D / (2 h), 1 (a hemisphere) … 4; default 2.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ratio: Option<f64>,
     },
-    /// A concentric cone; toriconical when a knuckle is > 0.
+    /// A cone; toriconical when a knuckle is > 0. `diameter_small_mm: 0` closes the vessel (a
+    /// conical head: the first or last element). `eccentric` lines one side up instead of the
+    /// axis (the elements after it sit on a shifted axis).
     Cone {
         /// Axial length.
         length_mm: f64,
@@ -317,8 +350,12 @@ pub enum ElementKind {
         knuckle_large_mm: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         knuckle_small_mm: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        eccentric: Option<Eccentric>,
     },
-    /// A welded or bolted flat plate (its thickness is the element's `thickness_mm`).
+    /// A welded or bolted flat plate (its thickness is the element's `thickness_mm`). A bolted
+    /// cover sits on the body flange next to it, out to that flange's OD, drilled to its bolt
+    /// circle (Plan-2 D1.2).
     FlatCover {
         #[serde(default)]
         bolted: bool,
@@ -331,7 +368,65 @@ pub enum ElementKind {
         explicit: Option<FlangeDims>,
         #[serde(default)]
         gasket_gap_mm: f64,
+        /// The gasket in the gap toward the next element (a mating flange or a bolted cover);
+        /// its thickness is `gasket_gap_mm` (Plan-2 D1.3).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gasket: Option<GasketSpec>,
+        /// Studs (and nuts) through this flange and the next element.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bolting: Option<Bolting>,
     },
+}
+
+/// An eccentric cone: the side at `flat_side_deg` stays straight, so the axis of everything after
+/// the cone moves by the difference of the radii toward (narrowing) or away from (widening) it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Eccentric {
+    /// Azimuth of the straight side (the vessel's angle convention).
+    pub flat_side_deg: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GasketKind {
+    /// Winding with centering and inner rings (ASME B16.20 rows when the flange has a table row).
+    #[default]
+    SpiralWound,
+    /// A flat ring cut to the raised face (or to the bolts).
+    Flat,
+    /// An octagonal ring in the flange's groove (RTJ facing).
+    RingJoint,
+}
+
+/// A gasket. Diameters default from the gasket table (spiral wound on a B16.5 row), the
+/// ring-groove table (ring joint) or the flange (flat: the raised face, else inside the bolts).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct GasketSpec {
+    #[serde(default)]
+    pub kind: GasketKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub od_mm: Option<f64>,
+    /// Default: a body flange's `gasket_gap_mm`; a nozzle's 3.2 mm (flat), 4.5 mm (spiral wound).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thickness_mm: Option<f64>,
+}
+
+/// Stud bolts (and two heavy hex nuts each) through a flanged joint.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Bolting {
+    /// Default: the table row's bolt size, else the bolt hole less 3 mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stud_dia_mm: Option<f64>,
+    #[serde(default = "yes")]
+    pub nuts: bool,
+}
+
+impl Default for Bolting {
+    fn default() -> Self {
+        Bolting { stud_dia_mm: None, nuts: true }
+    }
 }
 
 impl ElementKind {
@@ -378,10 +473,12 @@ pub enum HeadPresetId {
     Hemispherical,
     /// Explicit `crown_radius_mm` and `knuckle_radius_mm`.
     CustomTorispherical,
+    /// A true semi-ellipse of any `ratio` (D / 2h, default 2).
+    Ellipsoidal,
 }
 
 impl HeadPresetId {
-    pub const ALL: [HeadPresetId; 8] = [
+    pub const ALL: [HeadPresetId; 9] = [
         HeadPresetId::AsmeFd,
         HeadPresetId::Ellipsoidal21,
         HeadPresetId::Ellipsoidal21Ug32Approx,
@@ -390,6 +487,7 @@ impl HeadPresetId {
         HeadPresetId::Torispherical8010,
         HeadPresetId::Hemispherical,
         HeadPresetId::CustomTorispherical,
+        HeadPresetId::Ellipsoidal,
     ];
 
     /// The preset's geometry before overrides; `custom_torispherical` has none of its own.
@@ -403,7 +501,7 @@ impl HeadPresetId {
             HeadPresetId::KorbbogenDin28013 => Some(HeadPreset::KORBBOGEN),
             HeadPresetId::Torispherical8010 => tori(0.8, 0.1, RatioBasis::Inside),
             HeadPresetId::Hemispherical => Some(HeadPreset::Hemispherical),
-            HeadPresetId::CustomTorispherical => None,
+            HeadPresetId::CustomTorispherical | HeadPresetId::Ellipsoidal => None,
         }
     }
 
@@ -548,6 +646,9 @@ impl Flags {
     }
 }
 
+// The nozzle carries most of the document's fields (Plan-2 D1); a document holds at most a few
+// hundred attachments, read once per edit, so boxing it would only complicate every match.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AttachmentKind {
@@ -575,6 +676,29 @@ pub enum AttachmentKind {
         /// Text for the nozzle schedule.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         service: Option<String>,
+        /// A forged neck's outside diameter (`heavy_barrel`; `lwn` defaults to the flange row's hub).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        neck_od_mm: Option<f64>,
+        /// A forged neck's bore (default: the schedule's pipe bore).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bore_mm: Option<f64>,
+        /// A forged fitting instead of a pipe neck and flange: a coupling or a branch outlet.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fitting: Option<Fitting>,
+        /// Further pads stacked on `pad`, each no wider than the one under it.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        extra_pads: Vec<Pad>,
+        /// The pipe carried on inside the vessel: straight, an elbow, a perforated sparger.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        internal: Option<InternalPipe>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        vortex_breaker: Option<VortexBreaker>,
+        /// The gasket on the flange face.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gasket: Option<GasketSpec>,
+        /// Studs and nuts through the flange (and a mating flange of the same thickness).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bolting: Option<Bolting>,
     },
     /// A horizontal vessel's saddle; the host is a cylinder.
     Saddle {
@@ -661,6 +785,16 @@ pub enum AttachmentKind {
         count: u32,
         purpose: ClipPurpose,
     },
+    /// A conventional jacket on a cylinder: a shell `gap_mm` outside the host from `axial` for
+    /// `length_mm`, closed at both ends by flat closure rings (Plan-2 D1.6).
+    Jacket {
+        gap_mm: f64,
+        thickness_mm: f64,
+        length_mm: f64,
+        /// Default: the jacket's thickness.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        closure_thk_mm: Option<f64>,
+    },
 }
 
 impl AttachmentKind {
@@ -677,6 +811,7 @@ impl AttachmentKind {
             AttachmentKind::LiftingLug { .. } => "lifting_lug",
             AttachmentKind::InsulationRing { .. } => "insulation_ring",
             AttachmentKind::Clip { .. } => "clip",
+            AttachmentKind::Jacket { .. } => "jacket",
         }
     }
 }
@@ -694,8 +829,102 @@ fn yes() -> bool {
 pub enum NeckType {
     #[default]
     Pipe,
+    /// Long weld neck: neck and flange one forging, the neck's OD the flange row's hub.
     Lwn,
     Forged,
+    /// A forged heavy-wall neck of `neck_od_mm` and `bore_mm`.
+    HeavyBarrel,
+}
+
+/// A forged fitting on the shell in place of a pipe neck and flange.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Fitting {
+    /// An ASME B16.11 socket-weld (or threaded) coupling, class 3000 or 6000.
+    Coupling {
+        class: u32,
+        #[serde(default)]
+        full: bool,
+    },
+    /// A weld-on branch outlet (MSS SP-97 weldolet), `STD` or `XS`.
+    Outlet {
+        #[serde(default = "std_weight")]
+        weight: String,
+    },
+}
+
+fn std_weight() -> String {
+    "STD".into()
+}
+
+/// Where an internal pipe's elbow turns its leg.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ElbowTurn {
+    Down,
+    Up,
+    /// Along the circumferential tangent, clockwise or counter-clockwise seen from above (from the
+    /// left end, horizontal vessels).
+    Clockwise,
+    Counterclockwise,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Elbow {
+    pub turn: ElbowTurn,
+    /// Leg after the elbow.
+    #[serde(default)]
+    pub leg_mm: f64,
+    /// Short radius (1.0 D) instead of long radius (1.5 D, ASME B16.9).
+    #[serde(default)]
+    pub short_radius: bool,
+}
+
+/// A row of holes along the last straight run of an internal pipe (a sparger).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Perforations {
+    pub count: u32,
+    pub dia_mm: f64,
+}
+
+/// The nozzle's pipe carried on inside the vessel.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct InternalPipe {
+    /// Straight length from the inside surface along the nozzle's axis.
+    pub length_mm: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elbow: Option<Elbow>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub perforations: Option<Perforations>,
+    /// A plate closes the far end.
+    #[serde(default)]
+    pub capped: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum VortexStyle {
+    /// Two plates crossing on the nozzle's axis.
+    #[default]
+    Cross,
+    /// A round plate over the outlet on four bars.
+    Plate,
+}
+
+/// A vortex breaker over an outlet, inside the vessel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct VortexBreaker {
+    #[serde(default)]
+    pub style: VortexStyle,
+    /// Plate width (cross) or diameter (plate); default twice the neck OD.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_mm: Option<f64>,
+    /// Height above the inside surface; default half the neck OD.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_mm: Option<f64>,
+    /// Default 6 mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thk_mm: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -762,9 +991,33 @@ pub struct Pad {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ManwayKind {
+    #[default]
+    Manway,
+    Handhole,
+    Inspection,
+}
+
+/// A manway, handhole or inspection opening: its nozzle carries a blind cover on the flange
+/// (unless the flange is the blind itself), held by a davit or a hinge (Plan-2 D1.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Manway {
     #[serde(default)]
     pub davit: bool,
+    #[serde(default)]
+    pub hinge: bool,
+    /// A blind cover on the flange (default yes).
+    #[serde(default = "yes")]
+    pub cover: bool,
+    #[serde(default)]
+    pub kind: ManwayKind,
+}
+
+impl Default for Manway {
+    fn default() -> Self {
+        Manway { davit: false, hinge: false, cover: true, kind: ManwayKind::Manway }
+    }
 }
 
 /// A rectangular plate: length, width, thickness.
@@ -1008,6 +1261,18 @@ fn plate(at: &str, name: &str, p: &Plate) -> Result<()> {
     positive(at, &format!("{name}.thk_mm"), p.thk_mm)
 }
 
+fn gasket_spec(at: &str, g: &GasketSpec) -> Result<()> {
+    opt_positive(at, "gasket.id_mm", g.id_mm)?;
+    opt_positive(at, "gasket.od_mm", g.od_mm)?;
+    opt_positive(at, "gasket.thickness_mm", g.thickness_mm)?;
+    if let (Some(i), Some(o)) = (g.id_mm, g.od_mm)
+        && i >= o
+    {
+        return Err(invalid(at, "the gasket's `id_mm` must be smaller than its `od_mm`"));
+    }
+    Ok(())
+}
+
 fn pad(at: &str, p: &Pad) -> Result<()> {
     positive(at, "pad.width_mm", p.width_mm)?;
     positive(at, "pad.thickness_mm", p.thickness_mm)
@@ -1053,6 +1318,7 @@ impl VesselDoc {
             diameter_mm: Some(d),
             material: None,
             description: None,
+            plates: None,
         });
         doc
     }
@@ -1281,6 +1547,21 @@ impl Element {
         opt_positive(at, "diameter_mm", self.diameter_mm)?;
         opt_text(at, "material", &self.material, 256)?;
         opt_text(at, "description", &self.description, MAX_TEXT_LEN)?;
+        if let Some(p) = &self.plates {
+            if !matches!(self.kind, ElementKind::Cylinder { .. } | ElementKind::Cone { .. } | ElementKind::Skirt { .. }) {
+                return Err(invalid(at, "`plates` applies to cylinders, cones and skirts"));
+            }
+            opt_positive(at, "plates.plate_width_mm", p.plate_width_mm)?;
+            if let Some(n) = p.long_seams
+                && !(1..=MAX_LONG_SEAMS).contains(&n)
+            {
+                return Err(invalid(at, format!("`plates.long_seams` must be 1 … {MAX_LONG_SEAMS} (got {n})")));
+            }
+            within(at, "plates.first_seam_deg", p.first_seam_deg, -3600.0, 3600.0)?;
+            if let Some(a) = p.stagger_deg {
+                within(at, "plates.stagger_deg", a, -3600.0, 3600.0)?;
+            }
+        }
         match &self.kind {
             ElementKind::Skirt { height_mm, base_ring, top_offset_mm } => {
                 positive(at, "height_mm", *height_mm)?;
@@ -1293,11 +1574,17 @@ impl Element {
                 opt_non_negative(at, "top_offset_mm", *top_offset_mm)
             }
             ElementKind::Cylinder { length_mm } => positive(at, "length_mm", *length_mm),
-            ElementKind::Head { preset, straight_flange_mm, crown_radius_mm, knuckle_radius_mm, .. } => {
+            ElementKind::Head { preset, straight_flange_mm, crown_radius_mm, knuckle_radius_mm, ratio, .. } => {
                 opt_non_negative(at, "straight_flange_mm", *straight_flange_mm)?;
+                if let Some(r) = ratio {
+                    if *preset != HeadPresetId::Ellipsoidal {
+                        return Err(invalid(at, "`ratio` applies to `ellipsoidal` heads only"));
+                    }
+                    within(at, "ratio", *r, 1.0, 4.0)?;
+                }
                 opt_positive(at, "crown_radius_mm", *crown_radius_mm)?;
                 opt_positive(at, "knuckle_radius_mm", *knuckle_radius_mm)?;
-                let torispherical = !matches!(preset, HeadPresetId::Ellipsoidal21 | HeadPresetId::Hemispherical);
+                let torispherical = !matches!(preset, HeadPresetId::Ellipsoidal21 | HeadPresetId::Hemispherical | HeadPresetId::Ellipsoidal);
                 if !torispherical && (crown_radius_mm.is_some() || knuckle_radius_mm.is_some()) {
                     return Err(invalid(at, "crown and knuckle radii apply to torispherical heads only"));
                 }
@@ -1306,9 +1593,16 @@ impl Element {
                 }
                 Ok(())
             }
-            ElementKind::Cone { length_mm, diameter_small_mm, diameter_large_mm, knuckle_large_mm, knuckle_small_mm } => {
+            ElementKind::Cone { length_mm, diameter_small_mm, diameter_large_mm, knuckle_large_mm, knuckle_small_mm, eccentric } => {
                 positive(at, "length_mm", *length_mm)?;
-                positive(at, "diameter_small_mm", *diameter_small_mm)?;
+                // 0 closes the vessel: a conical head (eval checks it is an end of the stack).
+                non_negative(at, "diameter_small_mm", *diameter_small_mm)?;
+                if let Some(e) = eccentric {
+                    within(at, "eccentric.flat_side_deg", e.flat_side_deg, -3600.0, 3600.0)?;
+                    if *diameter_small_mm <= 0.0 {
+                        return Err(invalid(at, "a conical head (`diameter_small_mm: 0`) cannot be eccentric"));
+                    }
+                }
                 positive(at, "diameter_large_mm", *diameter_large_mm)?;
                 if diameter_small_mm > diameter_large_mm {
                     return Err(invalid(at, "`diameter_small_mm` must not exceed `diameter_large_mm`"));
@@ -1320,8 +1614,17 @@ impl Element {
                 opt_non_negative(at, "knuckle_small_mm", *knuckle_small_mm)
             }
             ElementKind::FlatCover { .. } => Ok(()),
-            ElementKind::BodyFlange { flange_ref, explicit, gasket_gap_mm } => {
+            ElementKind::BodyFlange { flange_ref, explicit, gasket_gap_mm, gasket, bolting } => {
                 non_negative(at, "gasket_gap_mm", *gasket_gap_mm)?;
+                if let Some(g) = gasket {
+                    gasket_spec(at, g)?;
+                    if *gasket_gap_mm <= 0.0 && g.thickness_mm.is_none() {
+                        return Err(invalid(at, "a gasket needs a `gasket_gap_mm` (its thickness) > 0"));
+                    }
+                }
+                if let Some(b) = bolting {
+                    opt_positive(at, "bolting.stud_dia_mm", b.stud_dia_mm)?;
+                }
                 match (flange_ref, explicit) {
                     (Some(_), Some(_)) | (None, None) => Err(invalid(at, "a body flange takes `flange_ref` or `explicit`, exactly one")),
                     (Some(r), None) => {
@@ -1377,8 +1680,95 @@ impl Attachment {
             Frame::ParallelToAxis { radius_mm } | Frame::HeadRadialAtR { radius_mm } => non_negative(at, "frame.radius_mm", radius_mm)?,
         }
         match &self.kind {
-            AttachmentKind::Nozzle { nps, schedule, neck_thk_mm, flange, projection, inside_projection_mm, pad: p, service, .. } => {
+            AttachmentKind::Nozzle {
+                nps,
+                schedule,
+                neck_thk_mm,
+                neck_type,
+                flange,
+                projection,
+                inside_projection_mm,
+                pad: p,
+                service,
+                neck_od_mm,
+                bore_mm,
+                fitting,
+                extra_pads,
+                internal,
+                vortex_breaker,
+                gasket,
+                bolting,
+                manway,
+                ..
+            } => {
                 ident(at, "nps", nps)?;
+                opt_positive(at, "neck_od_mm", *neck_od_mm)?;
+                opt_positive(at, "bore_mm", *bore_mm)?;
+                if let (Some(od), Some(b)) = (neck_od_mm, bore_mm)
+                    && b >= od
+                {
+                    return Err(invalid(at, "`bore_mm` must be smaller than `neck_od_mm`"));
+                }
+                if *neck_type == NeckType::HeavyBarrel && neck_od_mm.is_none() {
+                    return Err(invalid(at, "a `heavy_barrel` neck needs `neck_od_mm`"));
+                }
+                if let Some(f) = fitting {
+                    if flange.is_some() || manway.is_some() || *neck_type != NeckType::Pipe {
+                        return Err(invalid(at, "a coupling or outlet replaces the neck and flange: no `flange`, `manway` or `neck_type`"));
+                    }
+                    match f {
+                        Fitting::Coupling { class, .. } => {
+                            if !matches!(class, 3000 | 6000) {
+                                return Err(invalid(at, format!("a coupling's `class` is 3000 or 6000 (got {class})")));
+                            }
+                        }
+                        Fitting::Outlet { weight } => ident(at, "fitting.weight", weight)?,
+                    }
+                }
+                if extra_pads.len() > MAX_PADS {
+                    return Err(invalid(at, format!("at most {MAX_PADS} `extra_pads`")));
+                }
+                if !extra_pads.is_empty() && p.is_none() {
+                    return Err(invalid(at, "`extra_pads` stack on `pad`: give `pad` first"));
+                }
+                let mut below = p.map_or(f64::INFINITY, |p| p.width_mm);
+                for e in extra_pads {
+                    pad(at, e)?;
+                    if e.width_mm > below {
+                        return Err(invalid(at, "each of `extra_pads` must be no wider than the pad under it"));
+                    }
+                    below = e.width_mm;
+                }
+                if let Some(i) = internal {
+                    positive(at, "internal.length_mm", i.length_mm)?;
+                    if let Some(e) = i.elbow {
+                        non_negative(at, "internal.elbow.leg_mm", e.leg_mm)?;
+                    }
+                    if let Some(h) = i.perforations {
+                        count(at, "internal.perforations.count", h.count)?;
+                        positive(at, "internal.perforations.dia_mm", h.dia_mm)?;
+                    }
+                }
+                if let Some(v) = vortex_breaker {
+                    opt_positive(at, "vortex_breaker.width_mm", v.width_mm)?;
+                    opt_positive(at, "vortex_breaker.height_mm", v.height_mm)?;
+                    opt_positive(at, "vortex_breaker.thk_mm", v.thk_mm)?;
+                }
+                if (gasket.is_some() || bolting.is_some()) && flange.is_none() {
+                    return Err(invalid(at, "a gasket or bolting needs a `flange`"));
+                }
+                if let Some(g) = gasket {
+                    gasket_spec(at, g)?;
+                }
+                if let Some(b) = bolting {
+                    opt_positive(at, "bolting.stud_dia_mm", b.stud_dia_mm)?;
+                }
+                if let Some(m) = manway
+                    && m.davit
+                    && m.hinge
+                {
+                    return Err(invalid(at, "a manway cover hangs on a davit or a hinge, not both"));
+                }
                 if let Some(s) = schedule {
                     ident(at, "schedule", s)?;
                 }
@@ -1503,6 +1893,12 @@ impl Attachment {
             AttachmentKind::Clip { plate: p, count: n, .. } => {
                 plate(at, "plate", p)?;
                 count(at, "count", *n)
+            }
+            AttachmentKind::Jacket { gap_mm, thickness_mm, length_mm, closure_thk_mm } => {
+                positive(at, "gap_mm", *gap_mm)?;
+                positive(at, "thickness_mm", *thickness_mm)?;
+                positive(at, "length_mm", *length_mm)?;
+                opt_positive(at, "closure_thk_mm", *closure_thk_mm)
             }
         }
     }

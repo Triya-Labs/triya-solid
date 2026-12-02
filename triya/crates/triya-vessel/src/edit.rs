@@ -42,6 +42,7 @@ pub fn prefix(kind: &str) -> &'static str {
         "lifting_lug" => "L",
         "insulation_ring" => "I",
         "clip" => "CL",
+        "jacket" => "J",
         _ => "A",
     }
 }
@@ -49,8 +50,8 @@ pub fn prefix(kind: &str) -> &'static str {
 /// The element kinds, as the JSON writes them.
 pub const ELEMENT_KINDS: [&str; 6] = ["cylinder", "head", "cone", "skirt", "flat_cover", "body_flange"];
 /// The attachment kinds, as the JSON writes them.
-pub const ATTACHMENT_KINDS: [&str; 10] =
-    ["nozzle", "saddle", "leg", "bracket", "anchor_chair", "stiffening_ring", "limpet_coil", "lifting_lug", "insulation_ring", "clip"];
+pub const ATTACHMENT_KINDS: [&str; 11] =
+    ["nozzle", "saddle", "leg", "bracket", "anchor_chair", "stiffening_ring", "limpet_coil", "lifting_lug", "insulation_ring", "clip", "jacket"];
 
 /// `given` (an object) laid over `base`, field by field.
 fn overlay(cmd: &str, base: &mut Map<String, Value>, given: Option<&Value>, what: &str) -> solidcraft_engine::Result<()> {
@@ -166,6 +167,105 @@ fn element_add(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     Ok(json!({"doc": doc.to_value()?, "id": id, "index": index}))
 }
 
+/// Split cylinder `host` at `at_mm` (from its start) with a girth flange pair (Plan-2 D1.3): two
+/// body flanges facing each other, the second piece a new cylinder. The pieces shorten by half
+/// the pair's length each, so the vessel keeps its overall length and every elevation outside
+/// the pair stays put; attachments past the split move onto the new piece.
+fn flange_pair_insert(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+    let cmd = "vessel.flange_pair.insert";
+    let (mut doc, generated) = load(s)?;
+    let host_id = str_(p, "host").ok_or_else(|| bad(cmd, "`host`: the cylinder to split"))?.to_string();
+    let index = doc
+        .elements
+        .iter()
+        .position(|e| e.id == host_id)
+        .ok_or_else(|| bad(cmd, format!("no element `{}`", host_id.chars().take(40).collect::<String>())))?;
+    let host = doc.elements[index].clone();
+    let ElementKind::Cylinder { length_mm } = host.kind else {
+        return Err(bad(cmd, "a girth flange pair splits a cylinder"));
+    };
+    let at = match num(p, "at_mm") {
+        Some(a) if a.is_finite() && a > 0.0 && a < length_mm => a,
+        Some(_) => return Err(bad(cmd, format!("`at_mm` must lie inside the cylinder (0 … {length_mm})"))),
+        None => length_mm / 2.0,
+    };
+    let old = resolved(&doc)?;
+    let old_z = |a: &Attachment| {
+        old.station(&a.host).map(|st| match a.axial.reference {
+            crate::model::AxialRef::Datum => a.axial.mm,
+            crate::model::AxialRef::HostFrom => st.z_from + a.axial.mm,
+        })
+    };
+    let split_z = old.station(&host_id).map_or(at, |st| st.z_from + at);
+    let mut fields = obj(json!({"kind": "body_flange", "thickness_mm": host.thickness_mm}));
+    overlay(cmd, &mut fields, p.get("flange"), "flange")?;
+    fields.insert("kind".into(), json!("body_flange"));
+    if !fields.contains_key("flange_ref") && !fields.contains_key("explicit") {
+        return Err(bad(cmd, "the pair needs `flange.flange_ref` (a table row) or `flange.explicit` dimensions"));
+    }
+    let used = |id: &str| doc.elements.iter().any(|e| e.id == id) || doc.attachments.iter().any(|a| a.id == id);
+    let ids: Vec<String> = (1..=10_000).map(|n| format!("E{n}")).filter(|id| !used(id)).take(3).collect();
+    if ids.len() < 3 {
+        return Err(bad(cmd, "no free element ids"));
+    }
+    let zs: Vec<Option<f64>> = doc.attachments.iter().map(old_z).collect();
+    let (lower_id, upper_id, piece_id) = (ids[0].clone(), ids[1].clone(), ids[2].clone());
+    fields.insert("id".into(), json!(lower_id));
+    let lower: Element = serde_json::from_value(Value::Object(fields.clone())).map_err(|e| bad(cmd, format!("`flange`: {e}")))?;
+    // The gasket, its gap and the studs belong to the lower flange; the upper one mates.
+    let mut upper = lower.clone();
+    upper.id = upper_id.clone();
+    upper.mark = None;
+    if let ElementKind::BodyFlange { gasket_gap_mm, gasket, bolting, .. } = &mut upper.kind {
+        *gasket_gap_mm = 0.0;
+        *gasket = None;
+        *bolting = None;
+    }
+    let mut piece = host.clone();
+    piece.id = piece_id.clone();
+    piece.mark = None;
+    piece.diameter_mm = None;
+    doc.elements.insert(index + 1, lower);
+    doc.elements.insert(index + 2, upper);
+    doc.elements.insert(index + 3, piece);
+    let r = resolved(&doc)?;
+    let span = |id: &str| r.station(id).map(|st| st.z_to - st.z_from);
+    let pair = span(&lower_id).unwrap_or(0.0) + span(&upper_id).unwrap_or(0.0);
+    let (a, b) = (at - pair / 2.0, length_mm - at - pair / 2.0);
+    if !(a > 0.0 && b > 0.0) {
+        return Err(bad(cmd, format!("the pair is {pair:.1} mm long: it needs {:.1} mm of cylinder on each side of the split", pair / 2.0)));
+    }
+    doc.elements[index].kind = ElementKind::Cylinder { length_mm: a };
+    doc.elements[index + 3].kind = ElementKind::Cylinder { length_mm: b };
+    let mut warnings = Vec::new();
+    let mut moved = Vec::new();
+    for (att, z) in doc.attachments.iter_mut().zip(zs.iter().copied()) {
+        if att.host != host_id {
+            continue;
+        }
+        let Some(z) = z else { continue };
+        if (z - split_z).abs() < pair / 2.0 {
+            warnings.push(format!("{} sits where the flange pair goes", att.id));
+        }
+        if z >= split_z {
+            att.host = piece_id.clone();
+            moved.push(att.id.clone());
+        }
+    }
+    let r = resolved(&doc)?;
+    for (att, z) in doc.attachments.iter_mut().zip(zs) {
+        if let (Some(z), crate::model::AxialRef::HostFrom) = (z, att.axial.reference)
+            && (att.host == host_id || att.host == piece_id)
+            && let Some(st) = r.station(&att.host)
+        {
+            att.axial.mm = ((z - st.z_from) * 1e6).round() / 1e6;
+        }
+    }
+    doc.validate()?;
+    store(s, &doc, &generated)?;
+    Ok(json!({"doc": doc.to_value()?, "ids": [lower_id, upper_id, piece_id], "pair_mm": pair, "moved": moved, "warnings": warnings}))
+}
+
 /// The host a new attachment of `kind` goes on when none is given.
 fn default_host<'a>(doc: &'a VesselDoc, kind: &str) -> Option<&'a Element> {
     let cylinders = || doc.elements.iter().filter(|e| matches!(e.kind, ElementKind::Cylinder { .. }));
@@ -238,6 +338,10 @@ fn attachment_defaults(
         "clip" => {
             obj(json!({"axial": mid, "angle_deg": 0.0, "plate": {"len_mm": 100.0, "wid_mm": 75.0, "thk_mm": 8.0}, "count": 1, "purpose": "earthing"}))
         }
+        "jacket" => obj(json!({
+            "axial": {"ref": "host_from", "mm": (length * 0.1).round()}, "gap_mm": 50.0,
+            "thickness_mm": host.thickness_mm.max(3.0), "length_mm": (length * 0.8).round().max(1.0),
+        })),
         other => {
             return Err(bad(
                 cmd,
@@ -470,6 +574,17 @@ pub(crate) mod specs {
              diameter, a 1000 mm cylinder / 2:1 head / half-diameter cone / 1500 mm skirt); kind?: cylinder|head|cone|skirt|flat_cover|body_flange \
              (default cylinder); index? | before?: id | after?: id (default: before a closing head, else last) → doc, id, index",
         );
+    pub const FLANGE_PAIR_INSERT: CommandSpec = CommandSpec::new("vessel.flange_pair.insert", "Insert Girth Flange Pair", flange_pair_insert)
+        .at(TAB, "CREATE")
+        .icon("cylinder")
+        .enabled(has_vessel)
+        .doc_only()
+        .params(
+            "host: cylinder id; at_mm?: where to split, from the cylinder's start (default the middle); flange: {flange_ref | explicit, \
+             gasket_gap_mm?, gasket?, bolting?, thickness_mm?, …} (a body flange's fields; the gasket, gap and studs go on the first \
+             flange) → doc, ids: [first flange, second flange, new cylinder], pair_mm, moved: [attachment ids now on the new cylinder], \
+             warnings",
+        );
     pub const ATTACHMENT_ADD: CommandSpec = CommandSpec::new("vessel.attachment.add", "Add Nozzle or Attachment", attachment_add)
         .at(TAB, "INSERT")
         .icon("hole")
@@ -478,7 +593,7 @@ pub(crate) mod specs {
         .params(
             "attachment?: {kind, host, axial, angle_deg, …} (laid over the defaults: a 4 in Sch 40 nozzle with a B16.5 Cl 150 WN RF flange, \
              200 from the OD, radial at the middle of the first cylinder, or axial on a head; supports sized from the presets by the host's OD \
-             with that size_key); kind?: nozzle|saddle|leg|bracket|anchor_chair|stiffening_ring|limpet_coil|lifting_lug|insulation_ring|clip \
+             with that size_key); kind?: nozzle|saddle|leg|bracket|anchor_chair|stiffening_ring|limpet_coil|lifting_lug|insulation_ring|clip|jacket \
              (default nozzle) → doc, id, ids",
         );
     pub const SUPPORT_ADD: CommandSpec =
