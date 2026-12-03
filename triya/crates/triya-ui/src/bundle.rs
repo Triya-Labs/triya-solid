@@ -181,7 +181,8 @@ impl BundleEditor {
         {
             out.action = Some(Action { id: "hx.bundle.set", params: json!({"clear_edits": true}) });
         }
-        let side = (ui.available_width() - 4.0).clamp(240.0, 900.0);
+        // Fit the panel's width and what is left of its height (the hint line below needs ~40).
+        let side = (ui.available_width() - 4.0).min(ui.available_height() - 40.0).clamp(240.0, 900.0);
         let size = side * self.zoom;
         egui::ScrollArea::both().max_height(side).max_width(side).id_salt("triya_tubesheet").show(ui, |ui| {
             let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click_and_drag());

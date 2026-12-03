@@ -660,3 +660,25 @@ fn bundle_full_detail_2000_tubes() {
     let (n, secs) = lod_check(d, "full", json!({"tubes": {"passes": 2}}));
     eprintln!("{d} full: {tubes} tubes, {n} bodies, regenerated in {secs:.1} s");
 }
+
+/// The bundle's slider keeps the bundle where it was built when the assembly solves (the app
+/// solves joints at once; a flipped slider turned the bundle end for end there).
+#[test]
+fn the_bundle_stays_in_place_when_its_slider_solves() {
+    let mut s = hx_session("AES 300-1500");
+    run(&mut s, "vessel.regenerate", json!({}));
+    let doc = triya_vessel::commands::stored_doc(&s).unwrap();
+    let bbox = |s: &mut Session, b: &str| {
+        let m = run(s, "inspect.measure", json!({"bodies": [b]}));
+        let bb = &m["bodies"][0]["bbox"];
+        (bb["min"][0].as_f64().unwrap(), bb["max"][0].as_f64().unwrap(), bb["min"][2].as_f64().unwrap(), bb["max"][2].as_f64().unwrap())
+    };
+    let before = (bbox(&mut s, "Vessel TS1"), bbox(&mut s, "Vessel BF B1"));
+    run(&mut s, "joint.drive", json!({"joint": joint_name(&doc.id), "value": 0, "quiet": true}));
+    let after = (bbox(&mut s, "Vessel TS1"), bbox(&mut s, "Vessel BF B1"));
+    let near = |a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01 && (a.2 - b.2).abs() < 0.01 && (a.3 - b.3).abs() < 0.01;
+    assert!(near(before.0, after.0) && near(before.1, after.1), "moved: {before:?} → {after:?}");
+    run(&mut s, "joint.drive", json!({"joint": joint_name(&doc.id), "value": -100, "quiet": true}));
+    let pulled = bbox(&mut s, "Vessel TS1");
+    assert!((pulled.0 - (before.0).0 + 100.0).abs() < 0.01, "pulled 100 mm: {pulled:?} from {:?}", before.0);
+}

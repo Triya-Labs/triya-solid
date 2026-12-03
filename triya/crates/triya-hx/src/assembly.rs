@@ -162,7 +162,6 @@ pub fn calls(s: &Session, doc: &VesselDoc, hx: &Hx) -> crate::Result<Vec<Command
                 "type": "slider",
                 "a": {"occurrence": component_name(tag, Role::Shell), "axis": "X"},
                 "b": {"occurrence": component_name(tag, Role::Bundle), "axis": "X"},
-                "flip": true,
                 "limits": [[-len, 0.0]],
                 "name": joint,
                 "quiet": true,
