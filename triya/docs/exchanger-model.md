@@ -1,4 +1,4 @@
-# Shell-and-tube exchangers (`triya-hx`, Plan-2 E1)
+# Shell-and-tube exchangers (`triya-hx`, Plan-2 E1, E2)
 
 Modelling only. Triya draws an exchanger's geometry; it never sizes one. Every dimension the
 user leaves out comes from round-number proportions in `triya/crates/triya-hx/src/rules.rs`,
@@ -84,7 +84,12 @@ until the next `hx.set`.
 
 | part id | what |
 |---|---|
-| TB | tube bundle envelope at the outer tube limit (two segments for F, G, H; a half-sphere ring at U bends) |
+| TB, TB2… | tubes: at envelope level the bundle envelope at the outer tube limit (two segments for F, G, H; a half-sphere ring at U bends); at outline and full level the tubes, dummy tubes and U-bends (§6) |
+| BF, BF2… | baffles and support plates (`BF1`… `S1`…, a piece each) |
+| TR | tie rods, and their spacers below envelope level |
+| SL | sealing strips |
+| IP | impingement plates |
+| FHP | pass partitions in a floating head (S, T, P) |
 | TSD | inner tubesheets of a double tubesheet |
 | PP1, PP2 | pass partitions in the front and rear channels |
 | LB | longitudinal baffle (F, G, H) |
@@ -100,10 +105,15 @@ until the next `hx.set`.
 | `hx.set {designation?, fields?, defaults?}` | change the letters or any field (`null` goes back to the rule); attachments whose element is gone are dropped and listed |
 | `hx.inspect` | what the block resolves to, without building |
 | `hx.types` | the letters this modeller builds, in words |
+| `hx.layout {holes?}` | the tube layout: every hole (`R<row>-<col>`, u, v, kind, pass), the lanes, the counts (tubes, per pass, plugged, removed, tie rods, dummies), the baffles and the bundle's BOM and weight |
+| `hx.tube.set {od_mm?, wall_mm?, pitch_mm?, layout_deg?, passes?, material?}` | the tubes (`null` back to the rule) |
+| `hx.bundle.set {pass_lane_mm?, u_lane_mm?, tie_rods?, impingement?, sealing_strips?, drill_plates?, edits?, clear_edits?}` | the layout's lanes, tie rods, impingement and the hole edits (`[{hole \| at, as}]`, `as` = tube, plug, removed, tie_rod, dummy) |
+| `hx.baffles.set {kind?, cut_pct?, orientation?, spacing_mm?, inlet_mm?, outlet_mm?, thickness_mm?, clearance_mm?}` | the baffles or support plates |
+| `hx.lod {level, regenerate?, join_nozzles?}` | envelope, outline or full; regenerates unless `regenerate: false` |
 | `hx.pull {distance_mm?, steps?}` | checks the bundle pull in a scratch copy: drives the slider (or moves the bodies) step by step and runs `inspect.clearance` against the shell; the design does not change |
 
 Block fields: `shell_id_mm`, `tube_length_mm`, `kettle_id_mm`, `tubes {od_mm, pitch_mm,
-layout_deg, passes}`, `shell_thk_mm`, `tubesheet_thk_mm`, `floating_tubesheet_thk_mm`,
+layout_deg, passes, wall_mm, material}`, `bundle {…}`, `baffles {…}`, `lod`, `shell_thk_mm`, `tubesheet_thk_mm`, `floating_tubesheet_thk_mm`,
 `cover_thk_mm`, `otl_mm`, `pass_partition_thk_mm`, `channel_length_mm`, `double_tubesheet
 {gap_mm}`, `expansion_joint {kind: flanged_flued | bellows, height_mm, convolutions,
 thickness_mm}`, `weir_height_mm`, `stacked {units, spacing_mm}`, `components` (default true).
@@ -117,9 +127,12 @@ the bundle's length along the axis. The body transfers are timeline features the
 regeneration deletes and makes again; the components and the joint stay.
 
 `hx.pull` moves what comes out with the bundle (the bundle, inner tubesheets, longitudinal
-baffle, the floating tubesheet, a T head whole, a P skirt, a C channel) and checks it against the
-shell's bodies. The front head and, for S and P, the floating head cover come off first, as in
-the shop.
+baffle, the floating tubesheet, a T head whole, a P skirt, a C channel, and since E2 the baffles, plates, tie rods
+and tubes) and checks it against the shell's bodies. The front head and, for S and P, the
+floating head cover come off first, as in the shop, with S's backing ring and P's skirt flange
+(a split ring, wider than the shell's bore). E2 also removed the slider's `flip`, which turned
+the bundle end for end when the app solved the joint (and, in a headless check, took it out of
+the shell altogether, so E1's AEP pull passed through its skirt flange unseen).
 
 ## 5. Derived defaults (`rules.rs`)
 
@@ -130,3 +143,61 @@ by diameter in multiples of four, about four diameters apart. Tubesheet 6 % of t
 max(0.5 D, 300, nozzle + 250). Kettle 1.6 × the port. Expansion joint 12 % of the diameter
 (75 … 200), bellows 6 % (40 … 100). Nozzles: the NPS nearest 0.25 D (shell side) and 0.2 D (tube
 side), B16.5 class 150 weld neck. Pitch 1.25 × tube OD, 30° layout.
+
+## 6. Tube bundles (Plan-2 E2)
+
+**The layout** (`triya_shapes::tubesheet`, pure geometry) is drawn on the tubesheet as seen from
+the front (channel) end: u to the right (world −Y), v up (world +Z), azimuth clockwise from the
+top. A hole is in the layout when its tube fits the outer tube limit. Lattices: 30° (rows
+p·√3/2 apart, holes p apart, staggered), 60° (rows p/2, holes p·√3), 90° (square), 45° (rotated
+square). Pass lanes are horizontal bands between rows: placed at equal areas, then moved half a
+row at a time while that evens out the tubes per pass (to within a row); each band picks the
+centring that fits more tubes. A U-bundle is two mirrored
+halves about its bend lane (holes in pairs, one U-tube each); 4 passes in a U-bundle are
+quadrants (a vertical lane too). F, G and H shells add the longitudinal baffle's lane. Tie rods
+take the outer holes nearest evenly spread azimuths; an impingement zone (under each shell inlet
+nozzle when there is an impingement plate) removes the holes under the plate.
+
+**Hole edits** are the user's: plug (hole in the tubesheets, no tube), removed (no hole), tie rod,
+dummy (a solid bar through the baffles, no tubesheet hole), tube. An edit is kept by its position,
+so it survives changes that keep the hole; one that no longer matches a hole is reported in
+`warnings`. In a U-bundle an edit applies to both legs.
+
+**Baffles** (`baffles.kind`): single segmental (default; cut 25 %, horizontal cut, vertical for
+F, G, H), double segmental (a centre piece and two wings, alternating), support plates only
+(K, X, and U bundles add one before the bends), none. Spacing is the least face-to-face distance;
+the count comes from the bundle's length between the inlet and outlet spacings. Sealing strips
+(one pair by default when the gap outside the bundle exceeds 30 mm), impingement plates (none by
+default for a kettle).
+
+**Levels of detail** (`lod`):
+
+| level | tubes | holes |
+|---|---|---|
+| envelope (default) | E1's envelope at the outer tube limit | none |
+| outline | every tube as a solid rod (a row of tubes is one body) | the outer row's and the tie rods' |
+| full | every tube hollow, U-bends revolved, dummy tubes and spacers | every hole in the tubesheets; in the baffles and support plates too up to 800 holes (`bundle.drill_plates` overrides: a plate with 2,000 holes takes about a minute) |
+
+The tubes of a row are one body (a tube patterned along the row, then joined into one body of
+separate pieces): moving bodies into a component is a feature a body, each holding the model's
+body list, so 2,000 separate tubes ran out of memory there. The holes are cut in a post hook after the
+tubesheets are built: drill bodies (a cylinder a run of holes, patterned along the row), one
+`solid.combine` a tubesheet or plate piece with the drills that reach it, then the drills removed. Changing the level is one field
+(`hx.lod … regenerate: false`), so it is instant; the 3D rebuild runs off the window thread in the
+app.
+
+**The bundle BOM** (`vessel.bom`, through the BOM hook in `triya_vessel::ext`) weighs the tubes
+(straight length, or legs and bend for each U-tube), dummy tubes, tie rods, spacers, baffles and
+support plates net of their holes, sealing strips and impingement plates from the layout, the
+same at every level of detail; the bundle's bodies are not weighed.
+
+**Derived defaults** (shown under `derived`, never a code check): tube wall 1.65 mm to 16 mm OD,
+2.11 to 25.4, 2.77 above; pass lane = OD + partition + 8 (rounded up); U lane ≥ 3 OD; tie rods 4 …
+12 by shell diameter, 10, 12 or 16 mm; baffle clearance 3 … 8 mm and thickness 6 … 12 mm by
+diameter; baffle spacing 0.4 D (≥ 150, in steps of 25); tubesheet holes OD + 0.2, baffle holes
+OD + 0.8.
+
+**The tubesheet editor** (Vessel panel, Bundle page, exchangers only; `triya_ui::bundle`): the
+layout drawn to scale with the shell, baffle edge, OTL and lanes; holes coloured by pass, tie rods
+and edits marked; click or drag a box with a tool (plug, remove, tie rod, dummy, tube) to edit;
+counts per pass and the bundle weight above it; the level of detail switch regenerates.

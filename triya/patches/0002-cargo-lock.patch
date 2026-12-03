@@ -1,8 +1,8 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index b9e476222afc8e0e19170e132455b96860118a01..2ea5b9ed75f56343a57f5d2db32b953746013528 100644
+index b9e476222afc8e0e19170e132455b96860118a01..1645df6e5f9227615ed5ea059f1cf72ccf5a3be3 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -7325,6 +7325,157 @@ dependencies = [
+@@ -7325,6 +7325,158 @@ dependencies = [
   "petgraph",
  ]
  
@@ -78,6 +78,7 @@ index b9e476222afc8e0e19170e132455b96860118a01..2ea5b9ed75f56343a57f5d2db32b9537
 + "serde",
 + "serde_json",
 + "solidcraft-engine",
++ "triya-shapes",
 + "triya-stdlib",
 + "triya-vessel",
 +]

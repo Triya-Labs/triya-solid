@@ -5,7 +5,8 @@
 //! the design and acts only through `app.run("vessel.*", …)` ([`edits::Action`]); every change to
 //! the document is a `vessel.set {patch}` of JSON pointers, the same JSON a script or MCP client
 //! sends. Pages: Stack (the element editor, T5.2), Attachments (nozzles, supports and details,
-//! T5.3), Plan (the orientation widget, T5.4), Drawing (the GA sheet and its export, T6.7, which
+//! T5.3), Plan (the orientation widget, T5.4), Bundle (an exchanger's tubesheet editor, Plan-2
+//! E2.3, [`crate::bundle`]), Drawing (the GA sheet and its export, T6.7, which
 //! runs `vessel.ga.*`) and JSON (the whole document).
 
 mod attach;
@@ -49,6 +50,8 @@ pub enum Page {
     Stack,
     Attachments,
     Plan,
+    /// An exchanger's tube bundle: the tubesheet editor (Plan-2 E2.3).
+    Bundle,
     Drawing,
     Json,
 }
@@ -88,6 +91,10 @@ pub struct VesselPanel {
     save_pick: Option<(SavePick, &'static str, Value)>,
     /// The Drawing page.
     pub drawing: drawing::DrawingPage,
+    /// The Bundle page (exchangers only).
+    pub bundle: crate::bundle::BundleEditor,
+    /// The Bundle page asked for a regeneration once its commands have run.
+    regen_after_flush: bool,
     /// Commands queued by the widgets this frame, run after drawing.
     queued: Vec<Action>,
     show_about: bool,
@@ -175,6 +182,17 @@ impl VesselPanel {
                 app.session.echo(serde_json::to_string(&v).unwrap_or_default());
             }
         }
+        if std::mem::take(&mut self.regen_after_flush) && self.doc.is_some() && !self.regen.busy() {
+            self.regen.start(app, self.join_nozzles.unwrap_or(true));
+        }
+    }
+
+    /// The Bundle page: the tubesheet editor; a change of detail level regenerates.
+    fn bundle_page(&mut self, app: &SolveApp, ui: &mut egui::Ui) {
+        let Some(doc) = self.doc.clone() else { return };
+        let out = self.bundle.show(ui, &doc, app.session.revision);
+        self.regen_after_flush |= out.regenerate;
+        self.queue(out.action);
     }
 
     /// A numeric field committed on Enter or when focus leaves: `Some(None)` clears it (empty
@@ -329,6 +347,9 @@ impl VesselPanel {
             ui.selectable_value(&mut self.page, Page::Stack, "Stack");
             ui.selectable_value(&mut self.page, Page::Attachments, "Attachments");
             ui.selectable_value(&mut self.page, Page::Plan, "Plan");
+            if self.doc.as_ref().is_some_and(crate::bundle::has_exchanger) {
+                ui.selectable_value(&mut self.page, Page::Bundle, "Bundle");
+            }
             ui.selectable_value(&mut self.page, Page::Drawing, "Drawing");
             ui.selectable_value(&mut self.page, Page::Json, "JSON");
         });
@@ -346,6 +367,7 @@ impl VesselPanel {
             Page::Stack => stack::show(self, ui),
             Page::Attachments => attach::show(self, app, ui),
             Page::Plan => plan::show(self, ui),
+            Page::Bundle => self.bundle_page(app, ui),
             Page::Drawing => drawing::show(self, app, ui),
             Page::Json => self.json_page(ui),
         });
