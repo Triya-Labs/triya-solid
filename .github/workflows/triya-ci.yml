@@ -140,6 +140,18 @@ jobs:
       - name: AEL, BEM, AEN, AEP, AES, AET, BEU, AEW regenerate within 0.1 % of their closed forms, bundles pull clear
         run: cargo test -p triya-hx -- --ignored exit_ --nocapture --test-threads=2
 
+  phase-e2-exit:
+    name: Phase E2 exit (a full bundle of 2,000 tubes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: triya }
+      - name: AEL 1300-6000 at full detail, every tube, plate and tubesheet within 0.1 % of the layout's volumes
+        run: cargo test -p triya-hx --lib -- --ignored --exact tests::bundle_full_detail_2000_tubes tests::a_bundle_of_over_1000_tubes_goes_into_its_component --nocapture --test-threads=1
+
   upstream-roundtrip:
     name: Opens in unmodified upstream v0.53.0 (ADR-0006)
     runs-on: ubuntu-24.04

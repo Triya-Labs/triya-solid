@@ -411,9 +411,14 @@ pub fn page_tabs(p: &mut VesselPanel, ui: &mut egui::Ui) {
             (Page::Drawing, "Drawing".into(), "drawing"),
             (Page::Json, "JSON".into(), "json"),
         ];
+        // An exchanger's tubesheet editor (Plan-2 E2.3) joins after the schedule.
+        let bundle = p.doc.as_ref().is_some_and(crate::bundle::has_exchanger);
         for (page, label, name) in tabs {
             if toggle(ui, p.page == page, &label, "", &format!("page:{name}")) {
                 p.page = page;
+            }
+            if bundle && page == Page::Schedule && toggle(ui, p.page == Page::Bundle, "Bundle", "", "page:bundle") {
+                p.page = Page::Bundle;
             }
         }
         let more = matches!(p.page, Page::Stack | Page::Attachments | Page::Plan);

@@ -20,6 +20,7 @@
 #![forbid(unsafe_code)]
 
 pub mod about;
+pub mod bundle;
 pub mod icons;
 pub mod vessel;
 

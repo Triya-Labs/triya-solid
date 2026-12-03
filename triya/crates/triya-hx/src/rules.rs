@@ -96,6 +96,75 @@ pub fn bellows_height(id: f64) -> f64 {
     ceil_to((0.06 * id).clamp(40.0, 100.0), 5.0)
 }
 
+/// Tubesheet holes: the tube's OD plus this (mm).
+pub const TS_HOLE_CLEARANCE: f64 = 0.2;
+/// Baffle and support plate holes: the tube's OD plus this (mm).
+pub const BAFFLE_HOLE_CLEARANCE: f64 = 0.8;
+
+/// A tube's wall by its outside diameter: about a tenth of the OD, in round steps (1.65 mm up to
+/// 16 mm tubes, 2.11 mm up to 25.4 mm, 2.77 mm above).
+pub fn tube_wall(od: f64) -> f64 {
+    match od {
+        x if x <= 16.0 => 1.65,
+        x if x <= 25.4 => 2.11,
+        _ => 2.77,
+    }
+}
+
+/// Pass-partition lane width between the tube centres either side: the tube, the plate and 4 mm a
+/// side for the groove's edge, in whole millimetres.
+pub fn pass_lane(od: f64, partition: f64) -> f64 {
+    (od + partition + 8.0).ceil()
+}
+
+/// A U-bundle's bend lane: the innermost bend's diameter, three tube ODs (a bend radius of 1.5
+/// ODs), at least a pass lane.
+pub fn u_lane(od: f64, partition: f64) -> f64 {
+    (3.0 * od).max(pass_lane(od, partition)).ceil()
+}
+
+/// Tie rods by shell diameter: how many and their diameter (never more than the tube, as they sit
+/// in tube holes).
+pub fn tie_rods(id: f64, tube_od: f64) -> (u32, f64) {
+    let n = match id {
+        x if x < 400.0 => 4,
+        x if x < 700.0 => 6,
+        x if x < 1000.0 => 8,
+        x if x < 1500.0 => 10,
+        _ => 12,
+    };
+    let d: f64 = match id {
+        x if x < 400.0 => 10.0,
+        x if x < 900.0 => 12.0,
+        _ => 16.0,
+    };
+    (n, d.min((tube_od - 1.0).floor()).max(6.0))
+}
+
+/// Cross baffles: diametral clearance to the shell, thickness and spacing (0.4 × the diameter in
+/// 25 mm steps, at least 150 mm).
+pub fn baffle_clearance(id: f64) -> f64 {
+    match id {
+        x if x <= 600.0 => 3.0,
+        x if x <= 1000.0 => 5.0,
+        x if x <= 1500.0 => 6.0,
+        _ => 8.0,
+    }
+}
+
+pub fn baffle_thk(id: f64) -> f64 {
+    match id {
+        x if x <= 600.0 => 6.0,
+        x if x <= 1000.0 => 8.0,
+        x if x <= 1500.0 => 10.0,
+        _ => 12.0,
+    }
+}
+
+pub fn baffle_spacing(id: f64) -> f64 {
+    ceil_to((0.4 * id).max(150.0), 25.0)
+}
+
 /// Pipe sizes nozzles are picked from (NPS, outside diameter mm; ASME B36.10 ODs).
 pub const NOZZLE_SIZES: [(&str, f64); 12] = [
     ("2", 60.3),

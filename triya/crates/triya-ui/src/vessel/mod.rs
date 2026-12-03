@@ -70,6 +70,8 @@ pub enum Page {
     Attachments,
     /// The orientation widget at full size.
     Plan,
+    /// An exchanger's tube bundle: the tubesheet editor (Plan-2 E2.3).
+    Bundle,
     Drawing,
     Json,
 }
@@ -125,6 +127,10 @@ pub struct VesselPanel {
     save_pick: Option<(SavePick, &'static str, Value)>,
     /// The Drawing page.
     pub drawing: drawing::DrawingPage,
+    /// The Bundle page (exchangers only).
+    pub bundle: crate::bundle::BundleEditor,
+    /// The Bundle page asked for a regeneration once its commands have run.
+    regen_after_flush: bool,
     /// Commands queued by the widgets this frame, run after drawing.
     queued: Vec<Action>,
     show_about: bool,
@@ -196,6 +202,8 @@ impl Default for VesselPanel {
             no_auto_regen: false,
             save_pick: None,
             drawing: drawing::DrawingPage::default(),
+            bundle: crate::bundle::BundleEditor::default(),
+            regen_after_flush: false,
             queued: Vec::new(),
             show_about: false,
             units: Units::default(),
@@ -373,6 +381,17 @@ impl VesselPanel {
                 app.session.echo(serde_json::to_string(&v).unwrap_or_default());
             }
         }
+        if std::mem::take(&mut self.regen_after_flush) && self.doc.is_some() && !self.regen.busy() {
+            self.regen.start(app, self.join_nozzles.unwrap_or(true), false, false);
+        }
+    }
+
+    /// The Bundle page: the tubesheet editor; a change of detail level regenerates.
+    fn bundle_page(&mut self, app: &SolveApp, ui: &mut egui::Ui) {
+        let Some(doc) = self.doc.clone() else { return };
+        let out = self.bundle.show(ui, &doc, app.session.revision);
+        self.regen_after_flush |= out.regenerate;
+        self.queue(out.action);
     }
 
     /// Select what a command made.
@@ -632,6 +651,7 @@ impl VesselPanel {
             Page::Stack => stack::show(self, ui),
             Page::Attachments => attach::show(self, app, ui),
             Page::Plan => plan::show(self, ui),
+            Page::Bundle => self.bundle_page(app, ui),
             Page::Drawing => drawing::show(self, app, ui),
             Page::Json => self.json_page(ui),
         });

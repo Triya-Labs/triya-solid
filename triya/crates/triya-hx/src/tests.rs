@@ -32,7 +32,33 @@ fn hx_commands_never_panic_on_hostile_params() {
     let known: Vec<&str> = solidcraft_engine::command_specs().iter().map(|c| c.id).filter(|id| id.starts_with("hx.")).collect();
     let ours: Vec<&str> = crate::COMMANDS.iter().map(|c| c.id).collect();
     assert_eq!(known, ours, "an hx command outside COMMANDS would escape this test");
-    let keys = ["designation", "size", "shell_id_mm", "tube_length_mm", "fields", "id", "title", "replace", "defaults", "distance_mm", "steps"];
+    let keys = [
+        "designation",
+        "size",
+        "shell_id_mm",
+        "tube_length_mm",
+        "fields",
+        "id",
+        "title",
+        "replace",
+        "defaults",
+        "distance_mm",
+        "steps",
+        "holes",
+        "od_mm",
+        "pitch_mm",
+        "passes",
+        "kind",
+        "cut_pct",
+        "spacing_mm",
+        "edits",
+        "clear_edits",
+        "tie_rods",
+        "impingement",
+        "drill_plates",
+        "level",
+        "regenerate",
+    ];
     let hostile = [
         Value::Null,
         json!(true),
@@ -63,6 +89,12 @@ fn hx_commands_never_panic_on_hostile_params() {
         json!({"otl_mm": 1e9, "tubesheet_thk_mm": 0, "channel_length_mm": -1, "weir_height_mm": 1e12}),
         json!({"designation": "AES", "components": "yes"}),
         json!({"shell_id_mm": null}),
+        json!({"level": "full", "regenerate": false}),
+        json!([{"hole": "R1-1", "as": "plug"}, {"at": [1e308, -1e308], "as": "tie_rod"}, {"hole": "R0-0"}]),
+        json!([{"at": [0, 0], "as": "nope"}]),
+        json!({"kind": "plate", "depth_mm": 1e308, "thickness_mm": -1, "nozzles": ["N1", 5]}),
+        json!({"count": 4_000_000_000u64, "diameter_mm": 0}),
+        json!({"bundle": {"edits": [{"at": [0, 0], "as": "plug"}]}, "baffles": {"spacing_mm": 1e-9}, "lod": "full", "tubes": {"wall_mm": 1e9}}),
     ];
     let states: Vec<Box<dyn Fn(&mut Session)>> = vec![
         Box::new(|_: &mut Session| {}),
@@ -212,14 +244,17 @@ fn station_volume(st: &Station) -> f64 {
     v
 }
 
-/// The exit check for one designation (no nozzles or saddles: their volumes are the vessel
-/// engine's own tests).
-fn exit_check(designation: &str) {
-    registered();
-    let mut s = Session::default();
-    run(&mut s, "hx.new", json!({"designation": format!("{designation} 500-3000"), "defaults": false}));
+/// Regenerate the design in `s` and compare every body with its closed form (each part, a
+/// pattern's copies, each station), except the bodies `cut` names (the holes the post hook cuts
+/// change them after their build: the caller checks those). Returns the document, the measured
+/// bodies, the closed forms and the time.
+fn regenerate_and_measure(
+    s: &mut Session,
+    designation: &str,
+    cut: &dyn Fn(&str) -> bool,
+) -> (triya_vessel::model::VesselDoc, BTreeMap<String, f64>, BTreeMap<String, f64>, f64) {
     let started = std::time::Instant::now();
-    let reply = run(&mut s, "vessel.regenerate", json!({}));
+    let reply = run(s, "vessel.regenerate", json!({}));
     let secs = started.elapsed().as_secs_f64();
     let warnings: Vec<&str> = reply["warnings"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
     let bad: Vec<&&str> = warnings
@@ -227,7 +262,7 @@ fn exit_check(designation: &str) {
         .filter(|w| w.contains("measures") || w.contains("not built") || w.contains("failed") || w.contains("after the build"))
         .collect();
     assert!(bad.is_empty(), "{designation}: {bad:#?}");
-    let doc = triya_vessel::commands::stored_doc(&s).unwrap();
+    let doc = triya_vessel::commands::stored_doc(s).unwrap();
     let r = triya_vessel::eval::resolve(&doc).unwrap();
     let mut expected: BTreeMap<String, f64> = BTreeMap::new();
     for st in r.stations.iter().filter(|st| st.eccentric.is_none() && st.axis_offset == [0.0; 3]) {
@@ -237,7 +272,7 @@ fn exit_check(designation: &str) {
         assert_eq!(g["built"], json!("built"), "{designation}: {g}");
     }
     // Each part's closed form, a pattern's copies (`<name> 1` …) each the same.
-    let inspect = run(&mut s, "vessel.inspect", json!({}));
+    let inspect = run(s, "vessel.inspect", json!({}));
     for g in inspect["supports"].as_array().unwrap().iter().chain(inspect["details"].as_array().unwrap()) {
         for p in g["parts"].as_array().unwrap() {
             let name = p["name"].as_str().unwrap();
@@ -248,12 +283,12 @@ fn exit_check(designation: &str) {
             }
         }
     }
-    let m = run(&mut s, "inspect.measure", json!({}));
+    let m = run(s, "inspect.measure", json!({}));
     let measured: BTreeMap<String, f64> =
         m["bodies"].as_array().unwrap().iter().map(|b| (b["name"].as_str().unwrap().to_string(), b["volume_mm3"].as_f64().unwrap())).collect();
     let mut off = Vec::new();
     let (mut te, mut tm) = (0.0, 0.0);
-    for (name, e) in &expected {
+    for (name, e) in expected.iter().filter(|(n, _)| !cut(n)) {
         match measured.get(name) {
             Some(v) => {
                 te += e;
@@ -271,6 +306,16 @@ fn exit_check(designation: &str) {
     assert!(off.is_empty(), "{designation}: {off:#?}");
     assert!((tm - te).abs() <= 1e-3 * te, "{designation}: total {tm:.0} vs {te:.0}");
     eprintln!("{designation}: {} bodies, {:.0} cm³, regenerated in {secs:.1} s", expected.len(), te / 1e3);
+    (doc, measured, expected, secs)
+}
+
+/// The exit check for one designation (no nozzles or saddles: their volumes are the vessel
+/// engine's own tests).
+fn exit_check(designation: &str) {
+    registered();
+    let mut s = Session::default();
+    run(&mut s, "hx.new", json!({"designation": format!("{designation} 500-3000"), "defaults": false}));
+    let (doc, measured, _, _) = regenerate_and_measure(&mut s, designation, &|_| false);
     // E1.5: the components and, when the bundle comes out, its slider.
     for role in Role::ALL {
         assert!(s.doc.find_component(&component_name(&doc.id, role)).is_some(), "{designation}: no {role:?} component");
@@ -405,4 +450,285 @@ fn dump_meshes() {
         }
         std::fs::write(format!("{dir}/{}.obj", d.replace([' ', '/'], "_")), out).unwrap();
     }
+}
+
+// ---- Plan-2 E2: tube bundles ------------------------------------------------------------------
+
+/// A one-pass layout counted by brute force: every lattice point of the four centrings (rows on
+/// or between the axis, holes on or between the vertical) whose tube fits the OTL; the best of
+/// the four. Independent of `triya_shapes::tubesheet` (no bands, no lanes, no sorting).
+fn brute_count(otl: f64, od: f64, pitch: f64, angle_deg: f64) -> usize {
+    let (w, h, stagger) = match angle_deg as u32 {
+        30 => (pitch, pitch * 3f64.sqrt() / 2.0, true),
+        60 => (pitch * 3f64.sqrt(), pitch / 2.0, true),
+        45 => (pitch * 2f64.sqrt(), pitch / 2f64.sqrt(), true),
+        _ => (pitch, pitch, false),
+    };
+    let r = (otl - od) / 2.0 + 1e-9;
+    let n = (r / h.min(w)) as i64 + 3;
+    let mut best = 0;
+    for v0 in [0.0, h / 2.0] {
+        for u0 in [0.0, w / 2.0] {
+            let mut c = 0;
+            for j in -n..=n {
+                let shift = if stagger && j.rem_euclid(2) == 1 { w / 2.0 } else { 0.0 };
+                for i in -n..=n {
+                    let (u, v) = (i as f64 * w + u0 + shift, j as f64 * h + v0);
+                    if u.hypot(v) <= r {
+                        c += 1;
+                    }
+                }
+            }
+            best = best.max(c);
+        }
+    }
+    best
+}
+
+fn hx_session(designation: &str) -> Session {
+    registered();
+    let mut s = Session::default();
+    run(&mut s, "hx.new", json!({"designation": designation, "defaults": false}));
+    s
+}
+
+/// E2.1 exit: the tube counts of the reference exchangers. One-pass layouts match the brute
+/// count; with lanes, every hole stays inside the OTL and out of every lane, the passes are
+/// balanced, the counts add up, and the tie rods are the rule's.
+#[test]
+fn bundle_layouts_match_the_hand_counts() {
+    for (d, angle) in [("BEM 300-1500", 30.0), ("BEM 600-3000", 90.0), ("AEL 800-4000", 45.0), ("AEL 1000-6000", 60.0)] {
+        let mut s = hx_session(d);
+        run(&mut s, "hx.tube.set", json!({"passes": 1, "layout_deg": angle}));
+        let l = run(&mut s, "hx.layout", json!({}));
+        let (otl, od, pitch) = (l["otl_mm"].as_f64().unwrap(), l["tube_od_mm"].as_f64().unwrap(), l["pitch_mm"].as_f64().unwrap());
+        let c = &l["counts"];
+        let all = c["tube_holes"].as_u64().unwrap() + c["tie_rods"].as_u64().unwrap();
+        assert_eq!(all as usize, brute_count(otl, od, pitch, angle), "{d} {angle}°: {c}");
+        assert_eq!(l["holes"].as_array().unwrap().len() as u64, all, "{d}");
+        let (n, _) = crate::rules::tie_rods(l["shell_id_mm"].as_f64().unwrap(), od);
+        assert_eq!(c["tie_rods"].as_u64().unwrap(), u64::from(n), "{d}: tie rods");
+        eprintln!("{d} {angle}° 1 pass: {all} holes, {} tubes", c["tubes"]);
+    }
+    for (d, passes) in [("AES 600-6000", 2), ("AES 600-6000", 4), ("AES 800-6000", 6), ("BEU 600-6000", 2), ("BEU 600-6000", 4), ("AEW 500-3000", 2)]
+    {
+        let mut s = hx_session(d);
+        run(&mut s, "hx.tube.set", json!({"passes": passes}));
+        let l = run(&mut s, "hx.layout", json!({}));
+        let (otl, od) = (l["otl_mm"].as_f64().unwrap(), l["tube_od_mm"].as_f64().unwrap());
+        let c = &l["counts"];
+        let per: Vec<u64> = c["per_pass"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap()).collect();
+        assert_eq!(per.len(), passes as usize, "{d} {passes}: {c}");
+        assert_eq!(per.iter().sum::<u64>(), c["tube_holes"].as_u64().unwrap(), "{d} {passes}");
+        // Balanced to within a row: a pass lane moves a whole row of tubes from one pass to the next.
+        let mut rows: BTreeMap<i64, u64> = BTreeMap::new();
+        for h in l["holes"].as_array().unwrap() {
+            *rows.entry((h["v"].as_f64().unwrap() * 1e3).round() as i64).or_default() += 1;
+        }
+        let row = rows.values().copied().max().unwrap();
+        let (lo, hi) = (per.iter().min().copied().unwrap(), per.iter().max().copied().unwrap());
+        assert!(lo > 0 && hi - lo <= row, "{d} {passes} passes unbalanced: {per:?} (a row holds {row}) {}", l["lanes"]);
+        let u_bundle = l["u_bundle"].as_bool().unwrap();
+        if u_bundle {
+            assert_eq!(c["tube_holes"].as_u64().unwrap(), 2 * c["tubes"].as_u64().unwrap(), "{d}: two holes a U-tube");
+        }
+        let lanes = l["lanes"].as_array().unwrap();
+        for h in l["holes"].as_array().unwrap() {
+            let (u, v) = (h["u"].as_f64().unwrap(), h["v"].as_f64().unwrap());
+            assert!(u.hypot(v) <= (otl - od) / 2.0 + 1e-6, "{d}: {h} outside the OTL");
+            for lane in lanes {
+                let (at, w) = (lane["at_mm"].as_f64().unwrap(), lane["width_mm"].as_f64().unwrap());
+                let x = if lane["kind"] == json!("vertical") { u } else { v };
+                assert!((x - at).abs() >= w / 2.0 - 1e-6, "{d} {passes}: {h} in the lane {lane}");
+            }
+        }
+        eprintln!("{d} {passes} passes: {per:?}, {} tubes", c["tubes"]);
+    }
+}
+
+/// E2.3's commands: plug, remove, tie rod and dummy a hole; a U-bundle's mirror follows; clearing
+/// the edits brings the rule's layout back; tube, baffle and level changes show in the layout.
+#[test]
+fn bundle_edits_and_settings() {
+    let mut s = hx_session("AES 600-6000");
+    let before = run(&mut s, "hx.layout", json!({}));
+    let tubes = before["counts"]["tubes"].as_u64().unwrap();
+    let ids: Vec<String> =
+        before["holes"].as_array().unwrap().iter().filter(|h| h["kind"] == json!("tube")).map(|h| h["id"].as_str().unwrap().to_string()).collect();
+    run(
+        &mut s,
+        "hx.bundle.set",
+        json!({"edits": [{"hole": ids[0], "as": "plug"}, {"hole": ids[1], "as": "removed"}, {"hole": ids[2], "as": "dummy"}]}),
+    );
+    let l = run(&mut s, "hx.layout", json!({}));
+    let c = &l["counts"];
+    assert_eq!((c["plugged"].as_u64(), c["removed"].as_u64(), c["dummies"].as_u64()), (Some(1), Some(1), Some(1)), "{c}");
+    assert_eq!(c["tubes"].as_u64().unwrap(), tubes - 3);
+    assert!(l["holes"].as_array().unwrap().iter().any(|h| h["id"] == json!(ids[0]) && h["edited"] == json!(true)));
+    // Back to the rule's kind drops the edit.
+    run(&mut s, "hx.bundle.set", json!({"edits": [{"hole": ids[0], "as": "tube"}]}));
+    assert_eq!(run(&mut s, "hx.layout", json!({}))["counts"]["plugged"], json!(0));
+    run(&mut s, "hx.bundle.set", json!({"clear_edits": true}));
+    assert_eq!(run(&mut s, "hx.layout", json!({}))["counts"]["tubes"].as_u64(), Some(tubes));
+    // A hole that does not exist is refused with its id.
+    let e = s.execute("hx.bundle.set", &json!({"edits": [{"hole": "R999-1", "as": "plug"}]})).unwrap_err().to_string();
+    assert!(e.contains("R999-1"), "{e}");
+    // Tubes and baffles.
+    run(&mut s, "hx.tube.set", json!({"od_mm": 25.4, "pitch_mm": 31.75, "layout_deg": 90}));
+    let l = run(&mut s, "hx.layout", json!({}));
+    assert_eq!((l["tube_od_mm"].as_f64(), l["layout_deg"].as_f64()), (Some(25.4), Some(90.0)));
+    assert!(l["counts"]["tubes"].as_u64().unwrap() < tubes);
+    let n0 = l["baffles"]["plates"].as_array().unwrap().len();
+    run(&mut s, "hx.baffles.set", json!({"spacing_mm": 600, "kind": "double_segmental"}));
+    let l = run(&mut s, "hx.layout", json!({}));
+    let plates = l["baffles"]["plates"].as_array().unwrap();
+    assert!(plates.len() < n0, "{n0} → {}", plates.len());
+    assert!(plates.iter().all(|p| p["pieces"].as_u64().unwrap() >= 1));
+    assert!(plates.iter().any(|p| p["pieces"].as_u64().unwrap() == 2), "a double-segmental wing pair");
+    assert!(s.execute("hx.baffles.set", &json!({"cut_pct": 80})).is_err());
+    // The level of detail, without regenerating.
+    let started = std::time::Instant::now();
+    run(&mut s, "hx.lod", json!({"level": "full", "regenerate": false}));
+    assert!(started.elapsed().as_millis() < 500, "the level switch took {:?}", started.elapsed());
+    assert_eq!(run(&mut s, "hx.layout", json!({"holes": false}))["lod"], json!("full"));
+    // A U-bundle: a plugged U-tube plugs both its legs.
+    let mut s = hx_session("BEU 600-6000");
+    let l = run(&mut s, "hx.layout", json!({}));
+    let tubes = l["counts"]["tubes"].as_u64().unwrap();
+    let top = l["holes"].as_array().unwrap().iter().find(|h| h["kind"] == json!("tube") && h["v"].as_f64().unwrap() > 0.0).unwrap()["id"].clone();
+    run(&mut s, "hx.bundle.set", json!({"edits": [{"hole": top, "as": "plug"}]}));
+    let c = run(&mut s, "hx.layout", json!({}))["counts"].clone();
+    assert_eq!((c["plugged"].as_u64(), c["tubes"].as_u64()), (Some(2), Some(tubes - 1)), "{c}");
+}
+
+/// E2.5: the vessel BOM weighs the bundle from its layout at every level, the same weight.
+#[test]
+fn bundle_bom_follows_the_layout() {
+    let mut s = hx_session("AES 600-6000");
+    let mut weights = Vec::new();
+    for level in ["envelope", "outline", "full"] {
+        run(&mut s, "hx.lod", json!({"level": level, "regenerate": false}));
+        let bom = run(&mut s, "vessel.bom", json!({}));
+        let items = bom["items"].as_array().unwrap();
+        let tb: Vec<&Value> = items.iter().filter(|i| i["id"] == json!("TB")).collect();
+        assert!(!tb.is_empty(), "{level}: no tube line in {bom:#}");
+        assert!(tb.iter().all(|i| i["basis"] == json!("tube layout")), "{level}: {tb:?}");
+        let l = run(&mut s, "hx.layout", json!({"holes": false}));
+        assert_eq!(tb[0]["qty"].as_u64(), l["counts"]["tubes"].as_u64(), "{level}");
+        assert!(items.iter().any(|i| i["id"] == json!("BF")), "{level}: no baffle line");
+        assert!(items.iter().any(|i| i["id"] == json!("TR")), "{level}: no tie rod line");
+        weights.push(l["bundle_weight_kg"].as_f64().unwrap());
+    }
+    assert!(weights[0] > 0.0 && weights.iter().all(|w| (w - weights[0]).abs() < 1e-6), "{weights:?}");
+}
+
+/// Regenerate at `level` and check every body: parts and stations by their closed forms; the
+/// tubesheets less their holes; the plates against the BOM's net volume.
+fn lod_check(designation: &str, level: &str, fields: Value) -> (usize, f64) {
+    let mut s = hx_session(designation);
+    if !fields.as_object().is_some_and(serde_json::Map::is_empty) {
+        run(&mut s, "hx.set", json!({"fields": fields}));
+    }
+    run(&mut s, "hx.lod", json!({"level": level, "regenerate": false}));
+    let full = level == "full";
+    let drilled = run(&mut s, "hx.layout", json!({"holes": false}))["baffles"]["drilled"] == json!(true);
+    let sheets = |n: &str| n == "Vessel TS1" || n == "Vessel TS2";
+    let plate = |n: &str| n.starts_with("Vessel BF") || n.starts_with("Vessel HX-BF");
+    let cut = |n: &str| level != "envelope" && (sheets(n) || (drilled && plate(n)));
+    let (doc, measured, expected, secs) = regenerate_and_measure(&mut s, designation, &cut);
+    if level == "envelope" {
+        return (measured.len(), secs);
+    }
+    let l = run(&mut s, "hx.layout", json!({}));
+    let r = triya_vessel::eval::resolve(&doc).unwrap();
+    // Tubesheet holes: at full level every tube and plug hole, at outline the outer row's.
+    let holes = l["holes"].as_array().unwrap();
+    let in_ts = |h: &&Value| (h["kind"] == json!("tube") || h["kind"] == json!("plug")) && (full || h["outer"] == json!(true));
+    let n_ts = holes.iter().filter(in_ts).count() as f64;
+    let r_ts = (l["tube_od_mm"].as_f64().unwrap() + crate::rules::TS_HOLE_CLEARANCE) / 2.0;
+    for st in r.stations.iter().filter(|st| sheets(&format!("Vessel {}", st.id))) {
+        let name = format!("Vessel {}", st.id);
+        let want = expected[&name] - n_ts * PI * r_ts * r_ts * (st.z_to - st.z_from);
+        let got = measured[&name];
+        assert!((got - want).abs() <= 1e-3 * want + 1.0, "{designation} {level}: {name} measured {got:.0}, {want:.0} with {n_ts} holes");
+    }
+    if full && drilled {
+        let net: f64 = l["bom"].as_array().unwrap().iter().filter(|b| b["part"] == json!("BF")).map(|b| b["volume_mm3"].as_f64().unwrap()).sum();
+        let got: f64 = measured.iter().filter(|(n, _)| plate(n)).map(|(_, v)| v).sum();
+        assert!((got - net).abs() <= 1e-3 * net + 1.0, "{designation}: plates measure {got:.0}, the BOM's net {net:.0}");
+    }
+    if full {
+        // The tubes: the BOM's volume (straight lengths and bends) is what was built.
+        let bom_tubes: f64 =
+            l["bom"].as_array().unwrap().iter().filter(|b| b["part"] == json!("TB")).map(|b| b["volume_mm3"].as_f64().unwrap()).sum();
+        let built: f64 = measured.iter().filter(|(n, _)| n.starts_with("Vessel TB") || n.starts_with("Vessel HX-TB")).map(|(_, v)| v).sum();
+        assert!((built - bom_tubes).abs() <= 1e-3 * bom_tubes, "{designation}: tubes measure {built:.0}, the BOM's {bom_tubes:.0}");
+    }
+    (measured.len(), secs)
+}
+
+/// E2.4: every level of detail builds and measures, tubesheet holes and plates included, on a
+/// straight and a U bundle.
+#[test]
+fn bundle_levels_build_and_measure() {
+    for d in ["BEM 300-1500", "BEU 300-1500"] {
+        for level in ["envelope", "outline", "full"] {
+            let (n, secs) = lod_check(d, level, json!({}));
+            eprintln!("{d} {level}: {n} bodies in {secs:.1} s");
+        }
+    }
+}
+
+/// Plan-2 E2 exit: a full bundle of 2,000 tubes or more builds and every body measures.
+#[test]
+#[ignore = "Plan-2 E2 exit check: its own job runs it (Triya CI, `Phase E2 exit`)"]
+fn bundle_full_detail_2000_tubes() {
+    let d = "AEL 1300-6000";
+    let mut s = hx_session(d);
+    run(&mut s, "hx.tube.set", json!({"passes": 2}));
+    let l = run(&mut s, "hx.layout", json!({"holes": false}));
+    let tubes = l["counts"]["tubes"].as_u64().unwrap();
+    assert!(tubes >= 2000, "{d}: {tubes} tubes");
+    let (n, secs) = lod_check(d, "full", json!({"tubes": {"passes": 2}}));
+    eprintln!("{d} full: {tubes} tubes, {n} bodies, regenerated in {secs:.1} s");
+}
+
+/// A bundle of over 1,000 tubes goes into its component: each row of tubes is one body (moving
+/// thousands of bodies into a component ran out of memory), the outline here.
+#[test]
+#[ignore = "Plan-2 E2 exit check, about 4 min: its own job runs it (Triya CI, `Phase E2 exit`)"]
+fn a_bundle_of_over_1000_tubes_goes_into_its_component() {
+    let mut s = hx_session("AEL 1300-6000");
+    let tubes = run(&mut s, "hx.layout", json!({"holes": false}))["counts"]["tubes"].as_u64().unwrap();
+    assert!(tubes > 1000, "{tubes} tubes");
+    run(&mut s, "hx.lod", json!({"level": "outline", "regenerate": false}));
+    let reply = run(&mut s, "vessel.regenerate", json!({}));
+    let warnings: Vec<&str> = reply["warnings"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert!(!warnings.iter().any(|w| w.contains("after the build") || w.contains("measures")), "{warnings:#?}");
+    let bodies = s.model.state().bodies.iter().filter(|b| b.name.starts_with("Vessel TB")).count();
+    assert!(bodies < 200, "{bodies} tube bodies for {tubes} tubes");
+}
+
+/// The bundle's slider keeps the bundle where it was built when the assembly solves (the app
+/// solves joints at once; a flipped slider turned the bundle end for end there).
+#[test]
+fn the_bundle_stays_in_place_when_its_slider_solves() {
+    let mut s = hx_session("AES 300-1500");
+    run(&mut s, "vessel.regenerate", json!({}));
+    let doc = triya_vessel::commands::stored_doc(&s).unwrap();
+    let bbox = |s: &mut Session, b: &str| {
+        let m = run(s, "inspect.measure", json!({"bodies": [b]}));
+        let bb = &m["bodies"][0]["bbox"];
+        (bb["min"][0].as_f64().unwrap(), bb["max"][0].as_f64().unwrap(), bb["min"][2].as_f64().unwrap(), bb["max"][2].as_f64().unwrap())
+    };
+    let before = (bbox(&mut s, "Vessel TS1"), bbox(&mut s, "Vessel BF B1"));
+    run(&mut s, "joint.drive", json!({"joint": joint_name(&doc.id), "value": 0, "quiet": true}));
+    let after = (bbox(&mut s, "Vessel TS1"), bbox(&mut s, "Vessel BF B1"));
+    let near = |a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)| {
+        (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01 && (a.2 - b.2).abs() < 0.01 && (a.3 - b.3).abs() < 0.01
+    };
+    assert!(near(before.0, after.0) && near(before.1, after.1), "moved: {before:?} → {after:?}");
+    run(&mut s, "joint.drive", json!({"joint": joint_name(&doc.id), "value": -100, "quiet": true}));
+    let pulled = bbox(&mut s, "Vessel TS1");
+    assert!((pulled.0 - (before.0).0 + 100.0).abs() < 0.01, "pulled 100 mm: {pulled:?} from {:?}", before.0);
 }
