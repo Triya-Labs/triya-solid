@@ -32,8 +32,33 @@ fn hx_commands_never_panic_on_hostile_params() {
     let known: Vec<&str> = solidcraft_engine::command_specs().iter().map(|c| c.id).filter(|id| id.starts_with("hx.")).collect();
     let ours: Vec<&str> = crate::COMMANDS.iter().map(|c| c.id).collect();
     assert_eq!(known, ours, "an hx command outside COMMANDS would escape this test");
-    let keys = ["designation", "size", "shell_id_mm", "tube_length_mm", "fields", "id", "title", "replace", "defaults", "distance_mm", "steps", "holes", "od_mm", "pitch_mm", "passes",
-        "kind", "cut_pct", "spacing_mm", "edits", "clear_edits", "tie_rods", "impingement", "drill_plates", "level", "regenerate"];
+    let keys = [
+        "designation",
+        "size",
+        "shell_id_mm",
+        "tube_length_mm",
+        "fields",
+        "id",
+        "title",
+        "replace",
+        "defaults",
+        "distance_mm",
+        "steps",
+        "holes",
+        "od_mm",
+        "pitch_mm",
+        "passes",
+        "kind",
+        "cut_pct",
+        "spacing_mm",
+        "edits",
+        "clear_edits",
+        "tie_rods",
+        "impingement",
+        "drill_plates",
+        "level",
+        "regenerate",
+    ];
     let hostile = [
         Value::Null,
         json!(true),
@@ -485,7 +510,8 @@ fn bundle_layouts_match_the_hand_counts() {
         assert_eq!(c["tie_rods"].as_u64().unwrap(), u64::from(n), "{d}: tie rods");
         eprintln!("{d} {angle}° 1 pass: {all} holes, {} tubes", c["tubes"]);
     }
-    for (d, passes) in [("AES 600-6000", 2), ("AES 600-6000", 4), ("AES 800-6000", 6), ("BEU 600-6000", 2), ("BEU 600-6000", 4), ("AEW 500-3000", 2)] {
+    for (d, passes) in [("AES 600-6000", 2), ("AES 600-6000", 4), ("AES 800-6000", 6), ("BEU 600-6000", 2), ("BEU 600-6000", 4), ("AEW 500-3000", 2)]
+    {
         let mut s = hx_session(d);
         run(&mut s, "hx.tube.set", json!({"passes": passes}));
         let l = run(&mut s, "hx.layout", json!({}));
@@ -527,8 +553,13 @@ fn bundle_edits_and_settings() {
     let mut s = hx_session("AES 600-6000");
     let before = run(&mut s, "hx.layout", json!({}));
     let tubes = before["counts"]["tubes"].as_u64().unwrap();
-    let ids: Vec<String> = before["holes"].as_array().unwrap().iter().filter(|h| h["kind"] == json!("tube")).map(|h| h["id"].as_str().unwrap().to_string()).collect();
-    run(&mut s, "hx.bundle.set", json!({"edits": [{"hole": ids[0], "as": "plug"}, {"hole": ids[1], "as": "removed"}, {"hole": ids[2], "as": "dummy"}]}));
+    let ids: Vec<String> =
+        before["holes"].as_array().unwrap().iter().filter(|h| h["kind"] == json!("tube")).map(|h| h["id"].as_str().unwrap().to_string()).collect();
+    run(
+        &mut s,
+        "hx.bundle.set",
+        json!({"edits": [{"hole": ids[0], "as": "plug"}, {"hole": ids[1], "as": "removed"}, {"hole": ids[2], "as": "dummy"}]}),
+    );
     let l = run(&mut s, "hx.layout", json!({}));
     let c = &l["counts"];
     assert_eq!((c["plugged"].as_u64(), c["removed"].as_u64(), c["dummies"].as_u64()), (Some(1), Some(1), Some(1)), "{c}");
@@ -628,7 +659,8 @@ fn lod_check(designation: &str, level: &str, fields: Value) -> (usize, f64) {
     }
     if full {
         // The tubes: the BOM's volume (straight lengths and bends) is what was built.
-        let bom_tubes: f64 = l["bom"].as_array().unwrap().iter().filter(|b| b["part"] == json!("TB")).map(|b| b["volume_mm3"].as_f64().unwrap()).sum();
+        let bom_tubes: f64 =
+            l["bom"].as_array().unwrap().iter().filter(|b| b["part"] == json!("TB")).map(|b| b["volume_mm3"].as_f64().unwrap()).sum();
         let built: f64 = measured.iter().filter(|(n, _)| n.starts_with("Vessel TB") || n.starts_with("Vessel HX-TB")).map(|(_, v)| v).sum();
         assert!((built - bom_tubes).abs() <= 1e-3 * bom_tubes, "{designation}: tubes measure {built:.0}, the BOM's {bom_tubes:.0}");
     }
@@ -676,7 +708,9 @@ fn the_bundle_stays_in_place_when_its_slider_solves() {
     let before = (bbox(&mut s, "Vessel TS1"), bbox(&mut s, "Vessel BF B1"));
     run(&mut s, "joint.drive", json!({"joint": joint_name(&doc.id), "value": 0, "quiet": true}));
     let after = (bbox(&mut s, "Vessel TS1"), bbox(&mut s, "Vessel BF B1"));
-    let near = |a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01 && (a.2 - b.2).abs() < 0.01 && (a.3 - b.3).abs() < 0.01;
+    let near = |a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)| {
+        (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01 && (a.2 - b.2).abs() < 0.01 && (a.3 - b.3).abs() < 0.01
+    };
     assert!(near(before.0, after.0) && near(before.1, after.1), "moved: {before:?} → {after:?}");
     run(&mut s, "joint.drive", json!({"joint": joint_name(&doc.id), "value": -100, "quiet": true}));
     let pulled = bbox(&mut s, "Vessel TS1");

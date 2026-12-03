@@ -430,7 +430,7 @@ fn impingement_nozzles<'a>(doc: &'a VesselDoc, imp: &ImpingementSpec) -> Vec<(&'
         .iter()
         .filter_map(|a| match &a.kind {
             AttachmentKind::Nozzle { nps, service, .. } => {
-                let named = imp.nozzles.as_ref().map(|n| n.iter().any(|x| *x == a.id));
+                let named = imp.nozzles.as_ref().map(|n| n.contains(&a.id));
                 let auto = shell_hosts.contains(&a.host.as_str()) && service.as_deref().is_some_and(|s| s.to_ascii_lowercase().contains("inlet"));
                 named.unwrap_or(auto).then(|| (a, nps.clone()))
             }
@@ -495,16 +495,19 @@ fn pieces(b: &Bundle, hx: &Hx, kind: PlateKind, k: usize, lb_here: bool) -> Vec<
         (PlateKind::Support, _) | (_, BaffleKind::SupportPlates) => vec![(String::new(), Vec::new())],
         (_, BaffleKind::SingleSegmental) => {
             // The first baffle's window is away from the inlet (at the bottom, or the left).
-            if k % 2 == 0 { vec![(String::new(), flow(Some(-c), None))] } else { vec![(String::new(), flow(None, Some(c)))] }
+            if k.is_multiple_of(2) { vec![(String::new(), flow(Some(-c), None))] } else { vec![(String::new(), flow(None, Some(c)))] }
         }
         (_, BaffleKind::DoubleSegmental) => {
             // Centre baffles keep |flow| ≤ c (windows at both edges); wing baffles keep |flow| ≥
             // c − 5 % of the diameter (a window in the middle), so the two overlap.
             let wing = (c - 0.05 * hx.id).max(0.0);
-            if k % 2 == 0 {
+            if k.is_multiple_of(2) {
                 vec![(String::new(), flow(Some(-c), Some(c)))]
             } else {
-                vec![(if vertical { "right" } else { "upper" }.into(), flow(Some(wing), None)), (if vertical { "left" } else { "lower" }.into(), flow(None, Some(-wing)))]
+                vec![
+                    (if vertical { "right" } else { "upper" }.into(), flow(Some(wing), None)),
+                    (if vertical { "left" } else { "lower" }.into(), flow(None, Some(-wing))),
+                ]
             }
         }
         (_, BaffleKind::None) => Vec::new(),
@@ -728,9 +731,10 @@ pub fn resolve(hx: &Hx, doc: &VesselDoc, r: &Resolved) -> crate::Result<Bundle> 
         None => 6.0,
     };
     for zone in b.spec.zones.clone() {
-        let Some((a, nps)) = impingement_nozzles(doc, &imp).into_iter().find(|(a, _)| {
-            (azimuth_of(triya_vessel::nozzle::azimuth(&doc.global, a.angle_deg)) - zone.azimuth_deg).abs() < 1e-9
-        }) else {
+        let Some((a, nps)) = impingement_nozzles(doc, &imp)
+            .into_iter()
+            .find(|(a, _)| (azimuth_of(triya_vessel::nozzle::azimuth(&doc.global, a.angle_deg)) - zone.azimuth_deg).abs() < 1e-9)
+        else {
             continue;
         };
         let Some(host) = r.station(&a.host) else { continue };
@@ -801,7 +805,7 @@ fn along_u(p: &mut Part, n: u32, w: f64) {
 }
 
 /// Runs of holes in one row, `w` apart, all passing `keep`: (first hole, count).
-pub fn runs<'a>(holes: &'a [ts::Hole], w: f64, keep: impl Fn(&ts::Hole) -> bool) -> Vec<(&'a ts::Hole, u32)> {
+pub fn runs(holes: &[ts::Hole], w: f64, keep: impl Fn(&ts::Hole) -> bool) -> Vec<(&ts::Hole, u32)> {
     let mut rows: std::collections::BTreeMap<u32, Vec<&ts::Hole>> = std::collections::BTreeMap::new();
     for h in holes.iter().filter(|h| keep(h)) {
         rows.entry(h.row).or_default().push(h);
@@ -886,7 +890,8 @@ pub fn parts(b: &Bundle, id: &dyn Fn(&str) -> String, envelope: SupportGeom) -> 
                             "angle": "180 deg", "operation": "new", "name": name, "body_name": name}),
                     });
                     let area = PI * (ro * ro - bore * bore);
-                    let mut p = Part { name: name.clone(), what: format!("U-bend R {:.1}", h.v), calls, volume: area * PI * h.v, fallback: None, copies: 1 };
+                    let mut p =
+                        Part { name: name.clone(), what: format!("U-bend R {:.1}", h.v), calls, volume: area * PI * h.v, fallback: None, copies: 1 };
                     along_u(&mut p, n, w);
                     tubes.push(p);
                 }
@@ -1064,7 +1069,8 @@ pub fn hole_calls(b: &Bundle, tubesheets: &[String], plates: &[String]) -> Vec<C
             let label = if pc.label.is_empty() { pl.mark.clone() } else { format!("{} {}", pl.mark, pc.label) };
             let suffix = format!(" {label}");
             let Some(body) = plates.iter().find(|n| n.ends_with(&suffix)) else { continue };
-            let tools: Vec<String> = plate_drills.iter().filter(|(_, u, v, r)| hole_area_in(&pc.cuts, *u, *v, *r) > 0.0).map(|d| d.0.clone()).collect();
+            let tools: Vec<String> =
+                plate_drills.iter().filter(|(_, u, v, r)| hole_area_in(&pc.cuts, *u, *v, *r) > 0.0).map(|d| d.0.clone()).collect();
             cut(body, tools, k);
             k += 1;
         }

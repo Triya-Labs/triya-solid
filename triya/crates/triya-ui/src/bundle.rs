@@ -193,7 +193,9 @@ impl BundleEditor {
         if let Some(id) = &self.hovered
             && let Some(h) = l.holes.iter().find(|h| &h.id == id)
         {
-            ui.label(egui::RichText::new(format!("{}  ({:.1}, {:.1})  {} , pass {}", h.id, h.u, h.v, h.kind.replace('_', " "), h.pass)).color(t.text_dim));
+            ui.label(
+                egui::RichText::new(format!("{}  ({:.1}, {:.1})  {} , pass {}", h.id, h.u, h.v, h.kind.replace('_', " "), h.pass)).color(t.text_dim),
+            );
         } else {
             ui.label(egui::RichText::new("Seen from the channel end. Click a hole, or drag a box over several.").color(t.text_dim).size(11.0));
         }
@@ -308,7 +310,13 @@ impl BundleEditor {
             let (u, v) = (mine.iter().map(|h| h.u).sum::<f64>() / n, mine.iter().map(|h| h.v).sum::<f64>() / n);
             painter.text(to_screen(u, v), egui::Align2::CENTER_CENTER, format!("{pass}"), egui::FontId::proportional(18.0), t.text);
         }
-        painter.text(rect.left_top() + vec2(6.0, 4.0), egui::Align2::LEFT_TOP, "seen from the channel end", egui::FontId::proportional(10.0), t.text_dim);
+        painter.text(
+            rect.left_top() + vec2(6.0, 4.0),
+            egui::Align2::LEFT_TOP,
+            "seen from the channel end",
+            egui::FontId::proportional(10.0),
+            t.text_dim,
+        );
         // A box drag applies the tool to every hole in it; a click to the hole under the pointer.
         if resp.drag_started() {
             self.drag_from = resp.interact_pointer_pos();

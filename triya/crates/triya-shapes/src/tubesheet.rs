@@ -41,10 +41,10 @@ impl Angle {
     /// From degrees (30, 45, 60 or 90).
     pub fn from_deg(deg: f64) -> Option<Angle> {
         match deg {
-            d if d == 30.0 => Some(Angle::Tri30),
-            d if d == 60.0 => Some(Angle::Tri60),
-            d if d == 90.0 => Some(Angle::Square90),
-            d if d == 45.0 => Some(Angle::Square45),
+            30.0 => Some(Angle::Tri30),
+            60.0 => Some(Angle::Tri60),
+            90.0 => Some(Angle::Square90),
+            45.0 => Some(Angle::Square45),
             _ => None,
         }
     }
@@ -272,7 +272,15 @@ struct Band {
 /// The layout for `spec`. Never panics; a spec that makes no sense gives an empty layout with a
 /// warning.
 pub fn layout(spec: &Spec) -> Layout {
-    let mut out = Layout { holes: Vec::new(), lanes: spec.lanes.clone(), counts: Counts::default(), row_pitch: 0.0, hole_pitch: 0.0, unmatched: Vec::new(), warnings: Vec::new() };
+    let mut out = Layout {
+        holes: Vec::new(),
+        lanes: spec.lanes.clone(),
+        counts: Counts::default(),
+        row_pitch: 0.0,
+        hole_pitch: 0.0,
+        unmatched: Vec::new(),
+        warnings: Vec::new(),
+    };
     let rc = (spec.otl - spec.od) / 2.0;
     if !(finite_pos(spec.otl) && finite_pos(spec.od) && finite_pos(spec.pitch) && spec.pitch > spec.od && rc > 0.0) {
         out.warnings.push("the layout needs an OTL larger than the tube and a pitch larger than the tube".into());
@@ -359,7 +367,8 @@ pub fn layout(spec: &Spec) -> Layout {
     // Holes.
     let pass_lanes: Vec<f64> = horizontal.iter().filter(|l| l.kind == LaneKind::Pass || l.kind == LaneKind::UBend).map(|l| l.at).collect();
     for (ri, (v, off)) in rows.iter().enumerate() {
-        let us: Vec<f64> = row_us(*v, *off, w, rc).into_iter().filter(|u| vertical.iter().all(|l| (u - l.at).abs() >= l.width / 2.0 - 1e-9)).collect();
+        let us: Vec<f64> =
+            row_us(*v, *off, w, rc).into_iter().filter(|u| vertical.iter().all(|l| (u - l.at).abs() >= l.width / 2.0 - 1e-9)).collect();
         for (ci, u) in us.iter().enumerate() {
             if out.holes.len() >= MAX_HOLES {
                 break;
@@ -694,7 +703,8 @@ pub fn balance(spec: &Spec, movable: &[bool]) -> Vec<Lane> {
     let fits = |lanes: &[Lane]| {
         let mut hz: Vec<&Lane> = lanes.iter().filter(|l| l.kind != LaneKind::Vertical).collect();
         hz.sort_by(|a, b| a.at.total_cmp(&b.at));
-        hz.iter().all(|l| l.at.abs() + l.width / 2.0 < spec.otl / 2.0) && hz.windows(2).all(|w| w[1].at - w[0].at >= (w[0].width + w[1].width) / 2.0 + h)
+        hz.iter().all(|l| l.at.abs() + l.width / 2.0 < spec.otl / 2.0)
+            && hz.windows(2).all(|w| w[1].at - w[0].at >= (w[0].width + w[1].width) / 2.0 + h)
     };
     let mut evals = 0;
     loop {
@@ -734,7 +744,19 @@ mod tests {
     use super::*;
 
     fn spec(otl: f64, od: f64, pitch: f64, angle: Angle) -> Spec {
-        Spec { otl, od, pitch, angle, passes: 1, u_bundle: false, arrangement: Arrangement::Ribbon, lanes: Vec::new(), tie_rods: 0, zones: Vec::new(), edits: Vec::new() }
+        Spec {
+            otl,
+            od,
+            pitch,
+            angle,
+            passes: 1,
+            u_bundle: false,
+            arrangement: Arrangement::Ribbon,
+            lanes: Vec::new(),
+            tie_rods: 0,
+            zones: Vec::new(),
+            edits: Vec::new(),
+        }
     }
 
     /// Hand-counted reference layouts (counted on paper, row by row, from the rules above).
@@ -829,7 +851,9 @@ mod tests {
 
     #[test]
     fn hostile_specs_give_empty_layouts() {
-        for (otl, od, pitch) in [(f64::NAN, 19.0, 25.0), (100.0, 0.0, 25.0), (100.0, 25.0, 20.0), (1e12, 1.0, 1.1), (-5.0, 1.0, 2.0), (10.0, 19.0, 25.0)] {
+        for (otl, od, pitch) in
+            [(f64::NAN, 19.0, 25.0), (100.0, 0.0, 25.0), (100.0, 25.0, 20.0), (1e12, 1.0, 1.1), (-5.0, 1.0, 2.0), (10.0, 19.0, 25.0)]
+        {
             let l = layout(&spec(otl, od, pitch, Angle::Tri30));
             assert!(l.holes.is_empty());
         }

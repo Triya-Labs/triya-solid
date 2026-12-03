@@ -197,7 +197,16 @@ pub fn parts(doc: &VesselDoc, r: &Resolved, hx: &Hx) -> Result<(Vec<SupportGeom>
                     };
                     let mut g = c.geom("FHP", "hx_pass_partition", ids::SHELL);
                     for (k, p) in rear_plates.iter().enumerate() {
-                        g.parts.push(partition(&body_name(&g.id, &format!("plate {}", k + 1)), *p, fh.r_dish, hx.pp, from, rim, Some(fh.r_dish / 2.0), 1.0));
+                        g.parts.push(partition(
+                            &body_name(&g.id, &format!("plate {}", k + 1)),
+                            *p,
+                            fh.r_dish,
+                            hx.pp,
+                            from,
+                            rim,
+                            Some(fh.r_dish / 2.0),
+                            1.0,
+                        ));
                     }
                     out.push(g);
                 }

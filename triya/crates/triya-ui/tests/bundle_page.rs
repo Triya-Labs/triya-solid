@@ -68,7 +68,14 @@ fn the_bundle_page_paints_the_layout_and_edits_through_commands() {
     assert!(shapes > holes, "{shapes} shapes for {holes} holes");
 
     // A click's edit is hx.bundle.set: plug two holes, the counts follow.
-    let ids: Vec<String> = layout["holes"].as_array().unwrap().iter().filter(|h| h["kind"] == json!("tube")).take(2).map(|h| h["id"].as_str().unwrap().to_string()).collect();
+    let ids: Vec<String> = layout["holes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|h| h["kind"] == json!("tube"))
+        .take(2)
+        .map(|h| h["id"].as_str().unwrap().to_string())
+        .collect();
     panel.bundle.tool = triya_ui::bundle::Tool::Plug;
     let a = panel.bundle.edit(&ids);
     assert_eq!(a.id, "hx.bundle.set");

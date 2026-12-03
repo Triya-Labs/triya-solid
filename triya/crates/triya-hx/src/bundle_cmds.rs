@@ -198,42 +198,43 @@ pub fn layout_reply(doc: &triya_vessel::model::VesselDoc, hx: &Hx, with_holes: b
     let (spec, l, mut derived, mut warnings) = bundle::layout(hx, doc)?;
     // The plates and the BOM need the stack's stations; a stack that does not resolve still shows
     // its layout.
-    let (baffles, bom, tie_rod) = match triya_vessel::eval::resolve(doc).map_err(|e| e.to_string()).and_then(|r| bundle::resolve(hx, doc, &r).map_err(|e| e.to_string())) {
-        Ok(b) => {
-            derived = b.derived.clone();
-            warnings = b.warnings.clone();
-            let bom = bundle::bom(&b, hx, doc);
-            let br = BafflesReply {
-                kind: serde_json::to_value(b.baffle_kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
-                orientation: serde_json::to_value(b.orientation).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
-                cut_pct: b.cut_pct,
-                od_mm: b.baffle_od,
-                thickness_mm: b.plate_thk,
-                spacing_mm: b.spacing,
-                inlet_mm: b.inlet,
-                outlet_mm: b.outlet,
-                drilled: b.lod != Lod::Envelope && b.drill_plates,
-                plates: b
-                    .plates
-                    .iter()
-                    .map(|p| PlateReply {
-                        mark: p.mark.clone(),
-                        kind: match p.kind {
-                            bundle::PlateKind::Baffle => "baffle".into(),
-                            bundle::PlateKind::Support => "support".into(),
-                        },
-                        at_mm: p.z,
-                        pieces: p.pieces.len(),
-                    })
-                    .collect(),
-            };
-            (Some(br), bom, b.tie_rod_d)
-        }
-        Err(e) => {
-            warnings.push(format!("baffles and BOM: {e}"));
-            (None, Vec::new(), crate::rules::tie_rods(hx.id, hx.tubes.od_mm).1)
-        }
-    };
+    let (baffles, bom, tie_rod) =
+        match triya_vessel::eval::resolve(doc).map_err(|e| e.to_string()).and_then(|r| bundle::resolve(hx, doc, &r).map_err(|e| e.to_string())) {
+            Ok(b) => {
+                derived = b.derived.clone();
+                warnings = b.warnings.clone();
+                let bom = bundle::bom(&b, hx, doc);
+                let br = BafflesReply {
+                    kind: serde_json::to_value(b.baffle_kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
+                    orientation: serde_json::to_value(b.orientation).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
+                    cut_pct: b.cut_pct,
+                    od_mm: b.baffle_od,
+                    thickness_mm: b.plate_thk,
+                    spacing_mm: b.spacing,
+                    inlet_mm: b.inlet,
+                    outlet_mm: b.outlet,
+                    drilled: b.lod != Lod::Envelope && b.drill_plates,
+                    plates: b
+                        .plates
+                        .iter()
+                        .map(|p| PlateReply {
+                            mark: p.mark.clone(),
+                            kind: match p.kind {
+                                bundle::PlateKind::Baffle => "baffle".into(),
+                                bundle::PlateKind::Support => "support".into(),
+                            },
+                            at_mm: p.z,
+                            pieces: p.pieces.len(),
+                        })
+                        .collect(),
+                };
+                (Some(br), bom, b.tie_rod_d)
+            }
+            Err(e) => {
+                warnings.push(format!("baffles and BOM: {e}"));
+                (None, Vec::new(), crate::rules::tie_rods(hx.id, hx.tubes.od_mm).1)
+            }
+        };
     let c = &l.counts;
     Ok(LayoutReply {
         designation: hx.d.to_string(),
@@ -414,17 +415,22 @@ pub(crate) fn bundle_set(s: &mut Session, p: &Value) -> solidcraft_engine::Resul
             return Err(bad(CMD, "at most 20 000 hole changes at once"));
         }
         for ch in prm.edits.unwrap_or_default() {
-            let kind = HoleKind::from_word(&ch.kind).ok_or_else(|| bad(CMD, format!("`as` is tube, plug, removed, tie_rod or dummy, not `{}`", ch.kind)))?;
+            let kind =
+                HoleKind::from_word(&ch.kind).ok_or_else(|| bad(CMD, format!("`as` is tube, plug, removed, tie_rod or dummy, not `{}`", ch.kind)))?;
             let at = match (&ch.hole, ch.at) {
-                (Some(id), _) => now.holes.iter().find(|h| &h.id == id).map(|h| [h.u, h.v]).ok_or_else(|| bad(CMD, format!("no hole `{id}` in the layout")))?,
+                (Some(id), _) => {
+                    now.holes.iter().find(|h| &h.id == id).map(|h| [h.u, h.v]).ok_or_else(|| bad(CMD, format!("no hole `{id}` in the layout")))?
+                }
                 (None, Some(at)) if at.iter().all(|x| x.is_finite()) => at,
                 _ => return Err(bad(CMD, "each change needs `hole` (an id such as R3-5) or `at` [u, v]")),
             };
             // The hole it lands on, and what the layout gives that hole without edits.
             let near = |holes: &[triya_shapes::tubesheet::Hole]| {
-                holes.iter().filter(|h| (h.u - at[0]).hypot(h.v - at[1]) <= reach).min_by(|a, b| {
-                    (a.u - at[0]).hypot(a.v - at[1]).total_cmp(&(b.u - at[0]).hypot(b.v - at[1]))
-                }).map(|h| (h.u, h.v, h.kind))
+                holes
+                    .iter()
+                    .filter(|h| (h.u - at[0]).hypot(h.v - at[1]) <= reach)
+                    .min_by(|a, b| (a.u - at[0]).hypot(a.v - at[1]).total_cmp(&(b.u - at[0]).hypot(b.v - at[1])))
+                    .map(|h| (h.u, h.v, h.kind))
             };
             let Some((u, v, _)) = near(&now.holes) else {
                 return Err(bad(CMD, format!("no hole at ({:.1}, {:.1})", at[0], at[1])));
@@ -440,7 +446,10 @@ pub(crate) fn bundle_set(s: &mut Session, p: &Value) -> solidcraft_engine::Resul
                 edits.push(bundle::HoleEdit { at: [u, v], kind: kind.word().into() });
             }
         }
-        patch.insert("edits".into(), if edits.is_empty() { Value::Null } else { serde_json::to_value(&edits).map_err(|e| EngineError::Other(e.to_string()))? });
+        patch.insert(
+            "edits".into(),
+            if edits.is_empty() { Value::Null } else { serde_json::to_value(&edits).map_err(|e| EngineError::Other(e.to_string()))? },
+        );
     }
     if patch.is_empty() {
         return Err(bad(CMD, "give at least one bundle field or `edits`"));
