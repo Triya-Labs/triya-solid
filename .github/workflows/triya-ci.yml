@@ -72,9 +72,9 @@ jobs:
       - name: fmt
         run: cargo fmt --all -- --check
       - name: clippy (Triya crates)
-        run: cargo clippy -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ui -p triya-cli -p triya --all-targets -- -D warnings
+        run: cargo clippy -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli -p triya --all-targets -- -D warnings
       - name: tests (Triya crates)
-        run: cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ui -p triya-cli
+        run: cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli
       - name: No brand-licensed asset in the desktop app and the CLI (triya/ci/check-brand-assets.py)
         run: |
           cargo build -p triya -p triya-cli
@@ -92,7 +92,7 @@ jobs:
       - name: layers + assets (upstream xtask)
         run: bash triya/ci/use-upstream-base.sh v0.53.0 && cargo xtask layers && cargo xtask assets
       - name: wasm check (Triya crates)
-        run: cargo check --target wasm32-unknown-unknown -p triya-vessel -p triya-hx -p triya-drawing -p triya-ui -p triya-stdlib
+        run: cargo check --target wasm32-unknown-unknown -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-stdlib
 
   phase3-exit:
     name: Phase 3 exit (vessel A's six nozzles)
@@ -161,8 +161,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { shared-key: triya }
-      - name: a regenerated vessel saved by Triya opens in upstream's CLI with the same bodies
-        run: bash triya/ci/upstream-roundtrip.sh
+      # Plan-2 F1: the GA is an upstream drawing, so the vessel is saved with its GA (the script is
+      # vessel A's shell plus `vessel.ga.generate`). One run: each run builds upstream afresh.
+      - name: a regenerated vessel with its GA, saved by Triya, opens in upstream's CLI with the same bodies
+        run: bash triya/ci/upstream-roundtrip.sh triya/crates/triya-ga/examples/vessel-a-shell-ga.json
 
   upstream-gates:
     # Since v0.22 upstream's own CI runs on Blacksmith runners, which this fork does not have, so

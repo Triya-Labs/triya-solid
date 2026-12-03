@@ -63,14 +63,13 @@ extension slot is the one exception and is named for greppability).
   along +X with the datum at the left tangent line.
 
 ## 5. Drawings: data-driven, native Rust
-- `triya-drawing` builds the GA sheet from the vessel model (elevation, plan, section, rule-based
+- `triya-drawing` lays out the GA from the vessel model (elevation, plan, section, rule-based
   dimensions, nozzle schedule, BOM, design-data block, notes, title block, revisions), not from a
-  hidden-line projection of the solid (ADR-0004). Export via the `Plotter` trait: SVG (also the
-  in-app preview, painted with egui/epaint — no DOM JavaScript, upstream's Rust-only rule), DXF
-  (upstream's public `solidcraft_io::write_dxf_drawing` first; the `dxf` crate only for missing
-  entities; hatch as lines on a `HATCH` layer; dimensions exploded to lines+text in the beta),
-  PDF (`printpdf`; if font embedding fails in wasm, fall back to browser print of the SVG via
-  `web-sys` and record it in PROGRESS.md).
+  hidden-line projection of the solid (ADR-0004). Since Plan-2 F1, `triya-ga` composes that layout
+  as an **upstream drawing** through the `drawing.*` commands (`vessel.ga.generate`/`update`/
+  `export`), and upstream's `drawing.export` writes PDF, DXF, SVG and PNG; Triya has no file
+  writers of its own. The `Plotter` trait stays for `triya-ga`'s sheet sketches and the
+  `triya-ui` preview (painted with egui/epaint — no DOM JavaScript, upstream's Rust-only rule).
 - Generic mesh-based HLR of arbitrary parts is **post-beta**. Do not start it before the vessel
   sheet is accepted (PLAN.md P2).
 - OpenCASCADE/`cadrum` is **not** an option here (LGPL; upstream's and our rule). FreeCAD
@@ -97,8 +96,8 @@ extension slot is the one exception and is named for greppability).
   or the control channel and look at it).
 - Every vessel command appears in `triya-vessel`'s own hostile-params test (upstream's
   `hostile_params_never_panic` cannot see runtime-registered commands); every element type has an
-  analytic-volume test; every drawing export has a golden-file test
-  (`triya/crates/triya-drawing/tests/golden/`).
+  analytic-volume test; the GA has a parity test against the retired 0.1 goldens
+  (`triya/crates/triya-ga/tests/ga.rs`, `tests/parity/`).
 - Add `// SPDX-License-Identifier: MIT OR Apache-2.0` and
   `// Copyright (c) 2026 Triya CAD 3D contributors` to every new Rust file; every new data table
   gets an ATTRIBUTION.md row (source, licence, what was derived); every file with an asset

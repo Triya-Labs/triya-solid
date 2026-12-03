@@ -375,7 +375,7 @@ fn internal(kind: &str) -> bool {
 
 /// A limpet coil in a side view: a hatched band on each side of the shell over the coil's
 /// height, and a note with its size and pitch.
-fn coil_band(m: &VesselModel, view: &mut View, g: &SupportGeom, scale: f64) {
+pub fn coil_band(m: &VesselModel, view: &mut View, g: &SupportGeom, scale: f64) {
     let Some(a) = m.attachment(&g.id) else { return };
     let AttachmentKind::LimpetCoil { pipe_nps, schedule, pitch_mm, turns, end_axial_mm, half_pipe, .. } = &a.kind else { return };
     let Some(host) = m.r.station(&a.host) else { return };
