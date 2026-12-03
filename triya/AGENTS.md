@@ -95,3 +95,22 @@ Deferred / follow-ups: …
 Write to the owner the way an engineer writes to an engineer: numbers, file paths, what changed,
 what to look at. No motivational text. If a result is uncertain (an unverified table value, a
 tolerance you chose), say so in the PR and in the code comment.
+
+## 9. CI tiers and keeping a branch current
+`Triya CI` (`.github/workflows/triya-ci.yml`) runs in two tiers:
+- **Fast gate** (every pull request): `seams` (whitelist, seam patches, brand-asset source check,
+  SPDX, illustrative rows) and `triya-crates` (fmt, clippy, tests of Triya's crates, the example
+  vessels through the CLI, layers, wasm check). A pull request merges when these are green.
+  Upstream's crates come from sccache, so a warm run compiles mostly Triya's own crates.
+- **Full tier**: phase exits, upstream round trip, upstream gates, web shell, the brand check of
+  the built binaries. It runs on every push to main, nightly and on a manual run. To run it on a
+  pull request (an upstream merge, a seam change, a change to the CLI or the web shell, a change
+  to a phase exit's test), add the `full-ci` label and then push, or run the workflow on the
+  branch ("Run workflow", or `gh api -X POST repos/<owner>/<repo>/actions/workflows/triya-ci.yml/dispatches -f ref=<branch>`).
+- **A red full tier on main** after a merge belongs to the thread whose PR merged last: fix it
+  before starting new work.
+
+**Merge `main` into a branch only when there is a real reason**: GitHub reports a conflict, the PR
+needs code that landed on main, or the owner asks. A merged PR's arrival on main is not a reason;
+each merge of main restarts CI. The fast gate tests the PR merged with main as it was at the push,
+and the full tier on main checks the combination after the squash merge.
