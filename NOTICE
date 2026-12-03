@@ -8,10 +8,18 @@ LICENSE-APACHE, LICENSE-BRAND, ATTRIBUTION.md and THIRD-PARTY-LICENSES.txt are r
 repository. SolidCraft's geometry kernel, solidcore (a Rust port of NVIDIA's USD BRep SMLib,
 Apache-2.0), is vendored in solidcore/ with its own LICENSE, NOTICE and ATTRIBUTION.md.
 
-SolidCraft's branding and interface icon artwork (assets/branding, assets/icons/app and the SVG
-masters in crates/look/icons/design/svg whose ATTRIBUTION.md row names LICENSE-BRAND) are under
-the SolidCraft Brand Licence, not MIT OR Apache-2.0. Triya CAD 3D does not use the SolidCraft
-name, logo or app icon; see triya/PROGRESS.md "Owner decisions" for the interface icons.
+SolidCraft's branding and interface icon artwork (assets/branding, assets/icons/app, the SVG
+masters in crates/look/icons/design/svg whose ATTRIBUTION.md row names LICENSE-BRAND, and the
+mark drawn by crates/viewport/src/app_icon.rs) are under the SolidCraft Brand Licence, not
+MIT OR Apache-2.0. They stay in this repository as part of the SolidCraft source but are not
+compiled into Triya CAD 3D builds: Triya CAD 3D does not use the SolidCraft name, logo or app
+icon, and its interface icons are its own (triya/icons/README.md). Triya CI checks every desktop
+and web build for brand-licensed files (triya/ci/check-brand-assets.py).
+
+Triya CAD 3D's interface icons include glyphs from Tabler Icons 3.35.0
+(https://tabler.io/icons), Copyright (c) 2020-2025 Paweł Kuna, MIT License
+(triya/icons/LICENSE-TABLER.txt), recoloured and composed; the rest are original drawings or
+SolidCraft masters licensed MIT OR Apache-2.0, as each ATTRIBUTION.md row says.
 
 Triya CAD 3D is an independent project of Open Engineering Tools and is not affiliated with or
 endorsed by the SolidCraft project or Tangency Labs.

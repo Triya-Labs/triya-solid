@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Axis edge</title>
+  <path d="M30 12L50.78 24L30 36L9.22 24Z" fill="#e2e8ef"/>
+  <path d="M9.22 40L30 52L30 36L9.22 24Z" fill="#b8c3cf"/>
+  <path d="M50.78 40L30 52L30 36L50.78 24Z" fill="#8e9faf"/>
+  <path d="M30 12L50.78 24L30 36L9.22 24Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M9.22 40L30 52L30 36L9.22 24Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.78 40L30 52L30 36L50.78 24Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.78 54L50.78 8" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

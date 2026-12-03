@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld type friction</title>
+  <path d="M12 18L12 44A8 4 0 0 0 28 44L28 18A8 4 0 0 1 12 18Z" fill="#e2e8ef"/>
+  <path d="M12 18A8 4 0 0 1 28 18A8 4 0 0 1 12 18Z" fill="#b8c3cf"/>
+  <path d="M12 18L12 44A8 4 0 0 0 28 44L28 18" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M12 18A8 4 0 0 1 28 18A8 4 0 0 1 12 18Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M36 18L36 44A8 4 0 0 0 52 44L52 18A8 4 0 0 1 36 18Z" fill="#b9ddf8"/>
+  <path d="M36 18A8 4 0 0 1 52 18A8 4 0 0 1 36 18Z" fill="#b9ddf8"/>
+  <path d="M36 18L36 44A8 4 0 0 0 52 44L52 18" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M36 18A8 4 0 0 1 52 18A8 4 0 0 1 36 18Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35.54 6.92A9 9 0 0 1 52.46 6.92" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M48.39 4.01L52.46 6.92L53.7 2.08" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

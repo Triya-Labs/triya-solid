@@ -38,13 +38,17 @@ root, then `cargo update --workspace` (or let cargo regenerate the lock) instead
 | 25 | `crates/ui-egui/src/starting.rs` | `Starting::show` splash heading | `app_name().0` instead of `"SolidCraft"` | v0.5x paints a startup splash with the product name while the kernel and catalogs load |
 | 26 | `crates/ui-egui/src/view_windows.rs` | `fn window_bar` (`paint_brand` call) and `fn show` (`window_chrome::viewport` call) | the pop-out window's bar paints `toolbar::brand_mark` and `app_name().0`; its OS viewport title is `app_name().0` | v0.5x pop-out view windows (multi-window) carry their own app bar and OS title with SolidCraft's mark and name |
 | 27 | `xtask/src/web_offline_test.rs` | `STATE_JS` (the returned state object) | adds `usable: complete` | v0.53.0's overlapping-downloads step waits for `state.usable`, which `STATE_JS` never returns, so `web-offline-test` always fails there (upstream ci.yml runs it non-blocking, #14591); a candidate upstream PR |
+| 28 | `crates/look/build.rs` | `fn icon_data`, `let svg_dir` | with the `overlay-icons` feature (`CARGO_FEATURE_OVERLAY_ICONS`) the masters folder is `triya/icons/svg` instead of `icons/design/svg`; one more `rerun-if-changed` for it | v0.53's interface icon masters are under the SolidCraft Brand Licence, which forbids distributing them outside SolidCraft (owner decision 2026-12-01: replace them). The look compiles the masters into every binary with `include_str!`, so the folder is chosen at build time and the brand-licensed files are never compiled into a Triya build. Ids, aliases and accents stay upstream's |
+| 29 | `crates/look/Cargo.toml` | after `[lints]` | `[features] overlay-icons = []` | the switch for row 28; `triya-ui`, both app shells and `triya-cli` enable it, upstream's crates tested alone keep upstream's artwork (and their pixel tests) |
+| 30 | `crates/viewport/Cargo.toml` | after `[lints]` | `[features] overlay-icons = []` (no dependency: a shared crate may not depend on a Triya crate, so row 31's file compiles triya-brand's `mark.rs` as a submodule) | `app_icon.rs` (the CLI's `icon` command) is brand-licensed code-drawn art; row 31 swaps it for Triya's mark |
+| 31 | `crates/viewport/src/lib.rs` | `pub mod app_icon;` | `#[cfg_attr(feature = "overlay-icons", path = "../../../triya/crates/triya-brand/overlay/app_icon.rs")]` | with the feature, `app_icon::rgba` draws the Triya mark (`triya_brand::mark`) and upstream's brand-licensed drawing is not compiled; `triya/ci/check-brand-assets.py` proves it from the build's dep-info |
 
 ## Not touched, by design
 
 - No design-format change (`crates/doc/src/format/pending/`): the vessel JSON lives in
   `Document::metadata` under `in.openengtools.triya.vessel`, which upstream reserves for other
   tools' data.
-- No upstream icon or artwork files: the commands use upstream's code-drawn icons (`cylinder`, `params`,
-  `compute`, `measure`); the web app's icons are exports of Triya's own code-drawn mark
-  (`triya/crates/triya-brand/src/mark.rs`), attributed in row 14.
+- No upstream icon or artwork files are edited: Triya's own masters live in `triya/icons/` (rows
+  28–31 only choose them at build time); the web app's icons are exports of Triya's own code-drawn
+  mark (`triya/crates/triya-brand/src/mark.rs`), attributed in row 14.
 - `apps/solidcraft` (desktop) is not copied: see `triya/README.md`.

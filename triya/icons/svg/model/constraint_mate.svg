@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Constraint mate</title>
+  <path d="M28.88 32L50.71 44.6L35.12 53.6L13.29 41Z" fill="#e2e8ef"/>
+  <path d="M13.29 48.2L35.12 60.8L35.12 53.6L13.29 41Z" fill="#b8c3cf"/>
+  <path d="M50.71 51.8L35.12 60.8L35.12 53.6L50.71 44.6Z" fill="#8e9faf"/>
+  <path d="M28.88 32L50.71 44.6L35.12 53.6L13.29 41Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13.29 48.2L35.12 60.8L35.12 53.6L13.29 41Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.71 51.8L35.12 60.8L35.12 53.6L50.71 44.6Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M30.44 8.7L46.03 17.7L33.56 24.9L17.97 15.9Z" fill="#b9ddf8"/>
+  <path d="M17.97 23.1L33.56 32.1L33.56 24.9L17.97 15.9Z" fill="#328bd3"/>
+  <path d="M46.03 24.9L33.56 32.1L33.56 24.9L46.03 17.7Z" fill="#328bd3"/>
+  <path d="M30.44 8.7L46.03 17.7L33.56 24.9L17.97 15.9Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M17.97 23.1L33.56 32.1L33.56 24.9L17.97 15.9Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M46.03 24.9L33.56 32.1L33.56 24.9L46.03 17.7Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

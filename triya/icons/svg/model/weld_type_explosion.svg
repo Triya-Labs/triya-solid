@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld type explosion</title>
+  <path d="M4 24L42 24L42 34L4 34Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 34L60 34L60 44L22 44Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="45" cy="15" r="15" fill="#ffffff"/>
+  <path d="M49.19 6.69L53.31 10.81A1.5 1.5 0 0 1 53.31 12.94L52.1 14.15A9.38 9.38 0 1 1 45.85 7.9L47.06 6.69A1.5 1.5 0 0 1 49.18 6.69Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M51.25 8.75L52.87 7.13A3.02 3.02 0 0 0 53.75 5A1.25 1.25 0 0 1 55 3.75L56.25 3.75" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38.75 16.25A3.75 3.75 0 0 1 42.5 12.5" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

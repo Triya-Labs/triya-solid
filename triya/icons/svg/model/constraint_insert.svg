@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Constraint insert</title>
+  <path d="M10 48A22 9 0 0 1 54 48A22 9 0 0 1 10 48Z" fill="#e2e8ef" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M23 48A9 4 0 0 1 41 48A9 4 0 0 1 23 48Z" fill="#ffffff" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 10L24 36A8 3.5 0 0 0 40 36L40 10A8 3.5 0 0 1 24 10Z" fill="#b9ddf8"/>
+  <path d="M24 10A8 3.5 0 0 1 40 10A8 3.5 0 0 1 24 10Z" fill="#b9ddf8"/>
+  <path d="M24 10L24 36A8 3.5 0 0 0 40 36L40 10" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 10A8 3.5 0 0 1 40 10A8 3.5 0 0 1 24 10Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.61 39.05L32 44L35.39 39.05" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

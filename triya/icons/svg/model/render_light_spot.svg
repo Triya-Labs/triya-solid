@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Render light spot</title>
+  <path d="M13.33 56L37.33 56" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.67 56L8 34.67L30.67 20" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34.67 37.33C28.94 31.61 28.94 21.73 34.67 16C40.23 10.43 50.25 10.74 56 16L34.67 37.33Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M31.31 20.2L28.23 17.11A5.33 5.33 0 0 1 35.77 9.57L38.82 12.62" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M41.33 32L41.89 32.73A6.74 6.74 0 0 0 51.37 32.73C53.87 30.24 53.98 26.28 51.7 23.66L50.72 22.68" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
