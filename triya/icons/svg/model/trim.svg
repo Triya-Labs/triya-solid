@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Trim</title>
+  <path d="M8 32L56 32" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 10L22 54" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 32L26 32M29.5 32L33.5 32M37 32L41 32M44.5 32L48.5 32M52 32L56 32" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42 14L52 24" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M52 14L42 24" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

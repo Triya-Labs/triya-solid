@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Send</title>
+  <path d="M26.67 37.33L56 8" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M56 8L38.67 56A1.47 1.47 0 0 1 36 56L26.67 37.33L8 28A1.47 1.47 0 0 1 8 25.33L56 8" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

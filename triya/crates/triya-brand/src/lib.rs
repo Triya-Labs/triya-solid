@@ -40,7 +40,8 @@ pub fn about_text() -> String {
     format!(
         "{APP_NAME} is based on {UPSTREAM_NAME} v{UPSTREAM_VERSION} (commit {UPSTREAM_SHA}, {UPSTREAM_REPO}), \
          © {UPSTREAM_NAME} contributors, {LICENSE}. Not affiliated with the {UPSTREAM_NAME} project. \
-         {APP_NAME} is published by {ORG} ({HOMEPAGE})."
+         {APP_NAME} is published by {ORG} ({HOMEPAGE}). Interface icons: {APP_NAME}'s own, with \
+         glyphs from Tabler Icons (© Paweł Kuna, MIT License)."
     )
 }
 
@@ -61,6 +62,7 @@ mod tests {
         assert!(t.contains("© SolidCraft contributors, MIT OR Apache-2.0."));
         assert!(t.contains("Not affiliated with the SolidCraft project."));
         assert!(t.contains(UPSTREAM_SHA));
+        assert!(t.contains("Tabler Icons (© Paweł Kuna, MIT License)"), "the icons' MIT notice");
     }
 
     #[test]

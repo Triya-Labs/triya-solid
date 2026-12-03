@@ -1,8 +1,8 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index b9e476222afc8e0e19170e132455b96860118a01..1fff83fcde2bd1c83b1a7ef1d7a529cf8c6c3293 100644
+index b9e476222afc8e0e19170e132455b96860118a01..d794cddecf4e2d6fe0c6af463cc0973c7db412c4 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -7325,6 +7325,146 @@ dependencies = [
+@@ -7325,6 +7325,148 @@ dependencies = [
   "petgraph",
  ]
  
@@ -39,6 +39,7 @@ index b9e476222afc8e0e19170e132455b96860118a01..1fff83fcde2bd1c83b1a7ef1d7a529cf
 + "solidcraft-engine",
 + "solidcraft-gpu",
 + "solidcraft-mcp",
++ "solidcraft-viewport",
 + "triya-brand",
 + "triya-drawing",
 + "triya-hx",
@@ -97,6 +98,7 @@ index b9e476222afc8e0e19170e132455b96860118a01..1fff83fcde2bd1c83b1a7ef1d7a529cf
 + "solidcraft-theme",
 + "solidcraft-ui-egui",
 + "solidcraft-ui-text",
++ "solidcraft-viewport",
 + "triya-brand",
 + "triya-drawing",
 + "triya-hx",

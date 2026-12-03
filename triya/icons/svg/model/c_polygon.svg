@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>C polygon</title>
+  <path d="M55 32L43.5 51.92L20.5 51.92L9 32L20.5 12.08L43.5 12.08Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="55" cy="32" r="3.4" fill="#236ead"/>
+  <circle cx="43.5" cy="51.92" r="3.4" fill="#236ead"/>
+  <circle cx="20.5" cy="51.92" r="3.4" fill="#236ead"/>
+  <circle cx="9" cy="32" r="3.4" fill="#236ead"/>
+  <circle cx="20.5" cy="12.08" r="3.4" fill="#236ead"/>
+  <circle cx="43.5" cy="12.08" r="3.4" fill="#236ead"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Render update shot</title>
+  <path d="M32 53.33L13.33 53.33A5.33 5.33 0 0 1 8 48L8 24A5.33 5.33 0 0 1 13.33 18.67L16 18.67A5.33 5.33 0 0 0 21.33 13.33A2.67 2.67 0 0 1 24 10.67L40 10.67A2.67 2.67 0 0 1 42.67 13.33A5.33 5.33 0 0 0 48 18.67L50.67 18.67A5.33 5.33 0 0 1 56 24L56 32" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M39.93 35.75A8 8 0 1 0 32 42.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.67 50.67M45.34 50.67A5.33 5.33 0 1 0 56 50.67A5.33 5.33 0 1 0 45.34 50.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.67 41.33L50.67 45.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.67 56L50.67 60" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M58.75 46L55.29 48" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M46.05 53.33L42.59 55.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.59 46L46.05 48" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M55.29 53.33L58.75 55.33" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

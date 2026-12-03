@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Timeline 2d</title>
+  <path d="M13.33 18.67M8 18.67A5.33 5.33 0 1 0 18.67 18.67A5.33 5.33 0 1 0 8 18.67" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.67 40M37.33 40A5.33 5.33 0 1 0 48 40A5.33 5.33 0 1 0 37.33 40" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M48 16M40 16A8 8 0 1 0 56 16A8 8 0 1 0 40 16" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16 48M8 48A8 8 0 1 0 24 48A8 8 0 1 0 8 48" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 45.33L37.33 41.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M17.33 22.67L38.16 36.99" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.67 18.67L40 16" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Blend</title>
+  <path d="M4 44L22 44" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42 20L60 20" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 44C34 44 30 20 42 20" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="22" cy="44" r="3.4" fill="currentColor"/>
+  <circle cx="42" cy="20" r="3.4" fill="currentColor"/>
+</svg>

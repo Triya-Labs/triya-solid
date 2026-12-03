@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Render pick up</title>
+  <path d="M29.33 18.67L45.33 34.67" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10.67 42.67L41.87 11.47A2.67 2.67 0 0 1 45.6 11.47L52.53 18.4A2.67 2.67 0 0 1 52.53 22.13L21.33 53.33L10.67 53.33L10.67 42.67Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

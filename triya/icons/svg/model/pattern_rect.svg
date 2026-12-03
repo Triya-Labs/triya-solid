@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Pattern rect</title>
+  <path d="M11 10L21 10A3 3 0 0 1 24 13L24 23A3 3 0 0 1 21 26L11 26A3 3 0 0 1 8 23L8 13A3 3 0 0 1 11 10Z" fill="#e2e8ef" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35 10L45 10A3 3 0 0 1 48 13L48 23A3 3 0 0 1 45 26L35 26A3 3 0 0 1 32 23L32 13A3 3 0 0 1 35 10Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M11 34L21 34A3 3 0 0 1 24 37L24 47A3 3 0 0 1 21 50L11 50A3 3 0 0 1 8 47L8 37A3 3 0 0 1 11 34Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35 34L45 34A3 3 0 0 1 48 37L48 47A3 3 0 0 1 45 50L35 50A3 3 0 0 1 32 47L32 37A3 3 0 0 1 35 34Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

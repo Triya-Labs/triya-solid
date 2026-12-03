@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Plane tangent</title>
+  <path d="M12 18L12 50A14 6 0 0 0 40 50L40 18A14 6 0 0 1 12 18Z" fill="#e2e8ef"/>
+  <path d="M12 18A14 6 0 0 1 40 18A14 6 0 0 1 12 18Z" fill="#b8c3cf"/>
+  <path d="M12 18L12 50A14 6 0 0 0 40 50L40 18" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M12 18A14 6 0 0 1 40 18A14 6 0 0 1 12 18Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 10L54 18L54 52L38 44Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

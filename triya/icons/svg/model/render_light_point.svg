@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Render light point</title>
+  <path d="M8 32L10.67 32M32 8L32 10.67M53.33 32L56 32M14.93 14.93L16.8 16.8M49.07 14.93L47.2 16.8" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 42.67A13.33 13.33 0 1 1 40 42.67A9.33 9.33 0 0 0 37.33 50.67A5.33 5.33 0 0 1 26.67 50.67A9.33 9.33 0 0 0 24 42.67" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M25.87 45.33L38.13 45.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

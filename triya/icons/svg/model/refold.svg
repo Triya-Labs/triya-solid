@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Refold</title>
+  <path d="M21.61 27L52.78 45L35.46 55L4.29 37Z" fill="#e2e8ef"/>
+  <path d="M4.29 40L35.46 58L35.46 55L4.29 37Z" fill="#b8c3cf"/>
+  <path d="M52.78 48L35.46 58L35.46 55L52.78 45Z" fill="#8e9faf"/>
+  <path d="M21.61 27L52.78 45L35.46 55L4.29 37Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4.29 40L35.46 58L35.46 55L4.29 37Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M52.78 48L35.46 58L35.46 55L52.78 45Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21.61 4L52.78 22L50.19 23.5L19.01 5.5Z" fill="#b9ddf8"/>
+  <path d="M19.01 28.5L50.19 46.5L50.19 23.5L19.01 5.5Z" fill="#328bd3"/>
+  <path d="M52.78 45L50.19 46.5L50.19 23.5L52.78 22Z" fill="#328bd3"/>
+  <path d="M21.61 4L52.78 22L50.19 23.5L19.01 5.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M19.01 28.5L50.19 46.5L50.19 23.5L19.01 5.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M52.78 45L50.19 46.5L50.19 23.5L52.78 22Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="43" cy="13" r="13.4" fill="#ffffff"/>
+  <path d="M51.67 11.92A8.77 8.77 0 0 0 34.88 9.75M34.33 5.42L34.33 9.75L38.67 9.75" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34.33 14.08A8.77 8.77 0 0 0 51.12 16.25M51.67 20.58L51.67 16.25L47.33 16.25" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
