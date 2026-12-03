@@ -73,6 +73,12 @@ jobs:
         run: cargo fmt --all -- --check
       - name: clippy (Triya crates)
         run: cargo clippy -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ui -p triya-cli -p triya --all-targets -- -D warnings
+      - name: More swap (compiling the test targets of these crates peaks above 15 GB at 4 jobs; the runner was lost twice)
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/triya-swap && sudo chmod 600 /mnt/triya-swap
+          sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
+          free -g
       - name: tests (Triya crates)
         run: cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ui -p triya-cli
       - name: No brand-licensed asset in the desktop app and the CLI (triya/ci/check-brand-assets.py)
