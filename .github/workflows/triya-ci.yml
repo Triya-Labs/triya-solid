@@ -144,7 +144,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { shared-key: triya }
       - name: AEL 1300-6000 at full detail, every tube, plate and tubesheet within 0.1 % of the layout's volumes
-        run: cargo test -p triya-hx --lib -- --ignored --exact tests::bundle_full_detail_2000_tubes --nocapture
+        run: cargo test -p triya-hx --lib -- --ignored --exact tests::bundle_full_detail_2000_tubes tests::a_bundle_of_over_1000_tubes_goes_into_its_component --nocapture --test-threads=1
 
   upstream-roundtrip:
     name: Opens in unmodified upstream v0.53.0 (ADR-0006)

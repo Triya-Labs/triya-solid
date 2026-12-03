@@ -788,7 +788,10 @@ fn tube_at(name: &str, what: &str, z: f64, u: f64, v: f64, r: f64, bore: f64, le
     p
 }
 
-/// Copies of `p` along `u`, `n` in all, `w` apart (body names `<name> 1` …).
+/// Copies of `p` along `u`, `n` in all, `w` apart, joined into one body (`p.name`) of `n`
+/// pieces: a row is one body, so a bundle of 2,000 tubes is a few dozen bodies. Moving bodies
+/// into a component is one feature a body, each holding the model's body list, so thousands of
+/// bodies ran out of memory there.
 fn along_u(p: &mut Part, n: u32, w: f64) {
     if n > 1 {
         p.calls.push(CommandCall {
@@ -796,7 +799,14 @@ fn along_u(p: &mut Part, n: u32, w: f64) {
             params: json!({"bodies": [p.name], "dir1": U, "count1": n, "spacing1": w,
                 "body_name_template": format!("{} {{i}}", p.name), "name": format!("{} pattern", p.name)}),
         });
-        p.copies = n;
+        let copies: Vec<String> = (1..n).map(|i| format!("{} {i}", p.name)).collect();
+        p.calls.push(CommandCall {
+            id: "solid.combine".into(),
+            params: json!({"target": p.name, "tools": copies, "operation": "join", "touching": "one_body",
+                "name": format!("{} row", p.name)}),
+        });
+        p.volume *= f64::from(n);
+        p.what = format!("{n} x {}", p.what);
     }
 }
 

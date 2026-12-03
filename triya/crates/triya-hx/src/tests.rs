@@ -693,6 +693,22 @@ fn bundle_full_detail_2000_tubes() {
     eprintln!("{d} full: {tubes} tubes, {n} bodies, regenerated in {secs:.1} s");
 }
 
+/// A bundle of over 1,000 tubes goes into its component: each row of tubes is one body (moving
+/// thousands of bodies into a component ran out of memory), the outline here.
+#[test]
+#[ignore = "Plan-2 E2 exit check, about 4 min: its own job runs it (Triya CI, `Phase E2 exit`)"]
+fn a_bundle_of_over_1000_tubes_goes_into_its_component() {
+    let mut s = hx_session("AEL 1300-6000");
+    let tubes = run(&mut s, "hx.layout", json!({"holes": false}))["counts"]["tubes"].as_u64().unwrap();
+    assert!(tubes > 1000, "{tubes} tubes");
+    run(&mut s, "hx.lod", json!({"level": "outline", "regenerate": false}));
+    let reply = run(&mut s, "vessel.regenerate", json!({}));
+    let warnings: Vec<&str> = reply["warnings"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert!(!warnings.iter().any(|w| w.contains("after the build") || w.contains("measures")), "{warnings:#?}");
+    let bodies = s.model.state().bodies.iter().filter(|b| b.name.starts_with("Vessel TB")).count();
+    assert!(bodies < 200, "{bodies} tube bodies for {tubes} tubes");
+}
+
 /// The bundle's slider keeps the bundle where it was built when the assembly solves (the app
 /// solves joints at once; a flipped slider turned the bundle end for end there).
 #[test]

@@ -175,10 +175,12 @@ default for a kettle).
 | level | tubes | holes |
 |---|---|---|
 | envelope (default) | E1's envelope at the outer tube limit | none |
-| outline | every tube as a solid rod (rows patterned) | the outer row's and the tie rods' |
+| outline | every tube as a solid rod (a row of tubes is one body) | the outer row's and the tie rods' |
 | full | every tube hollow, U-bends revolved, dummy tubes and spacers | every hole in the tubesheets; in the baffles and support plates too up to 800 holes (`bundle.drill_plates` overrides: a plate with 2,000 holes takes about a minute) |
 
-The tubes are one body a tube (rows patterned). The holes are cut in a post hook after the
+The tubes of a row are one body (a tube patterned along the row, then joined into one body of
+separate pieces): moving bodies into a component is a feature a body, each holding the model's
+body list, so 2,000 separate tubes ran out of memory there. The holes are cut in a post hook after the
 tubesheets are built: drill bodies (a cylinder a run of holes, patterned along the row), one
 `solid.combine` a tubesheet or plate piece with the drills that reach it, then the drills removed. Changing the level is one field
 (`hx.lod … regenerate: false`), so it is instant; the 3D rebuild runs off the window thread in the

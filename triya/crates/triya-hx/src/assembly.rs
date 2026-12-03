@@ -133,6 +133,9 @@ pub fn pull_length(hx: &Hx) -> crate::Result<f64> {
     Ok(l.head_end - l.z0)
 }
 
+/// The most bodies one `component.move_bodies` call takes (the engine refuses more than 1,000).
+const MOVE_CHUNK: usize = 1000;
+
 /// The post hook's assembly steps: missing components, the transfers, the slider.
 pub fn calls(s: &Session, doc: &VesselDoc, hx: &Hx) -> crate::Result<Vec<CommandCall>> {
     if !hx.components {
@@ -151,8 +154,9 @@ pub fn calls(s: &Session, doc: &VesselDoc, hx: &Hx) -> crate::Result<Vec<Command
                 params: json!({"name": name, "activate": false, "grounded": !(r == Role::Bundle && free)}),
             });
         }
-        if !mine.is_empty() {
-            out.push(CommandCall { id: "component.move_bodies".into(), params: json!({"bodies": mine, "component": name}) });
+        // `component.move_bodies` takes at most MOVE_CHUNK bodies a call (a full bundle has more).
+        for chunk in mine.chunks(MOVE_CHUNK) {
+            out.push(CommandCall { id: "component.move_bodies".into(), params: json!({"bodies": chunk, "component": name}) });
         }
     }
     let joint = joint_name(tag);
