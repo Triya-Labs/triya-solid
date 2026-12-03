@@ -30,7 +30,7 @@ pub(crate) fn sub(s: &mut Session, id: &str, p: Value) -> solidcraft_engine::Res
     Ok(r)
 }
 
-pub(crate) fn parse<P: DeserializeOwned>(cmd: &str, p: &Value) -> solidcraft_engine::Result<P> {
+pub fn parse<P: DeserializeOwned>(cmd: &str, p: &Value) -> solidcraft_engine::Result<P> {
     let p = if p.is_null() { json!({}) } else { p.clone() };
     serde_json::from_value(p).map_err(|e| bad(cmd, e.to_string()))
 }
@@ -401,6 +401,11 @@ const SET: TypedContract<SetParams> = TypedContract::new();
 const INSPECT: TypedContract<InspectParams> = TypedContract::new();
 const TYPES: TypedContract<TypesParams> = TypedContract::new();
 const PULL: TypedContract<crate::assembly::PullParams> = TypedContract::new();
+const LAYOUT: TypedContract<crate::bundle_cmds::LayoutParams> = TypedContract::new();
+const TUBE: TypedContract<crate::bundle_cmds::TubeParams> = TypedContract::new();
+const BAFFLES: TypedContract<crate::bundle_cmds::BafflesParams> = TypedContract::new();
+const BUNDLE: TypedContract<crate::bundle_cmds::BundleParams> = TypedContract::new();
+const LOD: TypedContract<crate::bundle_cmds::LodParams> = TypedContract::new();
 
 /// The exchanger commands (registered by the app with `triya_hx::register`).
 pub static COMMANDS: &[CommandSpec] = &[
@@ -451,6 +456,68 @@ pub static COMMANDS: &[CommandSpec] = &[
             "distance_mm?: how far (default the bundle's length); steps?: positions checked (default 4, at most 20) → clear, on_joint (moved on \
              the `<tag> bundle pull` slider, else the bodies), bundle_length_mm, moving, against, steps: [{pull_mm, hits: [{a, b, volume_mm3}]}], note. \
              Pulls the bundle out of the shell in a copy and checks it with inspect.clearance; the design does not change. Run vessel.regenerate first",
+        ),
+    CommandSpec::new("hx.layout", "Tube Layout", solidcraft_engine::checked!("hx.layout", crate::bundle_cmds::layout))
+        .at(TAB, "INSPECT")
+        .icon("pattern_rect")
+        .noundo()
+        .enabled(has_exchanger)
+        .doc_only()
+        .contract(&LAYOUT)
+        .output(output_schema_for::<crate::bundle_cmds::LayoutReply>)
+        .params(
+            "holes?: bool (default true: every hole) → the tube layout seen from the front (u right, v up, mm): otl_mm, tube_od_mm, pitch_mm, \
+             layout_deg, passes, row_pitch_mm, hole_pitch_mm, lanes: [{kind: pass|u_bend|longitudinal|vertical, at_mm, width_mm}], counts: {tubes, \
+             tube_holes, plugged, removed, tie_rods, dummies, per_pass}, zones: [[azimuth, depth, half width]], baffles: {kind, orientation, cut_pct, \
+             od_mm, thickness_mm, spacing_mm, inlet_mm, outlet_mm, plates: [{mark, kind, at_mm, pieces}]}, bom: [{part, description, qty, length_mm, \
+             volume_mm3, weight_kg, material}], bundle_weight_kg, holes: [{id: R<row>-<col>, u, v, kind: tube|plug|removed|tie_rod|dummy, pass, outer, \
+             edited}], derived, note, warnings. Counts and the BOM come from the layout whatever the level of detail",
+        ),
+    CommandSpec::new("hx.tube.set", "Tubes", solidcraft_engine::checked!("hx.tube.set", crate::bundle_cmds::tube_set))
+        .at(TAB, "MODIFY")
+        .icon("params")
+        .enabled(has_exchanger)
+        .doc_only()
+        .contract(&TUBE)
+        .output(output_schema_for::<SetReply>)
+        .params(
+            "od_mm?, wall_mm?, pitch_mm?, layout_deg?: 30|45|60|90, passes?: 1|2|4|6|8, material?: each a value or null (back to the derived \
+             default) → as hx.set. Only the keys given change",
+        ),
+    CommandSpec::new("hx.bundle.set", "Tube Bundle", solidcraft_engine::checked!("hx.bundle.set", crate::bundle_cmds::bundle_set))
+        .at(TAB, "MODIFY")
+        .icon("pattern_rect")
+        .enabled(has_exchanger)
+        .doc_only()
+        .contract(&BUNDLE)
+        .output(output_schema_for::<SetReply>)
+        .params(
+            "pass_lane_mm?, u_lane_mm?, tie_rods?: {count?, diameter_mm?}, impingement?: {kind?: plate|none, depth_mm?, thickness_mm?, nozzles?: \
+             [ids]}, sealing_strips?: pairs (each a value or null: the derived default); edits?: [{hole: \"R3-5\" | at: [u, v], as: \
+             tube|plug|removed|tie_rod|dummy}] (a U-tube's two legs change together; a hole set back to what the layout gives it loses its \
+             edit); clear_edits?: bool → as hx.set",
+        ),
+    CommandSpec::new("hx.baffles.set", "Baffles", solidcraft_engine::checked!("hx.baffles.set", crate::bundle_cmds::baffles_set))
+        .at(TAB, "MODIFY")
+        .icon("params")
+        .enabled(has_exchanger)
+        .doc_only()
+        .contract(&BAFFLES)
+        .output(output_schema_for::<SetReply>)
+        .params(
+            "kind?: single_segmental|double_segmental|support_plates|none, cut_pct?: 10…45 (% of the shell ID), orientation?: horizontal|vertical, \
+             spacing_mm?, inlet_mm?, outlet_mm?, thickness_mm?, clearance_mm? (diametral): each a value or null (the derived default) → as hx.set",
+        ),
+    CommandSpec::new("hx.lod", "Bundle Detail", solidcraft_engine::checked!("hx.lod", crate::bundle_cmds::lod))
+        .at(TAB, "MODIFY")
+        .icon("pattern_rect")
+        .enabled(has_exchanger)
+        .contract(&LOD)
+        .output(output_schema_for::<crate::bundle_cmds::LodReply>)
+        .params(
+            "level: envelope (the bundle as a cylinder at the OTL, plates, tie rods) | outline (every tube as a rod, the outer row's holes) | full \
+             (every tube hollow, every hole); regenerate?: bool (default true: only the bundle's parts are rebuilt); join_nozzles?: bool → level, \
+             regenerate: vessel.regenerate's reply",
         ),
     CommandSpec::new("hx.types", "Exchanger Types", solidcraft_engine::checked!("hx.types", types))
         .at(TAB, "CREATE")

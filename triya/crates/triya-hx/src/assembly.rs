@@ -58,7 +58,7 @@ pub fn joint_name(tag: &str) -> String {
 
 /// The part id a vessel body name starts with (`Vessel FCF#detail stud` → `FCF`,
 /// `Vessel HX-TB envelope` → `TB`), and the rest of the name.
-fn split(name: &str) -> Option<(&str, &str)> {
+pub(crate) fn split(name: &str) -> Option<(&str, &str)> {
     let rest = name.strip_prefix("Vessel ")?;
     let (first, tail) = rest.split_once(' ').unwrap_or((rest, ""));
     let first = first.split('#').next().unwrap_or(first);
@@ -77,7 +77,8 @@ fn element_role(hx: &Hx, id: &str, tail: &str) -> Role {
         | ids::REAR_COVER
         | ids::REAR_BONNET_HEAD
         | "PP2" => Role::Rear,
-        ids::TUBESHEET | ids::REAR_TUBESHEET | "TSD" | "TB" | "LB" => Role::Bundle,
+        ids::TUBESHEET | ids::REAR_TUBESHEET | "TSD" | "TB" | "LB" | "FHP" => Role::Bundle,
+        id if crate::bundle::is_bundle_part(id) => Role::Bundle,
         // The packing, gland and lantern ring stay at the shell's rear flange.
         "FH" if matches!(hx.d.rear, Rear::P | Rear::W)
             && (tail.starts_with("packing") || tail.starts_with("gland") || tail.starts_with("lantern")) =>
@@ -116,7 +117,9 @@ pub fn pulled(doc: &VesselDoc, hx: &Hx, body: &str) -> bool {
         Role::Front => hx.d.front == Front::C,
         Role::Bundle if id == "FH" => match hx.d.rear {
             Rear::T => true,
-            Rear::P => tail.starts_with("floating tubesheet") || tail.starts_with("skirt"),
+            // The skirt flange is a split ring (like S's backing ring): it comes off with the
+            // cover, since it is wider than the shell's bore.
+            Rear::P => tail.starts_with("floating tubesheet") || (tail.starts_with("skirt") && !tail.starts_with("skirt flange")),
             _ => tail.starts_with("floating tubesheet"),
         },
         Role::Bundle => id != ids::REAR_TUBESHEET,
@@ -129,6 +132,9 @@ pub fn pull_length(hx: &Hx) -> crate::Result<f64> {
     let (_, l) = crate::compose::elements(hx)?;
     Ok(l.head_end - l.z0)
 }
+
+/// The most bodies one `component.move_bodies` call takes (the engine refuses more than 1,000).
+const MOVE_CHUNK: usize = 1000;
 
 /// The post hook's assembly steps: missing components, the transfers, the slider.
 pub fn calls(s: &Session, doc: &VesselDoc, hx: &Hx) -> crate::Result<Vec<CommandCall>> {
@@ -148,8 +154,9 @@ pub fn calls(s: &Session, doc: &VesselDoc, hx: &Hx) -> crate::Result<Vec<Command
                 params: json!({"name": name, "activate": false, "grounded": !(r == Role::Bundle && free)}),
             });
         }
-        if !mine.is_empty() {
-            out.push(CommandCall { id: "component.move_bodies".into(), params: json!({"bodies": mine, "component": name}) });
+        // `component.move_bodies` takes at most MOVE_CHUNK bodies a call (a full bundle has more).
+        for chunk in mine.chunks(MOVE_CHUNK) {
+            out.push(CommandCall { id: "component.move_bodies".into(), params: json!({"bodies": chunk, "component": name}) });
         }
     }
     let joint = joint_name(tag);
@@ -161,7 +168,6 @@ pub fn calls(s: &Session, doc: &VesselDoc, hx: &Hx) -> crate::Result<Vec<Command
                 "type": "slider",
                 "a": {"occurrence": component_name(tag, Role::Shell), "axis": "X"},
                 "b": {"occurrence": component_name(tag, Role::Bundle), "axis": "X"},
-                "flip": true,
                 "limits": [[-len, 0.0]],
                 "name": joint,
                 "quiet": true,
@@ -287,7 +293,8 @@ pub(crate) fn pull(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Valu
         moving,
         against,
         steps,
-        note: "checked in a copy: the design is unchanged. The front head (and a floating head's cover and backing ring) come off first".into(),
+        note: "checked in a copy: the design is unchanged. The front head (and a floating head's cover, backing ring or skirt flange) come off first"
+            .into(),
     };
     serde_json::to_value(reply).map_err(|e| EngineError::Other(e.to_string()))
 }

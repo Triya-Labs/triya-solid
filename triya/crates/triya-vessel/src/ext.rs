@@ -10,6 +10,9 @@
 //! - A **post hook** returns commands run after everything else in `vessel.regenerate` (an
 //!   exchanger's stacked units copy the built bodies). What they make is deleted at the start of
 //!   the next regeneration and made again; a failure is a warning, never an error.
+//! - A **BOM hook** weighs parts a crate above builds at a changing level of detail (an
+//!   exchanger's tubes, from their layout, whatever is built): its lines go into `vessel.bom`, and
+//!   the parts it names are not weighed from their bodies.
 //!
 //! Hooks are registered once at startup by the app (`triya_hx::register`), by name: a second
 //! registration under the same name replaces the first, so registering twice is harmless.
@@ -32,7 +35,17 @@ pub type PartsHook = fn(&VesselDoc, &Resolved, &TableSet) -> Result<(Vec<Support
 /// Commands to run once everything is built (`s` as it then is).
 pub type PostHook = fn(&Session, &VesselDoc, &Resolved) -> Result<Vec<CommandCall>>;
 
+/// BOM lines weighed by a crate above, and which part ids (`TB`, `HX-BF2`) they replace.
+pub struct BomExtra {
+    pub items: Vec<crate::bom::Item>,
+    pub replaces: fn(&str) -> bool,
+}
+
+/// The BOM lines for `doc` (`None` when it is not the hook's kind of document).
+pub type BomHook = fn(&VesselDoc, &Resolved) -> Option<BomExtra>;
+
 static PARTS: RwLock<Vec<(&'static str, PartsHook)>> = RwLock::new(Vec::new());
+static BOM: RwLock<Vec<(&'static str, BomHook)>> = RwLock::new(Vec::new());
 static POST: RwLock<Vec<(&'static str, PostHook)>> = RwLock::new(Vec::new());
 
 fn put<T: Copy>(list: &RwLock<Vec<(&'static str, T)>>, name: &'static str, hook: T) {
@@ -61,6 +74,16 @@ pub fn register_parts(name: &'static str, hook: PartsHook) {
 /// Register (or replace) the post hook `name`.
 pub fn register_post(name: &'static str, hook: PostHook) {
     put(&POST, name, hook);
+}
+
+/// Register (or replace) the BOM hook `name`.
+pub fn register_bom(name: &'static str, hook: BomHook) {
+    put(&BOM, name, hook);
+}
+
+/// Every registered BOM hook's lines for `doc`.
+pub(crate) fn bom(doc: &VesselDoc, r: &Resolved) -> Vec<BomExtra> {
+    all(&BOM).into_iter().filter_map(|hook| hook(doc, r)).collect()
 }
 
 /// Every registered hook's parts for `doc`.
