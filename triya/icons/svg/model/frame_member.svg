@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Frame member</title>
+  <path d="M17.28 13.5L55.38 35.5L46.72 40.5L8.62 18.5Z" fill="#b9ddf8"/>
+  <path d="M8.62 28.5L46.72 50.5L46.72 40.5L8.62 18.5Z" fill="#328bd3"/>
+  <path d="M55.38 45.5L46.72 50.5L46.72 40.5L55.38 35.5Z" fill="#328bd3"/>
+  <path d="M17.28 13.5L55.38 35.5L46.72 40.5L8.62 18.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8.62 28.5L46.72 50.5L46.72 40.5L8.62 18.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M55.38 45.5L46.72 50.5L46.72 40.5L55.38 35.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

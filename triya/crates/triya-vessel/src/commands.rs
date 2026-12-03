@@ -901,6 +901,27 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
         }
         built_nozzles.push(report);
     }
+    // Commands of crates above this one, run once everything is built (an exchanger's stacked
+    // units, Plan-2 E1). What they make belongs to no part, so the next regeneration deletes it
+    // first and they run again; a failure is a warning.
+    for planned in crate::ext::post(s, &doc, &resolved) {
+        let outcome = planned.map_err(|e| e.to_string()).and_then(|calls| {
+            if calls.is_empty() {
+                return Ok((Vec::new(), Vec::new()));
+            }
+            cancelled().map_err(|e| e.to_string())?;
+            let mut trial = s.scratch();
+            let (mut f, mut st) = (Vec::new(), Vec::new());
+            run_calls(&mut trial, &calls, &mut f, &mut st).and_then(|()| s.accept_computed(trial)).map(|()| (f, st)).map_err(|e| e.to_string())
+        });
+        match outcome {
+            Ok((f, st)) => {
+                features.extend(f.into_iter().filter(|id| !features.contains(id)).collect::<Vec<_>>());
+                steps.extend(st);
+            }
+            Err(e) => warnings.push(format!("after the build: {e}")),
+        }
+    }
     warnings.extend(pending);
     cancelled()?;
     // Every feature of the vessel, kept ones first in timeline order, then the new ones.

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Render appearance</title>
+  <path d="M8 32C8 36.42 18.75 40 32 40C45.25 40 56 36.42 56 32" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32M8 32A24 24 0 1 0 56 32A24 24 0 1 0 8 32" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

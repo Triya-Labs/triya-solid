@@ -7358,8 +7358,10 @@ dependencies = [
  "solidcraft-engine",
  "solidcraft-gpu",
  "solidcraft-mcp",
+ "solidcraft-viewport",
  "triya-brand",
  "triya-ga",
+ "triya-hx",
  "triya-vessel",
 ]
 
@@ -7384,6 +7386,18 @@ dependencies = [
  "serde_json",
  "solidcraft-engine",
  "triya-drawing",
+ "triya-vessel",
+]
+
+[[package]]
+name = "triya-hx"
+version = "0.53.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "solidcraft-engine",
+ "triya-stdlib",
  "triya-vessel",
 ]
 
@@ -7413,9 +7427,11 @@ dependencies = [
  "solidcraft-theme",
  "solidcraft-ui-egui",
  "solidcraft-ui-text",
+ "solidcraft-viewport",
  "triya-brand",
  "triya-drawing",
  "triya-ga",
+ "triya-hx",
  "triya-vessel",
 ]
 

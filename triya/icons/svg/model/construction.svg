@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Construction</title>
+  <path d="M8 54L13.16 49.27M16.85 45.89L22.01 41.16M25.69 37.78L30.85 33.05M34.54 29.67L39.7 24.94M43.38 21.57L48.54 16.84M52.23 13.46L56 10" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="8" cy="54" r="3.4" fill="#ffffff" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="56" cy="10" r="3.4" fill="#ffffff" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

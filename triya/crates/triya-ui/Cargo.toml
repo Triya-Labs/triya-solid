@@ -17,7 +17,11 @@ solidcraft-ui-egui = { workspace = true }
 # The theme tokens and the message catalogs (moved out of ui-egui in v0.5x).
 solidcraft-theme = { workspace = true }
 solidcraft-ui-text = { workspace = true }
+# Triya's own icon masters and app mark, never the brand-licensed ones (triya/icons/README.md).
+solidcraft-look = { workspace = true, features = ["overlay-icons"] }
+solidcraft-viewport = { workspace = true, features = ["overlay-icons"] }
 triya-vessel = { workspace = true }
+triya-hx = { path = "../triya-hx" }
 triya-drawing = { workspace = true }
 triya-ga = { workspace = true }
 triya-brand = { workspace = true }
@@ -26,5 +30,3 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 png = { workspace = true }
-# The look's built-in themes, installed as the app shells do (first_start.rs).
-solidcraft-look = { workspace = true }

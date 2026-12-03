@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Construction line vertical</title>
+  <path d="M32 2L32 8M32 12L32 18M32 22L32 28M32 32L32 38M32 42L32 48M32 52L32 58" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="3.4" fill="#ffffff" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M46 14L46 50" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

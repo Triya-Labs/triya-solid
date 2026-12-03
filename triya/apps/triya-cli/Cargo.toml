@@ -23,8 +23,11 @@ solidcraft-cli = { path = "../../../apps/solidcraft-cli" }
 solidcraft-engine = { workspace = true }
 solidcraft-gpu = { workspace = true }
 solidcraft-mcp = { workspace = true }
+# Triya's own app mark (the `icon` command), never the brand-licensed ones (triya/icons/README.md).
+solidcraft-viewport = { workspace = true, features = ["overlay-icons"] }
 log = { workspace = true }
 serde_json = { workspace = true }
 triya-brand = { workspace = true }
 triya-vessel = { workspace = true }
 triya-ga = { workspace = true }
+triya-hx = { path = "../../crates/triya-hx" }

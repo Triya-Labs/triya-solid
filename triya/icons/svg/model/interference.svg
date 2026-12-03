@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Interference</title>
+  <path d="M10.67 21.33M10.67 26.67A5.33 5.33 0 0 1 16 21.33L37.33 21.33A5.33 5.33 0 0 1 42.67 26.67L42.67 48A5.33 5.33 0 0 1 37.33 53.33L16 53.33A5.33 5.33 0 0 1 10.67 48Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21.33 10.67M21.33 16A5.33 5.33 0 0 1 26.67 10.67L48 10.67A5.33 5.33 0 0 1 53.33 16L53.33 37.33A5.33 5.33 0 0 1 48 42.67L26.67 42.67A5.33 5.33 0 0 1 21.33 37.33Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

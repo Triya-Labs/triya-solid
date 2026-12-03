@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Construction line parallel</title>
+  <path d="M8 46L46 8" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18 62L22.24 57.76M25.07 54.93L29.31 50.69M32.14 47.86L36.38 43.62M39.21 40.79L43.46 36.54M46.28 33.72L50.53 29.47M53.36 26.64L57.6 22.4M60.43 19.57L62 18" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="40" cy="40" r="3.4" fill="#ffffff" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -5,13 +5,12 @@
 name: Triya Cloudflare
 
 on:
-  # Deploys are manual-only since the v0.53.0 merge: SolidCraft's interface icons are under the
-  # SolidCraft Brand Licence (LICENSE-BRAND) since Nov 2026, so Triya may not ship them; the owner
-  # chose to replace them with Triya's own (triya/PROGRESS.md, "Owner decisions", 2026-12-01).
-  # Restore the push trigger once the replacement has landed.
-  # push:
-  #   branches: [main]
-  #   paths: ['triya/**', 'crates/**', 'apps/**', 'Cargo.*', '.github/workflows/triya-cloudflare.yml']
+  # Since the v0.53.0 merge SolidCraft's interface icons are under the SolidCraft Brand Licence
+  # (LICENSE-BRAND); Triya builds draw their own (triya/icons/README.md), and the brand-asset
+  # check below refuses to deploy a site that contains a brand-licensed file.
+  push:
+    branches: [main]
+    paths: ['triya/**', 'crates/**', 'apps/**', 'Cargo.*', '.github/workflows/triya-cloudflare.yml']
   # A PR that changes the Worker or this file builds and tests the site; only main deploys.
   pull_request:
     paths: ['triya/cloudflare/**', '.github/workflows/triya-cloudflare.yml']
@@ -57,7 +56,11 @@ jobs:
         run: trunk build --release
       - name: Offline/update test
         env: { TRUNK_SOURCE_DIR: '${{ github.workspace }}/triya/apps/triya-web' }
-        run: cargo xtask web-offline-test --site dist/triya-web
+        # One retry: the last step ("the worker retires") times out now and then on runners because
+        # Chrome has not yet fetched the development build's sw.js (main, run 46838871025; PR #37).
+        run: cargo xtask web-offline-test --site dist/triya-web || { echo "::warning::web-offline-test failed once; retrying"; cargo xtask web-offline-test --site dist/triya-web; }
+      - name: No brand-licensed asset in the site (triya/ci/check-brand-assets.py)
+        run: python3 triya/ci/check-brand-assets.py artifacts dist/triya-web --depinfo target/wasm32-unknown-unknown/web-release/triya-web.d
       - name: Assemble the site
         # Cloudflare refuses static files over 25 MiB; since v0.53 the app's .wasm is ~181 MiB
         # (43 MiB brotli). It goes to the R2 bucket as <name>.wasm.br; the Worker in

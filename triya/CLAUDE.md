@@ -132,7 +132,10 @@ extension slot is the one exception and is named for greppability).
   the CLI is a library (`solidcraft_cli::run`); shells call `kernel::start`, `i18n::install`,
   `solidcraft_look::install_tables`, `workspace::install_tabs`, `navigation_slots::install`;
   plain-JSON saves refuse designs with `plugin_data`; upstream's icons/logo are under
-  `LICENSE-BRAND` (distribution needs permission).
+  `LICENSE-BRAND` (distribution needs permission), so Triya builds compile their own masters
+  (`triya/icons/`, feature `overlay-icons` on `solidcraft-look`/`-viewport`, seams 28–31) and
+  `triya/ci/check-brand-assets.py` fails any build that contains a brand-licensed file. Never
+  copy, trace or adapt a master whose ATTRIBUTION row names LICENSE-BRAND.
 - v0.25.1: `Metadata::set` takes an `Owner` (`Owner::Design` for Triya's keys); `write_dxf_drawing`
   returns `Result`; `ar`, `he`, `vi` joined the complete catalogs (`i18n::COMPLETE`), so every Triya
   catalog key goes into all five; the preference default theme is still `dark`, and the Triya shells

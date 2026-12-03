@@ -35,6 +35,8 @@ pub fn register() -> Result<(), String> {
     let _ = solidcraft_ui_egui::toolbar::APP_NAME.set((triya_brand::APP_NAME, ABOUT_LABEL));
     let _ = solidcraft_ui_egui::toolbar::BRAND_MARK.set(icons::paint_app_bar_mark);
     solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS)?;
+    // Plan-2 E1: the exchanger's hooks and `hx.*` commands.
+    triya_hx::register()?;
     solidcraft_engine::cmd::triya_extra::register(triya_ga::COMMANDS)
 }
 

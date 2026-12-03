@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld type sheet rip</title>
+  <path d="M10 56L10 16L48 16" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18 8L56 8L56 48" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10 16L18 8" fill="none" stroke="#236ead" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

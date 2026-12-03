@@ -20,6 +20,11 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     }
+    // Plan-2 E1: the exchanger's hooks into the vessel engine and its `hx.*` commands.
+    if let Err(e) = triya_hx::register() {
+        let _ = writeln!(std::io::stderr(), "triya-cli: {e}");
+        return ExitCode::FAILURE;
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     if triya_mcp::relays(&args) {
         return triya_mcp::relay();

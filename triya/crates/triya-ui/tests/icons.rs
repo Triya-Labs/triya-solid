@@ -92,3 +92,63 @@ fn egui_images_come_from_the_same_drawing() {
     assert!(triya_ui::icons::window_icon(0).is_none());
     assert_eq!(triya_ui::icons::window_icon(64).unwrap().rgba.len(), 64 * 64 * 4);
 }
+
+// ---- Interface icons: Triya's own masters, never the brand-licensed ones (triya/icons/README.md) ----
+
+fn triya_icons() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../icons/svg")
+}
+
+/// With `overlay-icons` (enabled by this crate) the look compiles `triya/icons/svg`: every master it
+/// draws is byte-for-byte the Triya file, and every Triya file is compiled in.
+#[test]
+fn the_look_compiles_triyas_icon_masters() {
+    let mut files = 0;
+    for fam in ["model", "flat", "workspace", "small"] {
+        for entry in std::fs::read_dir(triya_icons().join(fam)).unwrap() {
+            let path = entry.unwrap().path();
+            files += usize::from(path.extension().is_some_and(|e| e == "svg"));
+        }
+    }
+    assert_eq!(solidcraft_look::icons::MASTERS.len(), files, "every Triya master is compiled, nothing else");
+    for (id, fam, src) in solidcraft_look::icons::MASTERS {
+        let want = std::fs::read_to_string(triya_icons().join(fam).join(format!("{id}.svg"))).unwrap_or_else(|e| panic!("{fam}/{id}: {e}"));
+        assert_eq!(*src, want, "{fam}/{id} is not Triya's master");
+    }
+}
+
+/// Every icon id, alias and semantic accent upstream names resolves to a Triya master that parses
+/// and draws something at the toolbar's sizes in both themes.
+#[test]
+fn every_icon_id_draws_in_both_themes() {
+    use solidcraft_ui_egui::icon_svg::{Look, doc_for, render, resolve};
+    for (id, _, _) in solidcraft_look::icons::MASTERS {
+        let r = resolve(id);
+        // The placeholder master is the one id that resolves as the placeholder.
+        assert!(!r.placeholder || *id == "placeholder", "{id}");
+        for dark in [false, true] {
+            let look = Look { dark, accent: r.accent, vision: solidcraft_theme::ColorVision::Off, palette: None };
+            for px in [16, 24, 64] {
+                let doc = doc_for(r.master, px).unwrap_or_else(|| panic!("{id}: no document"));
+                let pm = render(doc, look, px).unwrap_or_else(|| panic!("{id}: render failed"));
+                let inked = pm.pixels().iter().filter(|p| p.alpha() > 64).count();
+                assert!(inked > (px * px / 64) as usize, "{id} at {px}px (dark {dark}) is nearly blank: {inked} pixels");
+            }
+        }
+    }
+    for (alias, master, _) in solidcraft_look::icons::ALIASES {
+        assert!(!resolve(alias).placeholder, "{alias} -> {master}");
+    }
+}
+
+/// The CLI's `icon` command and every other `app_icon` caller draw the Triya mark: upstream's
+/// brand-licensed drawing is not compiled into a Triya build.
+#[test]
+fn the_viewport_app_icon_is_the_triya_mark() {
+    for size in [16, 64, 256] {
+        let ours = triya_brand::mark::rgba(u32::try_from(size).unwrap(), Variant::Rounded).unwrap();
+        assert_eq!(solidcraft_viewport::app_icon::rgba(size).unwrap(), ours, "{size}px");
+    }
+    assert!(solidcraft_viewport::app_icon::rgba(0).is_err());
+    assert!(solidcraft_viewport::app_icon::rgba(4096).is_err());
+}
