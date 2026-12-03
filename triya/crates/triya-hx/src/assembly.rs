@@ -117,7 +117,9 @@ pub fn pulled(doc: &VesselDoc, hx: &Hx, body: &str) -> bool {
         Role::Front => hx.d.front == Front::C,
         Role::Bundle if id == "FH" => match hx.d.rear {
             Rear::T => true,
-            Rear::P => tail.starts_with("floating tubesheet") || tail.starts_with("skirt"),
+            // The skirt flange is a split ring (like S's backing ring): it comes off with the
+            // cover, since it is wider than the shell's bore.
+            Rear::P => tail.starts_with("floating tubesheet") || (tail.starts_with("skirt") && !tail.starts_with("skirt flange")),
             _ => tail.starts_with("floating tubesheet"),
         },
         Role::Bundle => id != ids::REAR_TUBESHEET,
@@ -287,7 +289,8 @@ pub(crate) fn pull(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Valu
         moving,
         against,
         steps,
-        note: "checked in a copy: the design is unchanged. The front head (and a floating head's cover and backing ring) come off first".into(),
+        note: "checked in a copy: the design is unchanged. The front head (and a floating head's cover, backing ring or skirt flange) come off first"
+            .into(),
     };
     serde_json::to_value(reply).map_err(|e| EngineError::Other(e.to_string()))
 }

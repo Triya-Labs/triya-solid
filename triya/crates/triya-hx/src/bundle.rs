@@ -730,13 +730,9 @@ pub fn resolve(hx: &Hx, doc: &VesselDoc, r: &Resolved) -> crate::Result<Bundle> 
         Some(_) => return Err(bad("`bundle.impingement.thickness_mm` must be more than 0 and at most 50")),
         None => 6.0,
     };
-    for zone in b.spec.zones.clone() {
-        let Some((a, nps)) = impingement_nozzles(doc, &imp)
-            .into_iter()
-            .find(|(a, _)| (azimuth_of(triya_vessel::nozzle::azimuth(&doc.global, a.angle_deg)) - zone.azimuth_deg).abs() < 1e-9)
-        else {
-            continue;
-        };
+    // The zones were made from these nozzles in this order (`layout_spec`); two inlets at one
+    // azimuth (an H shell) are two zones, each with its own plate.
+    for (zone, (a, nps)) in b.spec.zones.clone().into_iter().zip(impingement_nozzles(doc, &imp)) {
         let Some(host) = r.station(&a.host) else { continue };
         let z = triya_vessel::support::axial_z(a, host);
         let n_od = nozzle_od(&nps).unwrap_or(hx.shell_nozzle.1);

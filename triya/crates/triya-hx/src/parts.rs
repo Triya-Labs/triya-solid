@@ -572,7 +572,7 @@ fn floating_head(c: &Ctx, fh: &FloatingHead, zf: f64) -> Result<SupportGeom> {
             parts.push(annulus(&name("gland"), "packing gland follower", fh.r_ts, gland_out, face, P_GLAND));
             let mut sk = annulus(
                 &name("skirt flange"),
-                &format!("skirt flange OD {:.0} x {:.0}", 2.0 * fh.r_flange, fh.t_flange),
+                &format!("skirt flange (split ring) OD {:.0} x {:.0}", 2.0 * fh.r_flange, fh.t_flange),
                 fh.r_ts,
                 fh.r_flange,
                 skirt_end - fh.t_flange,

@@ -127,9 +127,12 @@ the bundle's length along the axis. The body transfers are timeline features the
 regeneration deletes and makes again; the components and the joint stay.
 
 `hx.pull` moves what comes out with the bundle (the bundle, inner tubesheets, longitudinal
-baffle, the floating tubesheet, a T head whole, a P skirt, a C channel) and checks it against the
-shell's bodies. The front head and, for S and P, the floating head cover come off first, as in
-the shop.
+baffle, the floating tubesheet, a T head whole, a P skirt, a C channel, and since E2 the baffles, plates, tie rods
+and tubes) and checks it against the shell's bodies. The front head and, for S and P, the
+floating head cover come off first, as in the shop, with S's backing ring and P's skirt flange
+(a split ring, wider than the shell's bore). E2 also removed the slider's `flip`, which turned
+the bundle end for end when the app solved the joint (and, in a headless check, took it out of
+the shell altogether, so E1's AEP pull passed through its skirt flange unseen).
 
 ## 5. Derived defaults (`rules.rs`)
 
