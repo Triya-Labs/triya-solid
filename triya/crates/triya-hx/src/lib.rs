@@ -17,6 +17,8 @@
 #![forbid(unsafe_code)]
 
 pub mod assembly;
+pub mod bundle;
+pub mod bundle_cmds;
 pub mod commands;
 pub mod compose;
 pub mod designation;
@@ -60,6 +62,8 @@ pub type Result<T> = std::result::Result<T, HxError>;
 /// startup, after `triya_vessel`'s commands (calling it again is harmless).
 pub fn register() -> std::result::Result<(), String> {
     triya_vessel::ext::register_parts("triya-hx", parts::hook);
+    triya_vessel::ext::register_post("triya-hx holes", post::holes_hook);
     triya_vessel::ext::register_post("triya-hx", post::hook);
+    triya_vessel::ext::register_bom("triya-hx", bundle::bom_hook);
     solidcraft_engine::cmd::triya_extra::register(COMMANDS)
 }

@@ -373,6 +373,9 @@ pub(crate) fn bom_cmd(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<
             });
         }
     }
+    // Parts a crate above weighs itself (an exchanger's bundle, from its layout).
+    let extra = crate::ext::bom(&doc, &r);
+    let replaced = |id: &str| extra.iter().any(|x| (x.replaces)(id));
     // Details: gaskets, studs and nuts (a pattern's copies are one line), covers, internals.
     let nozzle_geoms: Vec<nozzle::NozzleGeom> = doc
         .attachments
@@ -382,7 +385,7 @@ pub(crate) fn bom_cmd(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<
         .collect();
     match crate::detail::resolve_all(&doc, &r, &tables, &nozzle_geoms) {
         Ok((details, _)) => {
-            for g in &details {
+            for g in details.iter().filter(|g| !replaced(&g.id)) {
                 let owner = g.id.trim_end_matches("#detail");
                 let material = doc
                     .attachments
@@ -424,10 +427,14 @@ pub(crate) fn bom_cmd(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<
         }
         Err(e) => warnings.push(format!("details: {e}")),
     }
+    for x in extra.iter() {
+        items.extend(x.items.iter().cloned());
+    }
     // Anything else the vessel built (a fallback body) still weighs.
     let default_density = bom::density(&doc.global.default_material);
     for (name, v) in &measured {
-        if !used.contains(name) {
+        let part = name.trim_start_matches("Vessel ").split([' ', '#']).next().unwrap_or("");
+        if !used.contains(name) && !replaced(part) {
             if doc.elements.iter().any(|e| format!("Vessel {}", e.id) == *name) {
                 continue;
             }

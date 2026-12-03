@@ -10,7 +10,9 @@
 //! - [`solid`]: convex envelopes (cylinders, boxes, spheres) of attachments, the exact distance
 //!   between two of them (GJK on their support functions) and every pair of [`solid::Envelope`]s
 //!   that clashes or comes closer than a clearance;
-//! - [`seam`]: girth seams as circles about the axis and the distance from a point to one.
+//! - [`seam`]: girth seams as circles about the axis and the distance from a point to one;
+//! - [`tubesheet`]: a shell-and-tube bundle's tube layout (holes, passes, lanes, tie rods) and
+//!   the convex plates cut from a disc (baffles, support plates).
 //!
 //! Units are whatever the caller uses (Triya: millimetres); angles are radians. Every function
 //! is total: non-finite input gives `None`, an empty result or `f64::INFINITY`, never a panic.
@@ -21,6 +23,7 @@ pub mod pick;
 pub mod profile;
 pub mod seam;
 pub mod solid;
+pub mod tubesheet;
 pub mod v3;
 
 pub use pick::{Hit, Revolved, pick};
