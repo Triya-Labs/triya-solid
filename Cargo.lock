@@ -7386,6 +7386,8 @@ dependencies = [
  "serde_json",
  "solidcraft-engine",
  "triya-drawing",
+ "triya-hx",
+ "triya-shapes",
  "triya-vessel",
 ]
 
