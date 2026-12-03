@@ -91,6 +91,7 @@ triya-brand = { path = "triya/crates/triya-brand" }
 triya-stdlib = { path = "triya/crates/triya-stdlib" }
 triya-vessel = { path = "triya/crates/triya-vessel" }
 triya-drawing = { path = "triya/crates/triya-drawing" }
+triya-ga = { path = "triya/crates/triya-ga" }
 triya-ui = { path = "triya/crates/triya-ui" }
 
 # foundation

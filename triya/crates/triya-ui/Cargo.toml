@@ -23,6 +23,7 @@ solidcraft-viewport = { workspace = true, features = ["overlay-icons"] }
 triya-vessel = { workspace = true }
 triya-hx = { path = "../triya-hx" }
 triya-drawing = { workspace = true }
+triya-ga = { workspace = true }
 triya-brand = { workspace = true }
 egui = { workspace = true }
 serde_json = { workspace = true }

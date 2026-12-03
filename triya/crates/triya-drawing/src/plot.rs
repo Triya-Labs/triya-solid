@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya CAD 3D contributors
 //! Plotters (`docs/drawing-model.md` §6): a pen-style sink a sheet is drawn into, in sheet
-//! millimetres (y up). [`crate::svg::SvgPlotter`], [`crate::dxf::DxfPlotter`],
-//! [`crate::pdf::PdfPlotter`] and the egui preview in `triya-ui` implement the same trait, and
+//! millimetres (y up). `triya-ga`'s paper strokes (the GA's sheet sketches) and the egui preview
+//! in `triya-ui` implement it (the 0.1 SVG, DXF and PDF writers were retired in Plan-2 F1.5), and
 //! [`plot_sheet`] is the one place that turns a [`Sheet`] into pen strokes: the frame, the views
 //! (edges, hatching, exploded dimensions, labels, titles), the tables and the title block.
 
@@ -447,7 +447,34 @@ pub fn plot_sheet(plotter: &mut dyn Plotter, sheet: &Sheet) -> Result<()> {
 mod tests {
     use super::*;
     use crate::model::{Revision, SheetSize};
-    use crate::svg::SvgPlotter;
+
+    /// A plotter that keeps what it is given, in sheet mm (y up).
+    #[derive(Default)]
+    struct Pen {
+        layers: Vec<Layer>,
+        lines: Vec<(P2, P2)>,
+        fills: usize,
+        texts: Vec<(f64, String)>,
+    }
+
+    impl Plotter for Pen {
+        fn set_layer(&mut self, layer: Layer) {
+            self.layers.push(layer);
+        }
+        fn set_line_style(&mut self, _: LineStyle) {}
+        fn set_width(&mut self, _: f64) {}
+        fn line(&mut self, a: P2, b: P2) {
+            self.lines.push((a, b));
+        }
+        fn arc(&mut self, _: P2, _: f64, _: f64, _: f64) {}
+        fn circle(&mut self, _: P2, _: f64) {}
+        fn fill(&mut self, _: &[P2]) {
+            self.fills += 1;
+        }
+        fn text(&mut self, _: P2, _: f64, angle: f64, _: Align, text: &str) {
+            self.texts.push((angle, text.to_string()));
+        }
+    }
 
     #[test]
     fn a_rectangle_plots_as_four_lines() {
@@ -456,14 +483,12 @@ mod tests {
         for i in 0..4 {
             view.line(rect[i], rect[(i + 1) % 4], Layer::Visible);
         }
-        let mut svg = SvgPlotter::new(297.0, 210.0);
-        plot_view(&mut svg, &view).unwrap();
-        let text = svg.finish();
-        assert_eq!(text.matches("<line ").count(), 4, "{text}");
-        // Scaled and placed: the far corner (1000, 500) × 0.1 + (50, 50) = (150, 100), y flipped to 110.
-        assert!(text.contains("x2=\"150.000\" y2=\"110.000\""), "{text}");
-        assert!(text.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"297mm\""));
-        assert!(text.contains("<g id=\"OUTLINE\""), "{text}");
+        let mut pen = Pen::default();
+        plot_view(&mut pen, &view).unwrap();
+        assert_eq!(pen.lines.len(), 4);
+        // Scaled and placed: the far corner (1000, 500) × 0.1 + (50, 50) = (150, 100).
+        assert!(pen.lines.iter().any(|(_, b)| (b.x - 150.0).abs() < 1e-9 && (b.y - 100.0).abs() < 1e-9), "{:?}", pen.lines);
+        assert!(pen.layers.contains(&Layer::Visible));
     }
 
     #[test]
@@ -478,15 +503,14 @@ mod tests {
             "E1.length_mm",
         ));
         view.dimensions.push(Dimension::linear(P2::new(0.0, 0.0), P2::new(0.0, 40.0), P2::new(-10.0, 0.0), P2::new(0.0, -1.0), "40", ""));
-        let mut svg = SvgPlotter::new(100.0, 100.0);
-        plot_view(&mut svg, &view).unwrap();
-        let text = svg.finish();
+        let mut pen = Pen::default();
+        plot_view(&mut pen, &view).unwrap();
         // Two extension lines and a dimension line each; two filled arrowheads each.
-        assert_eq!(text.matches("<line ").count(), 6, "{text}");
-        assert_eq!(text.matches("<polygon ").count(), 4, "{text}");
-        assert!(text.contains("40 &lt;mm&gt;"));
-        // The vertical one reads bottom to top (+90°, SVG's −90).
-        assert!(text.contains("rotate(-90.000"), "{text}");
+        assert_eq!(pen.lines.len(), 6, "{:?}", pen.lines);
+        assert_eq!(pen.fills, 4);
+        assert!(pen.texts.iter().any(|(_, t)| t == "40 <mm>"));
+        // The vertical one reads bottom to top (+90°).
+        assert!(pen.texts.iter().any(|(a, t)| t == "40" && (a - std::f64::consts::FRAC_PI_2).abs() < 1e-9), "{:?}", pen.texts);
         assert_eq!(upright(std::f64::consts::PI), 0.0);
         assert!((upright(-std::f64::consts::FRAC_PI_2) - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
     }
@@ -495,15 +519,13 @@ mod tests {
     fn a_sheet_plots_its_frame_and_title_block_and_refuses_bad_views() {
         let mut sheet = Sheet::new(SheetSize::A3);
         sheet.title_block.title = "Drum".into();
-        let mut svg = SvgPlotter::for_sheet(&sheet);
-        plot_sheet(&mut svg, &sheet).unwrap();
-        let text = svg.finish();
-        assert!(text.contains(">Drum</text>"), "{text}");
-        assert!(text.contains(">A3</text>"), "the size placeholder: {text}");
-        assert!(!text.contains("{{"), "every placeholder is filled: {text}");
+        let mut pen = Pen::default();
+        plot_sheet(&mut pen, &sheet).unwrap();
+        assert!(pen.texts.iter().any(|(_, t)| t == "Drum"), "{:?}", pen.texts);
+        assert!(pen.texts.iter().any(|(_, t)| t == "A3"), "the size placeholder: {:?}", pen.texts);
+        assert!(!pen.texts.iter().any(|(_, t)| t.contains("{{")), "every placeholder is filled: {:?}", pen.texts);
         sheet.views.push(View::new("bad", P2::new(f64::NAN, 0.0), 1.0));
-        let mut svg = SvgPlotter::for_sheet(&sheet);
-        assert!(plot_sheet(&mut svg, &sheet).is_err());
+        assert!(plot_sheet(&mut Pen::default(), &sheet).is_err());
     }
 
     #[test]
