@@ -23,6 +23,12 @@ use super::workspace::publish;
 use super::{Focus, VesselPanel, tree};
 
 /// Points along one profile piece, `(axial, radius)`.
+/// A part's profile as `(axial, radius)` polylines. The pieces are `[r, z]` (`triya_shapes`), so
+/// the pair is swapped here: drawing them as they come laid the vessel across its own axis.
+pub fn outline(segs: &[Seg]) -> Vec<Vec<[f64; 2]>> {
+    segs.iter().map(|s| sample(s).into_iter().map(|[r, z]| [z, r]).collect()).collect()
+}
+
 pub fn sample(s: &Seg) -> Vec<[f64; 2]> {
     match *s {
         Seg::Line(a, b) => vec![a, b],
@@ -113,7 +119,8 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
         if let Some(l) = r.tl_to_tl() {
             ui.label(RichText::new(format!("TL–TL {}", units.show_with(l))).color(t.text_dim));
         }
-        ui.label(RichText::new(format!("overall {}", units.show_with(r.z_max - r.z_min))).color(t.text_dim));
+        // Heads make the overall length fractional; the nearest millimetre is enough here.
+        ui.label(RichText::new(format!("overall {}", units.show_with((r.z_max - r.z_min).round()))).color(t.text_dim));
         ui.label(RichText::new("drag seams and nozzles · + inserts a course").color(t.text_dim).size(10.0));
     });
     let size = ui.available_size().max(vec2(120.0, 60.0));
@@ -135,8 +142,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
             let rad = st.r_from.max(st.r_to) + st.thickness;
             painter.rect_filled(Rect::from_two_pos(f.pt(st.z_from, rad), f.pt(st.z_to, -rad)), 0.0, t.accent.gamma_multiply(0.12));
         }
-        for s in &part.segs {
-            let pts = sample(s);
+        for pts in outline(&part.segs) {
             for sign in [1.0, -1.0] {
                 let line: Vec<Pos2> = pts.iter().map(|q| f.pt(q[0], sign * q[1])).collect();
                 painter.add(egui::Shape::line(line, Stroke::new(if selected { 1.8 } else { 1.2 }, if selected { t.accent } else { ink })));
@@ -367,6 +373,25 @@ mod tests {
         // Mid-point of the ellipse x²/4 + y² = 1 at 45°.
         let m = pts[8];
         assert!((m[0] * m[0] / 4.0 + m[1] * m[1] - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_profile_lies_along_the_strip() {
+        let doc = VesselDoc::from_json(include_str!("../../../triya-vessel/tests/reference/vessel-a.json")).unwrap();
+        let r = triya_vessel::eval::resolve(&doc).unwrap();
+        let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 180.0));
+        let f = Frame::fit(&r, rect);
+        let rmax = r.stations.iter().map(|s| s.r_from.max(s.r_to) + s.thickness).fold(0.0, f64::max);
+        let pts: Vec<[f64; 2]> = triya_vessel::shapes::revolved(&r).iter().flat_map(|p| outline(&p.segs)).flatten().collect();
+        let (lo, hi) = pts.iter().fold((f64::MAX, f64::MIN), |(lo, hi), q| (lo.min(q[0]), hi.max(q[0])));
+        // The outline runs the vessel's length along the strip (to the crown's outside, one wall
+        // past z_max), never more than its radius out.
+        let wall = r.stations.iter().map(|s| s.thickness).fold(0.0, f64::max);
+        assert!((lo - r.z_min).abs() < 1.0 && hi > r.z_max - 1.0 && hi < r.z_max + wall + 1.0, "{lo} … {hi}");
+        for q in &pts {
+            assert!(q[1].abs() <= rmax + 1e-6, "{q:?}");
+            assert!(rect.expand(1.0).contains(f.pt(q[0], q[1])), "{q:?}");
+        }
     }
 
     #[test]

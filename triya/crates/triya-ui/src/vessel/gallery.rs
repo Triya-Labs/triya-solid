@@ -13,7 +13,7 @@ use triya_vessel::model::{DiameterBasis, Orientation};
 
 use super::VesselPanel;
 use super::edits::Action;
-use super::strip::sample;
+use super::strip::outline;
 use super::workspace::publish;
 
 /// One template, as the gallery shows it.
@@ -52,7 +52,7 @@ pub fn cards() -> Vec<Card> {
     for (id, _) in triya_vessel::place::TEMPLATES {
         let Some(Ok(doc)) = triya_vessel::place::template(id) else { continue };
         let Ok(r) = triya_vessel::eval::resolve(&doc) else { continue };
-        let lines: Vec<Vec<[f64; 2]>> = triya_vessel::shapes::revolved(&r).iter().flat_map(|p| p.segs.iter().map(sample)).collect();
+        let lines: Vec<Vec<[f64; 2]>> = triya_vessel::shapes::revolved(&r).iter().flat_map(|p| outline(&p.segs)).collect();
         let r_max = r.stations.iter().map(|s| s.r_from.max(s.r_to) + s.thickness).fold(1.0, f64::max);
         out.push(Card {
             id: id.to_string(),
