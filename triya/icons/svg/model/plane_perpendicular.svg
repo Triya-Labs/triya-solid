@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Plane perpendicular</title>
+  <path d="M6 52C18 52 30 46 40 34" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M31.88 35L56.12 49L56.12 21L31.88 7Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="40" cy="34" r="3.6" fill="currentColor"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Style hidden edges</title>
+  <path d="M32 4L56.25 18L56.25 46L32 60L7.75 46L7.75 18Z" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M7.75 18L32 32L56.25 18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32L32 60" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32L32 29M32 26L32 23M32 20L32 17M32 14L32 11M32 8L32 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32L29.4 33.5M26.8 35L24.21 36.5M21.61 38L19.01 39.5M16.41 41L13.81 42.5M11.22 44L8.62 45.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32L34.6 33.5M37.2 35L39.79 36.5M42.39 38L44.99 39.5M47.59 41L50.19 42.5M52.78 44L55.38 45.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

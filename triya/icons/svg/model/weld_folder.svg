@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld folder</title>
+  <path d="M13.33 10.67L24 10.67L32 18.67L50.67 18.67A5.33 5.33 0 0 1 56 24L56 45.33A5.33 5.33 0 0 1 50.67 50.67L13.33 50.67A5.33 5.33 0 0 1 8 45.33L8 16A5.33 5.33 0 0 1 13.33 10.67" fill="#e2e8ef" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="47" cy="47" r="16.6" fill="#ffffff"/>
+  <path d="M32.12 52.31L61.88 52.31L61.88 59.75L32.12 59.75Z" fill="#e2e8ef" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.75 34.25L51.25 34.25L51.25 52.31L42.75 52.31Z" fill="#e2e8ef" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34.25 52.31L42.75 52.31L42.75 43.81Z" fill="#b9ddf8" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

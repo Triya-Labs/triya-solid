@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Render frame guides</title>
+  <path d="M10.67 10.67M10.67 13.33A2.67 2.67 0 0 1 13.33 10.67L24 10.67A2.67 2.67 0 0 1 26.67 13.33L26.67 24A2.67 2.67 0 0 1 24 26.67L13.33 26.67A2.67 2.67 0 0 1 10.67 24Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M37.33 10.67M37.33 13.33A2.67 2.67 0 0 1 40 10.67L50.67 10.67A2.67 2.67 0 0 1 53.33 13.33L53.33 24A2.67 2.67 0 0 1 50.67 26.67L40 26.67A2.67 2.67 0 0 1 37.33 24Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10.67 37.33M10.67 40A2.67 2.67 0 0 1 13.33 37.33L24 37.33A2.67 2.67 0 0 1 26.67 40L26.67 50.67A2.67 2.67 0 0 1 24 53.33L13.33 53.33A2.67 2.67 0 0 1 10.67 50.67Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M37.33 37.33M37.33 40A2.67 2.67 0 0 1 40 37.33L50.67 37.33A2.67 2.67 0 0 1 53.33 40L53.33 50.67A2.67 2.67 0 0 1 50.67 53.33L40 53.33A2.67 2.67 0 0 1 37.33 50.67Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

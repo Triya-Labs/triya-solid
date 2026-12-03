@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Origin</title>
+  <path d="M32 34L32 6" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35.39 10.95L32 6L28.61 10.95" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 34L56 48" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.02 48.46L56 48L53.41 42.59" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 34L8 48" fill="none" stroke="#6f879c" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10.59 42.59L8 48L13.98 48.46" fill="none" stroke="#6f879c" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="34" r="5" fill="#ffffff" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

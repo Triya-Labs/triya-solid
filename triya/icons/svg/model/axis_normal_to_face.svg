@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Axis normal to face</title>
+  <path d="M32 24L56.25 38L32 52L7.75 38Z" fill="#e2e8ef"/>
+  <path d="M7.75 46L32 60L32 52L7.75 38Z" fill="#b8c3cf"/>
+  <path d="M56.25 46L32 60L32 52L56.25 38Z" fill="#8e9faf"/>
+  <path d="M32 24L56.25 38L32 52L7.75 38Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M7.75 46L32 60L32 52L7.75 38Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M56.25 46L32 60L32 52L56.25 38Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 38L32 4" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35.95 9.78L32 4L28.05 9.78" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="38" r="3.4" fill="currentColor"/>
+</svg>

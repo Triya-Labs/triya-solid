@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Render sun</title>
+  <path d="M32 32M21.33 32A10.67 10.67 0 1 0 42.67 32A10.67 10.67 0 1 0 21.33 32" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 32L10.67 32M32 8L32 10.67M53.33 32L56 32M32 53.33L32 56M14.93 14.93L16.8 16.8M49.07 14.93L47.2 16.8M47.2 47.2L49.07 49.07M16.8 47.2L14.93 49.07" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

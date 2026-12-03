@@ -35,6 +35,8 @@ jobs:
           git fetch upstream --tags --quiet
       - name: Whitelist check against the upstream base
         run: bash triya/ci/check-patch-whitelist.sh v0.53.0
+      - name: Triya's own icon masters cover every icon id and copy no brand-licensed one
+        run: python3 triya/ci/check-brand-assets.py source
       - name: Seam patches match the tree
         run: bash triya/ci/refresh-seam-patches.sh --check v0.53.0
       - name: SPDX headers on Triya files (Rust, TOML, shell, JS, HTML, Triya workflows)
@@ -73,6 +75,11 @@ jobs:
         run: cargo clippy -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ui -p triya-cli -p triya --all-targets -- -D warnings
       - name: tests (Triya crates)
         run: cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ui -p triya-cli
+      - name: No brand-licensed asset in the desktop app and the CLI (triya/ci/check-brand-assets.py)
+        run: |
+          cargo build -p triya -p triya-cli
+          python3 triya/ci/check-brand-assets.py artifacts target/debug/triya target/debug/triya-cli \
+            --depinfo target/debug/triya.d target/debug/triya-cli.d
       - name: Example cylinder to STEP (size and measured volume, PLAN T0.5)
         run: |
           cargo run -q -p triya-cli -- run triya/crates/triya-vessel/examples/cylinder.json --out "$RUNNER_TEMP/cyl.step"
@@ -142,7 +149,9 @@ jobs:
   upstream-roundtrip:
     name: Opens in unmodified upstream v0.53.0 (ADR-0006)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 90: two cold debug builds (Triya's CLI and upstream's at the tag); ~45 min before phase B,
+    # over 60 once triya-shapes joined the CLI and the shared cache came from another job.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Fetch upstream baseline tag
@@ -238,7 +247,11 @@ jobs:
         # The test regenerates sw.js to compare it with the build's; outside Trunk's hook it needs to
         # be told which template the build used (xtask/src/web_offline.rs seam, PATCHES.md row 12).
         env: { TRUNK_SOURCE_DIR: '${{ github.workspace }}/triya/apps/triya-web' }
-        run: cargo xtask web-offline-test --site dist/triya-web
+        # One retry: the last step ("the worker retires") times out now and then on runners because
+        # Chrome has not yet fetched the development build's sw.js (main, run 46838871025; PR #37).
+        run: cargo xtask web-offline-test --site dist/triya-web || { echo "::warning::web-offline-test failed once; retrying"; cargo xtask web-offline-test --site dist/triya-web; }
+      - name: No brand-licensed asset in the site (triya/ci/check-brand-assets.py)
+        run: python3 triya/ci/check-brand-assets.py artifacts dist/triya-web --depinfo target/wasm32-unknown-unknown/web-release/triya-web.d
       - name: Record wasm size (raw, gzip -9, brotli -q 11; Cloudflare's per-file limit is 25 MiB)
         run: |
           ls -la dist/triya-web/*.wasm

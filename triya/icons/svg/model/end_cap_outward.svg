@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>End cap outward</title>
+  <path d="M17.01 16.5L42.99 31.5L34.33 36.5L8.35 21.5Z" fill="#e2e8ef"/>
+  <path d="M8.35 31.5L34.33 46.5L34.33 36.5L8.35 21.5Z" fill="#b8c3cf"/>
+  <path d="M42.99 41.5L34.33 46.5L34.33 36.5L42.99 31.5Z" fill="#8e9faf"/>
+  <path d="M17.01 16.5L42.99 31.5L34.33 36.5L8.35 21.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8.35 31.5L34.33 46.5L34.33 36.5L8.35 21.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.99 41.5L34.33 46.5L34.33 36.5L42.99 31.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.99 31.5L46.45 33.5L37.79 38.5L34.33 36.5Z" fill="#b9ddf8"/>
+  <path d="M34.33 46.5L37.79 48.5L37.79 38.5L34.33 36.5Z" fill="#328bd3"/>
+  <path d="M46.45 43.5L37.79 48.5L37.79 38.5L46.45 33.5Z" fill="#328bd3"/>
+  <path d="M42.99 31.5L46.45 33.5L37.79 38.5L34.33 36.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34.33 46.5L37.79 48.5L37.79 38.5L34.33 36.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M46.45 43.5L37.79 48.5L37.79 38.5L46.45 33.5Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

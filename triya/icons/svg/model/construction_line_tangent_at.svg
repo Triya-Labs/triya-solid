@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Construction line tangent at</title>
+  <circle cx="26" cy="38" r="16" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4 8.6L9.3 11.41M12.83 13.29L18.13 16.1M21.66 17.98L26.96 20.79M30.5 22.67L35.8 25.48M39.33 27.36L44.63 30.17M48.16 32.05L53.46 34.86M56.99 36.74L62 39.4" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="33.6" cy="23.6" r="4" fill="#236ead"/>
+</svg>

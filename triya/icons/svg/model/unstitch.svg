@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Unstitch</title>
+  <path d="M4 32L26 21L26 49L4 60Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 15L60 4L60 32L38 43Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26 35L28.68 33.66M31.37 32.32L34.05 30.98M36.73 29.63L38 29" fill="none" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

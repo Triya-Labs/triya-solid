@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Appearance</title>
+  <path d="M32 56A24 24 0 0 1 32 8C45.25 8 56 17.55 56 29.33C56 32.16 54.74 34.87 52.49 36.87C50.23 38.87 47.18 40 44 40L37.33 40A5.33 5.33 0 0 0 34.67 50A3.47 3.47 0 0 1 32 56" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22.67 28M20 28A2.67 2.67 0 1 0 25.33 28A2.67 2.67 0 1 0 20 28" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M33.33 20M30.67 20A2.67 2.67 0 1 0 36 20A2.67 2.67 0 1 0 30.67 20" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44 28M41.33 28A2.67 2.67 0 1 0 46.67 28A2.67 2.67 0 1 0 41.33 28" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

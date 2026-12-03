@@ -34,6 +34,12 @@ depends on an upstream API that changed (compile error, not a git conflict).
   param our generator uses, update `triya-vessel::emit` and the `docs/upstream-map.md` table in
   the same PR. `cargo semver-checks --baseline-rev <last-merged-sha> -p solidcraft-engine` gives
   an early list (misses type/generic changes).
+- **New or changed upstream icons**: upstream's masters are brand-licensed (LICENSE-BRAND); Triya
+  builds draw `triya/icons/svg`. `python3 triya/icons/tools/build_icons.py` fails and names every
+  icon id upstream added without a Triya recipe: add one in `triya/icons/tools/recipes.py` (or a
+  drawing in `originals.py`), regenerate, and run `python3 triya/ci/check-brand-assets.py source`.
+  An upstream master newly marked MIT OR Apache-2.0 may be copied (`U()`); never one whose row
+  names LICENSE-BRAND. If upstream moves `let svg_dir` in `crates/look/build.rs`, re-place seam 28.
 - **Format bump upstream**: nothing to do — we store nothing in the format (ADR-0005), but run the
   metadata round-trip test and open a pre-merge design to confirm the vessel JSON survived.
 - Finish: `git commit` (rerere records the resolution; the bot commits `triya/rr-cache`).

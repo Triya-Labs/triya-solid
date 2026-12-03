@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Checkpoint</title>
+  <path d="M13.33 13.33A13.33 13.33 0 0 1 32 13.33A13.33 13.33 0 0 0 50.67 13.33L50.67 37.33A13.33 13.33 0 0 1 32 37.33A13.33 13.33 0 0 0 13.33 37.33L13.33 13.33Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13.33 56L13.33 37.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

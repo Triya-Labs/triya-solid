@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Convert sheet</title>
+  <path d="M18 5.6L34.63 15.2L18 24.8L1.37 15.2Z" fill="#e2e8ef"/>
+  <path d="M1.37 28L18 37.6L18 24.8L1.37 15.2Z" fill="#b8c3cf"/>
+  <path d="M34.63 28L18 37.6L18 24.8L34.63 15.2Z" fill="#8e9faf"/>
+  <path d="M18 5.6L34.63 15.2L18 24.8L1.37 15.2Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M1.37 28L18 37.6L18 24.8L1.37 15.2Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34.63 28L18 37.6L18 24.8L34.63 15.2Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M30 32L40 38" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35.01 38.3L40 38L37.91 33.46" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M46 32.5L64.71 43.3L46 54.1L27.29 43.3Z" fill="#b9ddf8"/>
+  <path d="M27.29 46L46 56.8L46 54.1L27.29 43.3Z" fill="#328bd3"/>
+  <path d="M64.71 46L46 56.8L46 54.1L64.71 43.3Z" fill="#328bd3"/>
+  <path d="M46 32.5L64.71 43.3L46 54.1L27.29 43.3Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M27.29 46L46 56.8L46 54.1L27.29 43.3Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M64.71 46L46 56.8L46 54.1L64.71 43.3Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

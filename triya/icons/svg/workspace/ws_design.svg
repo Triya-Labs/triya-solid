@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Ws design</title>
+  <path d="M56 42.69L56 21.31A5.28 5.28 0 0 0 53.33 16.73L34.67 6.04A5.38 5.38 0 0 0 29.33 6.04L10.67 16.73C9.02 17.67 8 19.42 8 21.31L8 42.69C8 44.58 9.02 46.33 10.67 47.27L29.33 57.96A5.38 5.38 0 0 0 34.67 57.96L53.33 47.27C54.98 46.32 56 44.58 56 42.69Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 58.67L32 32" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32L55.28 18.56" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8.72 18.56L32 32" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
