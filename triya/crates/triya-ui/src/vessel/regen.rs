@@ -94,9 +94,10 @@ impl Regen {
         }
     }
 
-    /// An automatic one is due: owed, nothing running, and the model has rested.
-    pub fn due(&self, app: &SolveApp) -> bool {
-        self.stale && !self.busy() && solidcraft_ui_egui::now_ms() - self.changed_at >= SETTLE_MS && app.session.active_sketch.is_none()
+    /// An automatic one is due: owed, nothing running, the model has rested and the person is
+    /// not in the middle of something (see [`held`]).
+    pub fn due(&self, app: &SolveApp, ctx: &egui::Context) -> bool {
+        self.stale && !self.busy() && solidcraft_ui_egui::now_ms() - self.changed_at >= SETTLE_MS && app.session.active_sketch.is_none() && !held(ctx)
     }
 
     /// Start a regeneration (nothing when one is running); `join`: `join_nozzles`; `full`:
@@ -185,6 +186,8 @@ impl Regen {
         #[cfg(target_arch = "wasm32")]
         {
             match self.countdown {
+                // An automatic one waits while the person is mid-click or typing.
+                Some(0) if self.auto && held(ctx) => None,
                 Some(0) => {
                     self.countdown = None;
                     let steps = app.session.undo.len();
@@ -232,4 +235,13 @@ impl Regen {
         };
         ui.add(egui::ProgressBar::new(fraction).text(text).desired_width(220.0).animate(true));
     }
+}
+
+/// Whether an automatic regeneration should wait: a pointer button is held or a field has the
+/// keyboard. In the browser a regeneration runs on the window thread, and one that starts
+/// between a press and its release turns the click into a long press (a field clicked just
+/// after a quick add never got the keyboard); a field being typed in commits when it is left,
+/// which owes a new regeneration anyway.
+pub fn held(ctx: &egui::Context) -> bool {
+    ctx.input(|i| i.pointer.any_down()) || ctx.text_edit_focused()
 }

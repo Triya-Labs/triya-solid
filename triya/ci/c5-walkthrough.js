@@ -128,7 +128,9 @@ async function typeIn(suffix, text, label) {
     await frames(150);
     // The field has the keyboard once it publishes `triya:typing:<key>`.
     const key = name.slice('triya:field:'.length);
-    for (let i = 0; i < 20 && !(await handles(`triya:typing:${key}`)).length; i += 1) await frames(100);
+    // In the browser a regeneration runs on the window thread and draws no frames while it
+    // runs (a few seconds), so the wait is generous.
+    for (let i = 0; i < 200 && !(await handles(`triya:typing:${key}`)).length; i += 1) await frames(100);
     if (!(await handles(`triya:typing:${key}`)).length) throw new Error(`${label}: the field ${key} did not take the keyboard`);
     await call('ui.key', { key: 'A', cmd: true });
     await call('ui.text', { text });

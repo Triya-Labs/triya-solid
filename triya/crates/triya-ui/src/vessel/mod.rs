@@ -545,7 +545,7 @@ impl VesselPanel {
     }
 
     fn take_regen(&mut self, app: &mut SolveApp, ctx: &egui::Context) {
-        if !self.no_auto_regen && self.doc.is_some() && self.regen.due(app) {
+        if !self.no_auto_regen && self.doc.is_some() && self.regen.due(app, ctx) {
             self.regen.start(app, self.join_nozzles.unwrap_or(true), false, true);
         }
         if let Some(done) = self.regen.poll(app, ctx) {

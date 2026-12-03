@@ -368,3 +368,42 @@ fn a_typed_value_is_kept_when_another_element_is_clicked() {
     });
     assert_eq!(length, Some(2600.0), "the typed length was applied");
 }
+
+/// An automatic regeneration waits while a button is held or a field has the keyboard (in the
+/// browser one that starts between a press and its release turned a click into a long press, so
+/// a field clicked right after a quick add never got the keyboard), and runs once the person is
+/// done.
+#[test]
+fn an_automatic_regeneration_waits_while_a_field_is_typed_in() {
+    let mut run = Run::new();
+    run.app.run("vessel.template.new", serde_json::json!({"template": "vertical-skirt", "replace": true})).unwrap();
+    run.app.ui.tab = triya_vessel::commands::TAB.to_string();
+    run.settle();
+    run.click("quick:cylinder", "+ Cylinder");
+    assert!(run.panel.regen.stale, "the quick add owes a regeneration");
+    // A press held past the pause: nothing starts.
+    let field = rect_of("triya:field:E4/length_mm").expect("the new course's length field").center();
+    run.pointer = field;
+    run.frame(vec![Event::PointerMoved(field)]);
+    run.frame(vec![Event::PointerButton { pos: field, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE }]);
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    run.frames(3);
+    assert!(!run.panel.regen.busy(), "a regeneration started under a held button");
+    run.frame(vec![Event::PointerButton { pos: field, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE }]);
+    run.frames(2);
+    // The field has the keyboard: still nothing.
+    assert!(run.ctx.text_edit_focused(), "the click gave the field the keyboard");
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    run.frames(3);
+    assert!(!run.panel.regen.busy() && run.panel.regen.stale, "a regeneration started while the field had the keyboard");
+    run.frame(vec![Event::Key { key: Key::A, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND }]);
+    run.frame(vec![Event::Text("2500".into())]);
+    run.frame(vec![Event::Key { key: Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
+    run.settle();
+    let length = run.doc().element("E4").and_then(|e| match e.kind {
+        triya_vessel::model::ElementKind::Cylinder { length_mm } => Some(length_mm),
+        _ => None,
+    });
+    assert_eq!(length, Some(2500.0));
+    assert!(!run.panel.regen.stale, "the regeneration ran once the field was left");
+}
