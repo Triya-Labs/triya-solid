@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Shell</title>
+  <path d="M32 8L59.71 24L32 40L4.29 24Z" fill="#e2e8ef"/>
+  <path d="M4.29 42L32 58L32 40L4.29 24Z" fill="#b8c3cf"/>
+  <path d="M59.71 42L32 58L32 40L59.71 24Z" fill="#8e9faf"/>
+  <path d="M32 8L59.71 24L32 40L4.29 24Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4.29 42L32 58L32 40L4.29 24Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M59.71 42L32 58L32 40L59.71 24Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 14L49.32 24L32 34L14.68 24Z" fill="#ffffff" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14.68 24L32 14L49.32 24" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

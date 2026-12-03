@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Copy</title>
+  <path d="M18.67 18.67M18.67 25.78A7.11 7.11 0 0 1 25.78 18.67L48.89 18.67A7.11 7.11 0 0 1 56 25.78L56 48.89A7.11 7.11 0 0 1 48.89 56L25.78 56A7.11 7.11 0 0 1 18.67 48.89Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10.7 44.63A5.35 5.35 0 0 1 8 40L8 13.33C8 10.4 10.4 8 13.33 8L40 8C42 8 43.09 9.03 44 10.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

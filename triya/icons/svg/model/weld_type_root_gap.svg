@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld type root gap</title>
+  <path d="M4 28L26 28L26 46L4 46Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 28L60 28L60 46L38 46Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M29 52L35 52" fill="none" stroke="#6f879c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26 28L38 28L38 46L26 46Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 28Q32 21 40 28Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

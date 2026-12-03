@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Lookat</title>
+  <path d="M10.67 21.33L10.67 16A5.33 5.33 0 0 1 16 10.67L21.33 10.67" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10.67 42.67L10.67 48A5.33 5.33 0 0 0 16 53.33L21.33 53.33" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.67 10.67L48 10.67A5.33 5.33 0 0 1 53.33 16L53.33 21.33" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.67 53.33L48 53.33A5.33 5.33 0 0 0 53.33 48L53.33 42.67" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.67 32C27.55 19.55 36.45 19.55 45.33 32" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.67 32C27.55 44.45 36.45 44.45 45.33 32" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32L31.97 32" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

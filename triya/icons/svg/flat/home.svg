@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Home</title>
+  <path d="M13.33 32L8 32L32 8L56 32L50.67 32" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13.33 32L13.33 50.67A5.33 5.33 0 0 0 18.67 56L45.33 56A5.33 5.33 0 0 0 50.67 50.67L50.67 32" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 56L24 40A5.33 5.33 0 0 1 29.33 34.67L34.67 34.67A5.33 5.33 0 0 1 40 40L40 56" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

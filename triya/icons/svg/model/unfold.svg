@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Unfold</title>
+  <path d="M19.88 28L54.52 48L33.73 60L-0.91 40Z" fill="#e2e8ef"/>
+  <path d="M-0.91 43L33.73 63L33.73 60L-0.91 40Z" fill="#b8c3cf"/>
+  <path d="M54.52 51L33.73 63L33.73 60L54.52 48Z" fill="#8e9faf"/>
+  <path d="M19.88 28L54.52 48L33.73 60L-0.91 40Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-0.91 43L33.73 63L33.73 60L-0.91 40Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M54.52 51L33.73 63L33.73 60L54.52 48Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M19.88 28L54.52 48L71.84 38L37.2 18Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

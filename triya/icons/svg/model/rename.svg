@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Rename</title>
+  <path d="M26.67 32L37.33 32" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 10.67A8 8 0 0 1 32 18.67L32 45.33A8 8 0 0 1 24 53.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M40 10.67A8 8 0 0 0 32 18.67L32 45.33A8 8 0 0 0 40 53.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Delete</title>
+  <path d="M10.67 18.67L53.33 18.67" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.67 29.33L26.67 45.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M37.33 29.33L37.33 45.33" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13.33 18.67L16 50.67A5.33 5.33 0 0 0 21.33 56L42.67 56A5.33 5.33 0 0 0 48 50.67L50.67 18.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 18.67L24 10.67A2.67 2.67 0 0 1 26.67 8L37.33 8A2.67 2.67 0 0 1 40 10.67L40 18.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

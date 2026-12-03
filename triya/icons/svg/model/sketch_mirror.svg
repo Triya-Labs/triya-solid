@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Sketch mirror</title>
+  <path d="M32 4L32 9M32 13L32 18M32 22L32 27M32 31L32 36M32 40L32 45M32 49L32 54M32 58L32 60" fill="none" stroke="#6f879c" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26 14L8 22L14 46L26 50" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 14L56 22L50 46L38 50" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

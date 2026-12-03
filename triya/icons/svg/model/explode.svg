@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Explode</title>
+  <path d="M18.67 8M18.67 13.33A5.33 5.33 0 0 1 24 8L50.67 8A5.33 5.33 0 0 1 56 13.33L56 40A5.33 5.33 0 0 1 50.67 45.33L24 45.33A5.33 5.33 0 0 1 18.67 40Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M45.33 45.33L45.33 50.67A5.33 5.33 0 0 1 40 56L13.33 56A5.33 5.33 0 0 1 8 50.67L8 24A5.33 5.33 0 0 1 13.33 18.67L18.67 18.67" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
