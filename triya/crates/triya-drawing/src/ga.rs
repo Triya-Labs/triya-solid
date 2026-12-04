@@ -246,6 +246,12 @@ fn place_tables(tables: &mut [Table], sheet_w: f64, sheet_h: f64, tb_top: f64, t
 
 /// The GA sheet. `bom` is `vessel.bom`'s reply (the BOM table is left out without it).
 pub fn general_arrangement(m: &VesselModel, bom: Option<&Value>, opts: &GaOptions) -> Result<Sheet> {
+    general_arrangement_with(m, bom, opts, Vec::new())
+}
+
+/// The GA sheet with `extra` tables (the drawing set's list, an exchanger's data: Plan-2 F2),
+/// stacked after the notes, nearer the title block than the nozzle schedule.
+pub fn general_arrangement_with(m: &VesselModel, bom: Option<&Value>, opts: &GaOptions, extra: Vec<Table>) -> Result<Sheet> {
     use crate::model::TableKind as T;
     let mut sheet = Sheet::new(opts.size);
     sheet.template = opts.template.clone();
@@ -270,6 +276,12 @@ pub fn general_arrangement(m: &VesselModel, bom: Option<&Value>, opts: &GaOption
             _ => continue,
         };
         tables.push(t);
+        if k == T::Notes {
+            tables.extend(extra.iter().cloned());
+        }
+    }
+    if !opts.tables.contains(&T::Notes) {
+        tables.extend(extra);
     }
     for t in &mut tables {
         t.row_height = 5.0;

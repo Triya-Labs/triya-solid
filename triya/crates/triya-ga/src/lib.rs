@@ -19,10 +19,15 @@
 
 pub mod commands;
 pub mod compose;
+pub mod details;
 pub mod frame;
+pub mod hx_sheets;
+pub mod layout;
 pub mod paper;
 pub mod refs;
 pub mod registry;
+pub mod set;
+pub mod sheets;
 pub mod title_block;
 
 pub use commands::COMMANDS;

@@ -22,15 +22,18 @@ macro_rules! params {
         "size?: A0|A1|A2|A3|A4 (default A1 landscape); views?: [elevation|plan|section] (default all three); tables?: \
      [design_data|nozzle_schedule|bom|notes|revisions] (default all); scale?: 25 | \"1:25\" | null (default: the largest standard scale \
      that fits); title_block?: {title, drawing_number, project, organization, drawn_by, checked_by, date, rev} (laid over the values read \
-     from the vessel); sheet?: bool (also return the analytic sheet the layout comes from). Unset keys keep the design's stored options."
+     from the vessel); sheets?: [orientation|setting|tubesheet|baffles|bundle|nozzles|supports] (the set's other sheets; default every one \
+     that applies: nozzle orientation and details with nozzles, setting plan on saddles, tubesheet layout, baffles and bundle for an exchanger, \
+     support details; null = all); sheet?: bool (also return the analytic sheet the layout comes from). Unset keys keep the design's stored options."
     };
 }
 
 pub static COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("vessel.ga.generate", "Generate GA Drawing", generate).at(TAB, "INSPECT").icon("dimension").enabled(has_vessel).params(concat!(
-        "The vessel's general arrangement as a drawing of the design (Drawing workspace): views of the regenerated bodies \
+        "The vessel's general arrangement as a drawing set of the design (Drawing workspace): views of the regenerated bodies \
          (elevation, plan, section A-A), dimensions that read the model, nozzle marks, notes, the nozzle schedule, design data, \
-         parts list and revision tables, the OET title block, and the nozzle orientation on a second sheet. Regenerates the vessel \
+         parts list, drawing list, TEMA data (an exchanger) and revision tables, the OET title block; then the set's other sheets, \
+         numbered in order: nozzle orientation, setting plan, tubesheet layout, baffles, tube bundle, nozzle and support details. Regenerates the vessel \
          first when it has no bodies. With a GA drawing already made it updates that one, as vessel.ga.update. One undo step. \
          fresh?: bool (a new drawing even when the design has one); open?: bool (leave the drawing open in the Drawing workspace); ",
         params!(),
@@ -45,7 +48,8 @@ pub static COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("vessel.ga.export", "Export GA Drawing", export).at(TAB, "INSPECT").icon("svg").noundo().enabled(has_drawing).params(
         "format?: pdf|dxf|svg|png|json (default: from the path's extension, else pdf; json = the analytic sheet the layout comes \
          from); path?: where to write it (desktop path; in the browser `/downloads/<name>` becomes a download; required for pdf and \
-         png); sheet?: ga|orientation|a sheet's id or name (default ga; a pdf without one holds every sheet); dpi?: png only. \
+         png); sheet?: ga|orientation|setting|tubesheet|baffles|bundle|nozzles|supports|a sheet's id or name (default ga; a pdf without one \
+         holds the whole set, a page a sheet, in the set's order); dpi?: png only. \
          Through upstream's drawing.export → path, filename, bytes, format, report; text (svg, dxf without a path), sheet (json)",
     ),
     CommandSpec::new("vessel.ga.preview", "Preview GA Sheet", preview).noundo().enabled(has_vessel).params(
@@ -112,11 +116,35 @@ fn compose_cmd(s: &mut Session, p: &Value, cmd: &str, fresh: bool) -> solidcraft
     let open = flag(cmd, p, "open")?;
     let with_sheet = flag(cmd, p, "sheet")?;
     let opts = options_from(cmd, stored_options(s), p)?;
-    let (report, sheet) = compose::run(s, &opts, fresh)?;
+    let wanted = match p.get("sheets") {
+        None => compose::stored_sheets(s),
+        Some(Value::Null) => None,
+        Some(v) => Some(sheet_roles(cmd, v)?),
+    };
+    let (report, sheet) = compose::run(s, &opts, fresh, wanted)?;
     if open && let Some(id) = solidcraft_engine::doc::ids::decode(&report.drawing) {
         s.open_drawing = Some(id);
     }
     reply(report, &sheet, &opts, with_sheet)
+}
+
+/// The set's roles a `sheets` list names (the GA is always drawn).
+fn sheet_roles(cmd: &str, v: &Value) -> solidcraft_engine::Result<Vec<String>> {
+    let list = v.as_array().ok_or_else(|| bad(cmd, "`sheets` is a list of sheet roles"))?;
+    if list.len() > 16 {
+        return Err(bad(cmd, "`sheets` has too many entries"));
+    }
+    let mut out: Vec<String> = Vec::new();
+    for x in list {
+        let r = x
+            .as_str()
+            .filter(|r| crate::set::ROLES.contains(r))
+            .ok_or_else(|| bad(cmd, format!("`sheets`: unknown sheet {x} (one of {})", crate::set::ROLES.join(", "))))?;
+        if !out.iter().any(|o| o == r) {
+            out.push(r.to_string());
+        }
+    }
+    Ok(out)
 }
 
 fn generate(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
@@ -138,10 +166,17 @@ fn update(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     compose_cmd(s, p, cmd, false)
 }
 
+/// The analytic GA sheet with the set's tables (drawing list, TEMA data), as `vessel.ga.generate`
+/// lays it out.
+fn ga_sheet(s: &mut Session, opts: &triya_drawing::ga::GaOptions) -> solidcraft_engine::Result<(Sheet, Vec<String>)> {
+    let wanted = compose::stored_sheets(s);
+    triya_drawing::commands::sheet_with(s, opts, |m| compose::set_plan(m, opts, wanted.as_deref()).2)
+}
+
 fn preview(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     let cmd = "vessel.ga.preview";
     let opts = options_from(cmd, stored_options(s), p)?;
-    let (sheet, warnings) = triya_drawing::commands::sheet(s, &opts)?;
+    let (sheet, warnings) = ga_sheet(s, &opts)?;
     let mut out = summary(&sheet, &opts, &warnings);
     out["sheet"] = serde_json::to_value(&sheet).map_err(|e| EngineError::Other(e.to_string()))?;
     Ok(out)
@@ -175,7 +210,7 @@ fn export(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     }
     let filename = format!("{}.{format}", file_stem(s));
     if format == "json" {
-        let (sheet, warnings) = triya_drawing::commands::sheet(s, &stored_options(s))?;
+        let (sheet, warnings) = ga_sheet(s, &stored_options(s))?;
         let bytes = serde_json::to_vec_pretty(&sheet).map_err(|e| EngineError::Other(e.to_string()))?;
         if let Some(path) = path {
             solidcraft_engine::io::vfs::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
@@ -207,8 +242,8 @@ fn export_open(s: &mut Session, p: &Value, cmd: &str, format: &str, path: Option
     if let Some(sheet) = sheet {
         q["sheet"] = json!(sheet);
     } else {
-        // Every sheet, the GA first.
-        let order: Vec<String> = ["ga", "orientation"].iter().filter_map(|k| reg.sheets.get(*k).cloned()).collect();
+        // The whole set in its order (not the unprinted cut sheet).
+        let order = compose::set_order(&reg);
         if !order.is_empty() {
             q["sheets"] = json!(order);
         }

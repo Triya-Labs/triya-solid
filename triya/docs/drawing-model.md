@@ -121,3 +121,37 @@ summary (`sheet: true` adds the sheet) · `vessel.ga.export {format: svg|dxf|pdf
 a file on desktop, a download for `/downloads/<name>` in the browser, else the text (base64 for
 PDF, the sheet model for json). There is no `drawing.preview` command (programmatic calls never
 open dialogs): the preview is the Vessel panel's Drawing page.
+## 9. The drawing set (Plan-2 F2, `triya-ga`)
+`vessel.ga.generate` makes the whole set as **one upstream drawing**, sheets in this order (each
+only when it applies; `sheets?: [roles]` picks them, `null` all, the choice is kept with the
+options): `ga` (GA, A1 or the GA size), `orientation` (NOZZLE ORIENTATION, A3), `setting`
+(SETTING PLAN: horizontal vessels on saddles), `tubesheet`, `baffles`, `bundle` (exchangers:
+TUBESHEET LAYOUT, BAFFLES AND SUPPORT PLATES, TUBE BUNDLE), `nozzles` (NOZZLE DETAILS, six
+kinds a sheet, more sheets `nozzles.2` …), `supports` (SUPPORT DETAILS: skirt base, saddles,
+legs, brackets, lifting lugs, anchor chairs when there is no skirt). The unprinted `SECTION CUT`
+helper sheet comes last. The title block counts the printed sheets (`3 OF 8`), and the GA carries
+a **DRAWING LIST** table (sheet, drawing number, title, size) and, for an exchanger, a **TEMA
+DATA** table, both extra tables of `triya-drawing`'s analytic GA (`general_arrangement_with`).
+
+- **Analytic sheets** (tubesheet, plates, bundle; `hx_sheets.rs`): drawn from `triya-hx`'s layout
+  and bundle (never from the bodies, so every level of detail draws the same), at the largest
+  scale that fits A1 (`layout.rs`), redrawn by every update. Tubesheet: shell ID, OTL, pass lanes,
+  every hole by kind (tube, plugged, tie rod, dummy) with a legend, pass labels, pitch, the
+  layout table. Plates: one view a plate type (same cut and holes), the schedule of every mark.
+  Bundle: tubesheets, plates with marks and spacing, tie rods, tube length, the bundle parts list.
+- **Detail sheets** (`details.rs`): upstream views of the part's own bodies (`hide`/`hide_bodies`
+  name a component's bodies by occurrence path). A nozzle detail is a **full section** through
+  the nozzle's axis, made at the detail's scale from a helper view on `SECTION CUT` and moved to
+  the sheet (0.53 has no detail of a section view); the host's wall is drawn across it, broken
+  off. Projection, flange OD, pad OD, neck size and weld notes are annotations on the view. The
+  skirt base is an upstream **detail view** of an elevation of the skirt, ring and chairs with
+  hidden lines; supports are two views (end view and plan for saddles, front and side for the
+  rest) with overall and bolt-hole dimensions measured from the model where it has the corner.
+- **Setting plan**: the vessel from above with the saddles in a view of their own laid over it
+  (hidden lines, so the base plates' holes show under the shell), overall length, each saddle's
+  holes, saddle to saddle and front end to the first saddle; for a removable bundle the **pull
+  space** (bundle length ahead of the stationary tubesheet) as a phantom outline.
+- `vessel.ga.export {format: pdf}` without `sheet` writes the printed sheets in order, one page
+  each; `sheet` takes an id, a name or a role. `vessel.ga.update` keeps the set: deleted sheets
+  stay deleted, sheets the set no longer has are deleted, views the user moved stay put.
+- No weld sizes or other calculated values anywhere (owner decision O4); welds are notes.

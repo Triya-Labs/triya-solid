@@ -50,6 +50,9 @@ pub struct Registry {
     pub removed: Vec<String>,
     /// Rebuilt-every-time records: (kind, id).
     pub data: Vec<(String, String)>,
+    /// A detail view's middle on its parent's plane (model mm), by the view's key: inspect
+    /// answers a detail's extents as its parent's (Plan-2 F2).
+    pub regions: BTreeMap<String, [f64; 2]>,
 }
 
 impl Registry {
