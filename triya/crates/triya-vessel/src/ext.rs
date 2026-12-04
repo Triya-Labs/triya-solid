@@ -35,10 +35,18 @@ pub type PartsHook = fn(&VesselDoc, &Resolved, &TableSet) -> Result<(Vec<Support
 /// Commands to run once everything is built (`s` as it then is).
 pub type PostHook = fn(&Session, &VesselDoc, &Resolved) -> Result<Vec<CommandCall>>;
 
-/// BOM lines weighed by a crate above, and which part ids (`TB`, `HX-BF2`) they replace.
+/// BOM lines weighed by a crate above, and which part ids (`TB`, `HX-BF2`) they replace; for an
+/// exchanger also what its weights need (Plan-2 G.1).
 pub struct BomExtra {
     pub items: Vec<crate::bom::Item>,
     pub replaces: fn(&str) -> bool,
+    /// Which BOM lines come out with the bundle (the `bundle` weight case); `None`: no bundle.
+    pub bundle: Option<Box<dyn Fn(&crate::bom::Item) -> bool>>,
+    /// The side an envelope station's inside is on (`None`: it holds no liquid).
+    pub side_of: Option<Box<dyn Fn(&str) -> Option<crate::model::Side>>>,
+    /// Liquid volumes the stations do not show, by side: (side, mm³, axial centre) — the tubes'
+    /// bores (+, tube side), the bundle's metal in the shell (−, shell side).
+    pub side_volumes: Vec<(crate::model::Side, f64, f64)>,
 }
 
 /// The BOM lines for `doc` (`None` when it is not the hook's kind of document).

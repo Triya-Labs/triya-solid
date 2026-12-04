@@ -63,6 +63,8 @@ pub const MAX_PADS: usize = 8;
 pub const MAX_JSON_BYTES: usize = 4 << 20;
 /// Largest serialised size of `extra` and of the unknown top-level fields together.
 pub const MAX_EXTRA_BYTES: usize = 16 * 1024;
+/// At most this many contents (`design_data.contents`).
+pub const MAX_CONTENTS: usize = 16;
 
 fn default_vessel_id() -> String {
     "V-1".into()
@@ -236,9 +238,14 @@ pub struct Global {
     /// Drawing note only in the beta.
     #[serde(default)]
     pub corrosion_allowance_mm: f64,
-    /// Nozzle projection reference when `projection.from = insulation`.
+    /// Nozzle projection reference when `projection.from = insulation`; also weighed in the
+    /// operating weight (`vessel.weights`).
     #[serde(default)]
     pub insulation_thickness_mm: f64,
+    /// The insulation's density for the operating weight (kg/m³; default
+    /// [`crate::weights::INSULATION_DENSITY`], mineral wool with its cladding).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub insulation_density_kg_m3: Option<f64>,
 }
 
 impl Default for Global {
@@ -253,6 +260,7 @@ impl Default for Global {
             default_material: default_material(),
             corrosion_allowance_mm: 0.0,
             insulation_thickness_mm: 0.0,
+            insulation_density_kg_m3: None,
         }
     }
 }
@@ -1525,6 +1533,52 @@ pub struct DesignData {
     pub capacity_m3: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nameplate: Option<Nameplate>,
+    /// What the vessel holds in operation, from the bottom up (Plan-2 G.1): each fills from the
+    /// one below to its own level. Mass only (`vessel.weights`), no calculation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contents: Vec<Contents>,
+    /// Which parts the lifting (erection) weight leaves out or keeps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lifting: Option<Lifting>,
+}
+
+/// An exchanger's side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Side {
+    /// Around the tubes, inside the shell.
+    Shell,
+    /// Inside the tubes and the channels.
+    Tube,
+}
+
+/// One liquid (or packed solid) the vessel holds in operation.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Contents {
+    /// `"Water"`, `"Crude"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// kg/m³.
+    pub density_kg_m3: f64,
+    /// The surface: a vertical vessel's from the datum (the drawing's elevations); a horizontal
+    /// vessel's above the inside bottom of its largest shell. Absent: full.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_mm: Option<f64>,
+    /// An exchanger's side it fills (absent: the whole vessel; on a plain vessel it is ignored).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<Side>,
+}
+
+/// The lifting weight's parts: by default every part except fire-proofing, platforms and
+/// ladders (fitted after erection).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Lifting {
+    /// Attachment ids left off as well.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exclude: Vec<String>,
+    /// Attachment ids kept although their kind is left off by default.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub include: Vec<String>,
 }
 
 impl DesignData {
@@ -1839,6 +1893,9 @@ impl Global {
         within(at, "plant_elevation_mm", self.plant_elevation_mm, -MAX_LENGTH_MM, MAX_LENGTH_MM)?;
         non_negative(at, "corrosion_allowance_mm", self.corrosion_allowance_mm)?;
         non_negative(at, "insulation_thickness_mm", self.insulation_thickness_mm)?;
+        if let Some(d) = self.insulation_density_kg_m3 {
+            within(at, "insulation_density_kg_m3", d, 0.0, 25_000.0)?;
+        }
         text(at, "default_material", &self.default_material, 256)?;
         let horizontal_datum = self.datum == Datum::LeftTl;
         if horizontal_datum != (self.orientation == Orientation::Horizontal) {
@@ -1875,6 +1932,24 @@ impl DesignData {
         ] {
             if let Some(x) = x {
                 within(at, name, x, 0.0, 1.0e9)?;
+            }
+        }
+        if self.contents.len() > MAX_CONTENTS {
+            return Err(invalid(at, format!("at most {MAX_CONTENTS} contents (got {})", self.contents.len())));
+        }
+        for c in &self.contents {
+            opt_text(at, "contents.name", &c.name, 256)?;
+            within(at, "contents.density_kg_m3", c.density_kg_m3, 0.0, 25_000.0)?;
+            if let Some(l) = c.level_mm {
+                within(at, "contents.level_mm", l, -MAX_LENGTH_MM, MAX_LENGTH_MM)?;
+            }
+        }
+        if let Some(l) = &self.lifting {
+            if l.exclude.len() + l.include.len() > MAX_ATTACHMENTS {
+                return Err(invalid(at, format!("lifting: at most {MAX_ATTACHMENTS} ids")));
+            }
+            for id in l.exclude.iter().chain(&l.include) {
+                text(at, "lifting id", id, MAX_ID_LEN)?;
             }
         }
         if let Some(n) = &self.nameplate {

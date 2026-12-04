@@ -31,9 +31,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use triya_shapes::tubesheet::{self as ts, Arrangement, Edit, HalfPlane, HoleKind, Lane, LaneKind, Zone};
+use triya_vessel::bom::Stock;
 use triya_vessel::emit::{CommandCall, Seg};
 use triya_vessel::eval::Resolved;
-use triya_vessel::model::{AttachmentKind, VesselDoc};
+use triya_vessel::model::{AttachmentKind, Side, VesselDoc};
 use triya_vessel::support::{Part, SupportGeom, body_name, rect};
 
 use crate::compose::{ids, w_dims};
@@ -784,6 +785,7 @@ fn tube_at(name: &str, what: &str, z: f64, u: f64, v: f64, r: f64, bore: f64, le
                 "targets": [name], "name": format!("{name} bore")}),
         });
         p.volume -= PI * bore * bore * len;
+        p.stock = Stock::Pipe { od: 2.0 * r, wall: r - bore, length: len, size: None };
     }
     p
 }
@@ -896,8 +898,14 @@ pub fn parts(b: &Bundle, id: &dyn Fn(&str) -> String, envelope: SupportGeom) -> 
                             "angle": "180 deg", "operation": "new", "name": name, "body_name": name}),
                     });
                     let area = PI * (ro * ro - bore * bore);
-                    let mut p =
-                        Part { name: name.clone(), what: format!("U-bend R {:.1}", h.v), calls, volume: area * PI * h.v, fallback: None, copies: 1 };
+                    let mut p = Part {
+                        name: name.clone(),
+                        what: format!("U-bend R {:.1}", h.v),
+                        calls,
+                        volume: area * PI * h.v,
+                        copies: 1,
+                        ..Part::default()
+                    };
                     along_u(&mut p, n, w);
                     tubes.push(p);
                 }
@@ -1118,6 +1126,28 @@ pub struct BomLine {
     pub volume_mm3: f64,
     pub weight_kg: f64,
     pub material: String,
+    /// Where its mass is centred (model mm; Plan-2 G.1).
+    pub cog: V3,
+    /// What it is cut from (the material take-off, Plan-2 G.2; not in the bundle's reply).
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub stock: Stock,
+}
+
+/// A tube's take-off size.
+fn tube_size(b: &Bundle) -> String {
+    format!("tube OD {:.2} x {:.2}", b.od, b.wall)
+}
+
+/// The mean (u, v) of the holes `pick` chooses ((0, 0) for none).
+fn hole_mean(b: &Bundle, pick: impl Fn(&ts::Hole) -> bool) -> (f64, f64) {
+    let (mut n, mut u, mut v) = (0.0, 0.0, 0.0);
+    for h in b.layout.holes.iter().filter(|h| pick(h)) {
+        n += 1.0;
+        u += h.u;
+        v += h.v;
+    }
+    if n > 0.0 { (u / n, v / n) } else { (0.0, 0.0) }
 }
 
 fn kg(v: f64, material: &str) -> f64 {
@@ -1140,9 +1170,13 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
         if b.u_bend {
             // Each U-tube: two legs and a bend of radius = its upper leg's height.
             let mut total_len = 0.0;
+            // The legs' centre and each bend's (a half circle's centroid, 2R/π past the tangent).
+            let mut moment = 0.0;
             for h in b.layout.holes.iter().filter(|h| h.kind == HoleKind::Tube && h.v > 0.0) {
                 total_len += 2.0 * straight + PI * h.v;
+                moment += 2.0 * straight * (z0 + z1) / 2.0 + PI * h.v * (z1 + 2.0 * h.v / PI);
             }
+            let z_mid = if total_len > 0.0 { moment / total_len } else { (z0 + z1) / 2.0 };
             let n = c.tubes.max(1);
             out.push(BomLine {
                 part: "TB".into(),
@@ -1152,6 +1186,8 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
                 volume_mm3: ring * total_len,
                 weight_kg: kg(ring * total_len, &tube_mat),
                 material: tube_mat.clone(),
+                cog: world(z_mid, 0.0, 0.0),
+                stock: Stock::Pipe { od: b.od, wall: b.wall, length: total_len / f64::from(n), size: Some(tube_size(b)) },
             });
         } else {
             let v = ring * straight * f64::from(c.tubes);
@@ -1163,6 +1199,11 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
                 volume_mm3: v,
                 weight_kg: kg(v, &tube_mat),
                 material: tube_mat.clone(),
+                cog: {
+                    let (u, w) = hole_mean(b, |h| h.kind == HoleKind::Tube);
+                    world((z0 + z1) / 2.0, u, w)
+                },
+                stock: Stock::Pipe { od: b.od, wall: b.wall, length: straight, size: Some(tube_size(b)) },
             });
         }
     }
@@ -1182,6 +1223,11 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
             volume_mm3: v,
             weight_kg: kg(v, &mat),
             material: mat.clone(),
+            cog: {
+                let (u, w) = hole_mean(b, |h| h.kind == HoleKind::Dummy);
+                world((f + l) / 2.0, u, w)
+            },
+            stock: Stock::Bar { dia: b.od, length: l - f },
         });
     }
     if c.tie_rods > 0
@@ -1198,6 +1244,11 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
             volume_mm3: v,
             weight_kg: kg(v, &mat),
             material: mat.clone(),
+            cog: {
+                let (u, w) = hole_mean(b, |h| h.kind == HoleKind::TieRod);
+                world(b.run.0 + len / 2.0, u, w)
+            },
+            stock: Stock::Bar { dia: b.tie_rod_d, length: len },
         });
         // Spacers: every gap from the tubesheet to the last plate, on every tie rod.
         let s_out = if b.od > b.tie_rod_d + 3.0 { ro } else { rr + 3.0 };
@@ -1222,6 +1273,11 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
                 volume_mm3: v,
                 weight_kg: kg(v, &mat),
                 material: mat.clone(),
+                cog: {
+                    let (u, w) = hole_mean(b, |h| h.kind == HoleKind::TieRod);
+                    world((b.run.0 + from) / 2.0, u, w)
+                },
+                stock: Stock::Pipe { od: 2.0 * s_out, wall: s_out - s_in, length: total / f64::from(pieces), size: None },
             });
         }
     }
@@ -1234,7 +1290,9 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
             continue;
         }
         let mut v = 0.0;
+        let mut moment = 0.0;
         for p in &mine {
+            let before = v;
             for pc in &p.pieces {
                 let mut a = pc.area;
                 for h in &b.layout.holes {
@@ -1247,6 +1305,7 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
                 }
                 v += a * p.thk;
             }
+            moment += (v - before) * (p.z + p.thk / 2.0);
         }
         let (word, mark) = match kind {
             PlateKind::Baffle => (format!("{:?} baffle", b.baffle_kind).replace("Segmental", " segmental").to_lowercase(), "BF"),
@@ -1260,6 +1319,8 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
             volume_mm3: v,
             weight_kg: kg(v, &mat),
             material: mat.clone(),
+            cog: world(if v > 0.0 { moment / v } else { 0.0 }, 0.0, 0.0),
+            stock: Stock::Plate { thk: b.plate_thk },
         });
     }
     if !b.strips.is_empty() {
@@ -1273,6 +1334,8 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
             volume_mm3: v,
             weight_kg: kg(v, &mat),
             material: mat.clone(),
+            cog: world((s0.z0 + s0.z1) / 2.0, 0.0, 0.0),
+            stock: Stock::Plate { thk: s0.thk },
         });
     }
     for ip in &b.impingement {
@@ -1285,6 +1348,8 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
             volume_mm3: v,
             weight_kg: kg(v, &mat),
             material: mat.clone(),
+            cog: world(ip.z, 0.0, 0.0),
+            stock: Stock::Plate { thk: ip.thk },
         });
     }
     out
@@ -1309,12 +1374,31 @@ pub fn is_bundle_part(id: &str) -> bool {
 }
 
 /// The vessel BOM hook (`triya_vessel::ext::register_bom`): the bundle's lines from its layout;
-/// the bundle's bodies (which change with the level of detail) are not weighed.
+/// the bundle's bodies (which change with the level of detail) are not weighed. For the weights
+/// (Plan-2 G.1) it also says which lines come out with the bundle, which side each station's
+/// inside is on, and the liquid the stations do not show: the tubes' bores on the tube side, the
+/// tubes' and plates' metal off the shell side.
 pub fn bom_hook(doc: &VesselDoc, r: &Resolved) -> Option<triya_vessel::ext::BomExtra> {
     let (d, spec) = crate::model::HxSpec::of(doc)?.ok()?;
     let hx = spec.resolve(d).ok()?;
     let b = resolve(&hx, doc, r).ok()?;
-    let items = bom(&b, &hx, doc)
+    let lines = bom(&b, &hx, doc);
+    let mut side_volumes = Vec::new();
+    let axial = |c: V3| c[0];
+    for l in &lines {
+        let z = axial(l.cog);
+        match (&l.stock, l.part.as_str()) {
+            // A tube: its bore holds tube-side liquid, its outside displaces shell-side liquid.
+            (Stock::Pipe { od, wall, length, .. }, "TB") => {
+                let n = f64::from(l.qty);
+                let bore = (od - 2.0 * wall).max(0.0);
+                side_volumes.push((Side::Tube, PI / 4.0 * bore * bore * length * n, z));
+                side_volumes.push((Side::Shell, -PI / 4.0 * od * od * length * n, z));
+            }
+            _ => side_volumes.push((Side::Shell, -l.volume_mm3, z)),
+        }
+    }
+    let items = lines
         .into_iter()
         .map(|l| triya_vessel::bom::Item {
             id: l.part,
@@ -1327,7 +1411,23 @@ pub fn bom_hook(doc: &VesselDoc, r: &Resolved) -> Option<triya_vessel::ext::BomE
             volume_mm3: Some(l.volume_mm3),
             handbook_mm3: Some(l.volume_mm3),
             handbook_rule: Some("closed form from the tube layout".into()),
+            cog: Some(l.cog),
+            kind: "bundle".into(),
+            stock: l.stock,
         })
         .collect();
-    Some(triya_vessel::ext::BomExtra { items, replaces: is_bundle_part })
+    let (doc_b, hx_b, hx_s) = (doc.clone(), hx.clone(), hx.clone());
+    let removable = crate::assembly::removable(&hx);
+    Some(triya_vessel::ext::BomExtra {
+        items,
+        replaces: is_bundle_part,
+        // A removable bundle: what comes out when it is pulled; a fixed one: the bundle's parts.
+        bundle: Some(Box::new(move |it: &triya_vessel::bom::Item| match it.body.as_deref() {
+            None => is_bundle_part(&it.id),
+            Some(body) if removable => crate::assembly::pulled(&doc_b, &hx_b, body),
+            Some(body) => crate::assembly::role(&doc_b, &hx_b, body) == Some(crate::assembly::Role::Bundle),
+        })),
+        side_of: Some(Box::new(move |id: &str| crate::assembly::side(&hx_s, id))),
+        side_volumes,
+    })
 }

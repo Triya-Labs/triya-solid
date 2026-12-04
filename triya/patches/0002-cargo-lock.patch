@@ -1,8 +1,8 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index b9e476222afc8e0e19170e132455b96860118a01..d0252bc11df0e35256adc9b3bb7d3f2924209738 100644
+index b9e476222afc8e0e19170e132455b96860118a01..262d860ec7cef24983befbf6afed69f841ccb0c0 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -7325,6 +7325,162 @@ dependencies = [
+@@ -7325,6 +7325,163 @@ dependencies = [
   "petgraph",
  ]
  
@@ -135,6 +135,7 @@ index b9e476222afc8e0e19170e132455b96860118a01..d0252bc11df0e35256adc9b3bb7d3f29
 + "triya-shapes",
 + "triya-stdlib",
 + "web-time",
++ "zip",
 +]
 +
 +[[package]]

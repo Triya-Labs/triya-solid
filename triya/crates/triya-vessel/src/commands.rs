@@ -83,6 +83,49 @@ pub static COMMANDS: &[CommandSpec] = &[
          part, any other `Vessel …` body), totals: {empty_kg, operating_kg, test_kg, water_m3, placeholders: [what is not modelled]}, \
          warnings. Weights from the measured bodies (regenerate first) × the material's density; handbook values from the dimensions",
     ),
+    CommandSpec::new("vessel.weights", "Vessel Weights and Centre of Gravity", crate::weights::weights_cmd)
+        .at(TAB, "INSPECT")
+        .icon("measure")
+        .noundo()
+        .enabled(has_vessel)
+        .params(
+            "items?: bool (default false: also every BOM line with its weight, kind and cog_mm) → cases: [{case: empty|operating|test|lifting|bundle, \
+             weight_kg, handbook_kg (the same sum from the handbook column), delta_pct, cog_mm: [x,y,z] (model), cog_axial_mm (from the datum, \
+             the drawing's elevations), cog_offset_mm: [a,b] (across the axis: x,y vertical; y,z horizontal), unplaced_kg (no centre: not \
+             built), parts: [{what, kg}], left_off?: [ids]}], water_m3, contents: [{name, side, level_mm, volume_m3, kg, cog_mm}], insulation \
+             (from global.insulation_thickness_mm), warnings. Contents from design_data.contents [{name?, density_kg_m3, level_mm?, side?: \
+             shell|tube}] (from the bottom up, each to its level: a vertical vessel's from the datum, a horizontal one's above the inside \
+             bottom; absent: full); lifting leaves out fire-proofing, platforms, ladders and design_data.lifting.exclude (include keeps \
+             one); bundle: exchangers. Mass and geometry only, no code calculation. Regenerate first",
+        ),
+    CommandSpec::new("vessel.mto", "Material Take-off", crate::mto::mto_cmd).at(TAB, "INSPECT").icon("measure").noundo().enabled(has_vessel).params(
+        "→ groups: [{group: plates|heads|pipe|tubes|flanges|studs|nuts|gaskets|bars|sections|bulk|other, weight_kg, lines: [{description, \
+         material, qty, amount, unit: m²|m|m³|pcs, weight_kg}]}] (plates by material and thickness, net area; pipe and tubes by size, \
+         length; flanges by size, rating, type, facing; studs and nuts by size; gaskets; bars and sections by length; concrete and wire \
+         mesh by volume), total_kg, bom_measured_kg, shell_plates: [{element, ring, plates, thickness_mm, material, width_mm, length_mm}] \
+         (cut sizes, where a plate layout is given), warnings. Weights as vessel.bom (regenerate first)",
+    ),
+    CommandSpec::new("vessel.mto.export", "Export Material Take-off", crate::mto::mto_export).at(TAB, "INSPECT").icon("export").noundo().enabled(has_vessel).params(
+        "format?: csv|xlsx|json (default csv); path?: where to write it (desktop path; in the browser `/downloads/<name>` becomes a download; \
+         xlsx needs it) → path, filename, bytes | text, filename; warnings",
+    ),
+    CommandSpec::new("vessel.datasheet.export", "Export Datasheet", crate::datasheet::export_cmd).at(TAB, "INSPECT").icon("export").noundo().enabled(has_vessel).params(
+        "format?: csv|tsv|json|xlsx (default csv: sections [Vessel], [Design data], [Exchanger] as key, value rows with dotted keys; \
+         [Elements], [Nozzles], [Attachments], [Revisions] as tables; [Notes]); path?: where to write it (desktop; `/downloads/<name>` in \
+         the browser; xlsx needs it) → path, filename, bytes | text, filename. vessel.datasheet.import reads it back unchanged",
+    ),
+    CommandSpec::new("vessel.datasheet.import", "Import Datasheet", crate::datasheet::import_cmd).at(TAB, "CREATE").icon("import").doc_only().params(
+        "text?: the sheet as CSV or tab-separated text (pasted from Excel) | sheet?: a JSON datasheet {sections: [{name, header, rows}]} or a \
+         triya.vessel document | path?: a file (desktop); format?: auto|csv|tsv|json (default auto). With an [Elements] section the sheet \
+         is the whole vessel and replaces the design's; without one its rows change the design's vessel (by id: changed fields; a new id \
+         added from its kind's defaults). A sheet without sections is a nozzle table (headings Mark, Size, Rating, Elevation, Orientation, \
+         Projection, Service, Schedule, Host) → mode: replace|change, id, added, changed, elements, attachments, nozzles. Regenerate after",
+    ),
+    CommandSpec::new("vessel.export.step", "Export STEP per Component", crate::step::step_cmd).at(TAB, "INSPECT").icon("export").noundo().enabled(has_vessel).params(
+        "dir: the folder to write in (`/downloads` in the browser: each file a download); by?: component|part (default component: an \
+         exchanger's components, or a vessel's shell, nozzles, supports, internals and outfit; part: one file per element or attachment) \
+         → by, files: [{group, path, bodies, bytes}]. Regenerate first",
+    ),
     CommandSpec::new("vessel.inspect", "Inspect Vessel", inspect).at(TAB, "INSPECT").icon("measure").noundo().doc_only().params(
         "→ doc, storage: {store: plugin_data|metadata, legacy, migrated_from, schema}, parts: {id: {fp, features}}, stations: [{id, kind, z_from, z_to, r_from, r_to, thickness, diameter_mm, envelope, tl, half_apex_deg, profile, detail}], \
          extent: {z_min, z_max, tl_bottom, tl_top, tl_to_tl}, warnings (parameter drift included), flags: [{id, boolean_failed, unverified_table}], parameters: \
@@ -224,245 +267,22 @@ fn station_json(st: &eval::Station) -> Value {
     })
 }
 
+/// `vessel.bom`: the items ([`crate::weights::collect`]), the weight totals and the plate list.
 pub(crate) fn bom_cmd(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<Value> {
-    let (mut doc, _) = load(s)?;
-    let tables = presets::tables(s)?;
-    presets::apply(&mut doc, &tables, presets::private_support_tables(s))?;
-    let r = eval::resolve_with(&doc, &tables)?;
-    let measured_all = sub(s, &CommandCall { id: "inspect.measure".into(), params: json!({}) })?;
-    let mut measured: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
-    for b in measured_all.get("bodies").and_then(Value::as_array).into_iter().flatten() {
-        if let (Some(n), Some(v)) = (b.get("name").and_then(Value::as_str), b.get("volume_mm3").and_then(Value::as_f64))
-            && n.starts_with("Vessel ")
-        {
-            measured.insert(n.to_string(), v);
-        }
-    }
-    let mut warnings = Vec::new();
-    if measured.is_empty() {
-        warnings.push("nothing is built: regenerate the vessel first (weights are handbook values only)".to_string());
-    }
-    let mut used: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    let material_of = |m: &Option<String>| m.clone().unwrap_or_else(|| doc.global.default_material.clone());
-    let mut items: Vec<bom::Item> = Vec::new();
-    // Nozzles first: a joined one's share comes off its host's measured volume.
-    let mut joined_share: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
-    let mut nozzle_items = Vec::new();
-    for a in doc.attachments.iter().filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. })) {
-        let material = material_of(&a.material);
-        let density = bom::density(&material);
-        let g = match nozzle::resolve(&doc, &r, a, &tables) {
-            Ok(g) => g,
-            Err(e) => {
-                warnings.push(format!("nozzle `{}`: {e}", a.id));
-                continue;
-            }
-        };
-        let pipe = |from: f64| PI / 4.0 * (g.neck_od.powi(2) - g.neck_id().powi(2)) * (g.s_neck_end - from).max(0.0);
-        let separate = nozzle::body_name(&g.id, "neck (separate)");
-        let host_body = format!("Vessel {}", g.host);
-        let what = format!("nozzle {} neck {} × {}", g.id, g.neck_od, g.neck_wall);
-        // A separate neck is measured and checked against its pipe; a joined one is its computed
-        // share of the host (neck and pad outside the shell, less the bore through the wall).
-        let rule = "pipe table: π/4·(OD²−ID²)·length";
-        let (body, basis, volume, handbook, rule) = if let Some(v) = measured.get(&separate) {
-            used.insert(separate.clone());
-            (Some(separate), "measured", Some(*v), Some(pipe(nozzle::separate_from(&g))), rule)
-        } else if measured.contains_key(&host_body) {
-            let share = r.station(&g.host).and_then(|host| nozzle::expected_change(&doc.global, host, &g, 64));
-            if let Some(v) = share {
-                *joined_share.entry(g.host.clone()).or_insert(0.0) += v;
-            }
-            (Some(host_body), "computed", share, None, "pipe table, joined: neck + pad − bore through the wall")
-        } else {
-            (None, "not built", None, Some(pipe(g.frame.s_outer)), rule)
-        };
-        nozzle_items.push(bom::Item {
-            id: g.id.clone(),
-            body,
-            description: if g.pad.is_some() { format!("{what} with pad") } else { what },
-            material: material.clone(),
-            qty: 1,
-            basis,
-            volume_mm3: volume,
-            handbook_mm3: handbook,
-            handbook_rule: Some(rule.into()),
-            density,
-        });
-        if let Some(f) = &g.flange {
-            let name = nozzle::body_name(&g.id, "flange");
-            let v = measured.get(&name).copied();
-            if v.is_some() {
-                used.insert(name.clone());
-            }
-            nozzle_items.push(bom::Item {
-                id: g.id.clone(),
-                body: v.map(|_| name),
-                description: format!("flange {} OD {}", f.kind.code(), f.od),
-                material: material.clone(),
-                qty: 1,
-                basis: if v.is_some() { "measured" } else { "not built" },
-                volume_mm3: v,
-                handbook_mm3: Some(bom::flange_volume(f, g.neck_id())),
-                handbook_rule: Some("flange table: ring − holes + RF + hub".into()),
-                density,
-            });
-        }
-    }
-    for e in &doc.elements {
-        let Some(st) = r.station(&e.id) else { continue };
-        let material = material_of(&e.material);
-        let density = bom::density(&material);
-        let name = format!("Vessel {}", e.id);
-        let share = joined_share.get(&e.id).copied().unwrap_or(0.0);
-        let v = measured.get(&name).map(|v| v - share);
-        if v.is_some() {
-            used.insert(name.clone());
-        }
-        let holes = crate::outfit::skirt_hole_volume(&doc, st);
-        let hb = bom::handbook_volume(e, st).map(|(v, rule)| if holes > 0.0 { (v - holes, "π·D·L·t + base ring − openings") } else { (v, rule) });
-        items.push(bom::Item {
-            id: e.id.clone(),
-            body: v.map(|_| name),
-            description: e.description.clone().unwrap_or_else(|| format!("{} {} thk", e.kind.name(), e.thickness_mm)),
-            material,
-            qty: 1,
-            basis: match v {
-                None => "not built",
-                Some(_) if share > 0.0 => "measured less nozzles",
-                Some(_) => "measured",
-            },
-            volume_mm3: v,
-            handbook_mm3: hb.map(|h| h.0),
-            handbook_rule: hb.map(|h| h.1.to_string()),
-            density,
-        });
-    }
-    items.extend(nozzle_items);
-    for a in doc.attachments.iter().filter(|a| !matches!(a.kind, AttachmentKind::Nozzle { .. })) {
-        let material = material_of(&a.material);
-        let density = bom::density(&material);
-        let g = match support::resolve(&doc, &r, a, &tables) {
-            Ok(g) => g,
-            Err(e) => {
-                warnings.push(format!("attachment `{}`: {e}", a.id));
-                continue;
-            }
-        };
-        for p in &g.parts {
-            let v = measured.get(&p.name).copied();
-            if v.is_some() {
-                used.insert(p.name.clone());
-            }
-            // Fire-proofing is concrete and a demister pad wire mesh, whatever the vessel is.
-            let (material, density) = match bom::part_material(&p.what) {
-                Some(m) => (m.to_string(), bom::density(m)),
-                None => (material.clone(), density),
-            };
-            items.push(bom::Item {
-                id: g.id.clone(),
-                body: v.map(|_| p.name.clone()),
-                description: p.what.clone(),
-                material,
-                qty: 1,
-                basis: if v.is_some() { "measured" } else { "not built" },
-                volume_mm3: v,
-                handbook_mm3: Some(p.volume),
-                handbook_rule: Some("closed form".into()),
-                density,
-            });
-        }
-    }
-    // Parts a crate above weighs itself (an exchanger's bundle, from its layout).
-    let extra = crate::ext::bom(&doc, &r);
-    let replaced = |id: &str| extra.iter().any(|x| (x.replaces)(id));
-    // Details: gaskets, studs and nuts (a pattern's copies are one line), covers, internals.
-    let nozzle_geoms: Vec<nozzle::NozzleGeom> = doc
-        .attachments
-        .iter()
-        .filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. }))
-        .filter_map(|a| nozzle::resolve(&doc, &r, a, &tables).ok())
-        .collect();
-    match crate::detail::resolve_all(&doc, &r, &tables, &nozzle_geoms) {
-        Ok((details, _)) => {
-            for g in details.iter().filter(|g| !replaced(&g.id)) {
-                let owner = g.id.trim_end_matches("#detail");
-                let material = doc
-                    .attachments
-                    .iter()
-                    .find(|a| a.id == owner)
-                    .map(|a| material_of(&a.material))
-                    .or_else(|| doc.elements.iter().find(|e| e.id == owner).map(|e| material_of(&e.material)))
-                    .unwrap_or_else(|| doc.global.default_material.clone());
-                for p in &g.parts {
-                    let names: Vec<String> = std::iter::once(p.name.clone()).chain((1..p.copies).map(|i| format!("{} {i}", p.name))).collect();
-                    let found: Vec<f64> = names.iter().filter_map(|n| measured.get(n).copied()).collect();
-                    for n in &names {
-                        used.insert(n.clone());
-                    }
-                    // Studs and nuts are carbon or alloy steel bolting whatever the vessel is.
-                    let material = if p.name.contains(" stud") || p.name.contains(" nut") { "bolting steel".to_string() } else { material.clone() };
-                    let density = bom::density(&material);
-                    let all = found.len() == names.len();
-                    items.push(bom::Item {
-                        id: owner.to_string(),
-                        body: found.first().map(|_| p.name.clone()),
-                        description: p.what.clone(),
-                        material,
-                        qty: p.copies.max(1),
-                        basis: if all {
-                            "measured"
-                        } else if found.is_empty() {
-                            "not built"
-                        } else {
-                            "measured (some copies missing)"
-                        },
-                        volume_mm3: (!found.is_empty()).then(|| found.iter().sum()),
-                        handbook_mm3: Some(p.volume * f64::from(p.copies.max(1))),
-                        handbook_rule: Some("closed form".into()),
-                        density,
-                    });
-                }
-            }
-        }
-        Err(e) => warnings.push(format!("details: {e}")),
-    }
-    for x in extra.iter() {
-        items.extend(x.items.iter().cloned());
-    }
-    // Anything else the vessel built (a fallback body) still weighs.
-    let default_density = bom::density(&doc.global.default_material);
-    for (name, v) in &measured {
-        let part = name.trim_start_matches("Vessel ").split([' ', '#']).next().unwrap_or("");
-        if !used.contains(name) && !replaced(part) {
-            if doc.elements.iter().any(|e| format!("Vessel {}", e.id) == *name) {
-                continue;
-            }
-            items.push(bom::Item {
-                id: name.trim_start_matches("Vessel ").split(' ').next().unwrap_or("").to_string(),
-                body: Some(name.clone()),
-                description: name.trim_start_matches("Vessel ").to_string(),
-                material: doc.global.default_material.clone(),
-                qty: 1,
-                basis: "measured",
-                volume_mm3: Some(*v),
-                handbook_mm3: None,
-                handbook_rule: None,
-                density: default_density,
-            });
-        }
-    }
-    // A joined nozzle is weighed as its share of its host, so the totals count every body once.
-    let empty: f64 = items.iter().filter_map(bom::Item::weight_kg).sum();
-    let water_m3 = bom::inside_volume(&r) * 1e-9;
-    let test = empty + water_m3 * 1000.0;
-    let operating = doc.design_data.operating_weight_kg.unwrap_or(empty);
-    let mut placeholders = vec!["test weight: empty + the vessel full of water (1000 kg/m³); hydrotest data not modelled".to_string()];
-    if doc.design_data.operating_weight_kg.is_none() {
-        placeholders.push("operating weight: the vessel document has no contents, so the empty weight".to_string());
+    let c = crate::weights::collect(s)?;
+    let w = crate::weights::cases(&c);
+    let mut warnings = c.warnings.clone();
+    let (doc, r) = (&c.doc, &c.r);
+    let empty = w.case("empty").map_or(0.0, |k| k.weight_kg);
+    let test = w.case("test").map_or(empty, |k| k.weight_kg);
+    // An operating weight stated in the design data wins on the drawing, as before.
+    let operating = doc.design_data.operating_weight_kg.unwrap_or_else(|| w.case("operating").map_or(empty, |k| k.weight_kg));
+    let mut placeholders = vec!["test weight: empty + the vessel full of water (1000 kg/m³) less the metal inside it".to_string()];
+    if doc.design_data.operating_weight_kg.is_none() && doc.design_data.contents.is_empty() {
+        placeholders.push("operating weight: the vessel document has no contents, so the empty weight (plus any insulation)".to_string());
     }
     // The plate list (Plan-2 D1.1): each ring's plates, cut size from the mean diameter.
-    let (rings, _, _, layout_warnings) = crate::shapes::plate_layout(&doc, &r);
+    let (rings, _, _, layout_warnings) = crate::shapes::plate_layout(doc, r);
     warnings.extend(layout_warnings);
     let plates: Vec<Value> = rings
         .iter()
@@ -474,10 +294,19 @@ pub(crate) fn bom_cmd(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<
                 "long_seams_deg": p.seams_deg})
         })
         .collect();
+    let mut totals = json!({"empty_kg": bom::round2(empty), "operating_kg": bom::round2(operating), "test_kg": bom::round2(test),
+        "water_m3": (w.water_mm3 * 1e-9 * 1e4).round() / 1e4, "placeholders": placeholders});
+    for k in ["lifting", "bundle"] {
+        if let Some(case) = w.case(k) {
+            totals[format!("{k}_kg")] = json!(bom::round2(case.weight_kg));
+        }
+    }
+    if let Some(cog) = w.case("empty").and_then(|k| k.cog) {
+        totals["empty_cog_mm"] = json!(cog.map(bom::round2));
+    }
     Ok(json!({
-        "items": items.iter().enumerate().map(|(i, it)| it.to_json(i + 1)).collect::<Vec<_>>(),
-        "totals": {"empty_kg": bom::round2(empty), "operating_kg": bom::round2(operating), "test_kg": bom::round2(test),
-            "water_m3": (water_m3 * 1e4).round() / 1e4, "placeholders": placeholders},
+        "items": c.items.iter().enumerate().map(|(i, it)| it.to_json(i + 1)).collect::<Vec<_>>(),
+        "totals": totals,
         "plates": plates,
         "warnings": warnings,
     }))
@@ -652,7 +481,7 @@ fn inspect(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<Value> {
 
 /// Run another command's body inside this one (the outer command owns the undo step), the way
 /// upstream's `selection.delete` does.
-fn sub(s: &mut Session, call: &CommandCall) -> solidcraft_engine::Result<Value> {
+pub(crate) fn sub(s: &mut Session, call: &CommandCall) -> solidcraft_engine::Result<Value> {
     let spec = solidcraft_engine::find_command(&call.id).ok_or_else(|| EngineError::UnknownCommand(call.id.clone()))?;
     (spec.enabled)(s).map_err(|why| EngineError::Disabled(spec.id.to_string(), why))?;
     let r = (spec.run)(s, &call.params)?;

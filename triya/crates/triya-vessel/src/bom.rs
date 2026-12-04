@@ -192,6 +192,80 @@ pub fn flange_volume(f: &NozzleFlangeGeom, neck_id: f64) -> f64 {
     (ring + rf + hub - groove).max(0.0)
 }
 
+/// What a part is cut from, for the material take-off (`vessel.mto`, Plan-2 G.2). Lengths in
+/// mm; set where the part is made ([`crate::support::plate`], `ring`, `rod`, …).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Stock {
+    /// Weighed as itself, listed by its description.
+    #[default]
+    Other,
+    /// Cut from plate `thk` thick.
+    Plate {
+        thk: f64,
+    },
+    /// A length of pipe (`size`: `NPS 2 sch 40` when it came from the pipe table).
+    Pipe {
+        od: f64,
+        wall: f64,
+        length: f64,
+        size: Option<String>,
+    },
+    /// A length of round bar.
+    Bar {
+        dia: f64,
+        length: f64,
+    },
+    /// A length of a rolled section (`channel PFC 150x75`, `angle 100x100x10`).
+    Section {
+        name: String,
+        length: f64,
+    },
+    Stud {
+        dia: f64,
+        length: f64,
+    },
+    Nut {
+        dia: f64,
+    },
+    /// A flange, listed by its size, rating, type and facing.
+    Flange {
+        spec: String,
+    },
+    /// A formed head, listed by its type, diameter and thickness.
+    Head {
+        spec: String,
+    },
+    Gasket,
+}
+
+impl Stock {
+    /// A revolved ring's stock from its section: an axis-parallel rectangle is cut from plate
+    /// as thick as its thinner side (a flat ring from plate of its axial width, a wear pad rolled
+    /// from plate of its radial thickness); anything else is weighed as itself.
+    pub fn of_section(segs: &[crate::emit::Seg]) -> Stock {
+        use crate::emit::Seg;
+        let mut pts = Vec::new();
+        for s in segs {
+            match s {
+                Seg::Line(a, b) if (a[0] - b[0]).abs() < 1e-9 || (a[1] - b[1]).abs() < 1e-9 => pts.extend([*a, *b]),
+                _ => return Stock::Other,
+            }
+        }
+        if segs.len() != 4 {
+            return Stock::Other;
+        }
+        let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+        for p in &pts {
+            for k in 0..2 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+        let thk = (hi[0] - lo[0]).min(hi[1] - lo[1]);
+        if thk.is_finite() && thk > 0.0 { Stock::Plate { thk } } else { Stock::Other }
+    }
+}
+
 /// One BOM line.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item {
@@ -209,6 +283,14 @@ pub struct Item {
     pub handbook_mm3: Option<f64>,
     pub handbook_rule: Option<String>,
     pub density: f64,
+    /// Where its mass is centred (model mm): the measured bodies' centre of mass, or the
+    /// layout's for parts weighed from it; `None` when nothing tells (a part not built).
+    pub cog: Option<[f64; 3]>,
+    /// The kind of the element or attachment it belongs to (`cylinder`, `nozzle`, `platform`),
+    /// or what a crate above names it (`bundle`); `body` for any other vessel body.
+    pub kind: String,
+    /// What it is cut from (the material take-off).
+    pub stock: Stock,
 }
 
 impl Item {
@@ -230,7 +312,7 @@ impl Item {
         json!({"item": n, "id": self.id, "body": self.body, "description": self.description, "material": self.material,
             "qty": self.qty, "basis": self.basis, "density_kg_m3": self.density, "volume_mm3": self.volume_mm3,
             "weight_kg": w.map(round2), "handbook_kg": h.map(round2), "handbook": self.handbook_rule,
-            "delta_pct": delta.map(round2)})
+            "delta_pct": delta.map(round2), "kind": self.kind, "cog_mm": self.cog.map(|c| c.map(round2))})
     }
 }
 

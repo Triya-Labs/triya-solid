@@ -90,6 +90,20 @@ fn element_role(hx: &Hx, id: &str, tail: &str) -> Role {
     }
 }
 
+/// The side an element's inside is on (Plan-2 G.1): the channels and bonnets the tube side, the
+/// shell and its cover the shell side; a tubesheet holds none.
+pub fn side(hx: &Hx, id: &str) -> Option<triya_vessel::model::Side> {
+    use triya_vessel::model::Side;
+    match id {
+        ids::COVER_FLANGE | ids::SHELL_COVER | ids::SHELL_COVER_HEAD => Some(Side::Shell),
+        _ => match element_role(hx, id, "") {
+            Role::Front | Role::Rear => Some(Side::Tube),
+            Role::Shell => Some(Side::Shell),
+            Role::Bundle => None,
+        },
+    }
+}
+
 /// The component a vessel body goes in (`None`: not a vessel body).
 pub fn role(doc: &VesselDoc, hx: &Hx, body: &str) -> Option<Role> {
     let (id, tail) = split(body)?;

@@ -157,6 +157,10 @@ fn vessel_commands_never_panic_on_hostile_params() {
         "plant_elevation_mm",
         "keep_positions",
         "join_nozzles",
+        "items",
+        "text",
+        "sheet",
+        "by",
     ];
     let hostile = [
         Value::Null,

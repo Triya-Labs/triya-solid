@@ -20,6 +20,7 @@
 
 pub mod bom;
 pub mod commands;
+pub mod datasheet;
 pub mod detail;
 pub mod edit;
 pub mod emit;
@@ -27,6 +28,7 @@ pub mod eval;
 pub mod ext;
 pub mod internals;
 pub mod model;
+pub mod mto;
 pub mod nozzle;
 pub mod outfit;
 pub mod patch;
@@ -35,8 +37,11 @@ pub mod presets;
 pub mod regen;
 pub mod schema;
 pub mod shapes;
+pub mod step;
 pub mod storage;
 pub mod support;
+pub mod weights;
+pub mod xlsx;
 
 pub use commands::COMMANDS;
 pub use emit::{CommandCall, plan};
