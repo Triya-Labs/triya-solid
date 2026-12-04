@@ -213,7 +213,7 @@ fn standard_ref(m: &VesselModel, id: &str) -> String {
 pub fn bom(m: &VesselModel, bom: &Value) -> Table {
     let mut t =
         Table::new(TableKind::Bom, "BILL OF MATERIALS", &["ITEM", "QTY", "MARK", "DESCRIPTION", "MATERIAL", "STD / REF", "UNIT kg", "TOTAL kg"], &[]);
-    // (mark, description, material) → (qty, unit weight, any handbook-only).
+    // (mark, description, material) → (qty, one copy's weight, any handbook-only).
     let mut groups: Vec<(String, String, String, u32, f64, bool)> = Vec::new();
     let mut handbook_only = false;
     for it in bom.get("items").and_then(Value::as_array).into_iter().flatten().take(10_000) {
@@ -221,7 +221,8 @@ pub fn bom(m: &VesselModel, bom: &Value) -> Table {
         let (id, desc, mat) = (s("id"), s("description").to_ascii_uppercase(), s("material"));
         let qty = it.get("qty").and_then(Value::as_u64).unwrap_or(1).min(100_000) as u32;
         let measured = it.get("weight_kg").and_then(Value::as_f64);
-        let w = measured.or_else(|| it.get("handbook_kg").and_then(Value::as_f64)).unwrap_or(0.0);
+        // `vessel.bom` weighs an item's copies together: the row shows one copy's weight.
+        let w = measured.or_else(|| it.get("handbook_kg").and_then(Value::as_f64)).unwrap_or(0.0) / f64::from(qty.max(1));
         let hb = measured.is_none();
         handbook_only |= hb;
         match groups.iter_mut().find(|g| g.0 == id && g.1 == desc && g.2 == mat && (g.4 - w).abs() <= 0.005 * w.abs().max(1.0)) {

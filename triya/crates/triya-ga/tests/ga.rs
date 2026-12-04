@@ -41,7 +41,8 @@ fn out_dir() -> Option<std::path::PathBuf> {
 
 fn ga_of(which: &str) {
     let mut s = vessel(which);
-    let g = run(&mut s, "vessel.ga.generate", json!({}));
+    // F1's sheets alone (the whole set is `tests/set.rs`'s).
+    let g = run(&mut s, "vessel.ga.generate", json!({"sheets": ["orientation"]}));
     eprintln!("vessel {which}: views {} dims {} made {} warnings {:#}", g["drawing_views"], g["dimensions"], g["made"], g["warnings"]);
     let drawing = g["drawing"].as_str().unwrap().to_string();
     assert_eq!(g["drawing_views"].as_array().unwrap().len(), 3, "{g:#}");
@@ -176,7 +177,7 @@ fn drawing_of(s: &Session) -> String {
 #[test]
 fn update_keeps_hand_edits_and_is_one_undo_step() {
     let mut s = vessel("a");
-    let g = run(&mut s, "vessel.ga.generate", json!({}));
+    let g = run(&mut s, "vessel.ga.generate", json!({"sheets": ["orientation"]}));
     let drawing = drawing_of(&s);
     // The update is the drawing's: it runs with the GA open in the Drawing workspace.
     assert!(s.execute("vessel.ga.update", &json!({})).is_err(), "refused with no drawing open");
