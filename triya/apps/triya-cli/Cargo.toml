@@ -29,5 +29,5 @@ log = { workspace = true }
 serde_json = { workspace = true }
 triya-brand = { workspace = true }
 triya-vessel = { workspace = true }
+triya-ga = { workspace = true }
 triya-hx = { path = "../../crates/triya-hx" }
-triya-drawing = { workspace = true }

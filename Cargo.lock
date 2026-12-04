@@ -7360,7 +7360,7 @@ dependencies = [
  "solidcraft-mcp",
  "solidcraft-viewport",
  "triya-brand",
- "triya-drawing",
+ "triya-ga",
  "triya-hx",
  "triya-vessel",
 ]
@@ -7372,10 +7372,20 @@ dependencies = [
  "serde",
  "serde_json",
  "solidcraft-engine",
- "solidcraft-io",
  "thiserror 2.0.21",
  "triya-brand",
  "triya-stdlib",
+ "triya-vessel",
+]
+
+[[package]]
+name = "triya-ga"
+version = "0.53.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "solidcraft-engine",
+ "triya-drawing",
  "triya-vessel",
 ]
 
@@ -7421,6 +7431,7 @@ dependencies = [
  "solidcraft-viewport",
  "triya-brand",
  "triya-drawing",
+ "triya-ga",
  "triya-hx",
  "triya-shapes",
  "triya-stdlib",

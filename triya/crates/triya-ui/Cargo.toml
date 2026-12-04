@@ -26,6 +26,7 @@ triya-drawing = { workspace = true }
 triya-stdlib = { workspace = true }
 # The profile pieces the elevation strip and the gallery draw (Plan-2 C.2).
 triya-shapes = { path = "../triya-shapes" }
+triya-ga = { workspace = true }
 triya-brand = { workspace = true }
 egui = { workspace = true }
 serde_json = { workspace = true }

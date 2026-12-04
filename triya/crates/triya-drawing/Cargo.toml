@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Triya CAD 3D contributors
 [package]
 name = "triya-drawing"
-description = "Triya CAD 3D 2D drawing model (sheets, views, edges, dimensions, tables) and plotters (SVG); no UI toolkit"
+description = "Triya CAD 3D 2D drawing model (sheets, views, edges, dimensions, tables) and the plotter trait it is drawn through; no UI toolkit"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,6 +19,5 @@ thiserror = { workspace = true }
 triya-vessel = { workspace = true }
 triya-stdlib = { workspace = true }
 triya-brand = { workspace = true }
-# Commands (`vessel.ga.*`), the DXF writer; its point type comes through `solidcraft_engine::kernel::api`.
+# The design's vessel, tables and BOM through the session; points via `solidcraft_engine::kernel::api`.
 solidcraft-engine = { workspace = true }
-solidcraft-io = { workspace = true }
