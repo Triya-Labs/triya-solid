@@ -103,7 +103,7 @@ fn ray_hit(cmd: &str, doc: &VesselDoc, r: &Resolved, ray: &Ray) -> solidcraft_en
 }
 
 /// The element holding datum elevation `z` (cylinders first: what attachments sit on).
-fn host_at(doc: &VesselDoc, r: &Resolved, z: f64) -> Option<String> {
+pub(crate) fn host_at(doc: &VesselDoc, r: &Resolved, z: f64) -> Option<String> {
     let holds = |id: &str| r.station(id).is_some_and(|st| st.z_from - 1e-9 <= z && z <= st.z_to + 1e-9);
     doc.elements
         .iter()

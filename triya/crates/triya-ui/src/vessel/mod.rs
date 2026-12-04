@@ -34,6 +34,7 @@ pub mod strip;
 pub mod tree;
 pub mod units;
 pub mod view3d;
+pub mod weights;
 pub mod wheel;
 pub mod workspace;
 
@@ -72,6 +73,8 @@ pub enum Page {
     Plan,
     /// An exchanger's tube bundle: the tubesheet editor (Plan-2 E2.3).
     Bundle,
+    /// Weights and centres of gravity, case by case (Plan-2 G.1).
+    Weights,
     Drawing,
     Json,
 }
@@ -123,8 +126,11 @@ pub struct VesselPanel {
     pub join_nozzles: Option<bool>,
     /// Regenerate by itself after each change (on by default).
     pub no_auto_regen: bool,
-    /// A save dialog in flight: the command to run with its `path`, and its other parameters.
-    save_pick: Option<(SavePick, &'static str, Value)>,
+    /// A file dialog in flight: the command to run, its other parameters, and the parameter the
+    /// picked path goes in (`path`, or `dir` for a folder).
+    save_pick: Option<(SavePick, &'static str, Value, &'static str)>,
+    /// The Weights page's last `vessel.weights` (Plan-2 G.1), until the model changes.
+    pub weights: Option<(u64, Value)>,
     /// The Drawing page.
     pub drawing: drawing::DrawingPage,
     /// The Bundle page (exchangers only).
@@ -201,6 +207,7 @@ impl Default for VesselPanel {
             join_nozzles: None,
             no_auto_regen: false,
             save_pick: None,
+            weights: None,
             drawing: drawing::DrawingPage::default(),
             bundle: crate::bundle::BundleEditor::default(),
             regen_after_flush: false,
@@ -517,28 +524,72 @@ impl VesselPanel {
     /// Ask where to save `name`, then run `command {path, ...params}`.
     fn save_as(&mut self, app: &mut SolveApp, name: &str, ext: &str, command: &'static str, params: Value) {
         match app.services.pick_save.as_ref() {
-            Some(pick) => self.save_pick = Some((pick(name, &[ext]), command, params)),
+            Some(pick) => self.save_pick = Some((pick(name, &[ext]), command, params, "path")),
             None => self.error = Some(format!("this app has no save dialog: run {command} with a path")),
         }
     }
 
+    /// The file name a vessel export starts from (`V-101-mto.xlsx`).
+    fn export_name(&self, what: &str, ext: &str) -> String {
+        let name = self.doc.as_ref().map_or("vessel".into(), |d| d.id.clone());
+        format!("{name}-{what}.{ext}")
+    }
+
     /// Ask where to save the BOM, then run `vessel.bom.export {path}`.
     fn export_bom(&mut self, app: &mut SolveApp) {
-        let name = self.doc.as_ref().map_or("vessel".into(), |d| d.id.clone());
-        self.save_as(app, &format!("{name}-bom.csv"), "csv", "vessel.bom.export", json!({}));
+        let name = self.export_name("bom", "csv");
+        self.save_as(app, &name, "csv", "vessel.bom.export", json!({}));
+    }
+
+    /// Ask where to save the material take-off, then run `vessel.mto.export` (Plan-2 G.2).
+    pub fn export_mto(&mut self, app: &mut SolveApp, format: &str) {
+        let name = self.export_name("mto", format);
+        let ext = if format == "xlsx" { "xlsx" } else { "csv" };
+        self.save_as(app, &name, ext, "vessel.mto.export", json!({"format": format}));
+    }
+
+    /// Ask where to save the datasheet, then run `vessel.datasheet.export` (Plan-2 G.3).
+    pub fn export_datasheet(&mut self, app: &mut SolveApp, format: &str) {
+        let name = self.export_name("datasheet", format);
+        self.save_as(app, &name, format, "vessel.datasheet.export", json!({"format": format}));
+    }
+
+    /// Ask for a datasheet (CSV, tab-separated or JSON) and run `vessel.datasheet.import {path}`.
+    pub fn import_datasheet(&mut self, app: &mut SolveApp) {
+        match app.services.pick_open.as_ref() {
+            Some(pick) => self.save_pick = Some((pick(&["csv", "tsv", "txt", "json"]), "vessel.datasheet.import", json!({}), "path")),
+            None => self.error = Some("this app has no open dialog: paste the sheet into vessel.datasheet.import {text}".into()),
+        }
+    }
+
+    /// One STEP file a component: ask for a folder, or in the browser download each file.
+    pub fn export_step(&mut self, app: &mut SolveApp) {
+        match app.services.pick_folder.as_ref() {
+            Some(pick) => self.save_pick = Some((pick("Folder for the STEP files"), "vessel.export.step", json!({}), "dir")),
+            None => {
+                if let Some(v) = self.run(app, Action { id: "vessel.export.step", params: json!({"dir": "/downloads"}) }) {
+                    let n = v.get("files").and_then(Value::as_array).map_or(0, Vec::len);
+                    self.note = Some(format!("{n} STEP files"));
+                }
+            }
+        }
     }
 
     fn poll_save(&mut self, app: &mut SolveApp, ctx: &egui::Context) {
-        let Some((f, _, _)) = self.save_pick.as_mut() else { return };
+        let Some((f, _, _, _)) = self.save_pick.as_mut() else { return };
         let mut cx = Context::from_waker(Waker::noop());
         match f.as_mut().poll(&mut cx) {
             Poll::Pending => ctx.request_repaint_after(std::time::Duration::from_millis(50)),
             Poll::Ready(path) => {
-                let Some((_, id, mut params)) = self.save_pick.take() else { return };
+                let Some((_, id, mut params, key)) = self.save_pick.take() else { return };
                 if let Some(path) = path {
-                    params["path"] = json!(path);
-                    if self.run(app, Action { id, params }).is_some() {
-                        self.note = Some(format!("Written to {path}"));
+                    params[key] = json!(path);
+                    if let Some(v) = self.run(app, Action { id, params }) {
+                        self.note = Some(match id {
+                            "vessel.datasheet.import" => format!("Read {path}: {} changed, {} added", count(&v, "changed"), count(&v, "added")),
+                            "vessel.export.step" => format!("{} STEP files in {path}", count(&v, "files")),
+                            _ => format!("Written to {path}"),
+                        });
                     }
                 }
             }
@@ -652,6 +703,7 @@ impl VesselPanel {
             Page::Attachments => attach::show(self, app, ui),
             Page::Plan => plan::show(self, ui),
             Page::Bundle => self.bundle_page(app, ui),
+            Page::Weights => weights::show(self, app, ui),
             Page::Drawing => drawing::show(self, app, ui),
             Page::Json => self.json_page(ui),
         });
@@ -697,6 +749,11 @@ impl VesselPanel {
 
 /// Upstream's note that the design holds the data of a plugin that is not installed, for the
 /// vessel's own files (`triya/meta.json` names them [`triya_brand::APP_NAME`], else `triya`).
+/// How many entries `key` lists in a command's result.
+fn count(v: &Value, key: &str) -> usize {
+    v.get(key).and_then(Value::as_array).map_or(0, Vec::len)
+}
+
 pub fn is_triya_plugin_notice(text: &str) -> bool {
     [triya_brand::APP_NAME, triya_vessel::storage::PLUGIN_ID].iter().any(|name| notice_names(text, name))
 }

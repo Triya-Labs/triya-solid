@@ -99,7 +99,7 @@ fn axis_ring(body: &str, what: &str, g: &NozzleGeom, x: V3, segs: &[Seg]) -> Par
         params: json!({"sketch": format!("{REF}0.sketch"), "axis": "y", "angle": "360 deg", "operation": "new", "name": body, "body_name": body}),
     });
     let (_, m) = area_moment(segs);
-    Part { name: body.into(), what: what.into(), calls, volume: 2.0 * PI * m, fallback: None, copies: 1 }
+    Part { name: body.into(), what: what.into(), calls, volume: 2.0 * PI * m, fallback: None, copies: 1, stock: crate::bom::Stock::Other }
 }
 
 /// A body copied `n` times about an axis (`{origin, dir}`), the original included.
@@ -118,6 +118,7 @@ pub fn pattern(part: &mut Part, origin: V3, dir: V3, n: u32) {
 pub fn stud(body: &str, d: f64, from: V3, dir: V3, len: f64) -> Part {
     let mut p = rod(body, &format!("stud bolt {d} x {len:.0}"), from, dir, d / 2.0, len);
     p.what = format!("stud bolt M{d} x {len:.0}");
+    p.stock = crate::bom::Stock::Stud { dia: d, length: len };
     p
 }
 
@@ -140,6 +141,7 @@ fn nut(body: &str, d: f64, from: V3, dir: V3) -> Part {
     let mut p = plate(body, &format!("heavy hex nut M{d}"), from, e1, y, &segs, h, false);
     // The hexagon less the hole (the plate helper reads one loop).
     p.volume = (3f64.sqrt() / 2.0 * af * af - PI * r * r) * h;
+    p.stock = crate::bom::Stock::Nut { dia: d };
     p
 }
 
@@ -444,6 +446,7 @@ pub(crate) fn pipe(body: &str, what: &str, from: V3, dir: V3, od: f64, id: f64, 
             "name": format!("{body} bore")}),
     });
     p.volume = PI / 4.0 * (od * od - id * id) * len;
+    p.stock = crate::bom::Stock::Pipe { od, wall: (od - id) / 2.0, length: len, size: None };
     p
 }
 
@@ -504,6 +507,7 @@ fn internal_pipe(doc: &VesselDoc, host: &Station, id: &str, g: &NozzleGeom, ip: 
             volume: PI / 2.0 * rb * PI / 4.0 * (od * od - idd * idd),
             fallback: None,
             copies: 1,
+            stock: crate::bom::Stock::Other,
         });
         let p2 = add(p1, add(mul(v, rb), mul(d_in, rb)));
         run = (p2, v, e.leg_mm);

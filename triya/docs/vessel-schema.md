@@ -62,7 +62,8 @@ vessels and only of them.
 | `angle_sense` | enum | `clockwise_from_above` (default) · `counterclockwise_from_above` | configurable (PV Elite-style setting); shown in the UI header |
 | `default_material` | string | `"SA-516 Gr.70"` | BOM default |
 | `corrosion_allowance_mm` | number | 0 | drawing note only in the beta |
-| `insulation_thickness_mm` | number | 0 | nozzle projection reference when `projection.from = insulation` |
+| `insulation_thickness_mm` | number | 0 | nozzle projection reference when `projection.from = insulation`; weighed in the operating weight (Plan-2 G.1) |
+| `insulation_density_kg_m3` | number? | 130 | the insulation's density for the operating weight (mineral wool with cladding) |
 
 ## 3. `elements[]` — the axisymmetric stack
 Common fields: `id` (e.g. `"E1"`), `kind`, `thickness_mm`, `material?`, `description?`,
@@ -297,8 +298,10 @@ drawn dashed on the GA.
 - BOM (T4.5): `vessel.bom` lists every element, nozzle neck and flange, and support part with
   its measured weight (`inspect.measure` × density by material: stainless 8000, aluminium 2700,
   else 7850 kg/m³) beside a handbook value from the dimensions (`triya-vessel/src/bom.rs`), and
-  totals empty, operating (`design_data.operating_weight_kg`, else empty) and test (empty + the
-  vessel full of water), the placeholders named in the reply.
+  totals empty, operating (`design_data.operating_weight_kg`, else empty + insulation +
+  contents) and test (empty + the vessel full of water less the metal inside it), the
+  placeholders named in the reply. Weights by case with centres of gravity, the material
+  take-off and the datasheet: `triya/docs/weights-and-datasheets.md` (Plan-2 G).
 
 - Editing (T5.1): `vessel.set {patch}` takes an RFC 6902 JSON Patch on the stored document
   (`[{op: "replace", path: "/elements/1/length_mm", value: 2600}]`), validated whole; the
@@ -347,6 +350,13 @@ drawn dashed on the GA.
 `hydrotest_kpa`, `pwht: bool`, `rt` ("Spot"/"Full"/"None"), `joint_eff`, `wind_code`,
 `seismic_code`, `empty_weight_kg?`, `operating_weight_kg?`, `test_weight_kg?` (computed values
 fill these when absent), `capacity_m3?`, `nameplate {serial, year}`.
+
+Plan-2 G.1 (mass only, `vessel.weights`): `contents: [{name?, density_kg_m3, level_mm?, side?:
+shell|tube}]` — what the vessel holds in operation, from the bottom up, each up to its level (a
+vertical vessel's from the datum, a horizontal one's above the inside bottom of its largest
+shell; absent: full; `side` for an exchanger); `lifting {exclude: [ids], include: [ids]}` — the
+lifting weight leaves out fire-proofing, platforms and ladders, and `exclude`; `include` keeps
+one.
 
 ## 6. Generated parameter names
 Every emitted dimension becomes a user parameter `V<vessel-id>_<element-or-attachment-id>_<field>`

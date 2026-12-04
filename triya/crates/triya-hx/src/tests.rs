@@ -732,3 +732,45 @@ fn the_bundle_stays_in_place_when_its_slider_solves() {
     let pulled = bbox(&mut s, "Vessel TS1");
     assert!((pulled.0 - (before.0).0 + 100.0).abs() < 0.01, "pulled 100 mm: {pulled:?} from {:?}", before.0);
 }
+
+/// Plan-2 G.1: an exchanger's weight cases agree with the handbook column within 2 %, the bundle
+/// has its own case, and the liquid splits into the tube side and the shell side, which add up to
+/// the test water.
+#[test]
+fn exchanger_weights_and_sides() {
+    for d in ["BEM 400-3000", "AES 500-3000"] {
+        let mut s = hx_session(d);
+        run(&mut s, "vessel.regenerate", json!({"join_nozzles": false}));
+        // An exchanger's document may have no design data yet: add the whole object.
+        let patch = json!([{"op": "add", "path": "/design_data", "value": {"contents": [
+            {"name": "cooling water", "density_kg_m3": 1000, "side": "tube"},
+            {"name": "oil", "density_kg_m3": 500, "side": "shell"},
+        ]}}]);
+        run(&mut s, "vessel.set", json!({"patch": patch}));
+        let w = run(&mut s, "vessel.weights", json!({}));
+        let case = |n: &str| w["cases"].as_array().unwrap().iter().find(|c| c["case"] == n).cloned().unwrap_or_else(|| panic!("{d}: no {n}: {w:#}"));
+        for c in w["cases"].as_array().unwrap() {
+            eprintln!("{d} {:<10} {:>9} kg handbook {:>9} cog {}", c["case"].as_str().unwrap(), c["weight_kg"], c["handbook_kg"], c["cog_mm"]);
+            assert!(c["delta_pct"].as_f64().unwrap().abs() < 2.0, "{d}: {c}");
+        }
+        let (empty, bundle) = (case("empty")["weight_kg"].as_f64().unwrap(), case("bundle")["weight_kg"].as_f64().unwrap());
+        assert!(bundle > 0.0 && bundle < empty, "{d}: {bundle} of {empty}");
+        // The bundle's centre is inside the shell's length.
+        let bx = case("bundle")["cog_mm"][0].as_f64().unwrap();
+        let ex = case("empty")["cog_mm"][0].as_f64().unwrap();
+        assert!(bx > 0.0 && (bx - ex).abs() < 3000.0, "{d}: bundle at {bx}, empty at {ex}");
+        let contents = w["contents"].as_array().unwrap();
+        let side = |n: &str| contents.iter().find(|c| c["side"] == n).unwrap_or_else(|| panic!("{d}: {w:#}"))["kg"].as_f64().unwrap();
+        let (tube, shell) = (side("tube") / 1000.0, side("shell") / 500.0);
+        let water = w["water_m3"].as_f64().unwrap();
+        assert!(tube > 0.0 && shell > 0.0, "{d}: {w:#}");
+        assert!(((tube + shell) / water - 1.0).abs() < 0.005, "{d}: tube {tube} + shell {shell} vs water {water}");
+        // The tube side holds at least the tubes' bores.
+        let l = run(&mut s, "hx.layout", json!({"holes": false}));
+        let n = l["counts"]["tubes"].as_f64().unwrap();
+        let bom = run(&mut s, "vessel.bom", json!({}));
+        let tb = bom["items"].as_array().unwrap().iter().find(|i| i["id"] == "TB").unwrap().clone();
+        assert!(tb["kind"] == "bundle", "{tb}");
+        assert!(tube * 1e9 > n * 100.0, "{d}: {tube} m³ for {n} tubes");
+    }
+}

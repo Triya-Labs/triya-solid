@@ -53,7 +53,7 @@ pub const MAX_PARTS: usize = 256;
 pub const BOLT_CLEARANCE_MM: f64 = 6.0;
 
 /// One body of a support: what it is, the commands that build it, its volume.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Part {
     /// The body's name (`Vessel S1 web`).
     pub name: String,
@@ -67,6 +67,8 @@ pub struct Part {
     /// Bodies the part makes: 1, or a pattern of `copies` (the original `name`, the copies
     /// `name 1` … `name copies−1`), each of `volume`.
     pub copies: u32,
+    /// What it is cut from, for the material take-off (`vessel.mto`).
+    pub stock: crate::bom::Stock,
 }
 
 /// A support or detail, resolved.
@@ -176,7 +178,7 @@ pub fn plate(name: &str, what: &str, origin: V3, x: V3, y: V3, segs: &[Seg], thk
             "operation": "new", "name": name, "body_name": name}),
     });
     let (a, _) = area_moment(segs);
-    Part { name: name.into(), what: what.into(), calls, volume: a * thk, fallback: None, copies: 1 }
+    Part { name: name.into(), what: what.into(), calls, volume: a * thk, fallback: None, copies: 1, stock: crate::bom::Stock::Plate { thk } }
 }
 
 /// A ring (or a sector of one, `angle_deg` < 360 centred on `radial`): `segs` in (distance from
@@ -195,7 +197,8 @@ pub fn ring(name: &str, what: &str, axis: V3, radial: V3, segs: &[Seg], angle_de
     }
     calls.push(CommandCall { id: "solid.revolve".into(), params: p });
     let (_, m) = area_moment(segs);
-    Part { name: name.into(), what: what.into(), calls, volume: m * angle_deg.to_radians(), fallback: None, copies: 1 }
+    let stock = crate::bom::Stock::of_section(segs);
+    Part { name: name.into(), what: what.into(), calls, volume: m * angle_deg.to_radians(), fallback: None, copies: 1, stock }
 }
 
 /// A hole of `dia` through a plate part, along `dir` from `from` over `len` (with 1 mm to spare
@@ -562,6 +565,7 @@ pub fn rod(name: &str, what: &str, from: V3, dir: V3, radius: f64, len: f64) -> 
         volume: PI * radius * radius * len,
         fallback: None,
         copies: 1,
+        stock: crate::bom::Stock::Bar { dia: 2.0 * radius, length: len },
     }
 }
 
@@ -763,6 +767,7 @@ fn legs(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, tables: &
                         "operation": "cut", "targets": [name], "name": format!("{name} bore")}),
                 });
                 leg.volume -= PI * (od / 2.0 - wall).powi(2) * length_mm;
+                leg.stock = crate::bom::Stock::Pipe { od: *od, wall: *wall, length: *length_mm, size: None };
                 g.parts.push(leg);
                 mul(u, rho)
             }
@@ -777,21 +782,17 @@ fn legs(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, tables: &
                     [w[0], w[1]]
                 };
                 let pts = [p(0.0, 0.0), p(*aa, 0.0), p(*aa, *tt), p(*tt, *tt), p(*tt, *bb), p(0.0, *bb)];
-                g.parts.push(plate(
-                    &name,
-                    &format!("{what}x{tt}"),
-                    [0.0, 0.0, bottom],
-                    [1.0, 0.0, 0.0],
-                    [0.0, 1.0, 0.0],
-                    &polygon(&pts),
-                    *length_mm,
-                    false,
-                ));
+                let mut leg =
+                    plate(&name, &format!("{what}x{tt}"), [0.0, 0.0, bottom], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], &polygon(&pts), *length_mm, false);
+                leg.stock = crate::bom::Stock::Section { name: format!("angle {aa}x{bb}x{tt}"), length: *length_mm };
+                g.parts.push(leg);
                 add(heel, add(mul(d1, aa / 2.0), mul(d2, bb / 2.0)))
             }
             Sec::Outline { segs, .. } => {
                 // In (radial, tangential) about the leg's axis, extruded up its length.
-                g.parts.push(plate(&name, &what, add(mul(ax, bottom), mul(u, rho)), u, t, segs, *length_mm, false));
+                let mut leg = plate(&name, &what, add(mul(ax, bottom), mul(u, rho)), u, t, segs, *length_mm, false);
+                leg.stock = crate::bom::Stock::Section { name: what.trim_start_matches("leg ").to_string(), length: *length_mm };
+                g.parts.push(leg);
                 mul(u, rho)
             }
         };
@@ -1448,6 +1449,7 @@ fn limpet_coil(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &TableSe
         volume: PI * r_o * r_o * length_at(rc),
         fallback: None,
         copies: 1,
+        stock: crate::bom::Stock::Pipe { od, wall, length: length_at(rc), size: Some(format!("NPS {pipe_nps} sch {schedule}")) },
     };
     if *half_pipe {
         // The half pipe itself (Plan-2 D1.6): its half-annulus section, sketched on the plane
@@ -1476,7 +1478,9 @@ fn limpet_coil(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &TableSe
             params: json!({"sketch": format!("{REF}0.sketch"), "revolutions": n, "pitch": pitch_mm, "base": mul(ax, 0.0), "axis": ax,
                 "clockwise": *hand == Hand::Lh, "operation": "new", "name": name, "body_name": name}),
         });
-        g.parts.push(Part { name: name.clone(), what, calls, volume: 2.0 * PI * n * moment, fallback: Some(Box::new(solid)), copies: 1 });
+        // Split lengthwise, a metre of pipe makes two of half pipe.
+        let stock = crate::bom::Stock::Pipe { od, wall, length: length_at(rc) / 2.0, size: Some(format!("NPS {pipe_nps} sch {schedule}")) };
+        g.parts.push(Part { name: name.clone(), what, calls, volume: 2.0 * PI * n * moment, fallback: Some(Box::new(solid)), copies: 1, stock });
     } else {
         g.warnings.push(format!("`{}`: a whole-pipe coil is modelled as a solid {od} mm rod along its centreline (bore not cut)", a.id));
         g.parts.push(solid);

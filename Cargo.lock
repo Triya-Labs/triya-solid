@@ -7454,6 +7454,7 @@ dependencies = [
  "triya-shapes",
  "triya-stdlib",
  "web-time",
+ "zip",
 ]
 
 [[package]]

@@ -42,6 +42,7 @@ pub fn changes_model(id: &str) -> bool {
             | "vessel.datum"
             | "vessel.import_tables"
             | "vessel.flange_pair.insert"
+            | "vessel.datasheet.import"
     )
 }
 

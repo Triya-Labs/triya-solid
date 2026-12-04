@@ -22,3 +22,4 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 web-time = { workspace = true }
+zip = { workspace = true }

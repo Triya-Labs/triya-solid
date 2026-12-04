@@ -1416,6 +1416,46 @@
       ],
       "type": "string"
     },
+    "Contents": {
+      "description": "One liquid (or packed solid) the vessel holds in operation.",
+      "properties": {
+        "density_kg_m3": {
+          "description": "kg/m³.",
+          "format": "double",
+          "type": "number"
+        },
+        "level_mm": {
+          "description": "The surface: a vertical vessel's from the datum (the drawing's elevations); a horizontal\nvessel's above the inside bottom of its largest shell. Absent: full.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "`\"Water\"`, `\"Crude\"`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "side": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Side"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An exchanger's side it fills (absent: the whole vessel; on a plain vessel it is ignored)."
+        }
+      },
+      "required": [
+        "density_kg_m3"
+      ],
+      "type": "object"
+    },
     "Datum": {
       "description": "The 0.0 of every `axial` reference and of the drawing's dimensions.",
       "oneOf": [
@@ -1463,6 +1503,13 @@
             "null"
           ]
         },
+        "contents": {
+          "description": "What the vessel holds in operation, from the bottom up (Plan-2 G.1): each fills from the\none below to its own level. Mass only (`vessel.weights`), no calculation.",
+          "items": {
+            "$ref": "#/$defs/Contents"
+          },
+          "type": "array"
+        },
         "design_temp_c": {
           "format": "double",
           "type": [
@@ -1491,6 +1538,17 @@
             "number",
             "null"
           ]
+        },
+        "lifting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Lifting"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which parts the lifting (erection) weight leaves out or keeps."
         },
         "mawp_ext": {
           "anyOf": [
@@ -2353,9 +2411,17 @@
           "default": "inside",
           "description": "How `diameter_mm` on elements is read."
         },
+        "insulation_density_kg_m3": {
+          "description": "The insulation's density for the operating weight (kg/m³; default\n[`crate::weights::INSULATION_DENSITY`], mineral wool with its cladding).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "insulation_thickness_mm": {
           "default": 0.0,
-          "description": "Nozzle projection reference when `projection.from = insulation`.",
+          "description": "Nozzle projection reference when `projection.from = insulation`; also weighed in the\noperating weight (`vessel.weights`).",
           "format": "double",
           "type": "number"
         },
@@ -2655,6 +2721,26 @@
         "inch"
       ],
       "type": "string"
+    },
+    "Lifting": {
+      "description": "The lifting weight's parts: by default every part except fire-proofing, platforms and\nladders (fitted after erection).",
+      "properties": {
+        "exclude": {
+          "description": "Attachment ids left off as well.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "include": {
+          "description": "Attachment ids kept although their kind is left off by default.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
     },
     "LugPlate": {
       "properties": {
@@ -3116,6 +3202,21 @@
             "tee"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "Side": {
+      "description": "An exchanger's side.",
+      "oneOf": [
+        {
+          "const": "shell",
+          "description": "Around the tubes, inside the shell.",
+          "type": "string"
+        },
+        {
+          "const": "tube",
+          "description": "Inside the tubes and the channels.",
+          "type": "string"
         }
       ]
     },

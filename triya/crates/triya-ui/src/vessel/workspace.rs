@@ -382,8 +382,35 @@ fn status(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     if toggle(ui, p.show_keys, "Keys", "The keyboard map (?)", "keys") {
         p.show_keys = !p.show_keys;
     }
-    if p.doc.is_some() && button(ui, "Export BOM…", "vessel.bom.export: the BOM as CSV", "export_bom") {
-        p.export_bom(app);
+    if p.doc.is_some() {
+        let r = ui.menu_button("Export ▾", |ui| {
+            let items: [(&str, &str); 7] = [
+                ("BOM (CSV)…", "bom"),
+                ("Material take-off (Excel)…", "mto_xlsx"),
+                ("Material take-off (CSV)…", "mto_csv"),
+                ("Datasheet (CSV)…", "ds_csv"),
+                ("Datasheet (Excel)…", "ds_xlsx"),
+                ("STEP per component…", "step"),
+                ("Import datasheet…", "ds_import"),
+            ];
+            for (label, what) in items {
+                let r = ui.button(label);
+                publish(&format!("export:{what}"), r.rect);
+                if r.clicked() {
+                    match what {
+                        "bom" => p.export_bom(app),
+                        "mto_xlsx" => p.export_mto(app, "xlsx"),
+                        "mto_csv" => p.export_mto(app, "csv"),
+                        "ds_csv" => p.export_datasheet(app, "csv"),
+                        "ds_xlsx" => p.export_datasheet(app, "xlsx"),
+                        "step" => p.export_step(app),
+                        _ => p.import_datasheet(app),
+                    }
+                    ui.close();
+                }
+            }
+        });
+        publish("export_bom", r.response.rect);
     }
     if p.doc.is_none() {
         ui.label(RichText::new("No vessel yet: Templates… starts one.").color(t.text_dim));
@@ -421,9 +448,14 @@ pub fn page_tabs(p: &mut VesselPanel, ui: &mut egui::Ui) {
                 p.page = Page::Bundle;
             }
         }
-        let more = matches!(p.page, Page::Stack | Page::Attachments | Page::Plan);
+        let more = matches!(p.page, Page::Stack | Page::Attachments | Page::Plan | Page::Weights);
         ui.menu_button(if more { "Tables ▾ •" } else { "Tables ▾" }, |ui| {
-            for (page, label) in [(Page::Stack, "Elements table"), (Page::Attachments, "Attachments table"), (Page::Plan, "Orientation (large)")] {
+            for (page, label) in [
+                (Page::Stack, "Elements table"),
+                (Page::Attachments, "Attachments table"),
+                (Page::Plan, "Orientation (large)"),
+                (Page::Weights, "Weights and CoG"),
+            ] {
                 if ui.selectable_label(p.page == page, label).clicked() {
                     p.page = page;
                     ui.close();
