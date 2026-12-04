@@ -1,12 +1,26 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Triya CAD 3D — fork-specific gates. Upstream's CI workflow still runs (it tests the whole
 # workspace, Triya crates included); this one adds the overlay rules and the web shell.
+#
+# Two tiers (triya/AGENTS.md §9):
+# - Fast gate, every run: `seams` and `triya-crates` (Triya's own crates: fmt, clippy, tests,
+#   examples, layers, wasm check). This is what a pull request waits for.
+#   It also runs on every push to main, which saves the compile caches pull requests start from.
+# - Full tier: the phase exits, the upstream round trip, the upstream gates, the web shell and the
+#   brand check of the built binaries. They block no merge: they run nightly, on a manual run
+#   ("Run workflow" on any branch) and on pull requests labelled `full-ci` (the label is read
+#   when the run starts: add it, then push or run the workflow on the branch). Free runners
+#   only (owner's decision, 2026-12-04): a full run costs about an hour on eight runners.
 name: Triya CI
 
 on:
   pull_request:
   push:
     branches: [main]
+  # Nightly on main: catches flaky full-tier jobs and keeps main's caches from being evicted
+  # (GitHub drops a cache nobody read for 7 days). 20:30 UTC is 02:00 in India.
+  schedule:
+    - cron: '30 20 * * *'
   workflow_dispatch:
 
 permissions:
@@ -58,6 +72,21 @@ jobs:
   triya-crates:
     name: Triya crates (clippy + tests)
     runs-on: ubuntu-24.04
+    # The fast gate. Dependencies from crates.io come from rust-cache; the workspace's own crates
+    # (upstream's engine, kernel and UI, ours) come from sccache, which keys each compile by its
+    # inputs, so the upstream crates a Triya change does not touch are not compiled again. Both
+    # caches are saved by main only, so pull requests never evict main's copy.
+    # sccache keeps its cache on local disk and actions/cache carries the folder between runs:
+    # with sccache's GitHub Actions backend (one cache entry per compile) the runner was lost
+    # twice during the tests (runs 47063763419, 47076999242), at four and at three jobs.
+    env:
+      RUSTC_WRAPPER: sccache
+      SCCACHE_DIR: /home/runner/.cache/sccache
+      SCCACHE_CACHE_SIZE: 6G
+      # A cache outage falls back to compiling, never fails the build.
+      SCCACHE_IGNORE_SERVER_IO_ERROR: '1'
+      # Three rustc at a time, as upstream-gates: compiling the test targets peaks above 15 GB.
+      CARGO_BUILD_JOBS: '3'
     # 120: since v0.53 a cold run's clippy + tests take ~55 min, and the CLI examples then rebuild
     # with other features (the cache is only saved after a run that finished).
     timeout-minutes: 120
@@ -68,7 +97,16 @@ jobs:
           components: clippy, rustfmt
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: triya }
+        with:
+          shared-key: triya-fast
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: Restore the compile cache (main's newest)
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/.cache/sccache
+          key: sccache-fast-${{ github.sha }}
+          restore-keys: sccache-fast-
       - name: fmt
         run: cargo fmt --all -- --check
       - name: clippy (Triya crates)
@@ -86,15 +124,30 @@ jobs:
           cargo build -p triya -p triya-cli
           python3 triya/ci/check-brand-assets.py artifacts target/debug/triya target/debug/triya-cli \
             --depinfo target/debug/triya.d target/debug/triya-cli.d
+        # Full tier only: `cargo build` resolves other features than `cargo test` and recompiled
+        # about 13 minutes of upstream crates. Pull requests keep the source check (`seams` job);
+        # nightly, manual runs and `full-ci` check the built binaries.
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      # The examples run the CLI that `cargo test` built for its integration tests:
+      # `cargo run -p triya-cli` alone resolved features again and recompiled for 17 minutes.
       - name: Example cylinder to STEP (size and measured volume, PLAN T0.5)
         run: |
-          cargo run -q -p triya-cli -- run triya/crates/triya-vessel/examples/cylinder.json --out "$RUNNER_TEMP/cyl.step"
+          target/debug/triya-cli run triya/crates/triya-vessel/examples/cylinder.json --out "$RUNNER_TEMP/cyl.step"
           ls -la "$RUNNER_TEMP/cyl.step"
-          cargo run -q -p triya-cli -- eval triya/crates/triya-vessel/examples/cylinder.json
+          target/debug/triya-cli eval triya/crates/triya-vessel/examples/cylinder.json
       - name: Phase 2 exit vessel to STEP (skirt, 2:1 head, two courses, cone, F&D head)
         run: |
-          cargo run -q -p triya-cli -- run triya/crates/triya-vessel/examples/vessel-a-shell.json --out "$RUNNER_TEMP/vessel-a.step"
+          target/debug/triya-cli run triya/crates/triya-vessel/examples/vessel-a-shell.json --out "$RUNNER_TEMP/vessel-a.step"
           test -s "$RUNNER_TEMP/vessel-a.step" && ls -la "$RUNNER_TEMP/vessel-a.step"
+      - name: Compile cache statistics (clippy, tests)
+        if: always()
+        run: sccache --show-stats
+      - name: Save the compile cache (main only)
+        if: always() && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/.cache/sccache
+          key: sccache-fast-${{ github.sha }}
       - name: layers + assets (upstream xtask)
         run: bash triya/ci/use-upstream-base.sh v0.53.0 && cargo xtask layers && cargo xtask assets
       - name: wasm check (Triya crates)
@@ -102,6 +155,7 @@ jobs:
 
   phase3-exit:
     name: Phase 3 exit (vessel A's six nozzles)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -118,6 +172,7 @@ jobs:
 
   phase4-exit:
     name: Phase 4 exit (vessels B and C whole, BOM)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -130,6 +185,7 @@ jobs:
 
   hx-exit:
     name: Phase E1 exit (one exchanger per rear head)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -142,6 +198,7 @@ jobs:
 
   phase-e2-exit:
     name: Phase E2 exit (a full bundle of 2,000 tubes)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -154,6 +211,7 @@ jobs:
 
   upstream-roundtrip:
     name: Opens in unmodified upstream v0.53.0 (ADR-0006)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
     # 90: two cold debug builds (Triya's CLI and upstream's at the tag); ~45 min before phase B,
     # over 60 once triya-shapes joined the CLI and the shared cache came from another job.
@@ -178,6 +236,7 @@ jobs:
     # standard runners: the repository checks, workspace clippy, and the tests of the crates the
     # seams touch (ribbon, product name, command registry, layers, web offline template).
     name: Upstream gates (repository checks, clippy, seam crates' tests)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
@@ -229,6 +288,7 @@ jobs:
 
   web-shell:
     name: Triya web shell (trunk build + offline test)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     needs: [seams]
