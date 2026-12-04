@@ -74,7 +74,7 @@ checks nozzles against their ring and longitudinal seams, `vessel.bom` lists the
 
 | `kind` | specific fields | geometry (profile revolved 360° about the axis) |
 |---|---|---|
-| `skirt` | `height_mm` (from the underside of the base ring to the skirt's top), `base_ring {od_mm, id_mm, thickness_mm}`, `top_offset_mm?` (distance below the bottom tangent line where the skirt meets the head, default 0 → attaches at TL); first element only; without `diameter_mm` its OD is the bottom head's OD | cylinder + base annulus |
+| `skirt` | `height_mm` (from the underside of the base ring to the skirt's top), `base_ring {od_mm, id_mm, thickness_mm}`, `top_offset_mm?` (distance below the bottom tangent line where the skirt meets the head, default 0 → attaches at TL); first element only; without `diameter_mm` its OD is the bottom head's OD; `diameter_base_mm?` flares it (Plan-2 D2.1) | cylinder + base annulus |
 | `cylinder` | `length_mm` | rectangle (ID and OD lines) |
 | `head` | `preset` (§3.1), `ratio?` (only with `ellipsoidal`: 1 … 4), `straight_flange_mm` (default per preset: ≥ 3t), `crown_radius_mm?`, `knuckle_radius_mm?` (override), `orientation` = `up`·`down` (auto from position) | SF line → knuckle arc → crown arc, inside and outside curves |
 | `cone` | `length_mm` (axial), `diameter_small_mm`, `diameter_large_mm`, `knuckle_large_mm?`, `knuckle_small_mm?` (toriconical when > 0; both may be given), `eccentric? {flat_side_deg}` (D1.2: no knuckles; the side at that azimuth stays straight and everything after the cone sits on the shifted axis). First or last with `diameter_small_mm: 0`: a **conical head** (apex inside on the axis) | trapezoid ± knuckle arcs; warning when half-apex > 30°; eccentric: a loft of two annuli |
@@ -187,7 +187,16 @@ closed form (0.5 %); a part the kernel cannot build is left out with a warning a
 - `leg` (T4.2): vertical vessels; `count` legs evenly from `start_angle_deg` (or `angle_deg` when
   that is 0). `section.pipe` from B36.10 (a tube, bored); `section.angle` read from its size
   (`ISA 100x100x10` → 100 × 100 × 10), heel toward the vessel at the shell OD, flanges at ±45°
-  from the radial; `section.channel` is not built in the beta (no open channel table).
+  from the radial; `section.channel {size}` takes a channel from upstream's frame sizes
+  (`RSC 152x76`, `PFC 150x75`), its web against the shell and flanges outward;
+  `section.beam {height_mm, width_mm, web_mm, flange_mm, root_radius_mm?}` is an H-beam by its
+  dimensions (upstream has no named H sizes; root radius by default the web, as upstream's
+  I-beam), one flange on the shell (Plan-2 D2.2). `pad
+  {width_mm, length_mm, thk_mm}` puts a shell sector under each shell leg (`width_mm` round,
+  `length_mm` down from the leg's top); `bracing {style: x·single, rod_dia_mm, top_mm?,
+  bottom_mm?}` runs round rods between neighbouring legs, from `top_mm` below their tops to
+  `bottom_mm` above their feet (15 % of the leg each by default). Bodies `… leg <n> pad`,
+  `… brace <n>a|b`.
   `attach: shell`: the leg's top at `axial`, a pipe tangent to the shell's outside;
   `attach: head` (host = a head): the leg's outer face on the head's inside radius, its top square
   at the head's outside under the leg's inner edge (a head-moulded top builds — the pipe cut by
@@ -200,15 +209,19 @@ closed form (0.5 %); a part the kernel cannot build is left out with a warning a
   plate's `wid_mm` (a triangle without one); bottom plate `wid_mm` out × `len_mm` across under the
   gussets; `bolt_holes` in the top plate, outboard of the gussets when the plate overhangs them
   by a hole + 10 mm, else between them. Bodies `Vessel <id> <n> gusset a|b`, `… top plate`,
-  `… bottom plate`.
+  `… bottom plate`. `pad {thk_mm, margin_mm?}` (Plan-2 D2.3) puts a shell sector behind each
+  bracket, `margin_mm` (25) past it all round; the bracket stands on the pad. Body `… <n> pad`.
 - `anchor_chair` (T4.2): on a skirt with a base ring; `count` chairs evenly from `angle_deg` on
   the base ring's top: two gussets `gusset_thk_mm` at ±(`width_mm` − gusset)/2 from the skirt OD
   to the ring OD, a top plate `top_plate_thk_mm` at `height_mm` above the ring with a hole of
   `bolt_dia_mm` + 6 on the bolt circle midway between the skirt OD and the ring OD.
+  `style: ring` (Plan-2 D2.1, the double base ring): one 360° top ring instead of the chairs'
+  top plates, with a hole per chair. Body `… top ring`.
 - `stiffening_ring` (T4.3): a full ring on a cylinder at `axial`, outside (default) or `inside:
   true`; `section.bar {height_mm, thk_mm}` (radial height × axial thickness) or
-  `section.angle {size}` (`ISA 75x75x8`: one leg against the shell, the other radial). Body
-  `Vessel <id> ring`.
+  `section.angle {size}` (`ISA 75x75x8`: one leg against the shell, the other radial) or
+  `section.tee {web_height_mm, web_thk_mm, flange_width_mm, flange_thk_mm}` (a ring girder: the
+  web radial on the shell, the flange at its outer edge; Plan-2 D2.3). Body `Vessel <id> ring`.
 - `insulation_ring` (T4.3): a flat ring `width_mm` × `thk_mm` on the outside; `segments` only
   goes into the description (the segments are drawn on the sheet). Body `Vessel <id> ring`.
 - `clip` (T4.3): `count` radial plates `len_mm` (axial) × `wid_mm` (radial) × `thk_mm`, evenly
@@ -216,7 +229,9 @@ closed form (0.5 %); a part the kernel cannot build is left out with a warning a
 - `lifting_lug` (T4.3): `longitudinal` (plate in the axial–radial plane), `circumferential`
   (plate across the axis), `tailing` (built as longitudinal, with a warning), each with its
   `hole_dia_mm` hole at mid-length, half-height; `trunnion`: a rod Ø `len_mm` × (`height_mm` −
-  `thk_mm`) plus an end disc Ø `len_mm` + 2·`thk_mm` × `thk_mm`. An optional `pad` is a shell
+  `thk_mm`) plus an end disc Ø `len_mm` + 2·`thk_mm` × `thk_mm`; with `trunnion_pipe {nps,
+  schedule}` (Plan-2 D2.3) the stub is that pipe (hollow, OD from the tables) and the disc is the
+  pipe's OD + 2·`thk_mm`. An optional `pad` is a shell
   sector `width_mm` wide and long, `thickness_mm` thick, under the lug. Bodies `Vessel <id> lug`,
   `… end plate`, `… pad`.
 - `limpet_coil` (T4.3): `pipe_nps`/`schedule` from the pipe tables, `pitch_mm`, `turns` (or
@@ -225,6 +240,53 @@ closed form (0.5 %); a part the kernel cannot build is left out with a warning a
   a warning; the bore and the half-pipe split are not cut (the kernel's booleans against a helix
   take tens of minutes) and appear on the drawing and in the BOM from the real section.
   Parameter `V<id>_<att>_length` is the developed length n·√((π·D)² + p²). Body `Vessel <id> coil`.
+- `saddle`, Plan-2 D2.3: `sliding: true` (needs `anchor_bolts`) cuts slots `slot_mm` long (2 ×
+  the hole) along the axis instead of round holes.
+- Skirt, Plan-2 D2.1: `diameter_base_mm` flares the skirt: the inside runs straight from that
+  diameter at the base to the top's; the wall is `thickness_mm` square to itself, the base ring
+  must span it. More than 30° warns.
+
+#### Plan-2 D2: skirt openings, internals and outfit
+Each part is a body of its own, never joined to the shell, measured against its closed form;
+`axial` and `angle_deg` place it as any attachment. Internals go in a straight cylinder and are
+drawn dashed on the GA.
+- `skirt_opening`: `purpose` `access`·`vent`·`pipe_sleeve`, `diameter_mm` (inside), `count` (1)
+  evenly from `angle_deg`, `axial` at the centre; a sleeve `sleeve_thk_mm` (10 access, else 6)
+  from where its outside meets the skirt's inside (less `inside_mm`, 0) to `projection_mm` (100;
+  vents 50) past the skirt's outside; the skirt's plan cuts the hole (the BOM's handbook takes it
+  off). Bodies `… sleeve[ <n>]`.
+- `fireproofing`: concrete `thickness_mm` on the skirt's `outside` and `inside` (both default
+  true), from `axial` (at least the base ring's top) up `height_mm`; weighed at 2400 kg/m³.
+  Bodies `… outside`, `… inside`.
+- `tray_ring`: `count` (1) rings `width_mm` × `thk_mm` inside the shell, `spacing_mm` apart
+  upward, `axial` at the first ring's top; `downcomer {chord_mm, height_mm, width_mm, thk_mm}`
+  adds two bolting bars under each ring where the downcomer's chord meets the shell. Bodies
+  `… ring <n>`, `… ring <n> bar a|b`.
+- `demister`: a pad `thickness_mm` (its underside at `axial`, `clearance_mm` 5 off the shell),
+  grids `grid_thk_mm` (0) above and below, a `support_ring {width_mm, thk_mm}` (50 × 10) under
+  it; the pad is weighed as wire mesh at 144 kg/m³. Bodies `… pad`, `… grid top|bottom`,
+  `… support ring`.
+- `baffle`: a plate `thk_mm` square to the axis, the shell's circle less `clearance_mm` (3)
+  without the window `cut_mm` deep from the shell at `angle_deg`. `weir`: the segment
+  `height_mm` deep from the shell at `angle_deg`, `thk_mm`. Bodies `… plate`.
+- `impingement_plate`: `width_mm` across × `length_mm` along the axis × `thk_mm`, its back
+  `gap_mm` in from the shell at `angle_deg`, on two bars `bar_thk_mm` (= `thk_mm`) to the shell.
+- `distributor`: a header pipe `nps`/`schedule` across the shell through `angle_deg`,
+  `length_mm` (ID − 100), `perforations {count, dia_mm}` along its underside, `capped` (true).
+- `nameplate`: `plate {len_mm (along the axis), wid_mm, thk_mm}` `standoff_mm` (50) off the
+  shell on two flat bars `bracket_thk_mm` (6) at its edges.
+- `earthing_boss`: `count` (1) round bars `dia_mm` × `length_mm` square to the shell.
+- `davit_socket`: a pipe `nps`/`schedule`, `length_mm`, parallel to the axis with its axis
+  `standoff_mm` off the shell, its bottom at `axial` closed by a plate, two clips
+  `clip_thk_mm` (12) to the shell.
+- `platform` (vertical vessels): a deck `width_mm` wide, `gap_mm` (150) off the shell, over
+  `sweep_deg` centred on `angle_deg`, its top at `axial`, `deck_thk_mm` (8); a 100 × 10 toe plate
+  and, with `handrail` (true), Ø42 posts at most 1500 apart and top and mid rails on the outer
+  edge. No support brackets yet.
+- `ladder` (vertical vessels): two side rails `rail {width_mm, thk_mm}` (65 × 12) `width_mm`
+  (450) apart, `standoff_mm` (200) off the shell, from `axial` up `height_mm`; rungs Ø
+  `rung_dia_mm` (20) every `rung_spacing_mm` (300); a pair of brackets to the shell near the foot
+  and every 2500 mm. No cage yet.
 
 - Presets (T4.4): a support or detail with a `size_key` takes the fields of the matching
   preset row at every regenerate, the design's private table (`vessel.import_tables`) first,
@@ -257,13 +319,26 @@ closed form (0.5 %); a part the kernel cannot build is left out with a warning a
 |---|---|
 | `nozzle` | `nps` (e.g. `"4"`), `schedule` (`"STD"`, `"XS"`, `"80"`…) or `neck_thk_mm`, `neck_type` = `pipe`·`lwn`·`forged`, `flange {standard: "B16.5"|"B16.47A"|"B16.47B", class, type: wn|so|lwn|blind|lj, facing: rf|ff|rtj}`, `projection {from: cl|od|insulation, mm}`, `inside_projection_mm` (0), `attach` = `set_in`·`set_on`, `pad {width_mm, thickness_mm}?`, `manway {davit: bool}?`, `service` (text for the schedule). Plan-2 D1.4/D1.5: `neck_type: heavy_barrel` with `neck_od_mm`, `bore_mm`; `flange.type: lwn` (integral ring) and `lj` (behind a stub-end lap); `fitting {type: coupling, class: 3000·6000, full?} · {type: outlet, weight}` instead of a pipe neck and flange; `extra_pads [{width_mm, thickness_mm}]` stacked on `pad`; RTJ facing cuts the groove from the ring-groove table; `gasket {kind: spiral_wound·flat·ring_joint}`, `bolting {stud_dia_mm?, nuts}`; `internal {length_mm, elbow? {turn: down·up·clockwise·counterclockwise, leg_mm}, perforations? {count, dia_mm}, capped}` (internal pipe, sparger); `vortex_breaker {style: cross·plate}`; `manway {cover (true), davit·hinge, kind: manway·handhole}`. Details build as `<id>#detail` |
 | `saddle` | `width_mm`, `height_mm` (base to vessel bottom), `contact_angle_deg` (120), `web_thk_mm`, `rib_count`, `rib_thk_mm`, `base_plate {len_mm, wid_mm, thk_mm}`, `wear_plate {thk_mm, width_mm, angle_deg}?`, `anchor_bolts {count, dia_mm}?` — host must be a cylinder on a horizontal vessel |
-| `leg` | `count` (pattern), `section` = `pipe {nps, schedule}` · `angle {size}` · `channel {size}`, `length_mm`, `attach` = `head`·`shell`, `base_plate?`, `start_angle_deg` |
-| `bracket` | `count`, `gusset {height_mm, width_mm, thk_mm}`, `top_plate {len_mm, wid_mm, thk_mm}`, `bottom_plate?`, `bolt_holes?` |
-| `anchor_chair` | `count`, `height_mm`, `width_mm`, `gusset_thk_mm`, `top_plate_thk_mm`, `bolt_dia_mm` — host must be a skirt |
-| `stiffening_ring` | `section` = `bar {height_mm, thk_mm}` · `angle {size}`, `inside: bool` (false) |
+| `leg` | `count` (pattern), `section` = `pipe {nps, schedule}` · `angle {size}` · `channel {size}` · `beam {height_mm, width_mm, web_mm, flange_mm, root_radius_mm?}`, `length_mm`, `attach` = `head`·`shell`, `base_plate?`, `start_angle_deg`, `pad?`, `bracing?` |
+| `bracket` | `count`, `gusset {height_mm, width_mm, thk_mm}`, `top_plate {len_mm, wid_mm, thk_mm}`, `bottom_plate?`, `bolt_holes?`, `pad {thk_mm, margin_mm?}?` |
+| `anchor_chair` | `count`, `height_mm`, `width_mm`, `gusset_thk_mm`, `top_plate_thk_mm`, `bolt_dia_mm`, `style` = `chairs`·`ring` — host must be a skirt |
+| `stiffening_ring` | `section` = `bar {height_mm, thk_mm}` · `angle {size}` · `tee {web_height_mm, web_thk_mm, flange_width_mm, flange_thk_mm}`, `inside: bool` (false) |
 | `limpet_coil` | `pipe_nps`, `schedule`, `pitch_mm`, `turns` or `end_axial_mm`, `start_angle_deg`, `hand` = `rh`·`lh`, `half_pipe: true` (D1.6: a hollow half pipe, flat side on the shell) |
 | `jacket` (D1.6) | `gap_mm`, `thickness_mm`, `length_mm`: a conventional jacket shell `gap_mm` outside the host with a closure ring at each end |
-| `lifting_lug` | `style` = `longitudinal`·`circumferential`·`trunnion`·`tailing`, `plate {len_mm, height_mm, thk_mm}`, `hole_dia_mm`, `pad?` |
+| `lifting_lug` | `style` = `longitudinal`·`circumferential`·`trunnion`·`tailing`, `plate {len_mm, height_mm, thk_mm}`, `hole_dia_mm`, `pad?`, `trunnion_pipe {nps, schedule}?` |
+| `skirt_opening` (D2) | `purpose` = `access`·`vent`·`pipe_sleeve`, `diameter_mm`, `sleeve_thk_mm?`, `projection_mm?`, `inside_mm` (0), `count` (1) — host must be a skirt |
+| `fireproofing` (D2) | `thickness_mm`, `height_mm`, `outside` (true), `inside` (true) — host must be a skirt |
+| `tray_ring` (D2) | `width_mm`, `thk_mm`, `count` (1), `spacing_mm`, `downcomer {chord_mm, height_mm, width_mm, thk_mm}?` |
+| `demister` (D2) | `thickness_mm`, `clearance_mm?`, `support_ring {width_mm, thk_mm}?`, `grid_thk_mm` (0) |
+| `baffle` (D2) | `cut_mm`, `thk_mm`, `clearance_mm?` |
+| `weir` (D2) | `height_mm`, `thk_mm` |
+| `impingement_plate` (D2) | `width_mm`, `length_mm`, `thk_mm`, `gap_mm`, `bar_thk_mm?` |
+| `distributor` (D2) | `nps`, `schedule`, `length_mm?`, `perforations {count, dia_mm}?`, `capped` (true) |
+| `nameplate` (D2) | `plate {len_mm, wid_mm, thk_mm}`, `standoff_mm` (50), `bracket_thk_mm?` |
+| `earthing_boss` (D2) | `dia_mm`, `length_mm`, `count` (1) |
+| `davit_socket` (D2) | `nps`, `schedule`, `length_mm`, `standoff_mm`, `clip_thk_mm?` |
+| `platform` (D2) | `width_mm`, `sweep_deg`, `gap_mm` (150), `deck_thk_mm?`, `handrail` (true) |
+| `ladder` (D2) | `height_mm`, `width_mm` (450), `standoff_mm` (200), `rung_dia_mm?`, `rung_spacing_mm?`, `rail {width_mm, thk_mm}?` |
 | `insulation_ring` | `width_mm`, `thk_mm`, `segments` |
 | `clip` | `plate {len_mm, wid_mm, thk_mm}`, `count`, `purpose` (`ladder`·`platform`·`pipe_support`·`earthing`·`nameplate`) |
 

@@ -486,11 +486,14 @@ fn cylinder_volume_matches_analytic() {
 }
 
 /// The reference vessels of `docs/beta-dod.md` §B, and a fixture holding every kind they leave out.
-const REFERENCE: [(&str, &str); 4] = [
+/// The Phase D2 fixtures (a column and a drum) hold the supports, internals and outfit D2 adds.
+const REFERENCE: [(&str, &str); 6] = [
     ("vessel-a", include_str!("../tests/reference/vessel-a.json")),
     ("vessel-b", include_str!("../tests/reference/vessel-b.json")),
     ("vessel-c", include_str!("../tests/reference/vessel-c.json")),
     ("every-kind", include_str!("../tests/reference/every-kind.json")),
+    ("d2-column", include_str!("../tests/reference/d2-column.json")),
+    ("d2-drum", include_str!("../tests/reference/d2-drum.json")),
 ];
 
 /// Every field `input` names is in `output`, with the same value (numbers compared as f64).
@@ -536,8 +539,31 @@ fn reference_vessels_round_trip() {
     }
     let all_elements = ["body_flange", "cone", "cylinder", "flat_cover", "head", "skirt"];
     assert_eq!(element_kinds.into_iter().collect::<Vec<_>>(), all_elements);
-    let all_attachments =
-        ["anchor_chair", "bracket", "clip", "insulation_ring", "leg", "lifting_lug", "limpet_coil", "nozzle", "saddle", "stiffening_ring"];
+    let all_attachments = [
+        "anchor_chair",
+        "baffle",
+        "bracket",
+        "clip",
+        "davit_socket",
+        "demister",
+        "distributor",
+        "earthing_boss",
+        "fireproofing",
+        "impingement_plate",
+        "insulation_ring",
+        "ladder",
+        "leg",
+        "lifting_lug",
+        "limpet_coil",
+        "nameplate",
+        "nozzle",
+        "platform",
+        "saddle",
+        "skirt_opening",
+        "stiffening_ring",
+        "tray_ring",
+        "weir",
+    ];
     assert_eq!(attachment_kinds.into_iter().collect::<Vec<_>>(), all_attachments);
     let all_frames = ["head_radial_at_r", "hillside", "parallel_to_axis", "radial", "tangential", "tilted"];
     assert_eq!(frames.iter().map(String::as_str).collect::<Vec<_>>(), all_frames);

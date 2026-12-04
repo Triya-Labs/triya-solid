@@ -642,7 +642,7 @@ fn check(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
             }
         }
     }
-    let (envelopes, mut not_checked) = shapes::envelopes(&doc, &r, &nozzles);
+    let (envelopes, mut not_checked) = shapes::envelopes(&doc, &r, &nozzles, &tables);
     not_checked.retain(|id| !errors.iter().any(|e| &e.id == id));
     let pairs = triya_shapes::pairs_within(&envelopes, clearance);
     let (clashes, near): (Vec<_>, Vec<_>) = pairs.into_iter().partition(|p| p.distance <= 1e-6);

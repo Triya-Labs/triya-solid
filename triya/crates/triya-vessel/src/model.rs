@@ -315,6 +315,10 @@ pub enum ElementKind {
         base_ring: BaseRing,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         top_offset_mm: Option<f64>,
+        /// A flared (conical) skirt: its diameter at the base, on the vessel's `diameter_basis`
+        /// (Plan-2 D2.1). Absent: straight, the top's diameter all the way down.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        diameter_base_mm: Option<f64>,
     },
     Cylinder {
         length_mm: f64,
@@ -715,6 +719,12 @@ pub enum AttachmentKind {
         wear_plate: Option<WearPlate>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         anchor_bolts: Option<AnchorBolts>,
+        /// The sliding saddle: its anchor bolt holes are slots along the axis (Plan-2 D2.3).
+        #[serde(default, skip_serializing_if = "is_false")]
+        sliding: bool,
+        /// A slot's length along the axis; default twice the hole.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slot_mm: Option<f64>,
     },
     /// A pattern of legs.
     Leg {
@@ -727,6 +737,11 @@ pub enum AttachmentKind {
         base_plate: Option<Plate>,
         #[serde(default)]
         start_angle_deg: f64,
+        /// A pad between each leg and the shell (legs on the shell).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pad: Option<LegPad>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bracing: Option<Bracing>,
     },
     /// A pattern of bracket (lug) supports.
     Bracket {
@@ -737,6 +752,8 @@ pub enum AttachmentKind {
         bottom_plate: Option<Plate>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bolt_holes: Option<BoltHoles>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pad: Option<BracketPad>,
     },
     /// Anchor-bolt chairs around a skirt.
     AnchorChair {
@@ -746,6 +763,9 @@ pub enum AttachmentKind {
         gusset_thk_mm: f64,
         top_plate_thk_mm: f64,
         bolt_dia_mm: f64,
+        /// `ring`: one continuous top ring over every chair (Plan-2 D2.1).
+        #[serde(default, skip_serializing_if = "is_default")]
+        style: ChairStyle,
     },
     StiffeningRing {
         section: RingSection,
@@ -774,6 +794,10 @@ pub enum AttachmentKind {
         hole_dia_mm: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pad: Option<Pad>,
+        /// A trunnion made of pipe (hollow), its OD and wall from the tables (Plan-2 D2.3);
+        /// absent: a solid round `plate.len_mm` across.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        trunnion_pipe: Option<PipeSize>,
     },
     InsulationRing {
         width_mm: f64,
@@ -795,6 +819,255 @@ pub enum AttachmentKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         closure_thk_mm: Option<f64>,
     },
+    /// An opening through a skirt with its sleeve (Plan-2 D2.1): an access opening, a vent or a
+    /// pipe sleeve, `axial` at its centre, `count` of them evenly round from `angle_deg`. The hole
+    /// is cut in the skirt to the sleeve's outside; the sleeve is its own body.
+    SkirtOpening {
+        purpose: OpeningPurpose,
+        /// The sleeve's bore (the clear opening).
+        diameter_mm: f64,
+        /// Default 10 mm (access), 6 mm (vent, pipe sleeve).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sleeve_thk_mm: Option<f64>,
+        /// How far the sleeve stands out of the skirt's outside; default 100 mm (access, pipe
+        /// sleeve), 50 mm (vent).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        projection_mm: Option<f64>,
+        /// How far it stands into the skirt.
+        #[serde(default)]
+        inside_mm: f64,
+        #[serde(default = "one")]
+        count: u32,
+    },
+    /// Fire-proofing on a skirt (Plan-2 D2.1): concrete `thickness_mm` thick from `axial` for
+    /// `height_mm`, outside and (or) inside, standing on the base ring.
+    Fireproofing {
+        thickness_mm: f64,
+        height_mm: f64,
+        #[serde(default = "yes")]
+        outside: bool,
+        #[serde(default = "yes")]
+        inside: bool,
+    },
+    /// Tray support rings inside a cylinder (Plan-2 D2.4): `count` rings `spacing_mm` apart
+    /// upward from `axial` (each ring's top), each `width_mm` in from the shell and `thk_mm`
+    /// thick; with a downcomer's bolting bars at the chord toward `angle_deg`.
+    TrayRing {
+        width_mm: f64,
+        thk_mm: f64,
+        #[serde(default = "one")]
+        count: u32,
+        #[serde(default)]
+        spacing_mm: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        downcomer: Option<Downcomer>,
+    },
+    /// A wire-mesh demister pad across a cylinder (Plan-2 D2.4), its underside at `axial`, on a
+    /// support ring, between optional grids.
+    Demister {
+        thickness_mm: f64,
+        /// Gap between the pad and the shell; default 5 mm.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        clearance_mm: Option<f64>,
+        /// Default 50 × 10.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        support_ring: Option<RingBar>,
+        /// Top and bottom grids as plates of this equivalent thickness (0: none).
+        #[serde(default)]
+        grid_thk_mm: f64,
+    },
+    /// A segmental baffle square to the axis (Plan-2 D2.4): the shell's circle less a window
+    /// `cut_mm` high at `angle_deg`, centred on `axial`.
+    Baffle {
+        cut_mm: f64,
+        thk_mm: f64,
+        /// Gap to the shell; default 3 mm.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        clearance_mm: Option<f64>,
+    },
+    /// A weir square to the axis (Plan-2 D2.4): the segment of the shell's circle `height_mm`
+    /// high from the shell at `angle_deg` (a horizontal drum: 180°, the bottom), centred on
+    /// `axial`.
+    Weir {
+        height_mm: f64,
+        thk_mm: f64,
+    },
+    /// An impingement plate inside the shell in front of an inlet (Plan-2 D2.4): a flat plate
+    /// `width_mm` across by `length_mm` along the axis, `gap_mm` in from the shell at
+    /// `angle_deg`, on two bars to the shell.
+    ImpingementPlate {
+        width_mm: f64,
+        length_mm: f64,
+        thk_mm: f64,
+        gap_mm: f64,
+        /// Default: the plate's thickness.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bar_thk_mm: Option<f64>,
+    },
+    /// An inlet distributor (Plan-2 D2.4): a pipe header across the vessel at `axial`, along the
+    /// diameter through `angle_deg`, capped, with holes along its underside.
+    Distributor {
+        nps: String,
+        schedule: String,
+        /// Default: the inside diameter less 100 mm.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        length_mm: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        perforations: Option<Perforations>,
+        #[serde(default = "yes")]
+        capped: bool,
+    },
+    /// A nameplate on its bracket (Plan-2 D2.5): two stand-off plates and the plate
+    /// (`len_mm` along the axis, `wid_mm` across), `standoff_mm` off the shell at `angle_deg`.
+    Nameplate {
+        plate: Plate,
+        #[serde(default = "default_standoff")]
+        standoff_mm: f64,
+        /// Default 6 mm.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bracket_thk_mm: Option<f64>,
+    },
+    /// Earthing bosses (Plan-2 D2.5): round bars standing out of the shell, `count` of them
+    /// evenly round from `angle_deg`.
+    EarthingBoss {
+        dia_mm: f64,
+        length_mm: f64,
+        #[serde(default = "one")]
+        count: u32,
+    },
+    /// A davit socket (Plan-2 D2.5): a pipe parallel to the axis, `standoff_mm` off the shell at
+    /// `angle_deg`, from `axial` (its bottom) up `length_mm`, closed at the bottom and held by
+    /// two clips.
+    DavitSocket {
+        nps: String,
+        schedule: String,
+        length_mm: f64,
+        standoff_mm: f64,
+        /// Default 12 mm.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        clip_thk_mm: Option<f64>,
+    },
+    /// A circular platform round a vertical vessel (Plan-2 D2.5, stretch goal): a deck
+    /// `width_mm` wide `gap_mm` off the shell, over `sweep_deg` centred on `angle_deg`, its top
+    /// at `axial`; a toe plate, posts and two rails at its outer edge.
+    Platform {
+        width_mm: f64,
+        sweep_deg: f64,
+        #[serde(default = "default_platform_gap")]
+        gap_mm: f64,
+        /// Default 8 mm (a chequer plate).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        deck_thk_mm: Option<f64>,
+        #[serde(default = "yes")]
+        handrail: bool,
+    },
+    /// A ladder up a vertical vessel (Plan-2 D2.5, stretch goal): two flat-bar rails
+    /// `width_mm` apart (centres), `standoff_mm` off the shell at `angle_deg`, from `axial` up
+    /// `height_mm`, with round rungs.
+    Ladder {
+        height_mm: f64,
+        #[serde(default = "default_ladder_width")]
+        width_mm: f64,
+        #[serde(default = "default_ladder_standoff")]
+        standoff_mm: f64,
+        /// Default 20 mm.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rung_dia_mm: Option<f64>,
+        /// Default 300 mm.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rung_spacing_mm: Option<f64>,
+        /// Default 65 × 12 flat bar.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rail: Option<RingBar>,
+    },
+}
+
+/// What a skirt opening is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OpeningPurpose {
+    Access,
+    Vent,
+    PipeSleeve,
+}
+
+/// A downcomer's bolting bars: two flat bars on the shell where the downcomer's chord meets it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Downcomer {
+    /// From the vessel axis to the chord, toward the attachment's `angle_deg`.
+    pub chord_mm: f64,
+    /// The bars' height, down from the ring's underside.
+    pub height_mm: f64,
+    /// How far each bar stands in from the shell.
+    pub width_mm: f64,
+    pub thk_mm: f64,
+}
+
+/// A flat bar: `width_mm` by `thk_mm`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct RingBar {
+    pub width_mm: f64,
+    pub thk_mm: f64,
+}
+
+/// A pipe size from the tables.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PipeSize {
+    pub nps: String,
+    pub schedule: String,
+}
+
+/// How anchor chairs are made (Plan-2 D2.1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ChairStyle {
+    /// A top plate per chair.
+    #[default]
+    Chairs,
+    /// One continuous top ring over every chair (a double base ring).
+    Ring,
+}
+
+/// A pad behind each bracket (Plan-2 D2.3): a curved plate on the shell `margin_mm` (default
+/// 25) bigger than the bracket all round.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BracketPad {
+    pub thk_mm: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub margin_mm: Option<f64>,
+}
+
+/// A pad between a leg and the shell (Plan-2 D2.2): `width_mm` round the shell, `length_mm`
+/// along the axis (centred on the leg's top end), `thk_mm` thick.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct LegPad {
+    pub width_mm: f64,
+    pub length_mm: f64,
+    pub thk_mm: f64,
+}
+
+/// Round-bar bracing between neighbouring legs (Plan-2 D2.2).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Bracing {
+    #[serde(default)]
+    pub style: BracingStyle,
+    pub rod_dia_mm: f64,
+    /// Below the legs' tops to the bracing's upper ends; default 15 % of the leg.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_mm: Option<f64>,
+    /// Above the legs' feet to the bracing's lower ends; default 15 % of the leg.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom_mm: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BracingStyle {
+    /// Two crossing bars per bay.
+    #[default]
+    X,
+    /// One diagonal per bay.
+    Single,
 }
 
 impl AttachmentKind {
@@ -812,7 +1085,33 @@ impl AttachmentKind {
             AttachmentKind::InsulationRing { .. } => "insulation_ring",
             AttachmentKind::Clip { .. } => "clip",
             AttachmentKind::Jacket { .. } => "jacket",
+            AttachmentKind::SkirtOpening { .. } => "skirt_opening",
+            AttachmentKind::Fireproofing { .. } => "fireproofing",
+            AttachmentKind::TrayRing { .. } => "tray_ring",
+            AttachmentKind::Demister { .. } => "demister",
+            AttachmentKind::Baffle { .. } => "baffle",
+            AttachmentKind::Weir { .. } => "weir",
+            AttachmentKind::ImpingementPlate { .. } => "impingement_plate",
+            AttachmentKind::Distributor { .. } => "distributor",
+            AttachmentKind::Nameplate { .. } => "nameplate",
+            AttachmentKind::EarthingBoss { .. } => "earthing_boss",
+            AttachmentKind::DavitSocket { .. } => "davit_socket",
+            AttachmentKind::Platform { .. } => "platform",
+            AttachmentKind::Ladder { .. } => "ladder",
         }
+    }
+
+    /// Inside the vessel (Plan-2 D2.4): drawn dashed behind the shell.
+    pub fn is_internal(&self) -> bool {
+        matches!(
+            self,
+            AttachmentKind::TrayRing { .. }
+                | AttachmentKind::Demister { .. }
+                | AttachmentKind::Baffle { .. }
+                | AttachmentKind::Weir { .. }
+                | AttachmentKind::ImpingementPlate { .. }
+                | AttachmentKind::Distributor { .. }
+        )
     }
 }
 
@@ -822,6 +1121,34 @@ fn default_contact_angle() -> f64 {
 
 fn yes() -> bool {
     true
+}
+
+fn one() -> u32 {
+    1
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+fn is_default<T: Default + PartialEq>(t: &T) -> bool {
+    *t == T::default()
+}
+
+fn default_standoff() -> f64 {
+    50.0
+}
+
+fn default_platform_gap() -> f64 {
+    150.0
+}
+
+fn default_ladder_width() -> f64 {
+    450.0
+}
+
+fn default_ladder_standoff() -> f64 {
+    200.0
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1052,8 +1379,19 @@ pub enum LegSection {
     Angle {
         size: String,
     },
+    /// A channel from upstream's standard sizes (`PFC 200x90x30`, `RSC 203x89`), web on the
+    /// shell, opening outward (Plan-2 D2.2).
     Channel {
         size: String,
+    },
+    /// An H beam (parallel flanges) by its dimensions, a flange on the shell (Plan-2 D2.2).
+    Beam {
+        height_mm: f64,
+        width_mm: f64,
+        web_mm: f64,
+        flange_mm: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        root_radius_mm: Option<f64>,
     },
 }
 
@@ -1081,8 +1419,21 @@ pub struct BoltHoles {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RingSection {
-    Bar { height_mm: f64, thk_mm: f64 },
-    Angle { size: String },
+    Bar {
+        height_mm: f64,
+        thk_mm: f64,
+    },
+    Angle {
+        size: String,
+    },
+    /// A tee: the web standing off the shell, the flange across its end (a ring girder,
+    /// Plan-2 D2.3).
+    Tee {
+        web_height_mm: f64,
+        web_thk_mm: f64,
+        flange_width_mm: f64,
+        flange_thk_mm: f64,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1563,8 +1914,9 @@ impl Element {
             }
         }
         match &self.kind {
-            ElementKind::Skirt { height_mm, base_ring, top_offset_mm } => {
+            ElementKind::Skirt { height_mm, base_ring, top_offset_mm, diameter_base_mm } => {
                 positive(at, "height_mm", *height_mm)?;
+                opt_positive(at, "diameter_base_mm", *diameter_base_mm)?;
                 positive(at, "base_ring.od_mm", base_ring.od_mm)?;
                 non_negative(at, "base_ring.id_mm", base_ring.id_mm)?;
                 positive(at, "base_ring.thickness_mm", base_ring.thickness_mm)?;
@@ -1793,8 +2145,14 @@ impl Attachment {
                 base_plate,
                 wear_plate,
                 anchor_bolts,
+                sliding,
+                slot_mm,
             } => {
                 positive(at, "width_mm", *width_mm)?;
+                opt_positive(at, "slot_mm", *slot_mm)?;
+                if *sliding && anchor_bolts.is_none() {
+                    return Err(invalid(at, "a sliding saddle's slots are its anchor bolt holes: give `anchor_bolts`"));
+                }
                 positive(at, "height_mm", *height_mm)?;
                 within(at, "contact_angle_deg", *contact_angle_deg, 1.0, 180.0)?;
                 positive(at, "web_thk_mm", *web_thk_mm)?;
@@ -1814,14 +2172,35 @@ impl Attachment {
                 }
                 Ok(())
             }
-            AttachmentKind::Leg { count: n, section, length_mm, base_plate, start_angle_deg, .. } => {
+            AttachmentKind::Leg { count: n, section, length_mm, base_plate, start_angle_deg, pad: lp, bracing, .. } => {
                 count(at, "count", *n)?;
                 match section {
                     LegSection::Pipe { nps, schedule } => {
                         ident(at, "section.pipe.nps", nps)?;
                         ident(at, "section.pipe.schedule", schedule)?;
                     }
-                    LegSection::Angle { size } | LegSection::Channel { size } => ident(at, "section.size", size)?,
+                    LegSection::Angle { size } | LegSection::Channel { size } => text(at, "section.size", size, MAX_ID_LEN)?,
+                    LegSection::Beam { height_mm, width_mm, web_mm, flange_mm, root_radius_mm } => {
+                        for (name, x) in [
+                            ("section.beam.height_mm", *height_mm),
+                            ("section.beam.width_mm", *width_mm),
+                            ("section.beam.web_mm", *web_mm),
+                            ("section.beam.flange_mm", *flange_mm),
+                        ] {
+                            positive(at, name, x)?;
+                        }
+                        opt_non_negative(at, "section.beam.root_radius_mm", *root_radius_mm)?;
+                    }
+                }
+                if let Some(p) = lp {
+                    positive(at, "pad.width_mm", p.width_mm)?;
+                    positive(at, "pad.length_mm", p.length_mm)?;
+                    positive(at, "pad.thk_mm", p.thk_mm)?;
+                }
+                if let Some(b) = bracing {
+                    positive(at, "bracing.rod_dia_mm", b.rod_dia_mm)?;
+                    opt_non_negative(at, "bracing.top_mm", b.top_mm)?;
+                    opt_non_negative(at, "bracing.bottom_mm", b.bottom_mm)?;
                 }
                 positive(at, "length_mm", *length_mm)?;
                 if let Some(b) = base_plate {
@@ -1829,8 +2208,12 @@ impl Attachment {
                 }
                 within(at, "start_angle_deg", *start_angle_deg, -3600.0, 3600.0)
             }
-            AttachmentKind::Bracket { count: n, gusset, top_plate, bottom_plate, bolt_holes } => {
+            AttachmentKind::Bracket { count: n, gusset, top_plate, bottom_plate, bolt_holes, pad: bp } => {
                 count(at, "count", *n)?;
+                if let Some(p) = bp {
+                    positive(at, "pad.thk_mm", p.thk_mm)?;
+                    opt_non_negative(at, "pad.margin_mm", p.margin_mm)?;
+                }
                 positive(at, "gusset.height_mm", gusset.height_mm)?;
                 positive(at, "gusset.width_mm", gusset.width_mm)?;
                 positive(at, "gusset.thk_mm", gusset.thk_mm)?;
@@ -1844,7 +2227,7 @@ impl Attachment {
                 }
                 Ok(())
             }
-            AttachmentKind::AnchorChair { count: n, height_mm, width_mm, gusset_thk_mm, top_plate_thk_mm, bolt_dia_mm } => {
+            AttachmentKind::AnchorChair { count: n, height_mm, width_mm, gusset_thk_mm, top_plate_thk_mm, bolt_dia_mm, .. } => {
                 count(at, "count", *n)?;
                 for (name, x) in [
                     ("height_mm", *height_mm),
@@ -1863,6 +2246,16 @@ impl Attachment {
                     positive(at, "section.bar.thk_mm", *thk_mm)
                 }
                 RingSection::Angle { size } => ident(at, "section.angle.size", size),
+                RingSection::Tee { web_height_mm, web_thk_mm, flange_width_mm, flange_thk_mm } => {
+                    positive(at, "section.tee.web_height_mm", *web_height_mm)?;
+                    positive(at, "section.tee.web_thk_mm", *web_thk_mm)?;
+                    positive(at, "section.tee.flange_width_mm", *flange_width_mm)?;
+                    positive(at, "section.tee.flange_thk_mm", *flange_thk_mm)?;
+                    if web_thk_mm > flange_width_mm {
+                        return Err(invalid(at, "a tee's flange must be at least as wide as its web is thick"));
+                    }
+                    Ok(())
+                }
             },
             AttachmentKind::LimpetCoil { pipe_nps, schedule, pitch_mm, turns, end_axial_mm, start_angle_deg, .. } => {
                 ident(at, "pipe_nps", pipe_nps)?;
@@ -1875,7 +2268,14 @@ impl Attachment {
                 }
                 within(at, "start_angle_deg", *start_angle_deg, -3600.0, 3600.0)
             }
-            AttachmentKind::LiftingLug { plate: lp, hole_dia_mm, pad: p, .. } => {
+            AttachmentKind::LiftingLug { plate: lp, hole_dia_mm, pad: p, trunnion_pipe, style } => {
+                if let Some(t) = trunnion_pipe {
+                    if *style != LugStyle::Trunnion {
+                        return Err(invalid(at, "`trunnion_pipe` is for `style: trunnion`"));
+                    }
+                    ident(at, "trunnion_pipe.nps", &t.nps)?;
+                    ident(at, "trunnion_pipe.schedule", &t.schedule)?;
+                }
                 positive(at, "plate.len_mm", lp.len_mm)?;
                 positive(at, "plate.height_mm", lp.height_mm)?;
                 positive(at, "plate.thk_mm", lp.thk_mm)?;
@@ -1899,6 +2299,107 @@ impl Attachment {
                 positive(at, "thickness_mm", *thickness_mm)?;
                 positive(at, "length_mm", *length_mm)?;
                 opt_positive(at, "closure_thk_mm", *closure_thk_mm)
+            }
+            AttachmentKind::SkirtOpening { diameter_mm, sleeve_thk_mm, projection_mm, inside_mm, count: n, .. } => {
+                positive(at, "diameter_mm", *diameter_mm)?;
+                opt_positive(at, "sleeve_thk_mm", *sleeve_thk_mm)?;
+                opt_non_negative(at, "projection_mm", *projection_mm)?;
+                non_negative(at, "inside_mm", *inside_mm)?;
+                count(at, "count", *n)
+            }
+            AttachmentKind::Fireproofing { thickness_mm, height_mm, outside, inside } => {
+                positive(at, "thickness_mm", *thickness_mm)?;
+                positive(at, "height_mm", *height_mm)?;
+                if !outside && !inside {
+                    return Err(invalid(at, "fire-proofing goes `outside`, `inside` or both"));
+                }
+                Ok(())
+            }
+            AttachmentKind::TrayRing { width_mm, thk_mm, count: n, spacing_mm, downcomer } => {
+                positive(at, "width_mm", *width_mm)?;
+                positive(at, "thk_mm", *thk_mm)?;
+                count(at, "count", *n)?;
+                non_negative(at, "spacing_mm", *spacing_mm)?;
+                if *n > 1 && *spacing_mm <= *thk_mm {
+                    return Err(invalid(at, "several tray rings need a `spacing_mm` larger than a ring is thick"));
+                }
+                if let Some(d) = downcomer {
+                    non_negative(at, "downcomer.chord_mm", d.chord_mm)?;
+                    positive(at, "downcomer.height_mm", d.height_mm)?;
+                    positive(at, "downcomer.width_mm", d.width_mm)?;
+                    positive(at, "downcomer.thk_mm", d.thk_mm)?;
+                }
+                Ok(())
+            }
+            AttachmentKind::Demister { thickness_mm, clearance_mm, support_ring, grid_thk_mm } => {
+                positive(at, "thickness_mm", *thickness_mm)?;
+                opt_non_negative(at, "clearance_mm", *clearance_mm)?;
+                if let Some(r) = support_ring {
+                    positive(at, "support_ring.width_mm", r.width_mm)?;
+                    positive(at, "support_ring.thk_mm", r.thk_mm)?;
+                }
+                non_negative(at, "grid_thk_mm", *grid_thk_mm)
+            }
+            AttachmentKind::Baffle { cut_mm, thk_mm, clearance_mm } => {
+                positive(at, "cut_mm", *cut_mm)?;
+                positive(at, "thk_mm", *thk_mm)?;
+                opt_non_negative(at, "clearance_mm", *clearance_mm)
+            }
+            AttachmentKind::Weir { height_mm, thk_mm } => {
+                positive(at, "height_mm", *height_mm)?;
+                positive(at, "thk_mm", *thk_mm)
+            }
+            AttachmentKind::ImpingementPlate { width_mm, length_mm, thk_mm, gap_mm, bar_thk_mm } => {
+                positive(at, "width_mm", *width_mm)?;
+                positive(at, "length_mm", *length_mm)?;
+                positive(at, "thk_mm", *thk_mm)?;
+                positive(at, "gap_mm", *gap_mm)?;
+                opt_positive(at, "bar_thk_mm", *bar_thk_mm)
+            }
+            AttachmentKind::Distributor { nps, schedule, length_mm, perforations, .. } => {
+                ident(at, "nps", nps)?;
+                ident(at, "schedule", schedule)?;
+                opt_positive(at, "length_mm", *length_mm)?;
+                if let Some(h) = perforations {
+                    count(at, "perforations.count", h.count)?;
+                    positive(at, "perforations.dia_mm", h.dia_mm)?;
+                }
+                Ok(())
+            }
+            AttachmentKind::Nameplate { plate: p, standoff_mm, bracket_thk_mm } => {
+                plate(at, "plate", p)?;
+                positive(at, "standoff_mm", *standoff_mm)?;
+                opt_positive(at, "bracket_thk_mm", *bracket_thk_mm)
+            }
+            AttachmentKind::EarthingBoss { dia_mm, length_mm, count: n } => {
+                positive(at, "dia_mm", *dia_mm)?;
+                positive(at, "length_mm", *length_mm)?;
+                count(at, "count", *n)
+            }
+            AttachmentKind::DavitSocket { nps, schedule, length_mm, standoff_mm, clip_thk_mm } => {
+                ident(at, "nps", nps)?;
+                ident(at, "schedule", schedule)?;
+                positive(at, "length_mm", *length_mm)?;
+                non_negative(at, "standoff_mm", *standoff_mm)?;
+                opt_positive(at, "clip_thk_mm", *clip_thk_mm)
+            }
+            AttachmentKind::Platform { width_mm, sweep_deg, gap_mm, deck_thk_mm, .. } => {
+                positive(at, "width_mm", *width_mm)?;
+                within(at, "sweep_deg", *sweep_deg, 1.0, 360.0)?;
+                non_negative(at, "gap_mm", *gap_mm)?;
+                opt_positive(at, "deck_thk_mm", *deck_thk_mm)
+            }
+            AttachmentKind::Ladder { height_mm, width_mm, standoff_mm, rung_dia_mm, rung_spacing_mm, rail } => {
+                positive(at, "height_mm", *height_mm)?;
+                positive(at, "width_mm", *width_mm)?;
+                non_negative(at, "standoff_mm", *standoff_mm)?;
+                opt_positive(at, "rung_dia_mm", *rung_dia_mm)?;
+                opt_positive(at, "rung_spacing_mm", *rung_spacing_mm)?;
+                if let Some(r) = rail {
+                    positive(at, "rail.width_mm", r.width_mm)?;
+                    positive(at, "rail.thk_mm", r.thk_mm)?;
+                }
+                Ok(())
             }
         }
     }

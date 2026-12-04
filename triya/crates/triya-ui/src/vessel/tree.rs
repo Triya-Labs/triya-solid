@@ -81,7 +81,11 @@ pub fn attachment_line(a: &Attachment) -> String {
         AttachmentKind::LiftingLug { .. } => format!("Lifting lug · {angle}"),
         AttachmentKind::Clip { .. } => format!("Clip · {angle}"),
         #[allow(unreachable_patterns)]
-        _ => a.kind.name().replace('_', " "),
+        // D2's kinds by name; a kind it does not know yet shows its id.
+        _ => match triya_vessel::edit::kind_label(a.kind.name()) {
+            "?" => a.kind.name().replace('_', " "),
+            label => label.to_string(),
+        },
     }
 }
 

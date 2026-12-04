@@ -195,6 +195,14 @@ pub fn elevation(m: &VesselModel, view: &mut View) {
                 | AttachmentKind::LiftingLug { .. }
                 | AttachmentKind::Bracket { .. }
                 | AttachmentKind::Saddle { .. }
+                | AttachmentKind::SkirtOpening { .. }
+                | AttachmentKind::TrayRing { .. }
+                | AttachmentKind::Demister { .. }
+                | AttachmentKind::Baffle { .. }
+                | AttachmentKind::Weir { .. }
+                | AttachmentKind::Nameplate { .. }
+                | AttachmentKind::DavitSocket { .. }
+                | AttachmentKind::Platform { .. }
         );
         if !positioned || matches!(a.kind, AttachmentKind::Saddle { .. }) && !m.vertical() {
             continue;
