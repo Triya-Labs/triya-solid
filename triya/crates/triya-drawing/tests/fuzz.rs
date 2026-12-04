@@ -4,8 +4,10 @@
 //! (random and degenerate values, wrong types, removed keys, duplicated or reordered array items)
 //! and sends it through everything that reads a vessel without the kernel: `vessel.new`,
 //! `vessel.set` (whole document and JSON patch), `vessel.inspect`, `vessel.bom`,
-//! `vessel.ga.generate` and `vessel.ga.export` (svg, dxf, pdf), plus the library calls the UI makes
-//! directly (parse, validate, resolve, plan). An `EngineError::Internal` is a panic the engine
+//! the GA's analytic sheet (what `vessel.ga.generate` lays the upstream drawing out from, and the
+//! panel's preview) plotted through a pen, plus the library calls the UI makes directly (parse,
+//! validate, resolve, plan). `vessel.ga.generate` itself regenerates the vessel (the kernel), so
+//! `triya-ga`'s hostile-params test covers the commands. An `EngineError::Internal` is a panic the engine
 //! caught; a library panic is caught here. Both fail the test. `vessel.regenerate` is left out: it
 //! drives the kernel (minutes per vessel) and its inputs are the plans checked here.
 //!
@@ -15,11 +17,13 @@
 use serde_json::{Map, Value, json};
 use solidcraft_engine::{EngineError, Session};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use triya_drawing::ga::GaOptions;
+use triya_drawing::model::{Layer, LineStyle, P2};
+use triya_drawing::plot::{Align, Plotter, plot_sheet};
 use triya_vessel::model::{MAX_ATTACHMENTS, MAX_ELEMENTS, MAX_ID_LEN, MAX_LENGTH_MM, VesselDoc};
 
 fn registered() {
     solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
-    solidcraft_engine::cmd::triya_extra::register(triya_drawing::COMMANDS).unwrap();
 }
 
 fn references() -> Vec<Value> {
@@ -233,6 +237,38 @@ fn library(doc: &Value) -> Result<bool, String> {
     .map_err(|e| e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())
 }
 
+/// A pen that only counts.
+#[derive(Default)]
+struct Pen(usize);
+
+impl Plotter for Pen {
+    fn set_layer(&mut self, _: Layer) {}
+    fn set_line_style(&mut self, _: LineStyle) {}
+    fn set_width(&mut self, _: f64) {}
+    fn line(&mut self, _: P2, _: P2) {
+        self.0 += 1;
+    }
+    fn arc(&mut self, _: P2, _: f64, _: f64, _: f64) {
+        self.0 += 1;
+    }
+    fn circle(&mut self, _: P2, _: f64) {
+        self.0 += 1;
+    }
+    fn text(&mut self, _: P2, _: f64, _: f64, _: Align, _: &str) {
+        self.0 += 1;
+    }
+}
+
+/// The GA's analytic sheet of the session's vessel, plotted: whether it was drawn, or the panic.
+fn drawn(s: &mut Session) -> Result<bool, String> {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Ok((sheet, _)) = triya_drawing::commands::sheet(s, &GaOptions::default()) else { return false };
+        let mut pen = Pen::default();
+        plot_sheet(&mut pen, &sheet).is_ok() && pen.0 > 0
+    }))
+    .map_err(|e| e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())
+}
+
 #[test]
 fn fuzzed_vessel_json_never_panics() {
     registered();
@@ -276,13 +312,10 @@ fn fuzzed_vessel_json_never_panics() {
             let r = s.execute(id, &p);
             t.check(case, id, &r);
         }
-        let g = s.execute("vessel.ga.generate", &json!({}));
-        if t.check(case, "vessel.ga.generate", &g) {
-            t.drawn += 1;
-            // Exporting every case to PDF too costs little (the writer is ours, no fonts).
-            let format = ["svg", "dxf", "pdf"].get(case % 3).copied().unwrap_or("svg");
-            let r = s.execute("vessel.ga.export", &json!({"format": format}));
-            t.check(case, "vessel.ga.export", &r);
+        match drawn(&mut s) {
+            Err(msg) => t.panics.push(format!("case {case} GA sheet: {msg}")),
+            Ok(true) => t.drawn += 1,
+            Ok(false) => {}
         }
     }
     eprintln!(

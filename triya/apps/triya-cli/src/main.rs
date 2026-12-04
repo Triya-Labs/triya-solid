@@ -14,7 +14,7 @@ use std::process::ExitCode;
 mod triya_mcp;
 
 fn main() -> ExitCode {
-    for commands in [triya_vessel::COMMANDS, triya_drawing::COMMANDS] {
+    for commands in [triya_vessel::COMMANDS, triya_ga::COMMANDS] {
         if let Err(e) = solidcraft_engine::cmd::triya_extra::register(commands) {
             let _ = writeln!(std::io::stderr(), "triya-cli: {e}");
             return ExitCode::FAILURE;

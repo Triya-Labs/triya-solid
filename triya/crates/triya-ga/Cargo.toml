@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copyright (c) 2026 Triya CAD 3D contributors
+[package]
+name = "triya-ga"
+description = "Triya CAD 3D general-arrangement drawings composed as upstream drawings (vessel.ga.*): views, dimensions, marks, tables and the OET title block through drawing.* commands"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The rules: the analytic sheet (layout, dimensions, labels, tables) the GA is composed from.
+triya-drawing = { workspace = true }
+triya-vessel = { workspace = true }
+# Commands only: the drawing.* commands compose the GA (ADR-0003; no kernel).
+solidcraft-engine = { workspace = true }
