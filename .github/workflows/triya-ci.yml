@@ -273,8 +273,9 @@ jobs:
           sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
           free -g
       - name: Clippy (workspace)
-        # Three rustc at a time: four at once on solidcraft-engine and ui-egui starved the runner.
-        run: cargo clippy -j 3 --workspace --all-targets --profile ci --locked -- -D warnings
+        # Two rustc at a time: four at once on solidcraft-engine and ui-egui starved the runner, and
+        # three still lost it twice running on swap once the exchanger crates joined (3 Dec 2026).
+        run: cargo clippy -j 2 --workspace --all-targets --profile ci --locked -- -D warnings
       - name: Tests of the crates with seams
         run: |
           # The ci profile, as upstream: egui's debug assertions trip in headless UI tests otherwise.

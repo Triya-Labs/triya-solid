@@ -226,7 +226,7 @@ fn text(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, label: &str, fi
     }
 }
 
-fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc: &VesselDoc, a: &Attachment, actions: &mut Vec<Option<Action>>) {
+pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc: &VesselDoc, a: &Attachment, actions: &mut Vec<Option<Action>>) {
     let t = Tokens::get();
     let resolved = p.resolved().cloned();
     let step = if p.no_snap { 0.0 } else { edits::snap_step(doc, &a.host) };
@@ -270,7 +270,7 @@ fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc: &VesselDo
                 ed.actions.push(edits::axial_ref(doc, r, &a.id, to));
             }
             let key = format!("{}/axial/mm", a.id);
-            if let Some(Some(x)) = p.num_field(ui, &key, Some(a.axial.mm), "mm", FIELD_W) {
+            if let Some(Some(x)) = p.len_field(ui, &key, Some(a.axial.mm), "", FIELD_W) {
                 ed.set(&["axial", "mm"], Some(json!(x)));
             }
         });
@@ -308,7 +308,12 @@ fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc: &VesselDo
             };
             if !field.is_empty() {
                 let key = format!("{}/frame/{field}", a.id);
-                match p.num_field(ui, &key, value, if clearable { "auto" } else { "" }, FIELD_W) {
+                let r = if field == "tilt_deg" {
+                    p.num_field(ui, &key, value, "", FIELD_W)
+                } else {
+                    p.len_field(ui, &key, value, if clearable { "auto" } else { "" }, FIELD_W)
+                };
+                match r {
                     Some(Some(x)) => ed.set(&["frame", field], Some(json!(x))),
                     Some(None) if clearable => ed.set(&["frame", field], None),
                     _ => {}
@@ -352,7 +357,7 @@ fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc: &VesselDo
 }
 
 /// NPS sizes of the shipped pipe tables (smallest first) and each size's schedules.
-fn pipe_sizes(app: &SolveApp) -> Vec<(String, Vec<String>)> {
+pub(super) fn pipe_sizes(app: &SolveApp) -> Vec<(String, Vec<String>)> {
     let Ok(tables) = triya_vessel::presets::tables(&app.session) else { return Vec::new() };
     let mut sizes: Vec<(String, f64, Vec<String>)> = Vec::new();
     for r in tables.pipe_rows() {
@@ -390,7 +395,7 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
         }
         ui.label("or wall");
         let key = format!("{}/neck_thk_mm", ed.a.id);
-        match p.num_field(ui, &key, *neck_thk_mm, "sch", 44.0) {
+        match p.len_field(ui, &key, *neck_thk_mm, "sch", 44.0) {
             Some(Some(x)) => ed.set(&["neck_thk_mm"], Some(json!(x))),
             Some(None) => ed.set(&["neck_thk_mm"], None),
             None => {}
@@ -448,12 +453,12 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
             ed.set(&["projection", "from"], Some(json!(f)));
         }
         let key = format!("{}/projection/mm", ed.a.id);
-        if let Some(Some(x)) = p.num_field(ui, &key, Some(projection.mm), "mm", FIELD_W) {
+        if let Some(Some(x)) = p.len_field(ui, &key, Some(projection.mm), "", FIELD_W) {
             ed.set(&["projection", "mm"], Some(json!(x)));
         }
         ui.label("inside");
         let key = format!("{}/inside_projection_mm", ed.a.id);
-        if let Some(Some(x)) = p.num_field(ui, &key, Some(*inside_projection_mm), "mm", 44.0) {
+        if let Some(Some(x)) = p.len_field(ui, &key, Some(*inside_projection_mm), "", 44.0) {
             ed.set(&["inside_projection_mm"], Some(json!(x)));
         }
     });
@@ -470,11 +475,11 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
         }
         if let Some(pd) = pad {
             let key = format!("{}/pad/width_mm", ed.a.id);
-            if let Some(Some(x)) = p.num_field(ui, &key, Some(pd.width_mm), "width", 44.0) {
+            if let Some(Some(x)) = p.len_field(ui, &key, Some(pd.width_mm), "width", 44.0) {
                 ed.set(&["pad", "width_mm"], Some(json!(x)));
             }
             let key = format!("{}/pad/thickness_mm", ed.a.id);
-            if let Some(Some(x)) = p.num_field(ui, &key, Some(pd.thickness_mm), "t", 36.0) {
+            if let Some(Some(x)) = p.len_field(ui, &key, Some(pd.thickness_mm), "t", 36.0) {
                 ed.set(&["pad", "thickness_mm"], Some(json!(x)));
             }
         }

@@ -7435,6 +7435,8 @@ dependencies = [
  "triya-drawing",
  "triya-ga",
  "triya-hx",
+ "triya-shapes",
+ "triya-stdlib",
  "triya-vessel",
 ]
 
