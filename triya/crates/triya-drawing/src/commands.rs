@@ -133,6 +133,16 @@ pub fn options_from(cmd: &str, base: GaOptions, p: &Value) -> solidcraft_engine:
 
 /// The GA sheet of the design's vessel with `opts`, and what to warn about.
 pub fn sheet(s: &mut Session, opts: &GaOptions) -> solidcraft_engine::Result<(Sheet, Vec<String>)> {
+    sheet_with(s, opts, |_| Vec::new())
+}
+
+/// [`sheet`] with the extra tables `extra` makes from the vessel model (`triya-ga`'s drawing list
+/// and TEMA data, Plan-2 F2).
+pub fn sheet_with(
+    s: &mut Session,
+    opts: &GaOptions,
+    extra: impl FnOnce(&VesselModel) -> Vec<crate::model::Table>,
+) -> solidcraft_engine::Result<(Sheet, Vec<String>)> {
     let doc = stored_doc(s)?;
     let tables = presets::tables(s)?;
     let m = VesselModel::new(&doc, tables, presets::private_support_tables(s))?;
@@ -151,7 +161,7 @@ pub fn sheet(s: &mut Session, opts: &GaOptions) -> solidcraft_engine::Result<(Sh
     } else {
         None
     };
-    let sheet = ga::general_arrangement(&m, bom.as_ref(), opts)?;
+    let sheet = ga::general_arrangement_with(&m, bom.as_ref(), opts, extra(&m))?;
     Ok((sheet, warnings))
 }
 

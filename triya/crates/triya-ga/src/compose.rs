@@ -19,14 +19,14 @@
 //! Everything runs inside the one command, so it is one undo step; what it made is kept in the
 //! drawing's [`Registry`], so an update replaces only what Triya made and nobody touched.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 use solidcraft_engine::doc::metadata::Owner;
 use solidcraft_engine::{EngineError, Session};
 use triya_drawing::commands::SHEET_KEY;
 use triya_drawing::ga::{self, GaOptions};
-use triya_drawing::model::{DimKind, Edge, Label, P2, Sheet, TableKind, View, ViewKind, bounds};
+use triya_drawing::model::{DimKind, Edge, Label, P2, Sheet, Table, TableKind, View, ViewKind, bounds};
 use triya_drawing::plot::{self, scale_text};
 use triya_drawing::proj::Basis;
 use triya_drawing::vessel_views::{self, VesselModel};
@@ -35,15 +35,17 @@ use triya_vessel::nozzle::{V3, cross, dot, mul, norm, sub};
 use triya_vessel::presets;
 
 use crate::frame::{ViewFrame, model_point};
+use crate::hx_sheets::{self, HxSet};
 use crate::paper::{CAP, PaperPlotter, Strokes};
 use crate::refs::{Edges, Finder, edge_near};
 use crate::registry::{self, Item, Registry};
+use crate::set;
 use crate::title_block;
 
 /// Where vessel bodies' names start.
-const BODY_PREFIX: &str = "Vessel ";
+pub(crate) const BODY_PREFIX: &str = "Vessel ";
 /// How near (model mm) an analytic point must be to a model corner to be that corner.
-const PICK_TOL: f64 = 1.0;
+pub(crate) const PICK_TOL: f64 = 1.0;
 
 /// What a run did, for the reply.
 #[derive(Debug, Default)]
@@ -62,7 +64,7 @@ pub struct Report {
 }
 
 /// The vessel's bodies: (name, drawn in the views).
-fn vessel_bodies(s: &Session) -> Vec<(String, bool)> {
+pub(crate) fn vessel_bodies(s: &Session) -> Vec<(String, bool)> {
     s.model.state().bodies.iter().filter(|b| b.name.starts_with(BODY_PREFIX)).map(|b| (b.name.clone(), !b.name.contains(" coil"))).collect()
 }
 
@@ -73,11 +75,30 @@ pub fn stored_drawing(s: &Session) -> Option<u64> {
     s.doc.drawings.iter().any(|d| d.id == id).then_some(id)
 }
 
-fn keep_in_design(s: &mut Session, opts: &GaOptions, drawing: &str) -> solidcraft_engine::Result<()> {
+/// The printed sheets of the set by their roles' order (`ga`, `orientation`, … `supports`, a
+/// role's further sheets `nozzles.2` … after its first).
+pub fn set_order(reg: &Registry) -> Vec<String> {
+    let mut out = Vec::new();
+    for role in set::ROLES {
+        if let Some(id) = reg.sheets.get(role) {
+            out.push(id.clone());
+        }
+        let mut more: Vec<(u32, &String)> =
+            reg.sheets.iter().filter_map(|(k, id)| Some((k.strip_prefix(role)?.strip_prefix('.')?.parse::<u32>().ok()?, id))).collect();
+        more.sort();
+        out.extend(more.into_iter().map(|(_, id)| id.clone()));
+    }
+    out
+}
+
+fn keep_in_design(s: &mut Session, opts: &GaOptions, drawing: &str, wanted: Option<&[String]>) -> solidcraft_engine::Result<()> {
     let value = serde_json::to_value(opts).map_err(|e| EngineError::Other(e.to_string()))?;
     let mut next = s.doc.metadata.clone();
-    next.set(Owner::Design, SHEET_KEY, json!({"options": value, "drawing": drawing}))
-        .map_err(|e| EngineError::Other(format!("cannot keep the drawing's options: {e}")))?;
+    let mut kept = json!({"options": value, "drawing": drawing});
+    if let Some(w) = wanted {
+        kept["sheets"] = json!(w);
+    }
+    next.set(Owner::Design, SHEET_KEY, kept).map_err(|e| EngineError::Other(format!("cannot keep the drawing's options: {e}")))?;
     if next != s.doc.metadata {
         s.doc_mut().metadata = next;
     }
@@ -85,29 +106,32 @@ fn keep_in_design(s: &mut Session, opts: &GaOptions, drawing: &str) -> solidcraf
 }
 
 /// A view's direction for `drawing.view.base`: looking along −toward, `up` up.
-fn view_param(b: &Basis) -> Value {
+pub(crate) fn view_param(b: &Basis) -> Value {
     let dir = cross(b.up, b.right);
     json!({"direction": dir, "up": b.up})
 }
 
-fn paper_xy(p: P2) -> Value {
+pub(crate) fn paper_xy(p: P2) -> Value {
     json!([(p.x * 1000.0).round() / 1000.0, (p.y * 1000.0).round() / 1000.0])
 }
 
 /// The run's state.
-struct Run<'a> {
-    reg: Registry,
-    seen: BTreeSet<String>,
-    report: Report,
-    m: &'a VesselModel,
-    sheet: &'a Sheet,
-    edges: Edges,
-    finder: Finder,
-    bodies: Vec<(String, bool)>,
+pub(crate) struct Run<'a> {
+    pub(crate) reg: Registry,
+    pub(crate) seen: BTreeSet<String>,
+    pub(crate) report: Report,
+    pub(crate) m: &'a VesselModel,
+    pub(crate) sheet: &'a Sheet,
+    pub(crate) edges: Edges,
+    pub(crate) finder: Finder,
+    pub(crate) bodies: Vec<(String, bool)>,
+    /// Where each body is placed: (its occurrence path, its definition's body name). An
+    /// exchanger's bodies live in components, which `hide_bodies` names by path.
+    pub(crate) places: BTreeMap<String, (Vec<u64>, String)>,
 }
 
 impl Run<'_> {
-    fn warn(&mut self, w: String) {
+    pub(crate) fn warn(&mut self, w: String) {
         if self.report.warnings.len() < 200 {
             self.report.warnings.push(w);
         }
@@ -115,7 +139,7 @@ impl Run<'_> {
 
     /// Make the item `key` unless the user deleted it or edited the one made before (kept);
     /// one made before and untouched is made again.
-    fn keyed(
+    pub(crate) fn keyed(
         &mut self,
         s: &mut Session,
         key: String,
@@ -161,7 +185,7 @@ impl Run<'_> {
     /// The model end an analytic view point is: the corner or circle centre there, else the
     /// same point across the axis (a revolved body's corners are on its seam side only), else a
     /// corner or centre level with it along the measured direction `along` (plane, unit).
-    fn end(&self, frame: &ViewFrame, basis: &Basis, p: P2, prefer: &[String], along: [f64; 2]) -> Option<crate::refs::End> {
+    pub(crate) fn end(&self, frame: &ViewFrame, basis: &Basis, p: P2, prefer: &[String], along: [f64; 2]) -> Option<crate::refs::End> {
         let q = model_point(basis, p);
         let axis = self.m.axis();
         let mirrored = sub(mul(axis, 2.0 * dot(q, axis)), q);
@@ -171,12 +195,12 @@ impl Run<'_> {
             .or_else(|| self.finder.end_along(frame, frame.plane(q), along, PICK_TOL))
     }
 
-    fn visible_bodies(&self) -> Vec<String> {
+    pub(crate) fn visible_bodies(&self) -> Vec<String> {
         self.bodies.iter().filter(|(_, v)| *v).map(|(n, _)| n.clone()).collect()
     }
 
     /// The bodies of attachment or element `id` that the views draw.
-    fn bodies_of(&self, id: &str) -> Vec<String> {
+    pub(crate) fn bodies_of(&self, id: &str) -> Vec<String> {
         let exact = format!("{BODY_PREFIX}{id}");
         let pre = format!("{exact} ");
         self.bodies.iter().filter(|(n, v)| *v && (*n == exact || n.starts_with(&pre))).map(|(n, _)| n.clone()).collect()
@@ -210,16 +234,60 @@ fn matches(f: &ViewFrame, b: &Basis) -> f64 {
     dot(f.x, b.right) + dot(f.y, b.up)
 }
 
+/// The sheets a design asked for (`vessel.ga.generate {sheets}`), kept with its options.
+pub fn stored_sheets(s: &Session) -> Option<Vec<String>> {
+    let v = s.doc.metadata.get(SHEET_KEY)?.get("sheets")?;
+    serde_json::from_value(v.clone()).ok()
+}
+
+/// The set's plan, the exchanger's sheets' data, the GA's extra tables and warnings.
+pub(crate) fn set_plan(m: &VesselModel, opts: &GaOptions, wanted: Option<&[String]>) -> (Vec<set::Planned>, Option<HxSet>, Vec<Table>, Vec<String>) {
+    let mut warnings = Vec::new();
+    let hx = match hx_sheets::of(m) {
+        Some(Ok(x)) => Some(x),
+        Some(Err(e)) => {
+            warnings.push(format!("the exchanger's sheets are left out: {e}"));
+            None
+        }
+        None => None,
+    };
+    let plates = hx.as_ref().is_some_and(|x| !x.b.plates.is_empty());
+    let plan = set::plan(m, hx.is_some(), plates, opts.size, wanted);
+    let mut extra = Vec::new();
+    if plan.len() > 1 {
+        let number = ga::title_block(m, 1.0, opts).drawing_number;
+        extra.push(set::drawing_list(&number, &plan));
+    }
+    if let Some(x) = &hx {
+        extra.push(hx_sheets::tema_table(x));
+    }
+    (plan, hx, extra, warnings)
+}
+
 /// Generate or update the GA drawing. `fresh`: start a new drawing even if the design has one.
-pub fn run(s: &mut Session, opts: &GaOptions, fresh: bool) -> solidcraft_engine::Result<(Report, Sheet)> {
-    let (sheet, warnings) = triya_drawing::commands::sheet(s, opts)?;
+/// `wanted`: the roles of the set to draw (all that apply when `None`).
+pub fn run(s: &mut Session, opts: &GaOptions, fresh: bool, wanted: Option<Vec<String>>) -> solidcraft_engine::Result<(Report, Sheet)> {
     let doc = stored_doc(s)?;
     let tables = presets::tables(s)?;
     let m = VesselModel::new(&doc, tables, presets::private_support_tables(s))?;
+    let (plan, hx, extra, plan_warnings) = set_plan(&m, opts, wanted.as_deref());
+    let (sheet, mut warnings) = triya_drawing::commands::sheet_with(s, opts, |_| extra)?;
+    warnings.extend(plan_warnings);
     if vessel_bodies(s).is_empty() {
         crate::call(s, "vessel.regenerate", json!({}))?;
     }
-    let bodies = vessel_bodies(s);
+    let mut bodies = vessel_bodies(s);
+    // An exchanger's tubes past the envelope (thousands of bodies at full detail) stay out of the
+    // GA's views: the tubesheet and bundle sheets draw them from the layout.
+    if let Some(x) = &hx
+        && x.hx.lod != triya_hx::bundle::Lod::Envelope
+    {
+        for (n, shown) in &mut bodies {
+            if n.strip_prefix(BODY_PREFIX).is_some_and(|id| id.starts_with("TB ") || id.starts_with("TR ") || id.starts_with("SL ")) {
+                *shown = false;
+            }
+        }
+    }
     if bodies.is_empty() {
         return Err(EngineError::Other("the vessel has no bodies to draw: regenerate it first (vessel.regenerate)".into()));
     }
@@ -235,7 +303,8 @@ pub fn run(s: &mut Session, opts: &GaOptions, fresh: bool) -> solidcraft_engine:
     // context asks for an open Sheet view of the sheet each sketch is made on, and the GA makes
     // sketches on sheets nobody has open (the orientation, the section's helper sheet).
     copy.view_context = solidcraft_engine::ViewContext::default();
-    let mut report = compose(&mut copy, opts, &m, &sheet, existing, bodies, edges, finder)?;
+    let set = SetInput { plan: &plan, hx: hx.as_ref(), wanted: wanted.as_deref() };
+    let mut report = compose(&mut copy, opts, &m, &sheet, existing, bodies, edges, finder, &set)?;
     copy.open_drawing = s.open_drawing.filter(|id| copy.doc.drawings.iter().any(|d| d.id == *id));
     copy.model_focus = s.model_focus;
     copy.view_context = s.view_context.clone();
@@ -244,6 +313,13 @@ pub fn run(s: &mut Session, opts: &GaOptions, fresh: bool) -> solidcraft_engine:
     s.accept_computed(copy)?;
     report.warnings.splice(0..0, warnings);
     Ok((report, sheet))
+}
+
+/// The drawing set a run makes (Plan-2 F2).
+pub(crate) struct SetInput<'a> {
+    pub(crate) plan: &'a [set::Planned],
+    pub(crate) hx: Option<&'a HxSet>,
+    pub(crate) wanted: Option<&'a [String]>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -256,6 +332,7 @@ fn compose(
     bodies: Vec<(String, bool)>,
     edges: Edges,
     finder: Finder,
+    set: &SetInput,
 ) -> solidcraft_engine::Result<Report> {
     let size = sheet.size.name();
     let drawing = match existing {
@@ -278,8 +355,17 @@ fn compose(
         }
     };
     let reg = if existing.is_some() { Registry::load(s) } else { Registry::default() };
-    let mut run =
-        Run { reg, seen: BTreeSet::new(), report: Report { drawing: drawing.clone(), ..Default::default() }, m, sheet, edges, finder, bodies };
+    let mut run = Run {
+        reg,
+        seen: BTreeSet::new(),
+        report: Report { drawing: drawing.clone(), ..Default::default() },
+        m,
+        sheet,
+        edges,
+        finder,
+        bodies,
+        places: places_of(s),
+    };
     run.reg.vessel = m.doc.id.clone();
     // Last run's data goes: it is drawn again from the vessel.
     let old: Vec<String> = run.reg.data.drain(..).map(|(_, id)| id).collect();
@@ -308,7 +394,10 @@ fn compose(
     }
     tables(s, &mut run, &ga_sheet)?;
     revisions(s, &mut run, &ga_sheet)?;
-    orientation(s, &mut run, size)?;
+    if set.plan.iter().any(|p| p.role == "orientation") {
+        orientation(s, &mut run, size)?;
+    }
+    crate::sheets::compose_set(s, &mut run, set)?;
     // Items the rules no longer make (a nozzle taken off the vessel): gone unless edited.
     let stale: Vec<(String, Item)> = run.reg.items.iter().filter(|(k, _)| !run.seen.contains(*k)).map(|(k, i)| (k.clone(), i.clone())).collect();
     for (k, item) in stale {
@@ -318,22 +407,24 @@ fn compose(
         run.reg.items.remove(&k);
     }
     run.reg.removed.retain(|k| run.seen.contains(k) || k.starts_with("view.") || k.starts_with("sheet."));
-    // The GA first, then the orientation, then the unprinted cut sheet, then the user's own.
+    // The set in its order, then the unprinted cut sheet, then the user's own.
     let have: Vec<String> = sheets(s).into_iter().map(|(id, _)| id).collect();
-    let mut order: Vec<String> =
-        ["ga", "orientation", "cut"].iter().filter_map(|k| run.reg.sheets.get(*k).cloned()).filter(|id| have.contains(id)).collect();
+    let mut order: Vec<String> = set_order(&run.reg).into_iter().filter(|id| have.contains(id)).collect();
+    if let Some(cut) = run.reg.sheets.get("cut").filter(|id| have.contains(id)) {
+        order.push(cut.clone());
+    }
     order.extend(have.iter().filter(|id| !order.contains(id)).cloned().collect::<Vec<_>>());
     if order != have {
         crate::call(s, "drawing.sheet.reorder", json!({ "sheets": order }))?;
     }
     run.reg.save(s)?;
-    keep_in_design(s, &GaOptions { ..opts.clone() }, &drawing)?;
+    keep_in_design(s, &GaOptions { ..opts.clone() }, &drawing, set.wanted)?;
     run.report.sheets = run.reg.sheets.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     Ok(run.report)
 }
 
 /// The drawing's sheets: (id, name, size_mm).
-fn sheets(s: &mut Session) -> Vec<(String, String)> {
+pub(crate) fn sheets(s: &mut Session) -> Vec<(String, String)> {
     crate::call(s, "drawing.inspect", json!({}))
         .ok()
         .and_then(|r| r.get("sheets").and_then(Value::as_array).cloned())
@@ -345,7 +436,7 @@ fn sheets(s: &mut Session) -> Vec<(String, String)> {
 
 /// The sheet of `role`: the first sheet for the GA, else one added; its paper and the OET
 /// title block set when it is made or its paper changed.
-fn ensure_sheet(s: &mut Session, run: &mut Run, role: &str, size: &str, name: &str) -> solidcraft_engine::Result<String> {
+pub(crate) fn ensure_sheet(s: &mut Session, run: &mut Run, role: &str, size: &str, name: &str) -> solidcraft_engine::Result<String> {
     let have = sheets(s);
     let size_key = format!("sheet.{role}.size");
     if let Some(id) = run.reg.sheets.get(role).cloned()
@@ -415,7 +506,7 @@ fn place_of(frame: &ViewFrame, av: &View, basis: &Basis) -> P2 {
 }
 
 /// Read view `role`'s frame, or `None` (and the role left out from now on) when the user deleted it.
-fn kept_view(s: &mut Session, run: &mut Run, role: &str) -> Option<Option<ViewFrame>> {
+pub(crate) fn kept_view(s: &mut Session, run: &mut Run, role: &str) -> Option<Option<ViewFrame>> {
     let id = run.reg.views.get(role)?.clone();
     match ViewFrame::read(s, &id) {
         Ok(f) => Some(Some(f)),
@@ -427,8 +518,47 @@ fn kept_view(s: &mut Session, run: &mut Run, role: &str) -> Option<Option<ViewFr
     }
 }
 
-fn hidden(run: &Run) -> Vec<Value> {
-    run.bodies.iter().filter(|(_, v)| !*v).map(|(n, _)| json!({"path": [], "body": n})).collect()
+pub(crate) fn hidden(run: &Run) -> Vec<Value> {
+    run.bodies.iter().filter(|(_, v)| !*v).map(|(n, _)| run.hidden_body(n)).collect()
+}
+
+/// Every placed body by its state name: (occurrence path, definition name).
+fn places_of(s: &Session) -> BTreeMap<String, (Vec<u64>, String)> {
+    s.doc.body_frames_with_source(&s.model.state()).into_iter().map(|(name, body, _, path, _)| (name, (path, body))).collect()
+}
+
+impl Run<'_> {
+    /// Body `name` as `hide_bodies` takes it.
+    pub(crate) fn hidden_body(&self, name: &str) -> Value {
+        match self.places.get(name) {
+            Some((path, body)) => json!({"path": path, "body": body}),
+            None => json!({"path": [], "body": name}),
+        }
+    }
+
+    /// The view parameters that leave every vessel body but `keep` out: the occurrences that
+    /// hold none of `keep` whole (`hide`), the others' bodies one by one (`hide_bodies`).
+    pub(crate) fn hide_all_but(&self, keep: &[String], p: &mut Value) {
+        let kept: Vec<&[u64]> = keep.iter().filter_map(|k| self.places.get(k)).map(|(path, _)| path.as_slice()).collect();
+        let mut occurrences: BTreeSet<Vec<u64>> = BTreeSet::new();
+        let mut bodies = Vec::new();
+        for (n, _) in self.bodies.iter().filter(|(n, _)| !keep.contains(n)) {
+            match self.places.get(n) {
+                Some((path, _)) if !path.is_empty() && !kept.iter().any(|k| k.starts_with(path)) => {
+                    // The top occurrence holding none of `keep`.
+                    let top = (1..=path.len()).map(|i| &path[..i]).find(|pre| !kept.iter().any(|k| k.starts_with(pre))).unwrap_or(path);
+                    occurrences.insert(top.to_vec());
+                }
+                _ => bodies.push(self.hidden_body(n)),
+            }
+        }
+        if !occurrences.is_empty() {
+            p["hide"] = json!(occurrences);
+        }
+        if !bodies.is_empty() {
+            p["hide_bodies"] = json!(bodies);
+        }
+    }
 }
 
 fn base_view(s: &mut Session, run: &mut Run, sheet: &str, av: &View, basis: &Basis) -> solidcraft_engine::Result<Option<ViewFrame>> {
@@ -462,7 +592,7 @@ fn place_of_frame<'a>(av: &'a View, basis: &'a Basis) -> impl Fn(&ViewFrame) -> 
 }
 
 /// The view moved so that `target` says where its middle goes; its frame after.
-fn moved(s: &mut Session, frame: ViewFrame, target: impl Fn(&ViewFrame) -> P2) -> solidcraft_engine::Result<ViewFrame> {
+pub(crate) fn moved(s: &mut Session, frame: ViewFrame, target: impl Fn(&ViewFrame) -> P2) -> solidcraft_engine::Result<ViewFrame> {
     let to = target(&frame);
     if to.dist(frame.at) < 1e-3 {
         return Ok(frame);
@@ -472,7 +602,7 @@ fn moved(s: &mut Session, frame: ViewFrame, target: impl Fn(&ViewFrame) -> P2) -
 }
 
 /// Upstream's own label off: the views' titles are Triya's notes.
-fn label_hidden(s: &mut Session, view: &str) {
+pub(crate) fn label_hidden(s: &mut Session, view: &str) {
     let _ = crate::call(s, "drawing.view.edit", json!({"view": view, "set": {"label": {"shown": false}}}));
 }
 
@@ -694,7 +824,7 @@ fn annotate(s: &mut Session, run: &mut Run, k: ViewKind, av: &View, frame: &View
 }
 
 /// A label as a note on its view; with a leader, anchored to the part it names.
-fn note_params(run: &Run, frame: &ViewFrame, basis: &Basis, l: &Label) -> Value {
+pub(crate) fn note_params(run: &Run, frame: &ViewFrame, basis: &Basis, l: &Label) -> Value {
     let at = paper_xy(frame.rel(model_point(basis, l.at)));
     let cap = if l.height.is_finite() && l.height > 0.5 { (l.height * CAP).min(100.0) } else { 3.5 * CAP };
     let mut anchor = json!({"view": frame.id});

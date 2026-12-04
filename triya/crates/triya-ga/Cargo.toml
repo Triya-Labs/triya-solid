@@ -17,5 +17,8 @@ serde_json = { workspace = true }
 # The rules: the analytic sheet (layout, dimensions, labels, tables) the GA is composed from.
 triya-drawing = { workspace = true }
 triya-vessel = { workspace = true }
+# Exchangers (Plan-2 F2): the exchanger block, its tube layout, plates and bundle BOM.
+triya-hx = { path = "../triya-hx" }
+triya-shapes = { path = "../triya-shapes" }
 # Commands only: the drawing.* commands compose the GA (ADR-0003; no kernel).
 solidcraft-engine = { workspace = true }
