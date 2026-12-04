@@ -101,8 +101,8 @@ tolerance you chose), say so in the PR and in the code comment.
 - **Fast gate** (every pull request): `seams` (whitelist, seam patches, brand-asset source check,
   SPDX, illustrative rows) and `triya-crates` (fmt, clippy, tests of Triya's crates, the example
   vessels through the CLI, layers, wasm check). A pull request merges when these are green.
-  Upstream's crates come from sccache (main's cache, refreshed on every push to main), so a warm
-  run compiles mostly Triya's own crates.
+  About 45 minutes; crates.io dependencies come from main's cache, upstream's crates compile
+  each run (sccache made the runner run out of memory).
 - **Full tier**: phase exits, upstream round trip, upstream gates, web shell, the brand check of
   the built binaries. It blocks no merge (free runners only, owner's decision 2026-12-04): it runs
   nightly (20:30 UTC) and on a manual run. Before merging, run locally what the fast gate does not
