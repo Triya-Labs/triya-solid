@@ -72,19 +72,11 @@ jobs:
   triya-crates:
     name: Triya crates (clippy + tests)
     runs-on: ubuntu-24.04
-    # The fast gate. Dependencies from crates.io come from rust-cache; the workspace's own crates
-    # (upstream's engine, kernel and UI, ours) come from sccache, which keys each compile by its
-    # inputs, so the upstream crates a Triya change does not touch are not compiled again. Both
-    # caches are saved by main only, so pull requests never evict main's copy.
-    # sccache keeps its cache on local disk and actions/cache carries the folder between runs:
-    # with sccache's GitHub Actions backend (one cache entry per compile) the runner was lost
-    # twice during the tests (runs 47063763419, 47076999242), at four and at three jobs.
+    # The fast gate. Dependencies from crates.io come from rust-cache, saved by main only so pull
+    # requests never evict main's copy. No sccache: with it the test build took 60-100 min instead
+    # of ~35 and the runner was lost three times in five runs (47063763419, 47076999242 with its
+    # GitHub Actions backend, 47296748753 with a local cache), at three and four jobs.
     env:
-      RUSTC_WRAPPER: sccache
-      SCCACHE_DIR: /home/runner/.cache/sccache
-      SCCACHE_CACHE_SIZE: 6G
-      # A cache outage falls back to compiling, never fails the build.
-      SCCACHE_IGNORE_SERVER_IO_ERROR: '1'
       # Three rustc at a time, as upstream-gates: compiling the test targets peaks above 15 GB.
       CARGO_BUILD_JOBS: '3'
     # 120: since v0.53 a cold run's clippy + tests take ~55 min, and the CLI examples then rebuild
@@ -100,13 +92,6 @@ jobs:
         with:
           shared-key: triya-fast
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: mozilla-actions/sccache-action@v0.0.9
-      - name: Restore the compile cache (main's newest)
-        uses: actions/cache/restore@v4
-        with:
-          path: /home/runner/.cache/sccache
-          key: sccache-fast-${{ github.sha }}
-          restore-keys: sccache-fast-
       - name: fmt
         run: cargo fmt --all -- --check
       - name: clippy (Triya crates)
@@ -139,15 +124,6 @@ jobs:
         run: |
           target/debug/triya-cli run triya/crates/triya-vessel/examples/vessel-a-shell.json --out "$RUNNER_TEMP/vessel-a.step"
           test -s "$RUNNER_TEMP/vessel-a.step" && ls -la "$RUNNER_TEMP/vessel-a.step"
-      - name: Compile cache statistics (clippy, tests)
-        if: always()
-        run: sccache --show-stats
-      - name: Save the compile cache (main only)
-        if: always() && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v4
-        with:
-          path: /home/runner/.cache/sccache
-          key: sccache-fast-${{ github.sha }}
       - name: layers + assets (upstream xtask)
         run: bash triya/ci/use-upstream-base.sh v0.53.0 && cargo xtask layers && cargo xtask assets
       - name: wasm check (Triya crates)
