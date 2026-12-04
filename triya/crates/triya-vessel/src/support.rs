@@ -39,8 +39,11 @@ use triya_stdlib::TableSet;
 
 use crate::emit::{CommandCall, Param, REF, Seg, ident, parameter_prefix};
 use crate::eval::{Detail, Profile, Resolved, Station};
-use crate::model::{Attachment, AttachmentKind, AxialRef, ClipPurpose, Hand, LegAttach, LegSection, LugStyle, Orientation, RingSection, VesselDoc};
-use crate::nozzle::{V3, add, azimuth, cross, mul, sub, vessel_axis};
+use crate::model::{
+    Attachment, AttachmentKind, AxialRef, BracingStyle, ChairStyle, ClipPurpose, Hand, LegAttach, LegSection, LugStyle, Orientation, RingSection,
+    VesselDoc,
+};
+use crate::nozzle::{V3, add, azimuth, cross, dot, mul, sub, vessel_axis};
 use crate::{Result, VesselError};
 
 /// At most this many bodies per attachment (a hostile document cannot make thousands).
@@ -85,11 +88,11 @@ impl SupportGeom {
     }
 }
 
-fn invalid(a: &Attachment, msg: impl std::fmt::Display) -> VesselError {
+pub(crate) fn invalid(a: &Attachment, msg: impl std::fmt::Display) -> VesselError {
     VesselError::Invalid(format!("{} `{}`: {msg}", a.kind.name(), a.id))
 }
 
-type P2 = [f64; 2];
+pub(crate) type P2 = [f64; 2];
 
 /// A closed polygon through `pts`.
 pub fn polygon(pts: &[P2]) -> Vec<Seg> {
@@ -154,7 +157,7 @@ pub fn area_moment(segs: &[Seg]) -> (f64, f64) {
     (sign * a / 2.0, sign * m / 6.0)
 }
 
-fn finite(v: &[f64]) -> bool {
+pub(crate) fn finite(v: &[f64]) -> bool {
     v.iter().all(|x| x.is_finite())
 }
 
@@ -206,6 +209,36 @@ pub fn hole(part: &mut Part, label: &str, from: V3, dir: V3, len: f64, dia: f64)
     part.volume -= PI * dia * dia / 4.0 * len;
 }
 
+/// A slot `len` long and `dia` wide through a plate part: a stadium sketched on the plane
+/// `(at, along, across)` (its centre at `at`, its length along `along`) and cut `depth` along
+/// `along × across`. Each half circle is drawn as two quarter arcs.
+#[allow(clippy::too_many_arguments)] // a plane, a depth and the slot's two sizes
+pub fn slot_hole(part: &mut Part, label: &str, at: V3, along: V3, across: V3, depth: f64, dia: f64, len: f64) {
+    let (h, r) = ((len - dia) / 2.0, dia / 2.0);
+    let segs = [
+        Seg::Line([-h, -r], [h, -r]),
+        Seg::Arc { c: [h, 0.0], a: [h, -r], b: [h + r, 0.0] },
+        Seg::Arc { c: [h, 0.0], a: [h + r, 0.0], b: [h, r] },
+        Seg::Line([h, r], [-h, r]),
+        Seg::Arc { c: [-h, 0.0], a: [-h, r], b: [-h - r, 0.0] },
+        Seg::Arc { c: [-h, 0.0], a: [-h - r, 0.0], b: [-h, -r] },
+    ];
+    let first = part.calls.len();
+    part.calls.push(CommandCall {
+        id: "sketch.create".into(),
+        params: json!({"name": format!("{} {label} sketch", part.name), "plane": {"origin": at, "x_dir": along, "y_dir": across}}),
+    });
+    part.calls.extend(segs.iter().map(crate::emit::draw));
+    part.calls.push(CommandCall { id: "sketch.finish".into(), params: json!({}) });
+    part.calls.push(CommandCall {
+        id: "solid.extrude".into(),
+        params: json!({"sketch": format!("{REF}{first}.sketch"), "distance": depth, "direction": "positive", "operation": "cut",
+            "targets": [part.name], "name": format!("{} {label}", part.name)}),
+    });
+    // Through the plate (the extra millimetre each side is in the air).
+    part.volume -= ((len - dia) * dia + PI * r * r) * (depth - 2.0);
+}
+
 /// The axial position of `a` on `host`: from the datum or from the host's start.
 pub fn axial_z(a: &Attachment, host: &Station) -> f64 {
     match a.axial.reference {
@@ -242,9 +275,21 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
         AttachmentKind::StiffeningRing { .. } => stiffening_ring(doc, a, host, &mut g)?,
         AttachmentKind::InsulationRing { .. } => insulation_ring(doc, a, host, &mut g)?,
         AttachmentKind::Clip { .. } => clip(doc, a, host, &mut g)?,
-        AttachmentKind::LiftingLug { .. } => lifting_lug(doc, a, host, &mut g)?,
+        AttachmentKind::LiftingLug { .. } => lifting_lug(doc, a, host, tables, &mut g)?,
         AttachmentKind::LimpetCoil { .. } => limpet_coil(doc, a, host, tables, &mut g)?,
         AttachmentKind::Jacket { .. } => jacket(doc, a, host, &mut g)?,
+        AttachmentKind::SkirtOpening { .. } | AttachmentKind::Fireproofing { .. } => crate::outfit::skirt(doc, a, host, &mut g)?,
+        AttachmentKind::TrayRing { .. }
+        | AttachmentKind::Demister { .. }
+        | AttachmentKind::Baffle { .. }
+        | AttachmentKind::Weir { .. }
+        | AttachmentKind::ImpingementPlate { .. }
+        | AttachmentKind::Distributor { .. } => crate::internals::resolve(doc, a, host, tables, &mut g)?,
+        AttachmentKind::Nameplate { .. }
+        | AttachmentKind::EarthingBoss { .. }
+        | AttachmentKind::DavitSocket { .. }
+        | AttachmentKind::Platform { .. }
+        | AttachmentKind::Ladder { .. } => crate::outfit::outfit(doc, r, a, host, tables, &mut g)?,
         AttachmentKind::Nozzle { .. } => return Err(invalid(a, "nozzles are built by `nozzle`")),
     }
     if g.parts.len() > MAX_PARTS {
@@ -261,7 +306,7 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
 }
 
 /// Parameters of an attachment: `V<vessel>_<id>_<field>`.
-fn push_params(doc: &VesselDoc, a: &Attachment, g: &mut SupportGeom, fields: &[(&str, f64, &'static str, &str)]) {
+pub(crate) fn push_params(doc: &VesselDoc, a: &Attachment, g: &mut SupportGeom, fields: &[(&str, f64, &'static str, &str)]) {
     let prefix = parameter_prefix(&doc.id);
     let id = ident(&a.id);
     for (field, value, unit, what) in fields {
@@ -277,8 +322,19 @@ fn push_params(doc: &VesselDoc, a: &Attachment, g: &mut SupportGeom, fields: &[(
 }
 
 fn saddle(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, g: &mut SupportGeom) -> Result<()> {
-    let AttachmentKind::Saddle { width_mm, height_mm, contact_angle_deg, web_thk_mm, rib_count, rib_thk_mm, base_plate, wear_plate, anchor_bolts } =
-        &a.kind
+    let AttachmentKind::Saddle {
+        width_mm,
+        height_mm,
+        contact_angle_deg,
+        web_thk_mm,
+        rib_count,
+        rib_thk_mm,
+        base_plate,
+        wear_plate,
+        anchor_bolts,
+        sliding,
+        slot_mm,
+    } = &a.kind
     else {
         return Err(invalid(a, "not a saddle"));
     };
@@ -369,9 +425,19 @@ fn saddle(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, g: &mut
         if b.count > 16 || !(span > 0.0) || bw / 2.0 - web_thk_mm / 2.0 < d {
             return Err(invalid(a, format!("{} anchor bolts of {} mm do not fit the base plate", b.count, b.dia_mm)));
         }
+        // The sliding saddle's holes are slots along the axis (Plan-2 D2.3), between the web
+        // and the plate's edge.
+        let slot = if *sliding { slot_mm.unwrap_or(2.0 * d).max(d) } else { d };
+        if *sliding && !(hx - slot / 2.0 > x0 + web_thk_mm / 2.0 && hx + slot / 2.0 < x0 + bw / 2.0) {
+            return Err(invalid(a, format!("a {slot} mm slot does not fit between the web and the base plate's edge")));
+        }
         for k in 0..b.count {
             let y = if b.count == 1 { 0.0 } else { -span + f64::from(k) * 2.0 * span / f64::from(b.count - 1) };
-            hole(&mut base, &format!("bolt hole {}", k + 1), [hx, y, z_under], ez, bt, d);
+            if *sliding {
+                slot_hole(&mut base, &format!("slot {}", k + 1), [hx, y, z_under - 1.0], ex, ey, bt + 2.0, d, slot);
+            } else {
+                hole(&mut base, &format!("bolt hole {}", k + 1), [hx, y, z_under], ez, bt, d);
+            }
         }
     }
     g.parts.push(base);
@@ -395,6 +461,9 @@ fn saddle(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, g: &mut
         ("base_wid", bw, "mm", "base plate width along the axis"),
         ("base_thk", bt, "mm", "base plate thickness"),
     ];
+    if *sliding && let Some(b) = anchor_bolts {
+        fields.push(("slot", slot_mm.unwrap_or(2.0 * (b.dia_mm + BOLT_CLEARANCE_MM)), "mm", "anchor bolt slot length (sliding saddle)"));
+    }
     if let Some(w) = wear_plate {
         fields.extend([
             ("wear_thk", w.thk_mm, "mm", "wear plate thickness"),
@@ -417,14 +486,14 @@ pub fn tolerance(expected: f64) -> f64 {
 
 /// The local frame of an attachment at azimuth `deg`: the vessel axis, the outward radial and
 /// the circumferential tangent (`axis × radial`).
-fn frame_at(doc: &VesselDoc, deg: f64) -> (V3, V3, V3) {
+pub(crate) fn frame_at(doc: &VesselDoc, deg: f64) -> (V3, V3, V3) {
     let ax = vessel_axis(doc.global.orientation);
     let u = azimuth(&doc.global, deg);
     (ax, u, cross(ax, u))
 }
 
 /// `count` azimuths evenly from `start` (degrees).
-fn azimuths(start: f64, count: u32) -> Vec<f64> {
+pub(crate) fn azimuths(start: f64, count: u32) -> Vec<f64> {
     (0..count).map(|k| start + 360.0 * f64::from(k) / f64::from(count.max(1))).collect()
 }
 
@@ -432,6 +501,7 @@ fn azimuths(start: f64, count: u32) -> Vec<f64> {
 pub fn outside_radius(st: &Station, z: f64) -> Option<f64> {
     match (st.kind, st.profile) {
         ("cylinder" | "skirt" | "body_flange", Profile::Straight) => Some(st.r_from + st.thickness),
+        ("skirt", Profile::Conical { .. }) => Some(st.radius_at(z)? + crate::emit::skirt_wall_across(st)),
         ("cone", Profile::Conical { .. }) => {
             let ri = st.radius_at(z)?;
             let a = st.half_apex_deg.unwrap_or(0.0).to_radians();
@@ -456,7 +526,7 @@ pub fn outside_radius(st: &Station, z: f64) -> Option<f64> {
 }
 
 /// The largest outside radius of the host over `z0 … z1` (a plate's inner edge there clears it).
-fn outside_radius_over(st: &Station, z0: f64, z1: f64) -> Option<f64> {
+pub(crate) fn outside_radius_over(st: &Station, z0: f64, z1: f64) -> Option<f64> {
     let mut best: Option<f64> = None;
     for i in 0..=32 {
         let z = z0 + (z1 - z0) * f64::from(i) / 32.0;
@@ -495,8 +565,74 @@ pub fn rod(name: &str, what: &str, from: V3, dir: V3, radius: f64, len: f64) -> 
     }
 }
 
+/// A leg's section about its own axis.
+enum Sec {
+    Pipe {
+        od: f64,
+        wall: f64,
+    },
+    Angle {
+        a: f64,
+        b: f64,
+        t: f64,
+    },
+    /// An outline from upstream's section library (Plan-2 D2.2): in (radial, tangential) about the
+    /// section's bounding-box centre, `depth` deep radially and `width` wide.
+    Outline {
+        segs: Vec<Seg>,
+        depth: f64,
+        width: f64,
+        what: String,
+    },
+}
+
+impl Sec {
+    /// Half the section's size across, for clearances (bracing ends).
+    fn half_size(&self) -> f64 {
+        match self {
+            Sec::Pipe { od, .. } => od / 2.0,
+            Sec::Angle { a, b, .. } => a.max(*b) / std::f64::consts::SQRT_2,
+            Sec::Outline { depth, width, .. } => depth.hypot(*width) / 2.0,
+        }
+    }
+}
+
+/// A structural section's outline (Plan-2 D2.2) from upstream's built-in profiles: its root
+/// radii and tapers as published, the bounding box centred on the origin, in (x, y) of the
+/// profile, or (y, x) when `swap`; its x and y extents (after the swap).
+pub fn section_outline(profile: &solidcraft_doc::frame::Profile, swap: bool) -> std::result::Result<(Vec<Seg>, f64, f64), String> {
+    use solidcraft_engine::kernel::api::Seg2;
+    let region = profile.region().map_err(|e| e.to_string())?;
+    if !region.holes.is_empty() {
+        return Err("hollow sections are not legs here (use a pipe leg)".into());
+    }
+    let sec = solidcraft_doc::frame::section(&region);
+    let p = |x: f64, y: f64| if swap { [y, x] } else { [x, y] };
+    let mut out = Vec::new();
+    for seg in &region.outer.segs {
+        match *seg {
+            Seg2::Line { a, b } => out.push(Seg::Line(p(a.x, a.y), p(b.x, b.y))),
+            Seg2::Arc { center, radius, start, sweep } => {
+                // Pieces under 120°, so each runs the short way round as `emit` draws it.
+                let n = (sweep.abs() / (PI / 2.0)).ceil().max(1.0);
+                for i in 0..n as u32 {
+                    let (t0, t1) = (start + sweep * f64::from(i) / n, start + sweep * f64::from(i + 1) / n);
+                    out.push(Seg::Arc {
+                        c: p(center.x, center.y),
+                        a: p(center.x + radius * t0.cos(), center.y + radius * t0.sin()),
+                        b: p(center.x + radius * t1.cos(), center.y + radius * t1.sin()),
+                    });
+                }
+            }
+            _ => return Err("the section has a curve the leg cannot draw".into()),
+        }
+    }
+    let (w, h) = if swap { (sec.height, sec.width) } else { (sec.width, sec.height) };
+    Ok((out, w, h))
+}
+
 fn legs(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, tables: &TableSet, g: &mut SupportGeom) -> Result<()> {
-    let AttachmentKind::Leg { count, section, length_mm, attach, base_plate, start_angle_deg } = &a.kind else {
+    let AttachmentKind::Leg { count, section, length_mm, attach, base_plate, start_angle_deg, pad, bracing } = &a.kind else {
         return Err(invalid(a, "not a leg"));
     };
     if r.orientation != Orientation::Vertical {
@@ -506,11 +642,6 @@ fn legs(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, tables: &
         return Err(invalid(a, "at most 64 legs"));
     }
     let start = if *start_angle_deg != 0.0 { *start_angle_deg } else { a.angle_deg };
-    // The section's footprint about the leg's own axis: a pipe (radius), or an angle's (a, b, t).
-    enum Sec {
-        Pipe { od: f64, wall: f64 },
-        Angle { a: f64, b: f64, t: f64 },
-    }
     let sec = match section {
         LegSection::Pipe { nps, schedule } => {
             let row = tables.pipe(nps, schedule).ok_or_else(|| invalid(a, format!("no pipe NPS {nps} schedule {schedule} in the tables")))?;
@@ -525,18 +656,68 @@ fn legs(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, tables: &
             Sec::Angle { a: aa, b: bb, t }
         }
         LegSection::Channel { size } => {
-            return Err(VesselError::NotSupportedYet(format!("leg `{}`: channel sections (`{size}`; no open channel table in the beta)", a.id)));
+            // Upstream's standard channels (BS 4-1 RSC and PFC): the web on the shell, the
+            // flanges standing out.
+            // A channel outside upstream's tables (an ISMC, a UPN) is reported, not refused: the
+            // rest of the vessel still builds.
+            let std = solidcraft_doc::frame::sizes::find(size).ok_or_else(|| {
+                VesselError::NotSupportedYet(format!(
+                    "channel `{}` is not one of upstream's standard sizes (such as `PFC 200x90x30`, `RSC 203x89`)",
+                    size.chars().take(40).collect::<String>()
+                ))
+            })?;
+            if !matches!(std.profile, solidcraft_doc::frame::Profile::Channel { .. }) {
+                return Err(invalid(a, format!("`{}` is not a channel", std.name)));
+            }
+            let (segs, depth, width) = section_outline(&std.profile, false).map_err(|e| invalid(a, e))?;
+            Sec::Outline { segs, depth, width, what: format!("leg channel {}", std.name) }
+        }
+        LegSection::Beam { height_mm, width_mm, web_mm, flange_mm, root_radius_mm } => {
+            let profile = solidcraft_doc::frame::Profile::IBeam {
+                height: *height_mm,
+                width: *width_mm,
+                web: *web_mm,
+                flange: *flange_mm,
+                root_radius: *root_radius_mm,
+            };
+            // A flange on the shell: the profile's height runs out from the vessel.
+            let (segs, depth, width) = section_outline(&profile, true).map_err(|e| invalid(a, e))?;
+            Sec::Outline { segs, depth, width, what: format!("leg H beam {height_mm}x{width_mm}x{web_mm}x{flange_mm}") }
         }
     };
     let ri = host.r_from.max(host.r_to);
-    let ro = ri + host.thickness;
+    let shell_ro = ri + host.thickness;
+    let top_shell = axial_z(a, host);
+    // A pad between each leg and the shell (Plan-2 D2.2): from the leg's top down its length.
+    let pad_t = match pad {
+        Some(p) => {
+            if *attach == LegAttach::Head {
+                return Err(invalid(a, "a leg pad is for legs on the shell"));
+            }
+            if !(host.kind == "cylinder" && host.profile == Profile::Straight) {
+                return Err(invalid(a, format!("a leg pad needs a cylinder as the host (`{}` is a {})", host.id, host.kind)));
+            }
+            if !(top_shell - p.length_mm >= host.z_from - 1e-6 && top_shell <= host.z_to + 1e-6) {
+                return Err(invalid(a, format!("the pad ({:.0} … {top_shell:.0}) runs off its host `{}`", top_shell - p.length_mm, host.id)));
+            }
+            if !((p.width_mm / shell_ro).to_degrees() < 180.0) {
+                return Err(invalid(a, "the pad wraps half the shell"));
+            }
+            p.thk_mm
+        }
+        None => 0.0,
+    };
+    let ro = shell_ro + pad_t;
+    let mut centres: Vec<V3> = Vec::new();
+    let mut leg_top = top_shell;
     for (k, deg) in azimuths(start, *count).into_iter().enumerate() {
         let (ax, u, t) = frame_at(doc, deg);
         let n = k + 1;
         // Where the leg's axis is (distance from the vessel axis) and its top.
         let (rho, top, what) = match (&sec, attach) {
-            (Sec::Pipe { od, .. }, LegAttach::Shell) => (ro + od / 2.0, axial_z(a, host), format!("leg pipe OD {od}")),
-            (Sec::Angle { a: aa, b: bb, .. }, LegAttach::Shell) => (ro, axial_z(a, host), format!("leg angle {aa}x{bb}")),
+            (Sec::Pipe { od, .. }, LegAttach::Shell) => (ro + od / 2.0, top_shell, format!("leg pipe OD {od}")),
+            (Sec::Angle { a: aa, b: bb, .. }, LegAttach::Shell) => (ro, top_shell, format!("leg angle {aa}x{bb}")),
+            (Sec::Outline { depth, what, .. }, LegAttach::Shell) => (ro + depth / 2.0, top_shell, what.clone()),
             (s, LegAttach::Head) => {
                 if host.kind != "head" {
                     return Err(invalid(a, "`attach: head` needs a head as the host"));
@@ -544,6 +725,7 @@ fn legs(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, tables: &
                 let (half_w, centre) = match s {
                     Sec::Pipe { od, .. } => (od / 2.0, ri - od / 2.0),
                     Sec::Angle { a: aa, b: bb, .. } => (aa.max(*bb) / std::f64::consts::SQRT_2, ri - aa.max(*bb) / std::f64::consts::SQRT_2),
+                    Sec::Outline { depth, width, .. } => (depth.hypot(*width) / 2.0, ri - depth / 2.0),
                 };
                 if !(centre - half_w > 0.0) {
                     return Err(invalid(a, "the leg is wider than the head"));
@@ -554,12 +736,24 @@ fn legs(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, tables: &
                 let what = match s {
                     Sec::Pipe { od, .. } => format!("leg pipe OD {od}"),
                     Sec::Angle { a: aa, b: bb, .. } => format!("leg angle {aa}x{bb}"),
+                    Sec::Outline { what, .. } => what.clone(),
                 };
                 (centre, top, what)
             }
         };
+        leg_top = top;
         let bottom = top - length_mm;
         let name = body_name(&a.id, &format!("leg {n}"));
+        if let Some(p) = pad {
+            g.parts.push(ring(
+                &body_name(&a.id, &format!("leg {n} pad")),
+                &format!("leg pad {} thk", p.thk_mm),
+                ax,
+                u,
+                &rect([shell_ro, top - p.length_mm], [shell_ro + p.thk_mm, top]),
+                (p.width_mm / shell_ro).to_degrees(),
+            ));
+        }
         let base_centre = match &sec {
             Sec::Pipe { od, wall } => {
                 let mut leg = rod(&name, &format!("{what} × {wall}"), add(mul(ax, bottom), mul(u, rho)), ax, od / 2.0, *length_mm);
@@ -595,7 +789,13 @@ fn legs(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, tables: &
                 ));
                 add(heel, add(mul(d1, aa / 2.0), mul(d2, bb / 2.0)))
             }
+            Sec::Outline { segs, .. } => {
+                // In (radial, tangential) about the leg's axis, extruded up its length.
+                g.parts.push(plate(&name, &what, add(mul(ax, bottom), mul(u, rho)), u, t, segs, *length_mm, false));
+                mul(u, rho)
+            }
         };
+        centres.push(base_centre);
         if let Some(bp) = base_plate {
             let c = base_centre;
             let corner = |x: f64, y: f64| -> P2 {
@@ -630,10 +830,73 @@ fn legs(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, tables: &
             );
         }
     }
+    if let Some(b) = bracing {
+        bracing_rods(doc, a, b, &centres, leg_top, *length_mm, sec.half_size(), g)?;
+    }
     if *attach == LegAttach::Head {
         // A top moulded to the head (the pipe cut by the crown's sphere) builds, but takes the
         // kernel about 70 s a leg (vessel C, 19 Oct): the beta keeps square tops.
         g.warnings.push(format!("leg `{}`: the tops are square under the head (a head-moulded top is drawn on the sheet)", a.id));
+    }
+    Ok(())
+}
+
+/// Round-bar bracing between neighbouring legs (Plan-2 D2.2): in each bay one diagonal
+/// (`single`) or two (`x`, passing each other a bar's width apart), from `top_mm` below the legs'
+/// tops to `bottom_mm` above their feet, each end stopping short of the leg.
+#[allow(clippy::too_many_arguments)] // the legs as laid out, and the bracing's own fields
+fn bracing_rods(
+    doc: &VesselDoc,
+    a: &Attachment,
+    b: &crate::model::Bracing,
+    centres: &[V3],
+    top: f64,
+    length: f64,
+    half_leg: f64,
+    g: &mut SupportGeom,
+) -> Result<()> {
+    let ax = vessel_axis(doc.global.orientation);
+    let n = centres.len();
+    if n < 2 {
+        return Err(invalid(a, "bracing needs two legs or more"));
+    }
+    let r = b.rod_dia_mm / 2.0;
+    let zt = top - b.top_mm.unwrap_or(0.15 * length);
+    let zb = top - length + b.bottom_mm.unwrap_or(0.15 * length);
+    if !(zt > zb + b.rod_dia_mm) {
+        return Err(invalid(a, "the bracing's top is not above its bottom"));
+    }
+    let bays = if n == 2 { 1 } else { n };
+    for i in 0..bays {
+        let (Some(ci), Some(cj)) = (centres.get(i), centres.get((i + 1) % n)) else { continue };
+        let mid = mul(add(*ci, *cj), 0.5);
+        let out = crate::nozzle::unit(mid).unwrap_or([0.0, 0.0, 0.0]);
+        let diagonals: Vec<(V3, V3, f64)> = match b.style {
+            BracingStyle::Single => vec![(add(*ci, mul(ax, zt)), add(*cj, mul(ax, zb)), 0.0)],
+            BracingStyle::X => {
+                vec![(add(*ci, mul(ax, zt)), add(*cj, mul(ax, zb)), r + 0.5), (add(*ci, mul(ax, zb)), add(*cj, mul(ax, zt)), -(r + 0.5))]
+            }
+        };
+        for (k, (p, q, off)) in diagonals.into_iter().enumerate() {
+            let (p, q) = (add(p, mul(out, off)), add(q, mul(out, off)));
+            let d = sub(q, p);
+            let flat = sub(d, mul(ax, dot(d, ax)));
+            let h = dot(flat, flat).sqrt();
+            let s = (half_leg + r) / h;
+            if !(h > 0.0 && 2.0 * s < 1.0) {
+                return Err(invalid(a, "the legs are too close together for bracing"));
+            }
+            let len = dot(d, d).sqrt() * (1.0 - 2.0 * s);
+            let dir = crate::nozzle::unit(d).ok_or_else(|| invalid(a, "degenerate bracing"))?;
+            g.parts.push(rod(
+                &body_name(&a.id, &format!("brace {}{}", i + 1, ['a', 'b'][k % 2])),
+                &format!("bracing rod dia {}", b.rod_dia_mm),
+                add(p, mul(d, s)),
+                dir,
+                r,
+                len,
+            ));
+        }
     }
     Ok(())
 }
@@ -660,17 +923,17 @@ fn head_surface_z(st: &Station, rho: f64) -> Option<f64> {
 
 /// A vertical plate in the plane of the vessel axis and the radial `u`, offset `tau` along the
 /// tangent `t`: `pts` in (distance along `u`, axial).
-fn radial_plate(name: &str, what: &str, ax: V3, u: V3, t: V3, tau: f64, pts: &[P2], thk: f64) -> Part {
+pub(crate) fn radial_plate(name: &str, what: &str, ax: V3, u: V3, t: V3, tau: f64, pts: &[P2], thk: f64) -> Part {
     plate(name, what, mul(t, tau), u, ax, &polygon(pts), thk, true)
 }
 
 /// A plate square to the vessel axis at `z` (its underside), `pts` in (along `u`, along `t`).
-fn cross_plate(name: &str, what: &str, ax: V3, u: V3, t: V3, z: f64, pts: &[P2], thk: f64) -> Part {
+pub(crate) fn cross_plate(name: &str, what: &str, ax: V3, u: V3, t: V3, z: f64, pts: &[P2], thk: f64) -> Part {
     plate(name, what, mul(ax, z), u, t, &polygon(pts), thk, false)
 }
 
 fn bracket(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, g: &mut SupportGeom) -> Result<()> {
-    let AttachmentKind::Bracket { count, gusset, top_plate, bottom_plate, bolt_holes } = &a.kind else {
+    let AttachmentKind::Bracket { count, gusset, top_plate, bottom_plate, bolt_holes, pad } = &a.kind else {
         return Err(invalid(a, "not a bracket"));
     };
     if r.orientation != Orientation::Vertical {
@@ -683,8 +946,28 @@ fn bracket(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, g: &mu
     let z_under = z_top - top_plate.thk_mm;
     let z_toe = z_under - gusset.height_mm;
     let bw = bottom_plate.map_or(0.0, |b| b.wid_mm);
-    let ro = outside_radius_over(host, z_toe - bottom_plate.map_or(0.0, |b| b.thk_mm), z_top)
-        .ok_or_else(|| invalid(a, format!("not on its host `{}` at {z_top} mm", host.id)))?;
+    let z_low = z_toe - bottom_plate.map_or(0.0, |b| b.thk_mm);
+    let shell_ro = outside_radius_over(host, z_low, z_top).ok_or_else(|| invalid(a, format!("not on its host `{}` at {z_top} mm", host.id)))?;
+    // A pad behind each bracket (Plan-2 D2.3): a curved plate on a cylinder, the bracket on it.
+    let pad_geom = match pad {
+        Some(p) => {
+            if !(host.kind == "cylinder" && host.profile == Profile::Straight) {
+                return Err(invalid(a, format!("a bracket pad needs a cylinder as the host (`{}` is a {})", host.id, host.kind)));
+            }
+            let m = p.margin_mm.unwrap_or(25.0);
+            let (z0, z1) = (z_low - m, z_top + m);
+            if !(z0 >= host.z_from - 1e-6 && z1 <= host.z_to + 1e-6) {
+                return Err(invalid(a, format!("the pad ({z0:.0} … {z1:.0}) runs off its host `{}`", host.id)));
+            }
+            let ang = ((top_plate.wid_mm + 2.0 * m) / shell_ro).to_degrees();
+            if !(ang < 180.0) {
+                return Err(invalid(a, "the pad wraps half the shell"));
+            }
+            Some((p.thk_mm, z0, z1, ang))
+        }
+        None => None,
+    };
+    let ro = shell_ro + pad_geom.map_or(0.0, |p| p.0);
     if gusset.width_mm > top_plate.len_mm + 1e-9 || bw > gusset.width_mm + 1e-9 {
         return Err(invalid(a, "the gussets must fit under the top plate, the bottom plate under the gussets"));
     }
@@ -695,6 +978,16 @@ fn bracket(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, g: &mu
     for (k, deg) in azimuths(a.angle_deg, *count).into_iter().enumerate() {
         let (ax, u, t) = frame_at(doc, deg);
         let n = k + 1;
+        if let Some((pt, z0, z1, ang)) = pad_geom {
+            g.parts.push(ring(
+                &body_name(&a.id, &format!("{n} pad")),
+                &format!("bracket pad {pt} thk"),
+                ax,
+                u,
+                &rect([shell_ro, z0], [shell_ro + pt, z1]),
+                ang,
+            ));
+        }
         let mut gp = vec![[ro, z_under], [ro + gusset.width_mm, z_under], [ro + bw, z_toe], [ro, z_toe]];
         gp.dedup();
         for (side, off) in [("a", tau), ("b", -tau)] {
@@ -767,7 +1060,7 @@ fn bracket(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, g: &mu
 }
 
 fn anchor_chair(doc: &VesselDoc, a: &Attachment, host: &Station, g: &mut SupportGeom) -> Result<()> {
-    let AttachmentKind::AnchorChair { count, height_mm, width_mm, gusset_thk_mm, top_plate_thk_mm, bolt_dia_mm } = &a.kind else {
+    let AttachmentKind::AnchorChair { count, height_mm, width_mm, gusset_thk_mm, top_plate_thk_mm, bolt_dia_mm, style } = &a.kind else {
         return Err(invalid(a, "not an anchor chair"));
     };
     let Detail::BaseRing { od, thickness: ring_t, .. } = host.detail else {
@@ -796,6 +1089,19 @@ fn anchor_chair(doc: &VesselDoc, a: &Attachment, host: &Station, g: &mut Support
         return Err(invalid(a, format!("a {bolt_dia_mm} mm bolt does not fit between the gussets and the skirt")));
     }
     let rho_b = (rs + r_out) / 2.0;
+    // A continuous top ring over every chair (a double base ring, Plan-2 D2.1): one annulus with a
+    // hole over each bolt.
+    let mut top_ring = (*style == ChairStyle::Ring).then(|| {
+        let (ax, u, _) = frame_at(doc, a.angle_deg);
+        ring(
+            &body_name(&a.id, "top ring"),
+            &format!("anchor top ring {top_plate_thk_mm} thk, OD {:.0}", 2.0 * r_out),
+            ax,
+            u,
+            &rect([rs, z_plate], [r_out, z_plate + top_plate_thk_mm]),
+            360.0,
+        )
+    });
     for (k, deg) in azimuths(a.angle_deg, *count).into_iter().enumerate() {
         let (ax, u, t) = frame_at(doc, deg);
         let n = k + 1;
@@ -812,6 +1118,10 @@ fn anchor_chair(doc: &VesselDoc, a: &Attachment, host: &Station, g: &mut Support
                 *gusset_thk_mm,
             ));
         }
+        if let Some(tr) = top_ring.as_mut() {
+            hole(tr, &format!("bolt hole {n}"), add(mul(ax, z_plate), mul(u, rho_b)), ax, *top_plate_thk_mm, hole_d);
+            continue;
+        }
         let w = width_mm / 2.0;
         let mut top = cross_plate(
             &body_name(&a.id, &format!("{n} top plate")),
@@ -825,6 +1135,9 @@ fn anchor_chair(doc: &VesselDoc, a: &Attachment, host: &Station, g: &mut Support
         );
         hole(&mut top, "bolt hole", add(mul(ax, z_plate), mul(u, rho_b)), ax, *top_plate_thk_mm, hole_d);
         g.parts.push(top);
+    }
+    if let Some(tr) = top_ring {
+        g.parts.push(tr);
     }
     push_params(
         doc,
@@ -855,6 +1168,21 @@ fn stiffening_ring(doc: &VesselDoc, a: &Attachment, host: &Station, g: &mut Supp
             format!("stiffening ring bar {height_mm}x{thk_mm}"),
             *height_mm,
             *thk_mm,
+        ),
+        RingSection::Tee { web_height_mm: wh, web_thk_mm: tw, flange_width_mm: fw, flange_thk_mm: tf } => (
+            vec![
+                [0.0, z0 - tw / 2.0],
+                [*wh, z0 - tw / 2.0],
+                [*wh, z0 - fw / 2.0],
+                [wh + tf, z0 - fw / 2.0],
+                [wh + tf, z0 + fw / 2.0],
+                [*wh, z0 + fw / 2.0],
+                [*wh, z0 + tw / 2.0],
+                [0.0, z0 + tw / 2.0],
+            ],
+            format!("ring girder tee web {wh}x{tw}, flange {fw}x{tf}"),
+            wh + tf,
+            *fw,
         ),
         RingSection::Angle { size } => {
             let (aa, bb, t) =
@@ -941,8 +1269,10 @@ fn purpose_name(p: ClipPurpose) -> &'static str {
     }
 }
 
-fn lifting_lug(doc: &VesselDoc, a: &Attachment, host: &Station, g: &mut SupportGeom) -> Result<()> {
-    let AttachmentKind::LiftingLug { style, plate: lp, hole_dia_mm, pad } = &a.kind else { return Err(invalid(a, "not a lifting lug")) };
+fn lifting_lug(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &TableSet, g: &mut SupportGeom) -> Result<()> {
+    let AttachmentKind::LiftingLug { style, plate: lp, hole_dia_mm, pad, trunnion_pipe } = &a.kind else {
+        return Err(invalid(a, "not a lifting lug"));
+    };
     let z0 = axial_z(a, host);
     let (ax, u, t) = frame_at(doc, a.angle_deg);
     let reach = lp.len_mm.max(pad.map_or(0.0, |p| p.width_mm)) / 2.0;
@@ -1008,13 +1338,37 @@ fn lifting_lug(doc: &VesselDoc, a: &Attachment, host: &Station, g: &mut SupportG
             if !(stub > 0.0) {
                 return Err(invalid(a, "the trunnion is shorter than its end plate"));
             }
-            g.parts.push(rod(&name, &format!("trunnion OD {}", lp.len_mm), add(mul(ax, z0), mul(u, base)), u, lp.len_mm / 2.0, stub));
+            // A pipe trunnion (Plan-2 D2.3): hollow, its OD and wall from the tables.
+            let od = match trunnion_pipe {
+                Some(p) => {
+                    let row = tables
+                        .pipe(&p.nps, &p.schedule)
+                        .ok_or_else(|| invalid(a, format!("no pipe NPS {} schedule {} in the tables", p.nps, p.schedule)))?;
+                    if !row.verified.is_trusted() {
+                        g.unverified_table = true;
+                    }
+                    g.parts.push(crate::detail::pipe(
+                        &name,
+                        &format!("trunnion pipe {} x {}", row.od, row.wall),
+                        add(mul(ax, z0), mul(u, base)),
+                        u,
+                        row.od,
+                        row.od - 2.0 * row.wall,
+                        stub,
+                    ));
+                    row.od
+                }
+                None => {
+                    g.parts.push(rod(&name, &format!("trunnion OD {}", lp.len_mm), add(mul(ax, z0), mul(u, base)), u, lp.len_mm / 2.0, stub));
+                    lp.len_mm
+                }
+            };
             g.parts.push(rod(
                 &body_name(&a.id, "end plate"),
                 &format!("trunnion end plate {} thk", lp.thk_mm),
                 add(mul(ax, z0), mul(u, base + stub)),
                 u,
-                lp.len_mm / 2.0 + lp.thk_mm,
+                od / 2.0 + lp.thk_mm,
                 lp.thk_mm,
             ));
         }

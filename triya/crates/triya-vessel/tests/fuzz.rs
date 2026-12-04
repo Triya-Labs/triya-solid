@@ -29,6 +29,8 @@ fn references() -> Vec<Value> {
         include_str!("reference/vessel-b.json"),
         include_str!("reference/vessel-c.json"),
         include_str!("reference/every-kind.json"),
+        include_str!("reference/d2-column.json"),
+        include_str!("reference/d2-drum.json"),
     ]
     .iter()
     .map(|s| serde_json::from_str(s).unwrap())

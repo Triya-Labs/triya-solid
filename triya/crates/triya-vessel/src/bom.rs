@@ -28,12 +28,30 @@ use triya_stdlib::FlangeKind;
 pub fn density(material: &str) -> f64 {
     let m = material.to_ascii_lowercase();
     let has = |k: &[&str]| k.iter().any(|w| m.contains(w));
-    if has(&["stainless", "ss3", "ss 3", "304", "316", "321", "347", "310", "a240", "a312", "a182 f3", "duplex", "2205", "inconel", "alloy 6"]) {
+    if has(&["concrete"]) {
+        2400.0
+    } else if has(&["wire mesh"]) {
+        // A knitted mesh pad, about 9 lb/ft³ (a typical published figure for demister pads).
+        144.0
+    } else if has(&["stainless", "ss3", "ss 3", "304", "316", "321", "347", "310", "a240", "a312", "a182 f3", "duplex", "2205", "inconel", "alloy 6"])
+    {
         8000.0
     } else if has(&["alumin", "b209", "b221", "5083", "6061"]) {
         2700.0
     } else {
         7850.0
+    }
+}
+
+/// The material of a support part whatever its attachment's: fire-proofing's concrete, a
+/// demister pad's wire mesh (the part's description ends with it in brackets).
+pub fn part_material(what: &str) -> Option<&'static str> {
+    if what.ends_with("(concrete)") {
+        Some("concrete")
+    } else if what.ends_with("(wire mesh)") {
+        Some("wire mesh pad")
+    } else {
+        None
     }
 }
 
@@ -47,6 +65,14 @@ pub fn kg(volume_mm3: f64, density: f64) -> f64 {
 pub fn handbook_volume(e: &Element, st: &Station) -> Option<(f64, &'static str)> {
     let t = st.thickness;
     match (&e.kind, st.profile) {
+        (ElementKind::Skirt { base_ring: b, .. }, Profile::Conical { .. }) => {
+            // The wall's section is `tw` wide across the axis; its inside runs straight.
+            let (l, tb) = (st.length(), b.thickness_mm);
+            let tw = crate::emit::skirt_wall_across(st);
+            let r_ring = st.r_from + (st.r_to - st.r_from) * tb / l;
+            let ring = PI / 4.0 * (b.od_mm * b.od_mm - b.id_mm * b.id_mm) * tb;
+            Some((2.0 * PI * tw * (l - tb) * ((r_ring + st.r_to) / 2.0 + tw / 2.0) + ring, "flared: 2π·r̄·t′·L + base ring π/4·(OD²−ID²)·t"))
+        }
         (ElementKind::Skirt { base_ring: b, .. }, _) => {
             let d = 2.0 * st.r_from + t;
             let ring = PI / 4.0 * (b.od_mm * b.od_mm - b.id_mm * b.id_mm) * b.thickness_mm;

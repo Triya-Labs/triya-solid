@@ -342,7 +342,7 @@ fn check_finds_clashes_rings_and_seams() {
     let r = run(&mut s, "vessel.check", json!({}));
     assert!(r["errors"].as_array().unwrap().is_empty(), "{r}");
     assert_eq!(r["seams"].as_array().map(Vec::len), Some(5), "E1|E2|E3|E4|E5|E6: five girth seams (the skirt's weld is not one)");
-    assert!(r["not_checked"].as_array().unwrap().iter().any(|v| v == "AC1"), "chairs have no envelope yet");
+    assert!(!r["not_checked"].as_array().unwrap().iter().any(|v| v == "AC1"), "chairs have an envelope since D2: {r}");
     // Put a copy of N2 right on top of it: they clash.
     run(&mut s, "vessel.copy", json!({"ids": "N2"}));
     let r = run(&mut s, "vessel.check", json!({}));

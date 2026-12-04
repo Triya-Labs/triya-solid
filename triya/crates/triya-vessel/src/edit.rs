@@ -43,6 +43,19 @@ pub fn prefix(kind: &str) -> &'static str {
         "insulation_ring" => "I",
         "clip" => "CL",
         "jacket" => "J",
+        "skirt_opening" => "SO",
+        "fireproofing" => "FP",
+        "tray_ring" => "TR",
+        "demister" => "DM",
+        "baffle" => "BF",
+        "weir" => "WR",
+        "impingement_plate" => "IP",
+        "distributor" => "DS",
+        "nameplate" => "NP",
+        "earthing_boss" => "EB",
+        "davit_socket" => "DV",
+        "platform" => "PF",
+        "ladder" => "LD",
         _ => "A",
     }
 }
@@ -50,8 +63,63 @@ pub fn prefix(kind: &str) -> &'static str {
 /// The element kinds, as the JSON writes them.
 pub const ELEMENT_KINDS: [&str; 6] = ["cylinder", "head", "cone", "skirt", "flat_cover", "body_flange"];
 /// The attachment kinds, as the JSON writes them.
-pub const ATTACHMENT_KINDS: [&str; 11] =
-    ["nozzle", "saddle", "leg", "bracket", "anchor_chair", "stiffening_ring", "limpet_coil", "lifting_lug", "insulation_ring", "clip", "jacket"];
+pub const ATTACHMENT_KINDS: [&str; 24] = [
+    "nozzle",
+    "saddle",
+    "leg",
+    "bracket",
+    "anchor_chair",
+    "stiffening_ring",
+    "limpet_coil",
+    "lifting_lug",
+    "insulation_ring",
+    "clip",
+    "jacket",
+    "skirt_opening",
+    "fireproofing",
+    "tray_ring",
+    "demister",
+    "baffle",
+    "weir",
+    "impingement_plate",
+    "distributor",
+    "nameplate",
+    "earthing_boss",
+    "davit_socket",
+    "platform",
+    "ladder",
+];
+
+/// What a person calls an attachment kind (the workspace's lists).
+pub fn kind_label(kind: &str) -> &'static str {
+    match kind {
+        "nozzle" => "Nozzle",
+        "saddle" => "Saddle",
+        "leg" => "Legs",
+        "bracket" => "Brackets",
+        "anchor_chair" => "Anchor chairs",
+        "stiffening_ring" => "Stiffening ring",
+        "limpet_coil" => "Limpet coil",
+        "lifting_lug" => "Lifting lug",
+        "insulation_ring" => "Insulation ring",
+        "clip" => "Clip",
+        "jacket" => "Jacket",
+        "skirt_opening" => "Skirt opening",
+        "fireproofing" => "Fire-proofing",
+        "tray_ring" => "Tray support rings",
+        "demister" => "Demister pad",
+        "baffle" => "Baffle",
+        "weir" => "Weir",
+        "impingement_plate" => "Impingement plate",
+        "distributor" => "Distributor",
+        "nameplate" => "Nameplate",
+        "earthing_boss" => "Earthing boss",
+        "davit_socket" => "Davit socket",
+        "platform" => "Platform",
+        "ladder" => "Ladder",
+        _ => "?",
+    }
+}
 
 /// `given` (an object) laid over `base`, field by field.
 fn overlay(cmd: &str, base: &mut Map<String, Value>, given: Option<&Value>, what: &str) -> solidcraft_engine::Result<()> {
@@ -270,9 +338,10 @@ fn flange_pair_insert(s: &mut Session, p: &Value) -> solidcraft_engine::Result<V
 fn default_host<'a>(doc: &'a VesselDoc, kind: &str) -> Option<&'a Element> {
     let cylinders = || doc.elements.iter().filter(|e| matches!(e.kind, ElementKind::Cylinder { .. }));
     match kind {
-        "anchor_chair" => doc.elements.iter().find(|e| matches!(e.kind, ElementKind::Skirt { .. })),
-        // Lugs near the top of the stack, everything else low on the shell.
-        "lifting_lug" => cylinders().next_back(),
+        "anchor_chair" | "skirt_opening" | "fireproofing" => doc.elements.iter().find(|e| matches!(e.kind, ElementKind::Skirt { .. })),
+        "earthing_boss" => doc.elements.iter().find(|e| matches!(e.kind, ElementKind::Skirt { .. })).or_else(|| cylinders().next()),
+        // Lugs, davits, platforms and demisters near the top of the stack, everything else low.
+        "lifting_lug" | "davit_socket" | "platform" | "demister" => cylinders().next_back(),
         _ => cylinders().next(),
     }
     .or_else(|| doc.elements.first())
@@ -342,6 +411,38 @@ fn attachment_defaults(
             "axial": {"ref": "host_from", "mm": (length * 0.1).round()}, "gap_mm": 50.0,
             "thickness_mm": host.thickness_mm.max(3.0), "length_mm": (length * 0.8).round().max(1.0),
         })),
+        "skirt_opening" => {
+            // An access opening half way up, as large as the skirt comfortably takes.
+            let dia = ((0.4 * length / 50.0).floor() * 50.0).clamp(50.0, 500.0);
+            obj(json!({"axial": mid, "purpose": "access", "diameter_mm": dia}))
+        }
+        "fireproofing" => {
+            let base = match st.detail {
+                crate::eval::Detail::BaseRing { thickness, .. } => thickness,
+                _ => 0.0,
+            };
+            obj(json!({"axial": {"ref": "host_from", "mm": 0.0}, "thickness_mm": 50.0, "height_mm": (length - base).floor().max(1.0)}))
+        }
+        "tray_ring" => obj(json!({"axial": mid, "width_mm": 50.0, "thk_mm": 10.0})),
+        "demister" => obj(json!({"axial": {"ref": "host_from", "mm": (length - 300.0).max(20.0).round()}, "thickness_mm": 150.0})),
+        "baffle" => obj(json!({"axial": mid, "cut_mm": (0.5 * st.r_from).round(), "thk_mm": 8.0})),
+        "weir" => {
+            obj(json!({"axial": mid, "angle_deg": if horizontal { 180.0 } else { 0.0 }, "height_mm": (0.6 * st.r_from).round(), "thk_mm": 10.0}))
+        }
+        "impingement_plate" => obj(json!({"axial": mid, "width_mm": 300.0, "length_mm": 300.0, "thk_mm": 10.0, "gap_mm": 150.0})),
+        "distributor" => obj(json!({"axial": mid, "nps": "4", "schedule": "40", "perforations": {"count": 10, "dia_mm": 12.0}})),
+        "nameplate" => obj(
+            json!({"axial": {"ref": "host_from", "mm": (length / 2.0).min(1500.0).round()}, "plate": {"len_mm": 150.0, "wid_mm": 250.0, "thk_mm": 3.0}}),
+        ),
+        "earthing_boss" => {
+            obj(json!({"axial": {"ref": "host_from", "mm": (length / 2.0).min(300.0).round()}, "dia_mm": 50.0, "length_mm": 40.0, "count": 2}))
+        }
+        "davit_socket" => obj(json!({
+            "axial": {"ref": "host_from", "mm": (length - 800.0).max(20.0).round()}, "nps": "4", "schedule": "80",
+            "length_mm": 600.0, "standoff_mm": 160.0,
+        })),
+        "platform" => obj(json!({"axial": {"ref": "host_from", "mm": (length - 500.0).max(20.0).round()}, "width_mm": 1000.0, "sweep_deg": 90.0})),
+        "ladder" => obj(json!({"axial": {"ref": "host_from", "mm": 0.0}, "angle_deg": 45.0, "height_mm": length.clamp(600.0, 6000.0).round()})),
         other => {
             return Err(bad(
                 cmd,
@@ -376,8 +477,8 @@ pub(crate) fn make_attachment(
         None => default_host(doc, kind).ok_or_else(|| bad(cmd, "the vessel has no elements to attach to"))?,
     };
     let st = r.station(&host.id).ok_or_else(|| bad(cmd, format!("element `{}` did not resolve", host.id)))?;
-    if kind == "anchor_chair" && !matches!(host.kind, ElementKind::Skirt { .. }) {
-        return Err(bad(cmd, "anchor chairs sit on a skirt (add a skirt element first)"));
+    if matches!(kind, "anchor_chair" | "skirt_opening" | "fireproofing") && !matches!(host.kind, ElementKind::Skirt { .. }) {
+        return Err(bad(cmd, format!("{} go on a skirt (add a skirt element first)", kind_label(kind).to_lowercase())));
     }
     let mut fields = attachment_defaults(cmd, s, doc, kind, host, st)?;
     overlay(cmd, &mut fields, given, "attachment")?;

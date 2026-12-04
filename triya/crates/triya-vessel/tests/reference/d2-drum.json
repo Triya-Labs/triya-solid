@@ -1,0 +1,20 @@
+{
+  "schema": "triya.vessel/0.1",
+  "id": "D2D",
+  "title": "Phase D2 fixture: a horizontal separator on a fixed and a sliding saddle",
+  "global": {"orientation": "horizontal", "datum": "left_tl", "diameter_basis": "inside", "angle_zero": "plus_y", "angle_sense": "clockwise_from_above", "default_material": "SA-516 Gr.70"},
+  "elements": [
+    {"id": "E1", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1200, "thickness_mm": 10, "straight_flange_mm": 40},
+    {"id": "E2", "kind": "cylinder", "length_mm": 4000, "thickness_mm": 10},
+    {"id": "E3", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 10, "straight_flange_mm": 40}
+  ],
+  "attachments": [
+    {"id": "S1", "kind": "saddle", "host": "E2", "axial": {"ref": "datum", "mm": 800}, "angle_deg": 180, "width_mm": 200, "height_mm": 800, "web_thk_mm": 12, "rib_count": 4, "rib_thk_mm": 10, "base_plate": {"len_mm": 1100, "wid_mm": 200, "thk_mm": 16}, "anchor_bolts": {"count": 2, "dia_mm": 24}},
+    {"id": "S2", "kind": "saddle", "host": "E2", "axial": {"ref": "datum", "mm": 3200}, "angle_deg": 180, "width_mm": 200, "height_mm": 800, "web_thk_mm": 12, "rib_count": 4, "rib_thk_mm": 10, "base_plate": {"len_mm": 1100, "wid_mm": 200, "thk_mm": 16}, "anchor_bolts": {"count": 2, "dia_mm": 24}, "sliding": true, "slot_mm": 60},
+    {"id": "BF1", "kind": "baffle", "host": "E2", "axial": {"ref": "host_from", "mm": 1500}, "angle_deg": 0, "cut_mm": 300, "thk_mm": 8},
+    {"id": "WR1", "kind": "weir", "host": "E2", "axial": {"ref": "host_from", "mm": 3000}, "angle_deg": 180, "height_mm": 400, "thk_mm": 10},
+    {"id": "IP1", "kind": "impingement_plate", "host": "E2", "axial": {"ref": "host_from", "mm": 600}, "angle_deg": 0, "width_mm": 300, "length_mm": 300, "thk_mm": 10, "gap_mm": 150},
+    {"id": "NP1", "kind": "nameplate", "host": "E2", "axial": {"ref": "host_from", "mm": 2000}, "angle_deg": 90, "plate": {"len_mm": 150, "wid_mm": 250, "thk_mm": 3}},
+    {"id": "EB1", "kind": "earthing_boss", "host": "E2", "axial": {"ref": "host_from", "mm": 2400}, "angle_deg": 90, "dia_mm": 50, "length_mm": 40}
+  ]
+}

@@ -8,7 +8,8 @@
 //! # Projections
 //! - **Elevation**: seen from the south looking north (+Y), +X to the right, +Z up; a vertical
 //!   vessel stands on the sheet, a horizontal one lies left (datum TL) to right. Edges of nozzles
-//!   behind the shell, or inside it, are dashed (`HIDDEN`); supports behind the shell are left out.
+//!   behind the shell, or inside it, are dashed (`HIDDEN`); supports behind the shell are left out;
+//!   internals (trays, demisters, baffles, weirs, impingement plates, distributors) are dashed.
 //! - **Plan / orientation**: looking along the axis the way the azimuths are counted (down for a
 //!   vertical vessel, +X from the left end for a horizontal one), so clockwise on the sheet is
 //!   clockwise in `angle_sense` terms; the same convention as the panel's plan
@@ -364,7 +365,12 @@ fn nozzle_mark(view: &mut View, basis: &Basis, g: &NozzleGeom, scale: f64) {
 
 /// Parts that are not drawn in plan (they would only add circles round the shell).
 fn plan_skips(kind: &str) -> bool {
-    matches!(kind, "stiffening_ring" | "limpet_coil" | "insulation_ring")
+    matches!(kind, "stiffening_ring" | "limpet_coil" | "insulation_ring" | "fireproofing" | "tray_ring" | "demister")
+}
+
+/// Kinds inside the shell (drawn dashed in elevation, marked although hidden).
+fn internal(kind: &str) -> bool {
+    matches!(kind, "tray_ring" | "demister" | "baffle" | "weir" | "impingement_plate" | "distributor")
 }
 
 /// A limpet coil in a side view: a hatched band on each side of the shell over the coil's
@@ -422,16 +428,20 @@ pub fn elevation(m: &VesselModel, scale: f64) -> Result<View> {
         draw_nozzle(&mut wire, g);
     }
     let mut supports = Wire::new(basis, &occ, false);
+    // Internals are inside the shell: drawn dashed, as hidden lines (Plan-2 D2.4).
+    let mut internals = Wire::new(basis, &occ, true);
     for g in &m.supports {
         if g.kind == "limpet_coil" {
             continue;
         }
+        let into = if internal(g.kind) { &mut internals } else { &mut supports };
         for p in &g.parts {
-            parts::draw_part(&mut supports, &p.calls, Layer::Visible);
+            parts::draw_part(into, &p.calls, Layer::Visible);
         }
     }
     wire.into_view(&mut view);
     supports.into_view(&mut view);
+    internals.into_view(&mut view);
     for g in &m.supports {
         if g.kind == "limpet_coil" {
             coil_band(m, &mut view, g, scale);
@@ -445,7 +455,7 @@ pub fn elevation(m: &VesselModel, scale: f64) -> Result<View> {
     Ok(view)
 }
 
-/// A boxed id beside each support (saddles, legs, brackets, lugs, chairs, clips).
+/// A boxed id beside each support (saddles, legs, brackets, lugs, chairs, clips, internals, outfit).
 fn support_marks(m: &VesselModel, view: &mut View, basis: &Basis, scale: f64, plan: bool) {
     for g in &m.supports {
         if plan && plan_skips(g.kind) || g.kind == "limpet_coil" {
@@ -453,7 +463,7 @@ fn support_marks(m: &VesselModel, view: &mut View, basis: &Basis, scale: f64, pl
         }
         let Some(first) = g.parts.first() else { continue };
         let Some(p) = parts::anchor(&first.calls) else { continue };
-        if !plan {
+        if !plan && !internal(g.kind) {
             let occ = ShellOccluder { m, basis: *basis };
             if occ.hidden(p) {
                 continue;

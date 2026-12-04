@@ -635,9 +635,10 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
     let tl_top = stations.last().filter(|s| s.tl.is_some() && stations.len() > 1).and_then(|s| s.tl);
     let stack_start = stations.first().map_or(0.0, |s| s.z_from);
 
-    // The skirt hangs from the bottom tangent line (or the stack's start).
+    // The skirt hangs from the bottom tangent line (or the stack's start); a flared skirt
+    // (`diameter_base_mm`, Plan-2 D2.1) is a cone from its base up to the top's diameter.
     if let Some(e) = skirt
-        && let ElementKind::Skirt { height_mm, top_offset_mm, .. } = &e.kind
+        && let ElementKind::Skirt { height_mm, top_offset_mm, base_ring, diameter_base_mm } = &e.kind
     {
         let t = e.thickness_mm;
         let ri = match e.diameter_mm {
@@ -647,19 +648,32 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
         if !(ri > 0.0) {
             return Err(invalid(e, "the skirt has no inside diameter"));
         }
-        if let ElementKind::Skirt { base_ring, .. } = &e.kind
-            && !(base_ring.id_mm / 2.0 <= ri && base_ring.od_mm / 2.0 >= ri + t && base_ring.thickness_mm < *height_mm)
-        {
+        let rb = match diameter_base_mm {
+            Some(d) => inside(doc, *d, t) / 2.0,
+            None => ri,
+        };
+        if !(rb > 0.0) {
+            return Err(invalid(e, "the skirt has no inside diameter at its base"));
+        }
+        let flared = (rb - ri).abs() > 1e-6;
+        // The wall across the axis: t over the cosine of the slope.
+        let slope = ((rb - ri) / height_mm).atan();
+        let tw = t / slope.cos();
+        let r_ring = rb + (ri - rb) * base_ring.thickness_mm / height_mm;
+        if !(base_ring.id_mm / 2.0 <= r_ring && base_ring.od_mm / 2.0 >= r_ring + tw && base_ring.thickness_mm < *height_mm) {
             return Err(invalid(
                 e,
                 format!(
-                    "the base ring ({} … {}) must span the skirt wall ({} … {}) and be thinner than the skirt is high",
+                    "the base ring ({} … {}) must span the skirt wall ({:.1} … {:.1}) and be thinner than the skirt is high",
                     base_ring.id_mm,
                     base_ring.od_mm,
-                    2.0 * ri,
-                    2.0 * (ri + t)
+                    2.0 * r_ring,
+                    2.0 * (r_ring + tw)
                 ),
             ));
+        }
+        if flared && slope.abs().to_degrees() > 30.0 {
+            warnings.push(format!("{}: the skirt flares at {:.1}° (more than 30°)", e.id, slope.abs().to_degrees()));
         }
         let top = tl_bottom.unwrap_or(stack_start) - top_offset_mm.unwrap_or(0.0);
         let d = match doc.global.diameter_basis {
@@ -674,20 +688,15 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
                 kind: "skirt",
                 z_from: top - height_mm,
                 z_to: top,
-                r_from: ri,
+                r_from: rb,
                 r_to: ri,
                 thickness: t,
-                profile: Profile::Straight,
+                profile: if flared { Profile::Conical { knuckle_from: 0.0, knuckle_to: 0.0 } } else { Profile::Straight },
                 diameter_mm: d,
                 envelope: false,
                 tl: None,
-                half_apex_deg: None,
-                detail: match &e.kind {
-                    ElementKind::Skirt { base_ring, .. } => {
-                        Detail::BaseRing { id: base_ring.id_mm, od: base_ring.od_mm, thickness: base_ring.thickness_mm }
-                    }
-                    _ => Detail::None,
-                },
+                half_apex_deg: flared.then(|| slope.abs().to_degrees()),
+                detail: Detail::BaseRing { id: base_ring.id_mm, od: base_ring.od_mm, thickness: base_ring.thickness_mm },
                 drilling: None,
                 axis_offset: [0.0; 3],
                 eccentric: None,

@@ -68,7 +68,7 @@ fn kind_label(kind: &str) -> &'static str {
         "insulation_ring" => "Insulation ring",
         "clip" => "Clip",
         "jacket" => "Jacket",
-        _ => "?",
+        other => triya_vessel::edit::kind_label(other),
     }
 }
 
