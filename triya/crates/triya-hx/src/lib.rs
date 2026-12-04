@@ -28,6 +28,8 @@ pub mod post;
 pub mod rules;
 
 #[cfg(test)]
+mod sample_tests;
+#[cfg(test)]
 mod tests;
 
 pub use commands::COMMANDS;

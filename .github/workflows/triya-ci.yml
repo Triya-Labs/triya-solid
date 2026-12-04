@@ -172,7 +172,7 @@ jobs:
       - name: AEL, BEM, AEN, AEP, AES, AET, BEU, AEW regenerate within 0.1 % of their closed forms, bundles pull clear
         run: cargo test -p triya-hx -- --ignored exit_ --nocapture --test-threads=2
       - name: Plan-2 H.2, every sample (10 vessels, 8 exchangers) regenerates with every nozzle joined
-        run: cargo test -p triya-hx --test samples -- --ignored --exact samples_regenerate --nocapture
+        run: cargo test -p triya-hx --lib -- --ignored --exact sample_tests::samples_regenerate --nocapture
 
   phase-e2-exit:
     name: Phase E2 exit (a full bundle of 2,000 tubes)

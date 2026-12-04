@@ -3,9 +3,12 @@
 //! Plan-2 H.2, the sample library (`triya_vessel::samples`): the eight exchangers are what
 //! `hx.new` makes of their designations, and every sample, vessel or exchanger, regenerates.
 //!
-//! `TRIYA_WRITE_SAMPLES=1 cargo test -p triya-hx --test samples -- --ignored write_samples`
+//! `TRIYA_WRITE_SAMPLES=1 cargo test -p triya-hx --lib -- --ignored sample_tests::write_samples`
 //! writes the generated samples again: the exchangers from `hx.new`, and the five vessels that
 //! come from the reference documents (`triya-vessel/tests/reference/`), upgraded to model 1.0.
+//! Unit tests of the library rather than a test target of their own: one more linked test
+//! binary pushed the fast gate's test build past the free runner's memory (the runner was lost
+//! three times on PR #49).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::PathBuf;
@@ -18,7 +21,7 @@ use triya_vessel::samples::SAMPLES;
 
 fn registered() {
     solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
-    triya_hx::register().unwrap();
+    crate::register().unwrap();
 }
 
 fn run(s: &mut Session, cmd: &str, p: Value) -> Value {

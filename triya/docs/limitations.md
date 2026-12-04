@@ -45,7 +45,7 @@ library); the samples below them carry more detail.
   not modelled (a neck-to-shell fillet works on the kernel but is not emitted).
 - A nozzle whose boolean fails or measures wrong (more than 2 % off its reference volume) is
   kept as a separate body and flagged (`flags.boolean_failed`); the regeneration never fails as
-  a whole. Every sample joins every nozzle (`triya-hx/tests/samples.rs`).
+  a whole. Every sample joins every nozzle (`triya-hx/src/sample_tests.rs`).
 - Tube-plate holes are not drilled above 800 holes a plate by default (946 holes take 16 s a
   plate, 1,964 take 55 s); tubesheets are always drilled.
 - Floating-head pass partitions of 4+ pass P/S/T heads are reported, not built. A kettle stands

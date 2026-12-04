@@ -5,7 +5,7 @@
 //! (`vessel.template.*`) are starting shapes that resize; samples open as they are.
 //!
 //! The documents are in `triya-vessel/samples/`. The exchangers were made by `hx.new` with
-//! its defaults (`triya-hx/tests/samples.rs` writes them again with `TRIYA_WRITE_SAMPLES=1`);
+//! its defaults (`triya-hx/src/sample_tests.rs` writes them again with `TRIYA_WRITE_SAMPLES=1`);
 //! they regenerate only where `triya_hx::register()` has run, as in every Triya app.
 
 use serde_json::{Value, json};

@@ -242,7 +242,7 @@ fn templates_start_valid_vessels_and_resize() {
 
 /// Plan-2 H.2: the sample library. Ten vessels and eight exchangers, each a valid document
 /// that opens in an empty design, resolves, and passes the geometric checks (no clashes, no
-/// errors); the exchangers' own checks and regeneration are in `triya-hx/tests/samples.rs`.
+/// errors); the exchangers' own checks and regeneration are in `triya-hx/src/sample_tests.rs`.
 #[test]
 fn every_sample_opens_resolves_and_checks_clean() {
     registered();

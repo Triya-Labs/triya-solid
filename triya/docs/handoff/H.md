@@ -18,7 +18,7 @@ tutorials: `triya/docs/tutorials/`. Decisions and numbers are also in `triya/PRO
   `jacketed-reactor`, `knock-out-drum`, `air-receiver`, `storage-on-lugs`,
   `filter-bolted-cover`) and eight exchangers (`hx-aes`, `hx-bem`, `hx-beu`, `hx-ael`, `hx-aep`,
   `hx-aet`, `hx-aew`, `hx-akt`) as `triya.vessel/1.0` JSON in `triya-vessel/samples/`. The
-  generated ones are written by `triya-hx/tests/samples.rs::write_samples`
+  generated ones are written by `triya-hx/src/sample_tests.rs::write_samples`
   (`TRIYA_WRITE_SAMPLES=1 … --ignored`), the rest are hand-written; four of them are also
   templates (eight templates now). The web app opens one with `?sample=<id>`
   (`?vessel=a|b|c` still works).
@@ -36,7 +36,7 @@ tutorials: `triya/docs/tutorials/`. Decisions and numbers are also in `triya/PRO
 - `triya-vessel/tests/model_1_0.rs::every_sample_opens_resolves_and_checks_clean` (fast gate):
   18 samples, schema 1.0, every vessel has ≥ 5 attachments and no clash or error at clearance 0,
   one undo step, `shell` opens without attachments.
-- `triya-hx/tests/samples.rs::samples_regenerate` (ignored; runs in the "Phase E1 exit … and
+- `triya-hx/src/sample_tests.rs::samples_regenerate` (ignored; runs in the "Phase E1 exit … and
   the samples" job of the full tier): all 18 regenerate with every nozzle joined, 1–29 s each in
   the test profile.
 - `exchanger_samples_are_what_hx_new_makes` (fast gate): the exchanger samples still equal what
