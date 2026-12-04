@@ -1,0 +1,184 @@
+{
+  "attachments": [
+    {
+      "anchor_bolts": {
+        "count": 2,
+        "dia_mm": 24.0
+      },
+      "angle_deg": 180.0,
+      "axial": {
+        "mm": 800.0,
+        "ref": "datum"
+      },
+      "base_plate": {
+        "len_mm": 1100.0,
+        "thk_mm": 16.0,
+        "wid_mm": 200.0
+      },
+      "contact_angle_deg": 120.0,
+      "frame": {
+        "type": "radial"
+      },
+      "height_mm": 800.0,
+      "host": "E2",
+      "id": "S1",
+      "kind": "saddle",
+      "rib_count": 4,
+      "rib_thk_mm": 10.0,
+      "web_thk_mm": 12.0,
+      "width_mm": 200.0
+    },
+    {
+      "anchor_bolts": {
+        "count": 2,
+        "dia_mm": 24.0
+      },
+      "angle_deg": 180.0,
+      "axial": {
+        "mm": 3200.0,
+        "ref": "datum"
+      },
+      "base_plate": {
+        "len_mm": 1100.0,
+        "thk_mm": 16.0,
+        "wid_mm": 200.0
+      },
+      "contact_angle_deg": 120.0,
+      "frame": {
+        "type": "radial"
+      },
+      "height_mm": 800.0,
+      "host": "E2",
+      "id": "S2",
+      "kind": "saddle",
+      "rib_count": 4,
+      "rib_thk_mm": 10.0,
+      "sliding": true,
+      "slot_mm": 60.0,
+      "web_thk_mm": 12.0,
+      "width_mm": 200.0
+    },
+    {
+      "angle_deg": 0.0,
+      "axial": {
+        "mm": 1500.0,
+        "ref": "host_from"
+      },
+      "cut_mm": 300.0,
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "BF1",
+      "kind": "baffle",
+      "thk_mm": 8.0
+    },
+    {
+      "angle_deg": 180.0,
+      "axial": {
+        "mm": 3000.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "height_mm": 400.0,
+      "host": "E2",
+      "id": "WR1",
+      "kind": "weir",
+      "thk_mm": 10.0
+    },
+    {
+      "angle_deg": 0.0,
+      "axial": {
+        "mm": 600.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "gap_mm": 150.0,
+      "host": "E2",
+      "id": "IP1",
+      "kind": "impingement_plate",
+      "length_mm": 300.0,
+      "thk_mm": 10.0,
+      "width_mm": 300.0
+    },
+    {
+      "angle_deg": 90.0,
+      "axial": {
+        "mm": 2000.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "NP1",
+      "kind": "nameplate",
+      "plate": {
+        "len_mm": 150.0,
+        "thk_mm": 3.0,
+        "wid_mm": 250.0
+      },
+      "standoff_mm": 50.0
+    },
+    {
+      "angle_deg": 90.0,
+      "axial": {
+        "mm": 2400.0,
+        "ref": "host_from"
+      },
+      "count": 1,
+      "dia_mm": 50.0,
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "EB1",
+      "kind": "earthing_boss",
+      "length_mm": 40.0
+    }
+  ],
+  "elements": [
+    {
+      "diameter_mm": 1200.0,
+      "id": "E1",
+      "kind": "head",
+      "preset": "ellipsoidal_2_1",
+      "straight_flange_mm": 40.0,
+      "thickness_mm": 10.0
+    },
+    {
+      "id": "E2",
+      "kind": "cylinder",
+      "length_mm": 4000.0,
+      "thickness_mm": 10.0
+    },
+    {
+      "id": "E3",
+      "kind": "head",
+      "preset": "ellipsoidal_2_1",
+      "straight_flange_mm": 40.0,
+      "thickness_mm": 10.0
+    }
+  ],
+  "global": {
+    "angle_sense": "clockwise_from_above",
+    "angle_zero": "plus_y",
+    "corrosion_allowance_mm": 0.0,
+    "datum": "left_tl",
+    "default_material": "SA-516 Gr.70",
+    "diameter_basis": "inside",
+    "insulation_thickness_mm": 0.0,
+    "orientation": "horizontal",
+    "plant_elevation_mm": 0.0
+  },
+  "id": "V-202",
+  "notes": [
+    "A horizontal separator on a fixed and a sliding saddle with a baffle, a weir and an inlet impingement plate."
+  ],
+  "schema": "triya.vessel/1.0",
+  "title": "Horizontal separator with internals"
+}

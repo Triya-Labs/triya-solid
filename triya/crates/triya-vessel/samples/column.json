@@ -1,0 +1,359 @@
+{
+  "attachments": [
+    {
+      "angle_deg": 22.5,
+      "axial": {
+        "mm": 0.0,
+        "ref": "host_from"
+      },
+      "bolt_dia_mm": 30.0,
+      "count": 8,
+      "frame": {
+        "type": "radial"
+      },
+      "gusset_thk_mm": 16.0,
+      "height_mm": 300.0,
+      "host": "E0",
+      "id": "AC1",
+      "kind": "anchor_chair",
+      "style": "ring",
+      "top_plate_thk_mm": 25.0,
+      "width_mm": 200.0
+    },
+    {
+      "angle_deg": 0.0,
+      "axial": {
+        "mm": 1000.0,
+        "ref": "host_from"
+      },
+      "count": 1,
+      "diameter_mm": 500.0,
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E0",
+      "id": "SO1",
+      "inside_mm": 0.0,
+      "kind": "skirt_opening",
+      "purpose": "access"
+    },
+    {
+      "angle_deg": 45.0,
+      "axial": {
+        "mm": 1900.0,
+        "ref": "host_from"
+      },
+      "count": 4,
+      "diameter_mm": 50.0,
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E0",
+      "id": "SO2",
+      "inside_mm": 0.0,
+      "kind": "skirt_opening",
+      "purpose": "vent"
+    },
+    {
+      "angle_deg": 0.0,
+      "axial": {
+        "mm": 1300.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "height_mm": 300.0,
+      "host": "E0",
+      "id": "FP1",
+      "inside": true,
+      "kind": "fireproofing",
+      "outside": true,
+      "thickness_mm": 50.0
+    },
+    {
+      "angle_deg": 0.0,
+      "axial": {
+        "mm": 600.0,
+        "ref": "host_from"
+      },
+      "count": 2,
+      "dia_mm": 50.0,
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E0",
+      "id": "EB1",
+      "kind": "earthing_boss",
+      "length_mm": 40.0
+    },
+    {
+      "angle_deg": 0.0,
+      "axial": {
+        "mm": 800.0,
+        "ref": "host_from"
+      },
+      "count": 3,
+      "downcomer": {
+        "chord_mm": 500.0,
+        "height_mm": 100.0,
+        "thk_mm": 10.0,
+        "width_mm": 50.0
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "TR1",
+      "kind": "tray_ring",
+      "spacing_mm": 600.0,
+      "thk_mm": 10.0,
+      "width_mm": 50.0
+    },
+    {
+      "angle_deg": 0.0,
+      "axial": {
+        "mm": 3500.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "grid_thk_mm": 5.0,
+      "host": "E2",
+      "id": "DM1",
+      "kind": "demister",
+      "thickness_mm": 150.0
+    },
+    {
+      "angle_deg": 90.0,
+      "axial": {
+        "mm": 3000.0,
+        "ref": "host_from"
+      },
+      "capped": true,
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "DS1",
+      "kind": "distributor",
+      "nps": "4",
+      "perforations": {
+        "count": 10,
+        "dia_mm": 12.0
+      },
+      "schedule": "40"
+    },
+    {
+      "angle_deg": 270.0,
+      "axial": {
+        "mm": 2700.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "gap_mm": 150.0,
+      "host": "E2",
+      "id": "IP1",
+      "kind": "impingement_plate",
+      "length_mm": 300.0,
+      "thk_mm": 10.0,
+      "width_mm": 300.0
+    },
+    {
+      "angle_deg": 0.0,
+      "axial": {
+        "mm": 2000.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "R1",
+      "inside": false,
+      "kind": "stiffening_ring",
+      "section": {
+        "tee": {
+          "flange_thk_mm": 10.0,
+          "flange_width_mm": 80.0,
+          "web_height_mm": 100.0,
+          "web_thk_mm": 10.0
+        }
+      }
+    },
+    {
+      "angle_deg": 0.0,
+      "axial": {
+        "mm": 2500.0,
+        "ref": "host_from"
+      },
+      "count": 2,
+      "frame": {
+        "type": "radial"
+      },
+      "gusset": {
+        "height_mm": 250.0,
+        "thk_mm": 10.0,
+        "width_mm": 150.0
+      },
+      "host": "E2",
+      "id": "B1",
+      "kind": "bracket",
+      "pad": {
+        "thk_mm": 10.0
+      },
+      "top_plate": {
+        "len_mm": 200.0,
+        "thk_mm": 12.0,
+        "wid_mm": 160.0
+      }
+    },
+    {
+      "angle_deg": 90.0,
+      "axial": {
+        "mm": 3700.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "hole_dia_mm": 40.0,
+      "host": "E2",
+      "id": "L1",
+      "kind": "lifting_lug",
+      "plate": {
+        "height_mm": 250.0,
+        "len_mm": 168.0,
+        "thk_mm": 20.0
+      },
+      "style": "trunnion",
+      "trunnion_pipe": {
+        "nps": "6",
+        "schedule": "80"
+      }
+    },
+    {
+      "angle_deg": 180.0,
+      "axial": {
+        "mm": 1500.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "NP1",
+      "kind": "nameplate",
+      "plate": {
+        "len_mm": 150.0,
+        "thk_mm": 3.0,
+        "wid_mm": 250.0
+      },
+      "standoff_mm": 50.0
+    },
+    {
+      "angle_deg": 120.0,
+      "axial": {
+        "mm": 3000.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "DV1",
+      "kind": "davit_socket",
+      "length_mm": 600.0,
+      "nps": "4",
+      "schedule": "80",
+      "standoff_mm": 160.0
+    },
+    {
+      "angle_deg": 45.0,
+      "axial": {
+        "mm": 3300.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "gap_mm": 150.0,
+      "handrail": true,
+      "host": "E2",
+      "id": "PF1",
+      "kind": "platform",
+      "sweep_deg": 90.0,
+      "width_mm": 1000.0
+    },
+    {
+      "angle_deg": 45.0,
+      "axial": {
+        "mm": 0.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "height_mm": 3290.0,
+      "host": "E2",
+      "id": "LD1",
+      "kind": "ladder",
+      "standoff_mm": 200.0,
+      "width_mm": 450.0
+    }
+  ],
+  "elements": [
+    {
+      "base_ring": {
+        "id_mm": 1600.0,
+        "od_mm": 2000.0,
+        "thickness_mm": 20.0
+      },
+      "height_mm": 2000.0,
+      "id": "E0",
+      "kind": "skirt",
+      "thickness_mm": 10.0
+    },
+    {
+      "diameter_mm": 1600.0,
+      "id": "E1",
+      "kind": "head",
+      "preset": "ellipsoidal_2_1",
+      "straight_flange_mm": 40.0,
+      "thickness_mm": 10.0
+    },
+    {
+      "id": "E2",
+      "kind": "cylinder",
+      "length_mm": 4000.0,
+      "thickness_mm": 10.0
+    },
+    {
+      "id": "E3",
+      "kind": "head",
+      "preset": "ellipsoidal_2_1",
+      "straight_flange_mm": 40.0,
+      "thickness_mm": 10.0
+    }
+  ],
+  "global": {
+    "angle_sense": "clockwise_from_above",
+    "angle_zero": "plant_north",
+    "corrosion_allowance_mm": 0.0,
+    "datum": "bottom_tl",
+    "default_material": "SA-516 Gr.70",
+    "diameter_basis": "inside",
+    "insulation_thickness_mm": 0.0,
+    "orientation": "vertical",
+    "plant_elevation_mm": 0.0
+  },
+  "id": "C-201",
+  "notes": [
+    "A column on a skirt with access and vent openings, fire-proofing, trays, a demister, a distributor, a platform and a ladder."
+  ],
+  "schema": "triya.vessel/1.0",
+  "title": "Column with trays, platform and ladder"
+}

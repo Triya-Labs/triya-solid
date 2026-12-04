@@ -160,7 +160,7 @@ jobs:
         run: cargo test -p triya-vessel --test phase4_exit -- --ignored --nocapture
 
   hx-exit:
-    name: Phase E1 exit (one exchanger per rear head)
+    name: Phase E1 exit (one exchanger per rear head) and the samples
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -171,6 +171,8 @@ jobs:
         with: { shared-key: triya }
       - name: AEL, BEM, AEN, AEP, AES, AET, BEU, AEW regenerate within 0.1 % of their closed forms, bundles pull clear
         run: cargo test -p triya-hx -- --ignored exit_ --nocapture --test-threads=2
+      - name: Plan-2 H.2, every sample (10 vessels, 8 exchangers) regenerates with every nozzle joined
+        run: cargo test -p triya-hx --test samples -- --ignored --exact samples_regenerate --nocapture
 
   phase-e2-exit:
     name: Phase E2 exit (a full bundle of 2,000 tubes)

@@ -1,0 +1,241 @@
+{
+  "attachments": [
+    {
+      "angle_deg": 45.0,
+      "attach": "head",
+      "axial": {
+        "mm": 0.0,
+        "ref": "host_from"
+      },
+      "base_plate": {
+        "len_mm": 200.0,
+        "thk_mm": 16.0,
+        "wid_mm": 200.0
+      },
+      "count": 4,
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E1",
+      "id": "LG1",
+      "kind": "leg",
+      "length_mm": 1200.0,
+      "section": {
+        "pipe": {
+          "nps": "4",
+          "schedule": "40"
+        }
+      },
+      "start_angle_deg": 45.0
+    },
+    {
+      "angle_deg": 0.0,
+      "attach": "set_in",
+      "axial": {
+        "mm": 300.0,
+        "ref": "datum"
+      },
+      "flange": {
+        "class": 150,
+        "facing": "ff",
+        "standard": "B16.5",
+        "type": "so"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "N1",
+      "inside_projection_mm": 0.0,
+      "kind": "nozzle",
+      "neck_type": "pipe",
+      "nps": "3",
+      "projection": {
+        "from": "insulation",
+        "mm": 150.0
+      },
+      "schedule": "10S",
+      "service": "Inlet"
+    },
+    {
+      "angle_deg": 180.0,
+      "attach": "set_in",
+      "axial": {
+        "mm": 2100.0,
+        "ref": "datum"
+      },
+      "flange": {
+        "class": 150,
+        "facing": "rf",
+        "standard": "B16.5",
+        "type": "lj"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "N2",
+      "inside_projection_mm": 0.0,
+      "kind": "nozzle",
+      "neck_type": "pipe",
+      "nps": "3",
+      "projection": {
+        "from": "insulation",
+        "mm": 150.0
+      },
+      "schedule": "10S",
+      "service": "Outlet"
+    },
+    {
+      "angle_deg": 0.0,
+      "attach": "set_in",
+      "axial": {
+        "mm": 0.0,
+        "ref": "host_from"
+      },
+      "flange": {
+        "class": 150,
+        "facing": "rf",
+        "standard": "B16.5",
+        "type": "wn"
+      },
+      "frame": {
+        "radius_mm": 0.0,
+        "type": "parallel_to_axis"
+      },
+      "host": "E3",
+      "id": "N3",
+      "inside_projection_mm": 0.0,
+      "kind": "nozzle",
+      "neck_type": "pipe",
+      "nps": "2",
+      "projection": {
+        "from": "cl",
+        "mm": 900.0
+      },
+      "schedule": "40S",
+      "service": "Vent"
+    },
+    {
+      "angle_deg": 90.0,
+      "axial": {
+        "mm": 1800.0,
+        "ref": "datum"
+      },
+      "bolt_holes": {
+        "count": 1,
+        "dia_mm": 22.0
+      },
+      "bottom_plate": {
+        "len_mm": 200.0,
+        "thk_mm": 10.0,
+        "wid_mm": 40.0
+      },
+      "count": 2,
+      "frame": {
+        "type": "radial"
+      },
+      "gusset": {
+        "height_mm": 250.0,
+        "thk_mm": 10.0,
+        "width_mm": 150.0
+      },
+      "host": "E2",
+      "id": "B1",
+      "kind": "bracket",
+      "top_plate": {
+        "len_mm": 200.0,
+        "thk_mm": 12.0,
+        "wid_mm": 160.0
+      }
+    },
+    {
+      "angle_deg": 0.0,
+      "axial": {
+        "mm": 1200.0,
+        "ref": "host_from"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "I1",
+      "kind": "insulation_ring",
+      "segments": 4,
+      "thk_mm": 6.0,
+      "width_mm": 40.0
+    },
+    {
+      "angle_deg": 270.0,
+      "axial": {
+        "mm": 600.0,
+        "ref": "datum"
+      },
+      "count": 1,
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "CL1",
+      "kind": "clip",
+      "plate": {
+        "len_mm": 100.0,
+        "thk_mm": 8.0,
+        "wid_mm": 75.0
+      },
+      "purpose": "earthing"
+    }
+  ],
+  "design_data": {
+    "code": "ASME VIII-1 2025",
+    "design_temp_c": 120.0,
+    "hydrotest_kpa": 455.0,
+    "joint_eff": 0.7,
+    "mawp_int": {
+      "at_c": 120.0,
+      "kpa": 350.0
+    },
+    "rt": "None"
+  },
+  "elements": [
+    {
+      "diameter_mm": 900.0,
+      "id": "E1",
+      "kind": "head",
+      "preset": "hemispherical",
+      "straight_flange_mm": 25.0,
+      "thickness_mm": 8.0
+    },
+    {
+      "id": "E2",
+      "kind": "cylinder",
+      "length_mm": 2400.0,
+      "thickness_mm": 8.0
+    },
+    {
+      "id": "E3",
+      "kind": "head",
+      "preset": "hemispherical",
+      "straight_flange_mm": 25.0,
+      "thickness_mm": 8.0
+    }
+  ],
+  "global": {
+    "angle_sense": "clockwise_from_above",
+    "angle_zero": "plant_north",
+    "corrosion_allowance_mm": 0.0,
+    "datum": "bottom_tl",
+    "default_material": "SA-240 316L",
+    "diameter_basis": "inside",
+    "insulation_thickness_mm": 50.0,
+    "orientation": "vertical",
+    "plant_elevation_mm": 0.0
+  },
+  "id": "V-301",
+  "notes": [
+    "A vertical stainless vessel with hemispherical heads on four pipe legs, with two bracket lugs.",
+    "Insulation 50 thk by others."
+  ],
+  "schema": "triya.vessel/1.0",
+  "title": "Small vessel on legs"
+}

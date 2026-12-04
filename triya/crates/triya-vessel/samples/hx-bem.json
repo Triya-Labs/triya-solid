@@ -1,0 +1,323 @@
+{
+  "attachments": [
+    {
+      "angle_deg": 0.0,
+      "attach": "set_in",
+      "axial": {
+        "mm": 170.0,
+        "ref": "host_from"
+      },
+      "flange": {
+        "class": 150,
+        "facing": "rf",
+        "standard": "B16.5",
+        "type": "wn"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "FCH",
+      "id": "N1",
+      "inside_projection_mm": 0.0,
+      "kind": "nozzle",
+      "mark": "N1",
+      "neck_type": "pipe",
+      "nps": "3",
+      "projection": {
+        "from": "od",
+        "mm": 233.0
+      },
+      "schedule": "STD",
+      "service": "Tube side inlet"
+    },
+    {
+      "angle_deg": 180.0,
+      "attach": "set_in",
+      "axial": {
+        "mm": 170.0,
+        "ref": "host_from"
+      },
+      "flange": {
+        "class": 150,
+        "facing": "rf",
+        "standard": "B16.5",
+        "type": "wn"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "FCH",
+      "id": "N2",
+      "inside_projection_mm": 0.0,
+      "kind": "nozzle",
+      "mark": "N2",
+      "neck_type": "pipe",
+      "nps": "3",
+      "projection": {
+        "from": "od",
+        "mm": 233.0
+      },
+      "schedule": "STD",
+      "service": "Tube side outlet"
+    },
+    {
+      "angle_deg": 0.0,
+      "attach": "set_in",
+      "axial": {
+        "mm": 207.2,
+        "ref": "host_from"
+      },
+      "flange": {
+        "class": 150,
+        "facing": "rf",
+        "standard": "B16.5",
+        "type": "wn"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "SH",
+      "id": "N3",
+      "inside_projection_mm": 0.0,
+      "kind": "nozzle",
+      "mark": "N3",
+      "neck_type": "pipe",
+      "nps": "4",
+      "projection": {
+        "from": "od",
+        "mm": 233.0
+      },
+      "schedule": "STD",
+      "service": "Shell side inlet"
+    },
+    {
+      "angle_deg": 180.0,
+      "attach": "set_in",
+      "axial": {
+        "mm": 2692.9,
+        "ref": "host_from"
+      },
+      "flange": {
+        "class": 150,
+        "facing": "rf",
+        "standard": "B16.5",
+        "type": "wn"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "SH",
+      "id": "N4",
+      "inside_projection_mm": 0.0,
+      "kind": "nozzle",
+      "mark": "N4",
+      "neck_type": "pipe",
+      "nps": "4",
+      "projection": {
+        "from": "od",
+        "mm": 233.0
+      },
+      "schedule": "STD",
+      "service": "Shell side outlet"
+    },
+    {
+      "anchor_bolts": {
+        "count": 2,
+        "dia_mm": 24.0
+      },
+      "angle_deg": 180.0,
+      "axial": {
+        "mm": 580.0,
+        "ref": "host_from"
+      },
+      "base_plate": {
+        "len_mm": 467.0,
+        "thk_mm": 16.0,
+        "wid_mm": 150.0
+      },
+      "contact_angle_deg": 120.0,
+      "description": "fixed saddle",
+      "frame": {
+        "type": "radial"
+      },
+      "height_mm": 233.0,
+      "host": "SH",
+      "id": "S1",
+      "kind": "saddle",
+      "mark": "S1",
+      "rib_count": 2,
+      "rib_thk_mm": 10.0,
+      "wear_plate": {
+        "angle_deg": 132.0,
+        "thk_mm": 9.0,
+        "width_mm": 250.0
+      },
+      "web_thk_mm": 12.0,
+      "width_mm": 150.0
+    },
+    {
+      "anchor_bolts": {
+        "count": 2,
+        "dia_mm": 24.0
+      },
+      "angle_deg": 180.0,
+      "axial": {
+        "mm": 2320.0,
+        "ref": "host_from"
+      },
+      "base_plate": {
+        "len_mm": 467.0,
+        "thk_mm": 16.0,
+        "wid_mm": 150.0
+      },
+      "contact_angle_deg": 120.0,
+      "description": "sliding saddle",
+      "frame": {
+        "type": "radial"
+      },
+      "height_mm": 233.0,
+      "host": "SH",
+      "id": "S2",
+      "kind": "saddle",
+      "mark": "S2",
+      "rib_count": 2,
+      "rib_thk_mm": 10.0,
+      "wear_plate": {
+        "angle_deg": 132.0,
+        "thk_mm": 9.0,
+        "width_mm": 250.0
+      },
+      "web_thk_mm": 12.0,
+      "width_mm": 150.0
+    }
+  ],
+  "elements": [
+    {
+      "description": "bonnet head",
+      "diameter_mm": 500.0,
+      "id": "FBH",
+      "kind": "head",
+      "preset": "ellipsoidal_2_1",
+      "straight_flange_mm": 40.0,
+      "thickness_mm": 9.0
+    },
+    {
+      "description": "bonnet",
+      "diameter_mm": 500.0,
+      "id": "FCH",
+      "kind": "cylinder",
+      "length_mm": 340.0,
+      "thickness_mm": 9.0
+    },
+    {
+      "bolting": {
+        "nuts": true
+      },
+      "description": "channel flange",
+      "diameter_mm": 500.0,
+      "explicit": {
+        "bolt_circle_mm": 614.0,
+        "bolt_count": 24,
+        "bolt_hole_mm": 27.0,
+        "hub_len_mm": 55.0,
+        "hub_od_mm": 530.0,
+        "od_mm": 683.6,
+        "thickness_mm": 50.0
+      },
+      "gasket": {
+        "kind": "flat"
+      },
+      "gasket_gap_mm": 3.0,
+      "id": "FTF",
+      "kind": "body_flange",
+      "thickness_mm": 9.0
+    },
+    {
+      "bolted": true,
+      "description": "stationary tubesheet",
+      "diameter_mm": 500.0,
+      "id": "TS1",
+      "kind": "flat_cover",
+      "thickness_mm": 50.0
+    },
+    {
+      "description": "shell",
+      "diameter_mm": 500.0,
+      "id": "SH",
+      "kind": "cylinder",
+      "length_mm": 2900.0,
+      "thickness_mm": 9.0
+    },
+    {
+      "bolted": true,
+      "description": "rear tubesheet",
+      "diameter_mm": 500.0,
+      "id": "TS2",
+      "kind": "flat_cover",
+      "thickness_mm": 50.0
+    },
+    {
+      "bolting": {
+        "nuts": true
+      },
+      "description": "rear channel flange",
+      "diameter_mm": 500.0,
+      "explicit": {
+        "bolt_circle_mm": 614.0,
+        "bolt_count": 24,
+        "bolt_hole_mm": 27.0,
+        "hub_len_mm": 55.0,
+        "hub_od_mm": 530.0,
+        "od_mm": 683.6,
+        "thickness_mm": 50.0
+      },
+      "gasket": {
+        "kind": "flat"
+      },
+      "gasket_gap_mm": 3.0,
+      "id": "RTF",
+      "kind": "body_flange",
+      "thickness_mm": 9.0
+    },
+    {
+      "description": "rear bonnet",
+      "diameter_mm": 500.0,
+      "id": "RCH",
+      "kind": "cylinder",
+      "length_mm": 340.0,
+      "thickness_mm": 9.0
+    },
+    {
+      "description": "rear bonnet head",
+      "diameter_mm": 500.0,
+      "id": "RBH",
+      "kind": "head",
+      "preset": "ellipsoidal_2_1",
+      "straight_flange_mm": 40.0,
+      "thickness_mm": 9.0
+    }
+  ],
+  "exchanger": {
+    "designation": "BEM",
+    "shell_id_mm": 500.0,
+    "size": "500-3000",
+    "tube_length_mm": 3000.0
+  },
+  "global": {
+    "angle_sense": "clockwise_from_above",
+    "angle_zero": "plant_north",
+    "corrosion_allowance_mm": 0.0,
+    "datum": "left_tl",
+    "default_material": "SA-516 Gr.70",
+    "diameter_basis": "inside",
+    "insulation_thickness_mm": 0.0,
+    "orientation": "horizontal",
+    "plant_elevation_mm": 0.0
+  },
+  "id": "E-102",
+  "notes": [
+    "Bonnet front, one-pass shell and a bonnet rear, both tubesheets welded to the shell: the bundle does not come out."
+  ],
+  "schema": "triya.vessel/1.0",
+  "title": "BEM exchanger, fixed tubesheets"
+}

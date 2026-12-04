@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0
+     Copyright (c) 2026 Triya CAD 3D contributors -->
+<!-- The landing page at the site root (Cloudflare and GitHub Pages): the deploy workflows copy it to
+     site/index.html beside the app in site/app/. Self-contained: no script, no web fonts, relative
+     links only, so it works under any host and path. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Triya CAD 3D: pressure-vessel and heat-exchanger CAD in your browser</title>
+  <meta name="description" content="Parametric 3D CAD for pressure vessels and shell-and-tube heat exchangers, with general-arrangement drawings, in your browser. Free and open source, by Open Engineering Tools.">
+  <link rel="icon" href="app/icons/32x32/in.openengtools.triya.png">
+  <link rel="manifest" href="app/manifest.webmanifest">
+  <style>
+    :root { --bg: #f6f1ea; --card: #fffdf9; --ink: #2b2520; --muted: #6d6158; --accent: #b4532a; --line: #e4d9cc; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+    main { max-width: 860px; margin: 0 auto; padding: 48px 24px 32px; }
+    header { display: flex; align-items: center; gap: 16px; }
+    header img { width: 64px; height: 64px; }
+    h1 { font-size: 2rem; margin: 0; }
+    .lead { font-size: 1.15rem; color: var(--muted); margin: 20px 0 28px; max-width: 40em; }
+    .open { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; padding: 12px 22px; border-radius: 8px; }
+    .open:hover { filter: brightness(1.08); }
+    .note { color: var(--muted); font-size: .9rem; margin-top: 10px; }
+    h2 { font-size: 1.15rem; margin: 40px 0 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+    .card b { display: block; margin-bottom: 4px; }
+    .card span { color: var(--muted); font-size: .95rem; }
+    ul.samples { columns: 2; padding-left: 18px; margin: 0; }
+    ul.samples li { break-inside: avoid; margin-bottom: 4px; }
+    a { color: var(--accent); }
+    footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); margin-top: 48px; padding-top: 16px; }
+    @media (max-width: 560px) { ul.samples { columns: 1; } h1 { font-size: 1.6rem; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="app/icons/192x192/in.openengtools.triya.png" alt="">
+    <h1>Triya CAD 3D</h1>
+  </header>
+  <p class="lead">Parametric 3D CAD for pressure vessels and shell-and-tube heat exchangers, with
+    general-arrangement drawings, in your browser. Nothing to install, free and open source.</p>
+  <a class="open" href="app/">Open Triya CAD 3D</a>
+  <p class="note">The first start downloads about 45 MB; after that it starts from your browser's copy
+    and works offline. Install it from the address bar to get its own window.</p>
+
+  <h2>What it does</h2>
+  <div class="grid">
+    <div class="card"><b>Vessels</b><span>Shells, cones, every common head, body flanges, nozzles from
+      ASME B16.5 / B16.47 tables, skirts, saddles, legs, lugs, internals, platforms and ladders.</span></div>
+    <div class="card"><b>Exchangers</b><span>Type a TEMA designation such as AES 600-4000 and get the
+      front head, shell, rear head, tube bundle, baffles and supports, every part editable.</span></div>
+    <div class="card"><b>Drawings</b><span>General arrangement, nozzle orientation, setting plan,
+      tubesheet layout and detail sheets, exported as PDF, DXF, SVG or PNG.</span></div>
+    <div class="card"><b>Weights and data</b><span>Empty, operating, test and lifting weights with
+      centres of gravity; material take-off and datasheets to Excel or CSV; STEP export.</span></div>
+  </div>
+  <p class="note">Triya models geometry only: it does no code calculation (thickness, MAWP,
+    reinforcement, wind or seismic). Check designs with your own calculation tools.</p>
+
+  <h2>Try a sample</h2>
+  <ul class="samples">
+    <li><a href="app/?sample=vessel-a&amp;regenerate">Vertical vessel on a skirt</a></li>
+    <li><a href="app/?sample=vessel-b&amp;regenerate">Horizontal drum on saddles</a></li>
+    <li><a href="app/?sample=vessel-c&amp;regenerate">Small vessel on legs</a></li>
+    <li><a href="app/?sample=column&amp;regenerate">Trayed column</a></li>
+    <li><a href="app/?sample=air-receiver&amp;regenerate">Air receiver</a></li>
+    <li><a href="app/?sample=hx-aes&amp;regenerate">Exchanger AES (floating head)</a></li>
+    <li><a href="app/?sample=hx-beu&amp;regenerate">Exchanger BEU (U-tubes)</a></li>
+    <li><a href="app/?sample=hx-bem&amp;regenerate">Exchanger BEM (fixed tubesheets)</a></li>
+  </ul>
+
+  <footer>
+    Published by Open Engineering Tools · <a href="https://github.com/shubhs650/triya-cad-3d">Source code</a>
+    · <a href="https://github.com/shubhs650/triya-cad-3d/tree/main/triya/docs/tutorials">Tutorials</a><br>
+    Triya CAD 3D is based on SolidCraft (© SolidCraft contributors, MIT OR Apache-2.0). Not affiliated
+    with the SolidCraft project.
+  </footer>
+</main>
+</body>
+</html>

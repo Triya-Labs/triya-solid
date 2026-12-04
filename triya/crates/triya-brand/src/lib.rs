@@ -17,7 +17,7 @@ pub const APP_ID: &str = "in.openengtools.triya";
 pub const ORG: &str = "Open Engineering Tools";
 /// Triya CAD 3D's own version (the `triya-vX.Y.Z` tag it is released as). The crates keep
 /// upstream's workspace version, which says which SolidCraft release is underneath.
-pub const VERSION: &str = "0.1.0-dev";
+pub const VERSION: &str = "0.2.0";
 /// The product's home page (the GitHub Pages site for the beta; PROGRESS.md "Decisions").
 pub const HOMEPAGE: &str = "https://shubhs650.github.io/triya-cad-3d/";
 /// The product's source repository.

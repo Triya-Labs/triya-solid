@@ -31,9 +31,14 @@ vessels and only of them.
   `vessel.inspect` reports `storage.migrated_from: "triya.vessel/0.1"` until the vessel is next
   stored, which writes 1.0. A `triya.vessel/` tag other than 0.1 and 1.0 is refused as "made by
   a newer Triya".
-- Templates (`triya-vessel/templates/*.json`): `vertical-skirt`, `vertical-legs`,
-  `horizontal-saddles`, `column`; `vessel.template.list` lists them and `vessel.template.new`
-  starts a vessel from one, resized to `diameter_mm` / `length_mm` when given.
+- Templates: `vertical-skirt`, `vertical-legs`, `horizontal-saddles`, `column`
+  (`triya-vessel/templates/*.json`) and `jacketed-reactor`, `knock-out-drum`, `air-receiver`,
+  `storage-on-lugs` (the samples of those names); `vessel.template.list` lists them and
+  `vessel.template.new` starts a vessel from one, resized to `diameter_mm` / `length_mm` when
+  given, and records it in `template`.
+- Samples (`triya-vessel/samples/*.json`, Plan-2 H.2): ten vessels and eight exchangers,
+  finished documents in this schema; `vessel.sample.list` lists them and `vessel.sample.open
+  {id, replace?, shell?}` opens one as it is.
 
 ## 1. Top level
 ```jsonc
@@ -405,6 +410,7 @@ analytic shell profiles (`triya-shapes`, no kernel).
 | `vessel.mirror` | mirrors about the plane at `angle_deg` (azimuth) or `axial_mm` (girth); moves, or makes mirrored copies with `copy: true` |
 | `vessel.renumber` | renumbers the marks of one family (nozzles `N`, manways `M`, supports `S`, details `D`) by elevation, angle or current order |
 | `vessel.template.list` / `vessel.template.new` | the templates above |
+| `vessel.sample.list` / `vessel.sample.open` | the samples above |
 | `vessel.check` | clashes between attachment envelopes, gaps under `clearance_mm` (default 0: clashes only), nozzle footprints within `seam_clearance_mm` (default 50) of a girth seam, document errors; lists what has no envelope yet (Phase D2) |
 | `vessel.storage` | moves the vessel between plugin data and the metadata fallback |
 

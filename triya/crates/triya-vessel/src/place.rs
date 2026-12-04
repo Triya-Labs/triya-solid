@@ -502,12 +502,18 @@ fn renumber(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
 // ---------------------------------------------------------------------------------------------
 // templates
 
-/// The templates shipped with Triya (`triya-vessel/templates/*.json`).
-pub const TEMPLATES: [(&str, &str); 4] = [
+/// The templates shipped with Triya: the four plain shapes in `triya-vessel/templates/`, then
+/// the Plan-2 §5 starting points that are also samples (`samples.rs`); `vessel.template.new`
+/// records which one a vessel started from.
+pub const TEMPLATES: [(&str, &str); 8] = [
     ("vertical-skirt", include_str!("../templates/vertical-skirt.json")),
     ("vertical-legs", include_str!("../templates/vertical-legs.json")),
     ("horizontal-saddles", include_str!("../templates/horizontal-saddles.json")),
     ("column", include_str!("../templates/column.json")),
+    ("jacketed-reactor", include_str!("../samples/jacketed-reactor.json")),
+    ("knock-out-drum", include_str!("../samples/knock-out-drum.json")),
+    ("air-receiver", include_str!("../samples/air-receiver.json")),
+    ("storage-on-lugs", include_str!("../samples/storage-on-lugs.json")),
 ];
 
 /// A template's document.
@@ -603,10 +609,14 @@ fn template_new(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> 
     if let Some(t) = &prm.title {
         doc.title = Some(t.clone());
     }
+    if doc.template.is_none() {
+        doc.template = Some(crate::model::TemplateOrigin { id: prm.template.clone(), version: 1 });
+    }
     resize(CMD, &mut doc, prm.diameter_mm, prm.length_mm)?;
     doc.validate()?;
     let all: Vec<String> = doc.attachments.iter().map(|a| a.id.clone()).collect();
     placeable(CMD, s, &doc, &all)?;
+    crate::commands::clear_generated(s)?;
     store(s, &doc, &storage::Generated::default())?;
     reply(&TemplateNewReply { doc: doc.to_value()?, template: prm.template })
 }
@@ -818,7 +828,8 @@ pub(crate) mod specs {
             .contract(&TEMPLATE_NEW)
             .output(output_schema_for::<TemplateNewReply>)
             .params(
-                "template: vertical-skirt | vertical-legs | horizontal-saddles | column (vessel.template.list); id?; title?; diameter_mm? (every \
+                "template: vertical-skirt | vertical-legs | horizontal-saddles | column | jacketed-reactor | knock-out-drum | air-receiver | \
+                 storage-on-lugs (vessel.template.list); id?; title?; diameter_mm? (every \
                  diameter scales); length_mm? (tangent to tangent: the cylinders stretch); replace?: bool → doc, template",
             );
     pub const TEMPLATE_LIST_SPEC: CommandSpec =

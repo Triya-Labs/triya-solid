@@ -160,15 +160,29 @@ fn toolbar(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context, contain
                 ui.spacing_mut().item_spacing.x = 4.0;
                 if button(ui, "Templates…", "Start a vessel from a template (replaces the current one)", "templates") {
                     p.gallery.open = true;
+                    p.gallery.mode = super::gallery::Mode::Templates;
+                }
+                if button(ui, "Exchanger…", "Start a TEMA shell-and-tube exchanger from its designation (replaces the current vessel)", "exchanger")
+                {
+                    p.gallery.open = true;
+                    p.gallery.mode = super::gallery::Mode::Exchanger;
+                }
+                if button(ui, "Samples…", "Open a finished sample vessel or exchanger (replaces the current one)", "samples") {
+                    p.gallery.open = true;
+                    p.gallery.mode = super::gallery::Mode::Samples;
                 }
                 let has = p.doc.is_some();
-                ui.separator();
-                ui.label(RichText::new("Quick add").color(t.text_dim).size(11.0));
-                ui.add_enabled_ui(has, |ui| quick_add(p, app, ui));
-                ui.separator();
-                ui.label(RichText::new("Place").color(t.text_dim).size(11.0));
-                ui.add_enabled_ui(has, |ui| place_buttons(p, ui));
-                ui.add_enabled_ui(has, |ui| supports_menu(p, ui));
+                whole(ui, "quick_add", |ui| {
+                    ui.separator();
+                    ui.label(RichText::new("Quick add").color(t.text_dim).size(11.0));
+                    ui.add_enabled_ui(has, |ui| quick_add(p, app, ui));
+                });
+                whole(ui, "place", |ui| {
+                    ui.separator();
+                    ui.label(RichText::new("Place").color(t.text_dim).size(11.0));
+                    ui.add_enabled_ui(has, |ui| place_buttons(p, ui));
+                    ui.add_enabled_ui(has, |ui| supports_menu(p, ui));
+                });
             });
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
@@ -180,6 +194,23 @@ fn toolbar(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context, contain
             });
         });
     });
+}
+
+/// A run of toolbar items that moves to the next row whole when it does not fit in what is left
+/// of this one (its width is remembered from the frame before), so a narrow window never stacks
+/// the buttons of one group one under the other.
+fn whole(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::Ui)) {
+    let id = egui::Id::unique(("triya_toolbar_group", name));
+    let need = ui.ctx().data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0);
+    let row_start = ui.available_width() >= ui.max_rect().width() - 1.0;
+    if need > ui.available_width() && !row_start {
+        ui.end_row();
+    }
+    let r = ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        add(ui);
+    });
+    ui.ctx().data_mut(|d| d.insert_temp(id, r.response.rect.width()));
 }
 
 /// The element the quick-add buttons insert after: the selected one, but never past a closing
@@ -413,7 +444,7 @@ fn status(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
         publish("export_bom", r.response.rect);
     }
     if p.doc.is_none() {
-        ui.label(RichText::new("No vessel yet: Templates… starts one.").color(t.text_dim));
+        ui.label(RichText::new("No vessel yet: Templates… starts one, Samples… opens a finished one.").color(t.text_dim));
     }
 }
 
@@ -449,19 +480,22 @@ pub fn page_tabs(p: &mut VesselPanel, ui: &mut egui::Ui) {
             }
         }
         let more = matches!(p.page, Page::Stack | Page::Attachments | Page::Plan | Page::Weights);
-        ui.menu_button(if more { "Tables ▾ •" } else { "Tables ▾" }, |ui| {
-            for (page, label) in [
-                (Page::Stack, "Elements table"),
-                (Page::Attachments, "Attachments table"),
-                (Page::Plan, "Orientation (large)"),
-                (Page::Weights, "Weights and CoG"),
+        let r = ui.menu_button(if more { "Tables ▾ •" } else { "Tables ▾" }, |ui| {
+            for (page, label, name) in [
+                (Page::Stack, "Elements table", "stack"),
+                (Page::Attachments, "Attachments table", "attachments"),
+                (Page::Plan, "Orientation (large)", "plan"),
+                (Page::Weights, "Weights and CoG", "weights"),
             ] {
-                if ui.selectable_label(p.page == page, label).clicked() {
+                let r = ui.selectable_label(p.page == page, label);
+                publish(&format!("tables:{name}"), r.rect);
+                if r.clicked() {
                     p.page = page;
                     ui.close();
                 }
             }
         });
+        publish("tables", r.response.rect);
     });
 }
 

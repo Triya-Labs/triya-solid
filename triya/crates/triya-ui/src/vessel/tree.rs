@@ -93,9 +93,26 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     let t = Tokens::get();
     let Some(doc) = p.doc.clone() else {
         ui.label(RichText::new("Vessel").strong());
-        ui.label(RichText::new("No vessel in this design. Templates… starts one; New Vessel makes a single course.").color(t.text_dim));
+        if super::workspace::button(
+            ui,
+            "Exchanger…",
+            "Start a TEMA shell-and-tube exchanger from its designation (replaces the current vessel)",
+            "tree:exchanger",
+        ) {
+            p.gallery.open = true;
+            p.gallery.mode = super::gallery::Mode::Exchanger;
+        }
+        ui.label(
+            RichText::new("No vessel in this design. Templates… starts one, Samples… opens a finished one; New Vessel makes a single course.")
+                .color(t.text_dim),
+        );
         if super::workspace::button(ui, "Templates…", "Start from a template", "tree:templates") {
             p.gallery.open = true;
+            p.gallery.mode = super::gallery::Mode::Templates;
+        }
+        if super::workspace::button(ui, "Samples…", "Open a finished sample vessel or exchanger", "tree:samples") {
+            p.gallery.open = true;
+            p.gallery.mode = super::gallery::Mode::Samples;
         }
         return;
     };

@@ -141,7 +141,10 @@ pub fn handle(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
             Does::Xray => view3d::toggle_xray(p, app),
             Does::Marks => p.no_labels = !p.no_labels,
             Does::Map => p.show_keys = !p.show_keys,
-            Does::Templates => p.gallery.open = true,
+            Does::Templates => {
+                p.gallery.open = true;
+                p.gallery.mode = super::gallery::Mode::Templates;
+            }
             Does::FoldTree => p.hide_tree = !p.hide_tree,
             Does::FoldInspector => p.hide_inspector = !p.hide_inspector,
             Does::FoldStrip => p.hide_strip = !p.hide_strip,

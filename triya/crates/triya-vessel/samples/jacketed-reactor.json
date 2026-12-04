@@ -1,0 +1,240 @@
+{
+  "schema": "triya.vessel/1.0",
+  "id": "R-101",
+  "title": "Jacketed reactor on brackets",
+  "global": {
+    "orientation": "vertical",
+    "datum": "bottom_tl",
+    "diameter_basis": "inside",
+    "angle_zero": "plant_north",
+    "angle_sense": "clockwise_from_above",
+    "default_material": "SA-240 Type 316L",
+    "corrosion_allowance_mm": 0
+  },
+  "elements": [
+    {
+      "id": "E1",
+      "kind": "head",
+      "preset": "ellipsoidal_2_1",
+      "diameter_mm": 1400,
+      "thickness_mm": 10,
+      "straight_flange_mm": 40,
+      "description": "Bottom head"
+    },
+    {
+      "id": "E2",
+      "kind": "cylinder",
+      "length_mm": 1800,
+      "thickness_mm": 10
+    },
+    {
+      "id": "E3",
+      "kind": "head",
+      "preset": "ellipsoidal_2_1",
+      "thickness_mm": 10,
+      "straight_flange_mm": 40,
+      "description": "Top head"
+    }
+  ],
+  "attachments": [
+    {
+      "id": "J1",
+      "kind": "jacket",
+      "host": "E2",
+      "axial": {
+        "ref": "host_from",
+        "mm": 100
+      },
+      "angle_deg": 0,
+      "gap_mm": 50,
+      "thickness_mm": 8,
+      "length_mm": 1100,
+      "material": "SA-516 Gr.70"
+    },
+    {
+      "id": "N1",
+      "mark": "N1",
+      "kind": "nozzle",
+      "host": "E3",
+      "axial": {
+        "ref": "host_from",
+        "mm": 0
+      },
+      "angle_deg": 0,
+      "frame": {
+        "type": "parallel_to_axis",
+        "radius_mm": 0
+      },
+      "nps": "8",
+      "schedule": "40S",
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      },
+      "projection": {
+        "from": "cl",
+        "mm": 1100
+      },
+      "service": "Agitator"
+    },
+    {
+      "id": "N2",
+      "mark": "N2",
+      "kind": "nozzle",
+      "host": "E3",
+      "axial": {
+        "ref": "host_from",
+        "mm": 0
+      },
+      "angle_deg": 90,
+      "frame": {
+        "type": "parallel_to_axis",
+        "radius_mm": 420
+      },
+      "nps": "3",
+      "schedule": "40S",
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      },
+      "projection": {
+        "from": "cl",
+        "mm": 1000
+      },
+      "service": "Feed"
+    },
+    {
+      "id": "N3",
+      "mark": "N3",
+      "kind": "nozzle",
+      "host": "E3",
+      "axial": {
+        "ref": "host_from",
+        "mm": 0
+      },
+      "angle_deg": 180,
+      "frame": {
+        "type": "parallel_to_axis",
+        "radius_mm": 420
+      },
+      "nps": "2",
+      "schedule": "40S",
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      },
+      "projection": {
+        "from": "cl",
+        "mm": 1000
+      },
+      "service": "Vent"
+    },
+    {
+      "id": "N4",
+      "mark": "N4",
+      "kind": "nozzle",
+      "host": "E1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 0
+      },
+      "angle_deg": 0,
+      "frame": {
+        "type": "parallel_to_axis",
+        "radius_mm": 0
+      },
+      "nps": "3",
+      "schedule": "40S",
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      },
+      "projection": {
+        "from": "cl",
+        "mm": 700
+      },
+      "service": "Bottom outlet"
+    },
+    {
+      "id": "M1",
+      "mark": "M1",
+      "kind": "nozzle",
+      "host": "E3",
+      "axial": {
+        "ref": "host_from",
+        "mm": 0
+      },
+      "angle_deg": 270,
+      "frame": {
+        "type": "parallel_to_axis",
+        "radius_mm": 440
+      },
+      "nps": "18",
+      "schedule": "10S",
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      },
+      "projection": {
+        "from": "cl",
+        "mm": 950
+      },
+      "manway": {
+        "davit": false
+      },
+      "service": "Manhole"
+    },
+    {
+      "id": "B1",
+      "kind": "bracket",
+      "host": "E2",
+      "axial": {
+        "ref": "host_from",
+        "mm": 1600
+      },
+      "angle_deg": 45,
+      "count": 4,
+      "gusset": {
+        "height_mm": 250,
+        "width_mm": 180,
+        "thk_mm": 12
+      },
+      "top_plate": {
+        "len_mm": 220,
+        "wid_mm": 200,
+        "thk_mm": 16
+      },
+      "bolt_holes": {
+        "count": 1,
+        "dia_mm": 24
+      },
+      "pad": {
+        "thk_mm": 10
+      }
+    }
+  ],
+  "design_data": {
+    "code": "ASME VIII-1 2025",
+    "mawp_int": {
+      "kpa": 600,
+      "at_c": 180
+    },
+    "design_temp_c": 180,
+    "mdmt_c": -10,
+    "hydrotest_kpa": 780
+  },
+  "notes": [
+    "A stainless reactor with a carbon-steel jacket on its shell, an agitator nozzle on the top head and four bracket supports.",
+    "Jacket connections are not modelled; add them to the jacket's drawing by hand."
+  ]
+}

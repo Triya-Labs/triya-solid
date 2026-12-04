@@ -1,0 +1,23 @@
+{
+  "schema": "triya.vessel/1.0",
+  "id": "V-501",
+  "title": "Air receiver on legs",
+  "global": {"orientation": "vertical", "datum": "bottom_tl", "diameter_basis": "outside", "angle_zero": "plant_north", "angle_sense": "clockwise_from_above", "default_material": "SA-516 Gr.70", "corrosion_allowance_mm": 1.5},
+  "elements": [
+    {"id": "E1", "kind": "head", "preset": "asme_fd", "diameter_mm": 1000, "thickness_mm": 10, "straight_flange_mm": 40, "description": "Bottom head"},
+    {"id": "E2", "kind": "cylinder", "length_mm": 2400, "thickness_mm": 8},
+    {"id": "E3", "kind": "head", "preset": "asme_fd", "thickness_mm": 10, "straight_flange_mm": 40, "description": "Top head"}
+  ],
+  "attachments": [
+    {"id": "LG1", "kind": "leg", "host": "E1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 45, "count": 3, "section": {"pipe": {"nps": "3", "schedule": "40"}}, "length_mm": 900, "attach": "head", "base_plate": {"len_mm": 180, "wid_mm": 180, "thk_mm": 12}, "start_angle_deg": 0},
+    {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 400}, "angle_deg": 90, "nps": "3", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 150}, "service": "Air inlet"},
+    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 2000}, "angle_deg": 270, "nps": "3", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 150}, "service": "Air outlet"},
+    {"id": "N3", "mark": "N3", "kind": "nozzle", "host": "E3", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "1", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "cl", "mm": 750}, "service": "Safety valve"},
+    {"id": "N4", "mark": "N4", "kind": "nozzle", "host": "E1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "head_radial_at_r", "radius_mm": 0}, "nps": "1", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 150}, "service": "Drain"},
+    {"id": "N5", "mark": "N5", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 1200}, "angle_deg": 0, "nps": "1/2", "schedule": "XS", "projection": {"from": "od", "mm": 100}, "service": "Pressure gauge"},
+    {"id": "M1", "mark": "M1", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 1200}, "angle_deg": 180, "nps": "18", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 250}, "manway": {"davit": false}, "service": "Inspection opening"},
+    {"id": "NP1", "kind": "nameplate", "host": "E2", "axial": {"ref": "host_from", "mm": 1500}, "angle_deg": 45, "plate": {"len_mm": 150, "wid_mm": 250, "thk_mm": 3}}
+  ],
+  "design_data": {"code": "ASME VIII-1 2025", "mawp_int": {"kpa": 1000, "at_c": 65}, "design_temp_c": 65, "mdmt_c": -29, "hydrotest_kpa": 1300},
+  "notes": ["A 2 m³ compressed-air receiver: torispherical heads, three pipe legs, an inspection opening and a safety-valve connection on top."]
+}

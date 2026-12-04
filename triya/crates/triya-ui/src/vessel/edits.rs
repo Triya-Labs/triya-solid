@@ -30,6 +30,8 @@ pub fn changes_model(id: &str) -> bool {
         "vessel.new"
             | "vessel.set"
             | "vessel.template.new"
+            | "vessel.sample.open"
+            | "hx.new"
             | "vessel.element.add"
             | "vessel.attachment.add"
             | "vessel.support.add"

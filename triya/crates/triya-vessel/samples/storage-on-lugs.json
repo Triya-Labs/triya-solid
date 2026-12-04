@@ -1,0 +1,22 @@
+{
+  "schema": "triya.vessel/1.0",
+  "id": "V-601",
+  "title": "Storage vessel with hemispherical heads on lugs",
+  "global": {"orientation": "vertical", "datum": "bottom_tl", "diameter_basis": "inside", "angle_zero": "plant_north", "angle_sense": "clockwise_from_above", "default_material": "SA-516 Gr.70", "corrosion_allowance_mm": 3},
+  "elements": [
+    {"id": "E1", "kind": "head", "preset": "hemispherical", "diameter_mm": 1800, "thickness_mm": 10, "straight_flange_mm": 0, "description": "Bottom head"},
+    {"id": "E2", "kind": "cylinder", "length_mm": 3000, "thickness_mm": 16},
+    {"id": "E3", "kind": "head", "preset": "hemispherical", "thickness_mm": 10, "straight_flange_mm": 0, "description": "Top head"}
+  ],
+  "attachments": [
+    {"id": "B1", "kind": "bracket", "host": "E2", "axial": {"ref": "host_from", "mm": 1800}, "angle_deg": 0, "count": 4, "gusset": {"height_mm": 300, "width_mm": 200, "thk_mm": 14}, "top_plate": {"len_mm": 260, "wid_mm": 220, "thk_mm": 20}, "bottom_plate": {"len_mm": 260, "wid_mm": 60, "thk_mm": 14}, "bolt_holes": {"count": 1, "dia_mm": 27}, "pad": {"thk_mm": 12}},
+    {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E3", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "4", "schedule": "XS", "flange": {"standard": "B16.5", "class": 300, "type": "wn", "facing": "rf"}, "projection": {"from": "cl", "mm": 1250}, "service": "Vapour"},
+    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E3", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 90, "frame": {"type": "parallel_to_axis", "radius_mm": 500}, "nps": "2", "schedule": "XS", "flange": {"standard": "B16.5", "class": 300, "type": "wn", "facing": "rf"}, "projection": {"from": "cl", "mm": 1200}, "service": "Relief valve"},
+    {"id": "N3", "mark": "N3", "kind": "nozzle", "host": "E1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "head_radial_at_r", "radius_mm": 0}, "nps": "3", "schedule": "XS", "flange": {"standard": "B16.5", "class": 300, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 250}, "service": "Liquid outlet"},
+    {"id": "N4", "mark": "N4", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 600}, "angle_deg": 135, "nps": "2", "schedule": "XS", "flange": {"standard": "B16.5", "class": 300, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Level (low)"},
+    {"id": "N5", "mark": "N5", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 2600}, "angle_deg": 135, "nps": "2", "schedule": "XS", "flange": {"standard": "B16.5", "class": 300, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Level (high)"},
+    {"id": "M1", "mark": "M1", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 900}, "angle_deg": 270, "nps": "20", "schedule": "XS", "flange": {"standard": "B16.5", "class": 300, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 300}, "manway": {"davit": true}, "service": "Manway"}
+  ],
+  "design_data": {"code": "ASME VIII-1 2025", "mawp_int": {"kpa": 1800, "at_c": 55}, "design_temp_c": 55, "mdmt_c": -29, "hydrotest_kpa": 2340},
+  "notes": ["A vertical storage vessel with hemispherical heads, carried on four bracket lugs off a steel structure."]
+}

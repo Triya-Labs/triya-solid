@@ -4,6 +4,9 @@
 //! names, each as a card with a true-shape thumbnail, then the four things a datasheet starts
 //! with (tag, title, diameter, tangent-to-tangent length). Create runs one
 //! `vessel.template.new {replace: true}`; the workspace then selects the main course.
+//!
+//! Its second page (Plan-2 H.2) is the sample library: finished vessels and exchangers
+//! (`vessel.sample.list`) as cards, opened as they are by one `vessel.sample.open {replace: true}`.
 
 use egui::{Align2, FontId, Pos2, Rect, RichText, Sense, Stroke, pos2, vec2};
 use serde_json::{Value, json};
@@ -22,6 +25,8 @@ pub struct Card {
     pub id: String,
     pub title: String,
     pub description: String,
+    /// `vessel` or `exchanger` (samples); empty for templates.
+    pub kind: String,
     pub vertical: bool,
     pub inside: bool,
     pub diameter_mm: f64,
@@ -30,6 +35,15 @@ pub struct Card {
     lines: Vec<Vec<[f64; 2]>>,
     z: (f64, f64),
     r_max: f64,
+}
+
+/// The gallery's pages.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Mode {
+    #[default]
+    Templates,
+    Exchanger,
+    Samples,
 }
 
 /// The gallery's state.
@@ -44,13 +58,32 @@ pub struct Gallery {
     pub length: String,
     cards: Vec<Card>,
     error: Option<String>,
+    /// The page shown: templates, a new exchanger, or the samples.
+    pub mode: Mode,
+    /// The exchanger page's fields: designation (`AES`, `BEU 450-4877`) and size.
+    pub designation: String,
+    pub size: String,
+    /// The sample picked (a `vessel.sample.list` id).
+    pub sample: Option<String>,
+    sample_cards: Vec<Card>,
 }
 
 /// The shipped templates as cards (from the same documents `vessel.template.new` starts from).
 pub fn cards() -> Vec<Card> {
+    cards_of(&triya_vessel::place::TEMPLATES, triya_vessel::place::template)
+}
+
+/// The sample library as cards (`vessel.sample.list`'s documents).
+pub fn sample_cards() -> Vec<Card> {
+    cards_of(&triya_vessel::samples::SAMPLES, triya_vessel::samples::sample)
+}
+
+type Lookup = fn(&str) -> Option<triya_vessel::Result<triya_vessel::model::VesselDoc>>;
+
+fn cards_of(list: &[(&str, &str)], doc_of: Lookup) -> Vec<Card> {
     let mut out = Vec::new();
-    for (id, _) in triya_vessel::place::TEMPLATES {
-        let Some(Ok(doc)) = triya_vessel::place::template(id) else { continue };
+    for (id, _) in list {
+        let Some(Ok(doc)) = doc_of(id) else { continue };
         let Ok(r) = triya_vessel::eval::resolve(&doc) else { continue };
         let lines: Vec<Vec<[f64; 2]>> = triya_vessel::shapes::revolved(&r).iter().flat_map(|p| outline(&p.segs)).collect();
         let r_max = r.stations.iter().map(|s| s.r_from.max(s.r_to) + s.thickness).fold(1.0, f64::max);
@@ -58,6 +91,13 @@ pub fn cards() -> Vec<Card> {
             id: id.to_string(),
             title: doc.title.clone().unwrap_or_else(|| id.to_string()),
             description: doc.notes.first().cloned().unwrap_or_default(),
+            kind: if doc.exchanger.is_some() {
+                "exchanger".into()
+            } else if doc.template.is_some() {
+                String::new()
+            } else {
+                "vessel".into()
+            },
             vertical: doc.global.orientation == Orientation::Vertical,
             inside: doc.global.diameter_basis == DiameterBasis::Inside,
             diameter_mm: doc.elements.iter().find_map(|e| e.diameter_mm).unwrap_or(0.0),
@@ -110,6 +150,177 @@ pub fn create_action(g: &Gallery, units: super::units::Units) -> Result<Action, 
     Ok(Action { id: "vessel.template.new", params })
 }
 
+/// The `vessel.sample.open` call for the picked sample.
+pub fn open_action(g: &Gallery) -> Result<Action, String> {
+    let id = g.sample.clone().ok_or("pick a sample")?;
+    Ok(Action { id: "vessel.sample.open", params: json!({"id": id, "replace": true}) })
+}
+
+/// Draw one card; true when it was clicked.
+fn card(ui: &mut egui::Ui, c: &Card, picked: bool, units: super::units::Units, t: &Tokens) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(vec2(150.0, 170.0), Sense::click());
+    publish(&format!("gallery:{}", c.id), rect);
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 6.0, if picked { t.accent.gamma_multiply(0.14) } else { t.panel });
+    painter.rect_stroke(rect, 6.0, Stroke::new(if picked { 2.0 } else { 1.0 }, if picked { t.accent } else { t.text_dim }), egui::StrokeKind::Inside);
+    thumbnail(&painter, c, Rect::from_min_size(rect.min + vec2(8.0, 8.0), vec2(134.0, 110.0)), t.text);
+    if c.kind == "exchanger" {
+        painter.text(rect.right_top() + vec2(-8.0, 8.0), Align2::RIGHT_TOP, "HX", FontId::proportional(10.0), t.accent);
+    }
+    let title: String = if c.title.chars().count() > 24 { c.title.chars().take(23).chain(std::iter::once('…')).collect() } else { c.title.clone() };
+    painter.text(rect.left_bottom() + vec2(8.0, -34.0), Align2::LEFT_TOP, title, FontId::proportional(11.5), t.text);
+    let sizes = format!("Ø{} × {} TL–TL", units.show(c.diameter_mm), units.show_with(c.length_mm));
+    painter.text(rect.left_bottom() + vec2(8.0, -17.0), Align2::LEFT_TOP, sizes, FontId::proportional(10.0), t.text_dim);
+    let hover = if c.description.is_empty() { c.title.clone() } else { format!("{}\n\n{}", c.title, c.description) };
+    resp.on_hover_text(hover).clicked()
+}
+
+fn show_samples(p: &mut VesselPanel, ctx: &egui::Context, mut g: Gallery) -> Gallery {
+    if g.sample_cards.is_empty() {
+        g.sample_cards = sample_cards();
+    }
+    if g.sample.is_none() {
+        g.sample = g.sample_cards.first().map(|c| c.id.clone());
+    }
+    let t = Tokens::get();
+    let units = p.units;
+    let replaces = p.doc.is_some();
+    let window =
+        solidcraft_ui_egui::ui_kit::Window::new(egui::Id::unique("triya_gallery"), "library", "Open a sample").actions("Open", "Cancel", None);
+    let (closed, action) = window.show(ctx, g.sample.is_some(), |ui| {
+        g.mode = mode_switch(ui, &t, Mode::Samples);
+        ui.label(RichText::new("Finished vessels and exchangers to look at, change and draw. Regenerate builds the solid.").color(t.text_dim));
+        ui.add_space(4.0);
+        for (heading, kind) in [("Vessels", "vessel"), ("Exchangers", "exchanger")] {
+            ui.label(RichText::new(heading).strong());
+            ui.horizontal_wrapped(|ui| {
+                for c in g.sample_cards.iter().filter(|c| c.kind == kind) {
+                    if card(ui, c, g.sample.as_deref() == Some(c.id.as_str()), units, &t) {
+                        g.sample = Some(c.id.clone());
+                    }
+                }
+            });
+            ui.add_space(4.0);
+        }
+        if let Some(c) = g.sample_cards.iter().find(|c| Some(&c.id) == g.sample.as_ref()) {
+            ui.label(RichText::new(&c.title).strong());
+            ui.label(RichText::new(&c.description).color(t.text_dim));
+        }
+        if replaces {
+            ui.label(RichText::new("Open replaces the vessel in this design (Undo brings it back).").color(t.warning));
+        }
+    });
+    match action {
+        solidcraft_ui_egui::ui_kit::Action::Ok => {
+            if let Ok(a) = open_action(&g) {
+                p.queue(Some(a));
+                g.open = false;
+            }
+        }
+        solidcraft_ui_egui::ui_kit::Action::Cancel => g.open = false,
+        _ => {}
+    }
+    if closed {
+        g.open = false;
+    }
+    g
+}
+
+/// Templates | Exchanger | Samples at the top of the gallery: the page picked.
+fn mode_switch(ui: &mut egui::Ui, t: &Tokens, now: Mode) -> Mode {
+    let mut mode = now;
+    ui.horizontal(|ui| {
+        for (label, m, key) in [
+            ("Vessel templates", Mode::Templates, "gallery:mode:templates"),
+            ("Exchanger (TEMA)", Mode::Exchanger, "gallery:mode:exchanger"),
+            ("Samples", Mode::Samples, "gallery:mode:samples"),
+        ] {
+            let r = ui.selectable_label(mode == m, RichText::new(label).color(if mode == m { t.accent } else { t.text }));
+            publish(key, r.rect);
+            if r.clicked() {
+                mode = m;
+            }
+        }
+    });
+    mode
+}
+
+/// The `hx.new` call the exchanger page's fields give.
+pub fn exchanger_action(g: &Gallery) -> Result<Action, String> {
+    let designation = g.designation.trim();
+    if designation.is_empty() {
+        return Err("type a TEMA designation, such as AES or BEU".into());
+    }
+    let mut params = json!({"designation": designation, "replace": true});
+    if !g.size.trim().is_empty() {
+        params["size"] = json!(g.size.trim());
+    }
+    if !g.tag.trim().is_empty() {
+        params["id"] = json!(g.tag.trim());
+    }
+    if !g.title.trim().is_empty() {
+        params["title"] = json!(g.title.trim());
+    }
+    Ok(Action { id: "hx.new", params })
+}
+
+fn show_exchanger(p: &mut VesselPanel, ctx: &egui::Context, mut g: Gallery) -> Gallery {
+    let t = Tokens::get();
+    let replaces = p.doc.is_some();
+    let window = solidcraft_ui_egui::ui_kit::Window::new(egui::Id::unique("triya_gallery"), "library", "New exchanger from a TEMA designation")
+        .actions("Create", "Cancel", None);
+    let (closed, action) = window.show(ctx, !g.designation.trim().is_empty(), |ui| {
+        g.mode = mode_switch(ui, &t, Mode::Exchanger);
+        ui.label(
+            RichText::new(
+                "Type the front, shell and rear letters, optionally with the size (shell ID - tube length, mm). Every part gets derived \
+                 defaults you can change: they are geometry, not a code check.",
+            )
+            .color(t.text_dim),
+        );
+        ui.add_space(4.0);
+        egui::Grid::new("triya_gallery_hx").num_columns(2).spacing(vec2(10.0, 6.0)).show(ui, |ui| {
+            let row = |ui: &mut egui::Ui, label: &str, text: &mut String, hint: &str, key: &str| {
+                ui.label(label);
+                let r = ui.add(egui::TextEdit::singleline(text).hint_text(hint).desired_width(200.0));
+                publish(&format!("gallery:{key}"), r.rect);
+                ui.end_row();
+            };
+            row(ui, "Designation", &mut g.designation, "AES 600-4000", "designation");
+            row(ui, "Size", &mut g.size, "600-4000 (kettle: 400/700-3000)", "size");
+            row(ui, "Tag", &mut g.tag, "E-101", "tag");
+            row(ui, "Title", &mut g.title, "", "title");
+        });
+        ui.label(
+            RichText::new("Fronts A B C N D · shells E F G H J K X · rears L M N P S T U W. Examples: BEM 500-3000, BEU 450-4877, AKT 400/700-3000.")
+                .color(t.text_dim)
+                .size(11.0),
+        );
+        if replaces {
+            ui.label(RichText::new("Create replaces the vessel in this design (Undo brings it back).").color(t.warning));
+        }
+        if let Some(e) = &g.error {
+            ui.label(RichText::new(e).color(t.error));
+        }
+    });
+    match action {
+        solidcraft_ui_egui::ui_kit::Action::Ok => match exchanger_action(&g) {
+            Ok(a) => {
+                p.queue(Some(a));
+                g.open = false;
+                g.error = None;
+            }
+            Err(e) => g.error = Some(e),
+        },
+        solidcraft_ui_egui::ui_kit::Action::Cancel => g.open = false,
+        _ => {}
+    }
+    if closed {
+        g.open = false;
+    }
+    g
+}
+
 pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
     let _ = app;
     if !p.gallery.open {
@@ -121,6 +332,19 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
     if p.gallery.choice.is_none() {
         p.gallery.choice = p.gallery.cards.first().map(|c| c.id.clone());
     }
+    match p.gallery.mode {
+        Mode::Samples => {
+            let g = std::mem::take(&mut p.gallery);
+            p.gallery = show_samples(p, ctx, g);
+            return;
+        }
+        Mode::Exchanger => {
+            let g = std::mem::take(&mut p.gallery);
+            p.gallery = show_exchanger(p, ctx, g);
+            return;
+        }
+        Mode::Templates => {}
+    }
     let t = Tokens::get();
     let units = p.units;
     let replaces = p.doc.is_some();
@@ -128,27 +352,12 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
     let window = solidcraft_ui_egui::ui_kit::Window::new(egui::Id::unique("triya_gallery"), "library", "New vessel from a template")
         .actions("Create", "Cancel", None);
     let (closed, action) = window.show(ctx, g.choice.is_some(), |ui| {
+        g.mode = mode_switch(ui, &t, Mode::Templates);
         ui.label(RichText::new("Pick a starting shape, then give the datasheet's main sizes. Everything stays editable.").color(t.text_dim));
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             for c in &g.cards {
-                let picked = g.choice.as_deref() == Some(c.id.as_str());
-                let (rect, resp) = ui.allocate_exact_size(vec2(150.0, 170.0), Sense::click());
-                publish(&format!("gallery:{}", c.id), rect);
-                let painter = ui.painter_at(rect);
-                painter.rect_filled(rect, 6.0, if picked { t.accent.gamma_multiply(0.14) } else { t.panel });
-                painter.rect_stroke(
-                    rect,
-                    6.0,
-                    Stroke::new(if picked { 2.0 } else { 1.0 }, if picked { t.accent } else { t.text_dim }),
-                    egui::StrokeKind::Inside,
-                );
-                thumbnail(&painter, c, Rect::from_min_size(rect.min + vec2(8.0, 8.0), vec2(134.0, 110.0)), t.text);
-                painter.text(rect.left_bottom() + vec2(8.0, -34.0), Align2::LEFT_TOP, &c.title, FontId::proportional(11.5), t.text);
-                let sizes = format!("Ø{} × {} TL–TL", units.show(c.diameter_mm), units.show_with(c.length_mm));
-                painter.text(rect.left_bottom() + vec2(8.0, -17.0), Align2::LEFT_TOP, sizes, FontId::proportional(10.0), t.text_dim);
-                let resp = resp.on_hover_text(if c.description.is_empty() { c.title.as_str() } else { c.description.as_str() });
-                if resp.clicked() {
+                if card(ui, c, g.choice.as_deref() == Some(c.id.as_str()), units, &t) {
                     g.choice = Some(c.id.clone());
                 }
             }
@@ -207,6 +416,27 @@ mod tests {
             assert!(!c.lines.is_empty() && c.diameter_mm > 0.0 && c.length_mm > 0.0, "{c:?}");
         }
         assert!(cards.iter().any(|c| !c.vertical), "a horizontal one");
+    }
+
+    #[test]
+    fn every_sample_has_a_card_and_opens_by_id() {
+        let cards = sample_cards();
+        assert_eq!(cards.len(), triya_vessel::samples::SAMPLES.len());
+        assert_eq!(cards.iter().filter(|c| c.kind == "exchanger").count(), 8);
+        assert!(cards.iter().all(|c| !c.lines.is_empty() && !c.description.is_empty()), "every sample has a shape and says what it is");
+        let g = Gallery { mode: Mode::Samples, sample: Some("hx-beu".into()), ..Gallery::default() };
+        let a = open_action(&g).unwrap();
+        assert_eq!((a.id, a.params["id"].as_str(), a.params["replace"].as_bool()), ("vessel.sample.open", Some("hx-beu"), Some(true)));
+        assert!(open_action(&Gallery::default()).is_err());
+    }
+
+    #[test]
+    fn the_exchanger_page_makes_one_hx_new() {
+        let g = Gallery { mode: Mode::Exchanger, designation: " BEU ".into(), size: "450-4877".into(), tag: "E-7".into(), ..Gallery::default() };
+        let a = exchanger_action(&g).unwrap();
+        assert_eq!(a.id, "hx.new");
+        assert_eq!(a.params, json!({"designation": "BEU", "size": "450-4877", "id": "E-7", "replace": true}));
+        assert!(exchanger_action(&Gallery::default()).is_err(), "no designation");
     }
 
     #[test]

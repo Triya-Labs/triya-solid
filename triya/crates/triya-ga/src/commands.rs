@@ -57,10 +57,6 @@ pub static COMMANDS: &[CommandSpec] = &[
          changing the drawing: what the Vessel panel's Drawing page shows. Same parameters as vessel.ga.generate → size, scale, \
          views, tables, options, warnings, sheet",
     ),
-    // Plan T4: the 0.1 name, kept as an alias until Phase H. Not on the ribbon.
-    CommandSpec::new("drawing.generate_ga", "Generate GA Drawing (old name)", generate)
-        .enabled(has_vessel)
-        .params("deprecated alias of vessel.ga.generate (same parameters and result); removed in Triya 2.0"),
 ];
 
 fn has_vessel(s: &Session) -> std::result::Result<(), String> {
@@ -280,7 +276,7 @@ mod tests {
     #[test]
     fn commands_are_named_and_on_the_vessel_tab() {
         let ids: Vec<&str> = COMMANDS.iter().map(|c| c.id).collect();
-        assert_eq!(ids, ["vessel.ga.generate", "vessel.ga.update", "vessel.ga.export", "vessel.ga.preview", "drawing.generate_ga"]);
+        assert_eq!(ids, ["vessel.ga.generate", "vessel.ga.update", "vessel.ga.export", "vessel.ga.preview"]);
         assert!(triya_drawing::commands::SHEET_KEY.starts_with("in.openengtools.triya."));
     }
 }

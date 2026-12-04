@@ -280,6 +280,55 @@ pub struct TemplateListReply {
     pub templates: Vec<TemplateInfo>,
 }
 
+/// Open a sample from the library.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
+pub struct SampleOpenParams {
+    /// A sample id from `vessel.sample.list`.
+    pub id: String,
+    /// Replace a vessel the design already has (default false: refused).
+    #[serde(default)]
+    pub replace: Option<bool>,
+    /// Open it without its attachments.
+    #[serde(default)]
+    pub shell: Option<bool>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct SampleOpenReply {
+    pub doc: Value,
+    pub sample: String,
+    /// `vessel` or `exchanger`.
+    pub kind: String,
+}
+
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
+pub struct SampleListParams {}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct SampleInfo {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    /// `vessel` or `exchanger`.
+    pub kind: String,
+    /// The equipment tag.
+    pub tag: String,
+    pub orientation: String,
+    pub diameter_mm: f64,
+    /// Tangent line to tangent line, or the overall length when one end is a cover.
+    pub length_mm: f64,
+    pub attachments: usize,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct SampleListReply {
+    pub samples: Vec<SampleInfo>,
+}
+
 /// Geometric checks (no design calculations).
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
