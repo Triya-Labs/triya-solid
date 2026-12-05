@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Triya Solid on Cloudflare Workers: the web app at /app/ and a small landing page at /
+# Triya Solid on Cloudflare Workers: the web app at the site root, /app/ redirecting there
 # (triya/docs/cloudflare.md). The one home of the web app: it builds the site, runs the
 # offline/update test and the brand check, and deploys. Needs the repository secrets
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID; without them it builds and tests the site, then
@@ -75,7 +75,7 @@ jobs:
             done
             site=$FULL_LABEL
             if grep -qE '^(triya/apps/triya-web/|apps/solidcraft-web/|triya/icons/|xtask/src/web_offline|\.github/workflows/triya-cloudflare\.yml$)' <<<"$files"; then site=true; fi
-            if grep -qE '^(triya/cloudflare/|triya/ci/prune-r2\.py$|triya/apps/triya-web/landing/|\.github/workflows/triya-cloudflare\.yml$)' <<<"$files"; then worker=true; fi
+            if grep -qE '^(triya/cloudflare/|triya/ci/prune-r2\.py$|triya/apps/triya-web/_redirects$|\.github/workflows/triya-cloudflare\.yml$)' <<<"$files"; then worker=true; fi
           fi
           echo "site=$site worker=$worker"
           echo "site=$site" >> "$GITHUB_OUTPUT"
@@ -98,10 +98,11 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - working-directory: triya/cloudflare
         # The dry run needs the assets directory (wrangler.toml: ../../site); the `site` job builds
-        # the real one, here the landing page stands in for it.
+        # the real one, here a stub page and the redirects stand in for it.
         run: |
-          mkdir -p ../../site/app
-          cp ../apps/triya-web/landing/index.html ../../site/index.html
+          mkdir -p ../../site
+          printf '<!doctype html><meta charset="utf-8"><title>Triya Solid</title>' > ../../site/index.html
+          cp ../apps/triya-web/_redirects ../../site/_redirects
           cargo clippy --release --target wasm32-unknown-unknown -- -D warnings
           python3 ../ci/prune-r2.py --self-test triya-solid-wasm
           npx -y wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/worker"
@@ -149,18 +150,19 @@ jobs:
         # triya/cloudflare serves <name>.wasm from there.
         run: |
           sudo apt-get install -y --no-install-recommends brotli >/dev/null
-          mkdir -p site/app r2
-          cp -r dist/triya-web/. site/app/
-          cp triya/apps/triya-web/landing/index.html site/index.html 2>/dev/null || \
-            printf '<!doctype html><meta charset="utf-8"><title>Triya Solid</title><p><a href="app/">Open Triya Solid</a></p>' > site/index.html
-          for w in site/app/*.wasm; do
+          # The app is the site (beta UX U1): its first visit gets a welcome card instead of a
+          # landing page; links to the old /app/ address redirect to the root (_redirects).
+          mkdir -p site r2
+          cp -r dist/triya-web/. site/
+          cp triya/apps/triya-web/_redirects site/_redirects
+          for w in site/*.wasm; do
             brotli -q 11 -o "r2/$(basename "$w").br" "$w"
             echo "::notice title=wasm size::$(basename "$w"): $(stat -c %s "$w") B raw, $(stat -c %s "r2/$(basename "$w").br") B brotli"
             rm "$w"
           done
           big="$(find site -type f -size +25M)"
           if [ -n "$big" ]; then echo "::error::over Cloudflare's 25 MiB file limit: $big"; exit 1; fi
-          ls -l site/app r2
+          ls -l site r2
       - name: Upload the wasm to R2
         # Before the Worker: the new index.html must never name a wasm that isn't there yet.
         if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''

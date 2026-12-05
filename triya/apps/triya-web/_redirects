@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Cloudflare static-asset redirects (triya/docs/cloudflare.md): the app moved from /app/ to the
+# site root (beta UX U1). The deploy workflow copies this file to the site's root.
+/app /  301
+/app/* /:splat 301

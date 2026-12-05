@@ -80,7 +80,8 @@ fn page_links_the_manifest_icons_and_triya_binary() {
     assert!(html.contains(r#"<link data-trunk rel="copy-dir" href="icons" />"#));
     // og:image must be a file the site actually serves.
     let og = html.split(r#"property="og:image" content=""#).nth(1).and_then(|s| s.split('"').next()).unwrap();
-    let served = og.split("/app/").nth(1).unwrap_or_else(|| panic!("og:image {og} is not under /app/"));
+    // The app is the site root (beta UX U1).
+    let served = og.strip_prefix(triya_brand::HOMEPAGE).unwrap_or_else(|| panic!("og:image {og} is not on {}", triya_brand::HOMEPAGE));
     assert!(web().join(served).is_file(), "og:image {og} names no file in triya-web");
     assert!(!html.contains("SolidCraft_") && !html.to_lowercase().contains("solidcraft.png"));
 }

@@ -852,10 +852,31 @@ index d976ea31803db860904799ecb5967e154b48653b..5685f44e1a36b7393bd1ca2ff55ac0ca
      }
  }
 diff --git a/crates/ui-egui/src/help.rs b/crates/ui-egui/src/help.rs
-index 23e71f6f0153d1af427c955ca278ea14e8a08e2d..83056ec70595ce0958c3c3d3953f176b1fdccbd5 100644
+index 23e71f6f0153d1af427c955ca278ea14e8a08e2d..cc57eba2ea6dd31ca6e070d5665217e4f4020bb4 100644
 --- a/crates/ui-egui/src/help.rs
 +++ b/crates/ui-egui/src/help.rs
-@@ -171,7 +171,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context, anchor: egui::Pos2) {
+@@ -43,7 +43,9 @@ pub(crate) fn diagnostics_for_session(
+     let renderer = if has_gpu { "GPU" } else { "CPU" };
+     let count = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+     format!(
+-        "SolidCraft {VERSION} ({COMMIT}, built {BUILD_DATE})\nOS: {} {}\nRenderer: {renderer}{}\nWindow: {}\nDesign: {} ({}, {}){}",
++        // Modified by Triya Solid: the product's name and version first (`links::product_line`)
++        "{}SolidCraft {VERSION} ({COMMIT}, built {BUILD_DATE})\nOS: {} {}\nRenderer: {renderer}{}\nWindow: {}\nDesign: {} ({}, {}){}",
++        crate::links::product_line(),
+         std::env::consts::OS,
+         std::env::consts::ARCH,
+         gpu.map(|g| format!(", {g}")).unwrap_or_default(),
+@@ -92,7 +94,8 @@ pub fn run(app: &mut SolveApp, ctx: &egui::Context, item: &str) {
+         return;
+     }
+     match item {
+-        "docs" => ctx.open_url(egui::OpenUrl::new_tab(DOCS_URL)),
++        // Modified by Triya Solid: the product's own documentation
++        "docs" => ctx.open_url(egui::OpenUrl::new_tab(crate::links::PRODUCT.get().map_or(DOCS_URL, |p| p.docs))),
+         "about" => app.help.about = true,
+         "version" => {
+             ctx.open_url(egui::OpenUrl::new_tab(crate::update::release_notes_url(crate::update::current_version(), crate::update::release_build())))
+@@ -171,7 +174,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context, anchor: egui::Pos2) {
          let mut items = Vec::new();
          for (id, label, icon) in [
              ("docs", "Documentation", "library"),
@@ -864,8 +885,22 @@ index 23e71f6f0153d1af427c955ca278ea14e8a08e2d..83056ec70595ce0958c3c3d3953f176b
              ("updates", tr!("update.check_for_updates"), "update"),
              ("shortcuts", "Keyboard Shortcuts", "list"),
              ("messages", "Messages…", "list"),
+@@ -189,8 +192,11 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context, anchor: egui::Pos2) {
+                 items.push(Item::action("version", &label, "update"));
+             }
+         }
+-        items.push(Item::sep());
+-        items.extend(crate::links::LINKS.iter().map(|link| Item::action(link.id, solidcraft_ui_text::tr_by_id(link.menu), link.icon)));
++        // Modified by Triya Solid: SolidCraft's community links (and their separator) only when the product keeps them
++        if !crate::links::shown().is_empty() {
++            items.push(Item::sep());
++        }
++        items.extend(crate::links::shown().iter().map(|link| Item::action(link.id, solidcraft_ui_text::tr_by_id(link.menu), link.icon)));
+         let plugins = crate::plugin_slots::items(app, crate::plugin_slots::Slot::Menu("Help"));
+         if !plugins.is_empty() {
+             items.push(Item::sep());
 diff --git a/crates/ui-egui/src/home.rs b/crates/ui-egui/src/home.rs
-index c3224f1d57c97c469e4176d3f2058e6e5a2b2414..dcee7ed48175db67f5a463879077e23ebeb97b09 100644
+index c3224f1d57c97c469e4176d3f2058e6e5a2b2414..013e66db9203aecea255bd5532e2b468bae9d26a 100644
 --- a/crates/ui-egui/src/home.rs
 +++ b/crates/ui-egui/src/home.rs
 @@ -924,7 +924,7 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
@@ -877,6 +912,99 @@ index c3224f1d57c97c469e4176d3f2058e6e5a2b2414..dcee7ed48175db67f5a463879077e23e
      ];
      let mut rail = Vec::with_capacity(nav.len() + 2 + crate::links::LINKS.len() + 1);
      for (index, (id, label, shortcut, section, enabled, chosen)) in nav.into_iter().enumerate() {
+@@ -942,7 +942,8 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
+     }
+     // Support and community links, always listed; the status bar's buttons are optional.
+     rail.push(start_page::RailItem::Separator);
+-    for link in crate::links::LINKS {
++    // Modified by Triya Solid: SolidCraft's community links only when the product keeps them
++    for link in crate::links::shown() {
+         rail.push(start_page::RailItem::Entry(start_page::RailEntry {
+             id: format!("home:{}", link.id).into(),
+             label: solidcraft_ui_text::tr_by_id(link.label).into(),
+diff --git a/crates/ui-egui/src/issue_report.rs b/crates/ui-egui/src/issue_report.rs
+index e8f881d264118fbe415fa8933f5819e5d03415c2..fa763ed6da40b6ff0b4a8399611239bd61d5a94f 100644
+--- a/crates/ui-egui/src/issue_report.rs
++++ b/crates/ui-egui/src/issue_report.rs
+@@ -23,6 +23,10 @@ const MAX_BODY: usize = 24_000;
+ const MAX_REPORT: usize = 3 * 4 * MAX_ANSWER + MAX_BODY + 1000;
+ const MAX_IMAGE_PIXELS: usize = 16_000_000;
+ const ISSUE_URL: &str = "https://github.com/tangency-labs/solidcraft/issues/new";
++// Modified by Triya Solid: a product built on SolidCraft files its issues on its own tracker.
++fn issue_url() -> &'static str {
++    crate::links::PRODUCT.get().map_or(ISSUE_URL, |p| p.issues)
++}
+ /// GitHub turns away a request whose link and headers together pass about 7,000 bytes: someone
+ /// who isn't signed in gets "Whoops, something went wrong!" instead of the form (#20510).
+ const GITHUB_REQUEST: usize = 7000;
+@@ -717,7 +721,8 @@ fn sign_in_length(url: &str) -> usize {
+ /// copied into the browser editor; never discard them.
+ pub fn draft_url(title: &str, body: &str) -> (String, bool) {
+     let title = limited(title, 160);
+-    let base = format!("{ISSUE_URL}?title={}", encode(&title));
++    // Modified by Triya Solid: the product's own issue tracker (`links::PRODUCT`)
++    let base = format!("{}?title={}", issue_url(), encode(&title));
+     if body.len() <= MAX_URL {
+         let url = format!("{base}&body={}", encode(body));
+         if url.len() <= MAX_URL && sign_in_length(&url) <= MAX_SIGN_IN_URL {
+diff --git a/crates/ui-egui/src/issue_report/form.rs b/crates/ui-egui/src/issue_report/form.rs
+index b81066380dbcea4e4cd6532e564e368e86f91df0..586e0345a69ba03a16072323ac827fcaa58c33dd 100644
+--- a/crates/ui-egui/src/issue_report/form.rs
++++ b/crates/ui-egui/src/issue_report/form.rs
+@@ -71,7 +71,8 @@ pub(super) fn open_github(draft: &mut Draft, ctx: &egui::Context, path: &str) {
+         }
+         // Always keep the full text on the clipboard once the image paste version exceeds
+         // the URL limit, even if the fallback wording would fit.
+-        let url = format!("{}?title={}", super::ISSUE_URL, super::encode(&super::limited(&title, 160)));
++        // Modified by Triya Solid: the product's own issue tracker (`links::PRODUCT`)
++        let url = format!("{}?title={}", super::issue_url(), super::encode(&super::limited(&title, 160)));
+         ctx.copy_text(body);
+         ctx.open_url(egui::OpenUrl::new_tab(url));
+     } else {
+diff --git a/crates/ui-egui/src/links.rs b/crates/ui-egui/src/links.rs
+index fd5f46026b777696699ec3940a23565a8558989a..e801d65e0e90ec6b9b7c86c1d28bd3439c4569c7 100644
+--- a/crates/ui-egui/src/links.rs
++++ b/crates/ui-egui/src/links.rs
+@@ -13,6 +13,29 @@ use crate::prefs::Prefs;
+ pub const KOFI_URL: &str = "https://ko-fi.com/bherbruck";
+ pub const DISCORD_URL: &str = "https://discord.gg/FtU4NQNVDH";
+ 
++// Modified by Triya Solid: a product built on SolidCraft names its own version, pages and issue tracker.
++/// A product built on this crate (a fork's app shell), set once before the first frame. Unset,
++/// everything is SolidCraft's.
++pub struct Product {
++    /// Its version: the application bar, the Help menu and diagnostics (`update::current_version`).
++    pub version: &'static str,
++    /// Its release notes, documentation and GitHub new-issue page (Report an Issue's draft).
++    pub release_notes: &'static str,
++    pub docs: &'static str,
++    pub issues: &'static str,
++    /// Whether SolidCraft's own support and community links ([`LINKS`]) are listed anywhere.
++    pub community_links: bool,
++}
++pub static PRODUCT: std::sync::OnceLock<Product> = std::sync::OnceLock::new();
++/// The links listed in the Help menu, the start page and the title bar: none for a product without them.
++pub fn shown() -> &'static [Link] {
++    if PRODUCT.get().is_some_and(|p| !p.community_links) { &[] } else { LINKS }
++}
++/// The first words of the diagnostic information: the product and its version, ahead of SolidCraft's.
++pub fn product_line() -> String {
++    PRODUCT.get().map(|p| format!("{} {} on ", crate::toolbar::app_name().0, p.version)).unwrap_or_default()
++}
++
+ /// One link and every place that shows it.
+ pub struct Link {
+     /// The id the Help menu and the start page's links go by.
+@@ -93,7 +116,8 @@ pub fn run(ctx: &egui::Context, id: &str) -> bool {
+ 
+ /// The links whose title bar pill is on.
+ pub fn title_bar(app: &SolveApp) -> impl Iterator<Item = &'static Link> + '_ {
+-    LINKS.iter().filter(|l| (l.shown)(&app.preferences))
++    // Modified by Triya Solid: none when the product drops them
++    shown().iter().filter(|l| (l.shown)(&app.preferences))
+ }
+ 
+ /// The title bar's pills, left to right; `wide` gives the named ones their name.
 diff --git a/crates/ui-egui/src/starting.rs b/crates/ui-egui/src/starting.rs
 index 88e7f316bd4afafe649131627e5e7b30d149a29d..6a7bd145b4c03b44e9d1d76186a664d2ee667280 100644
 --- a/crates/ui-egui/src/starting.rs
@@ -921,6 +1049,32 @@ index c95653b89df3b2a4d90e8310f2af1003e198da7b..53bad768895e10e3c03dd2ea2a81a05e
                  leading: crate::parts_library::available(app).then_some(vec2(app_bar::ITEM_HEIGHT, app_bar::ITEM_HEIGHT)),
                  home: app_bar::BarButton { id: "home", icon: "home", tip: tr!(app, "ui.start_page"), enabled: idle, narrow: false, wide_only: false },
                  file: tr!(app, "ui.file"),
+diff --git a/crates/ui-egui/src/update.rs b/crates/ui-egui/src/update.rs
+index 3b8928c0ef4c9cd4ea21c65a0d522c78dfea15c9..5178560e67f42e3d994af72cef1c929a7573e602 100644
+--- a/crates/ui-egui/src/update.rs
++++ b/crates/ui-egui/src/update.rs
+@@ -104,6 +104,10 @@ pub fn comparable(v: &semver::Version) -> semver::Version {
+ /// candidate and nightly releases are all tagged `v<version>`), else, for a development build or
+ /// a string that is not a version, the release history.
+ pub fn release_notes_url(version: &str, release_build: bool) -> String {
++    // Modified by Triya Solid: and its own release notes
++    if let Some(p) = crate::links::PRODUCT.get() {
++        return p.release_notes.to_string();
++    }
+     const HISTORY: &str = "https://github.com/tangency-labs/solidcraft/releases";
+     if release_build && parse_version(version).is_some() && version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')) {
+         format!("{HISTORY}/tag/v{version}")
+@@ -121,6 +125,10 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
+ /// This build's version: the release workflow's `SOLIDCRAFT_VERSION` (with any nightly suffix)
+ /// when it built this binary, else the crate version.
+ pub fn current_version() -> &'static str {
++    // Modified by Triya Solid: a product built on SolidCraft shows its own version (`links::PRODUCT`)
++    if let Some(p) = crate::links::PRODUCT.get() {
++        return p.version;
++    }
+     option_env!("SOLIDCRAFT_VERSION").filter(|v| !v.is_empty()).unwrap_or(env!("CARGO_PKG_VERSION"))
+ }
+ 
 diff --git a/crates/ui-egui/src/view_windows.rs b/crates/ui-egui/src/view_windows.rs
 index d30e9857b5a9bbd8319e2878305ff9f92d1a88fc..c5e90baae1fc5bdef6332419fa8459608ec3600d 100644
 --- a/crates/ui-egui/src/view_windows.rs

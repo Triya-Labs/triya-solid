@@ -34,6 +34,8 @@ mod linked;
 #[cfg(any(target_arch = "wasm32", test))]
 mod mouse_buttons;
 #[cfg(any(target_arch = "wasm32", test))]
+mod new_build;
+#[cfg(any(target_arch = "wasm32", test))]
 mod pointer_stream;
 #[cfg(any(target_arch = "wasm32", test))]
 mod space_mouse;
@@ -549,6 +551,10 @@ mod web {
         /// Triya Solid: the Vessel panel (shown while the VESSEL tab is active).
         vessel: triya_ui::VesselPanel,
         about: triya_ui::about::About,
+        /// Triya: the first-visit welcome card, the install and update notices (beta UX U1, U6).
+        prompts: triya_ui::welcome::Prompts,
+        /// A newer build is deployed and kept (`new_build`).
+        new_build: Rc<std::cell::Cell<bool>>,
         wheel_gestures: solidcraft_ui_egui::WebWheelGestures,
         /// What the browser said about each wheel event since the last frame (`wheel_samples`).
         wheel_samples: Rc<std::cell::RefCell<Vec<solidcraft_ui_egui::wheel_hint::WheelSample>>>,
@@ -1576,6 +1582,13 @@ mod web {
             self.vessel.show(&mut self.app, &ctx);
             self.about.show(&mut self.app, &ctx);
             if self.launch.persists() {
+                self.prompts.set_update_ready(self.new_build.get());
+                self.prompts.show(&mut self.app, &mut self.vessel, &ctx);
+                if let Some(saved) = self.prompts.take_saved()
+                    && let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten())
+                {
+                    let _ = storage.set_item(&crate::channel::key(PROMPTS_KEY), &saved);
+                }
                 self.file_panel(&ctx);
                 self.recovery_prompt(&ctx);
                 self.keep_prompt(&ctx);
@@ -1650,6 +1663,22 @@ mod web {
         }
         app.session.mark_saved();
         true
+    }
+
+    /// Where the welcome card and the install notice remember being closed (`triya_ui::welcome`).
+    const PROMPTS_KEY: &str = "triya.prompts"; // stored under crate::channel::key
+
+    /// The welcome card and notices, with what they remembered; Reload reloads the page.
+    fn prompts(launch: &crate::Launch) -> triya_ui::welcome::Prompts {
+        let storage = launch.persists().then(|| web_sys::window().and_then(|w| w.local_storage().ok().flatten())).flatten();
+        let saved = storage.and_then(|s| s.get_item(&crate::channel::key(PROMPTS_KEY)).ok().flatten());
+        let mut prompts = triya_ui::welcome::Prompts::new(saved.as_deref(), &query());
+        prompts.set_reload(Box::new(|| {
+            if let Some(w) = web_sys::window() {
+                let _ = w.location().reload();
+            }
+        }));
+        prompts
     }
 
     fn query() -> String {
@@ -1872,6 +1901,7 @@ mod web {
                         let font_language = app.preferences.language.clone();
                         let linked = crate::linked::Download::start(launch.open.as_deref(), &cc.egui_ctx);
                         let full_url = window.location().href().ok().and_then(|value| url::Url::parse(&value).ok()).map(|url| launch.full_app_url(url));
+                        let prompts = prompts(&launch);
                         Ok(Box::new(Shell {
                             app,
                             launch,
@@ -1902,6 +1932,8 @@ mod web {
                             space_mouse: SpaceMouse::default(),
                             vessel: triya_ui::VesselPanel::default(),
                             about: triya_ui::about::About::default(),
+                            prompts,
+                            new_build: crate::new_build::start(&cc.egui_ctx),
                             wheel_gestures: solidcraft_ui_egui::WebWheelGestures::default(),
                             wheel_samples,
                             mouse_buttons,

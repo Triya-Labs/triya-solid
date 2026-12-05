@@ -13,15 +13,15 @@
   <meta property="og:site_name" content="Triya Solid">
   <meta property="og:title" content="Triya Solid: pressure-vessel CAD in your browser">
   <meta property="og:description" content="Parametric 3D CAD for pressure-vessel engineers, in your browser. By Open Engineering Tools; based on SolidCraft.">
-  <meta property="og:url" content="https://triya-solid.openengtools.com/app/">
-  <meta property="og:image" content="https://triya-solid.openengtools.com/app/icons/512x512/in.openengtools.triya.png">
+  <meta property="og:url" content="https://triya-solid.openengtools.com/">
+  <meta property="og:image" content="https://triya-solid.openengtools.com/icons/512x512/in.openengtools.triya.png">
   <meta property="og:image:width" content="512">
   <meta property="og:image:height" content="512">
   <meta property="og:image:alt" content="Triya Solid: pressure-vessel CAD in your browser">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Triya Solid: pressure-vessel CAD in your browser">
   <meta name="twitter:description" content="Parametric 3D CAD for pressure-vessel engineers, in your browser. By Open Engineering Tools; based on SolidCraft.">
-  <meta name="twitter:image" content="https://triya-solid.openengtools.com/app/icons/512x512/in.openengtools.triya.png">
+  <meta name="twitter:image" content="https://triya-solid.openengtools.com/icons/512x512/in.openengtools.triya.png">
   <meta name="twitter:image:alt" content="Triya Solid: pressure-vessel CAD in your browser">
   <link data-trunk rel="rust" data-bin="triya-web" data-cargo-profile-release="web-release" data-wasm-opt="z" data-weak-refs />
   <!-- The Forms compute worker runs the app's own wasm (src/compute_worker.rs). -->
@@ -56,6 +56,16 @@
 <body>
   <canvas id="solidcraft_canvas"></canvas><!-- ids stay upstream's: loading.css styles them -->
   <div id="solidcraft_loading" role="status">Loading Triya Solid&hellip;</div>
+  <!-- The site root is the app (beta UX U1): what the landing page said, for browsers without
+       script and for search engines; the app's first-visit welcome card says it to people. -->
+  <noscript>
+    <h1>Triya Solid</h1>
+    <p>Parametric 3D CAD for pressure vessels and shell-and-tube heat exchangers, with
+    general-arrangement drawings, in your browser. Free and open source, by Open Engineering Tools.
+    It needs JavaScript and WebAssembly to run.</p>
+    <p><a href="https://github.com/Triya-Labs/triya-solid">Source code and tutorials</a>. Based on
+    SolidCraft (MIT OR Apache-2.0); not affiliated with the SolidCraft project.</p>
+  </noscript>
   <script>
     // Offline use and updates (sw.js; written into release builds by `cargo xtask web-offline`).
     if ("serviceWorker" in navigator) {

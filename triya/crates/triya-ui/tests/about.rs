@@ -60,3 +60,45 @@ fn diagnostics_lead_with_triya() {
     let d = About::diagnostics(&app);
     assert!(d.starts_with(&format!("Triya Solid {} (upstream SolidCraft v0.55.0", triya_brand::VERSION)), "{d}");
 }
+
+/// Opened links, in order, from one frame's output.
+fn opened(out: &egui::FullOutput) -> Vec<String> {
+    out.platform_output
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            egui::OutputCommand::OpenUrl(u) => Some(u.url.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Beta UX U5: feedback, docs, the version and its release notes are Triya's, and SolidCraft's
+/// Ko-fi and Discord links are listed nowhere (seam `links::PRODUCT`).
+#[test]
+fn feedback_and_links_go_to_triya() {
+    use solidcraft_ui_egui::{help, issue_report, links, update};
+    triya_ui::register().ok();
+    let mut app = SolveApp::new(Session::default(), Services::default());
+    // Even with the title bar switches on (an older saved preference), no community pill shows.
+    app.preferences.show_donate_button = true;
+    app.preferences.show_discord_button = true;
+    assert!(links::shown().is_empty());
+    assert_eq!(links::title_bar(&app).count(), 0);
+    assert_eq!(update::current_version(), triya_brand::VERSION);
+    assert_eq!(update::release_notes_url(update::current_version(), true), triya_brand::RELEASES);
+    let (url, _) = issue_report::draft_url("Nozzle N1 fails", "body");
+    assert!(url.starts_with(&format!("{}?title=", triya_brand::ISSUES)), "{url}");
+    assert!(triya_brand::ISSUES.starts_with("https://github.com/Triya-Labs/triya-solid/"));
+    let d = help::diagnostics(&app);
+    assert!(d.starts_with(&format!("{} {} on SolidCraft ", triya_brand::APP_NAME, triya_brand::VERSION)), "{d}");
+    // Help ▸ Documentation and the version row open Triya's pages.
+    let ctx = egui::Context::default();
+    for (item, want) in [("docs", triya_brand::DOCS), ("version", triya_brand::RELEASES)] {
+        ctx.begin_pass(egui::RawInput::default());
+        help::run(&mut app, &ctx, item);
+        let mut out = ctx.end_pass();
+        out.textures_delta.clear();
+        assert_eq!(opened(&out), [want.to_string()], "{item}");
+    }
+}

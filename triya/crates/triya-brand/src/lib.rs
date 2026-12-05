@@ -21,10 +21,17 @@ pub const ORG: &str = "Open Engineering Tools";
 /// Triya Solid's own version (the `triya-vX.Y.Z` tag it is released as). The crates keep
 /// upstream's workspace version, which says which SolidCraft release is underneath.
 pub const VERSION: &str = "0.2.0";
-/// The product's home page: the Cloudflare site (landing page at `/`, the app at `/app/`).
+/// The product's home page: the Cloudflare site, which opens the app itself (beta UX U1).
 pub const HOMEPAGE: &str = "https://triya-solid.openengtools.com/";
 /// The product's source repository.
 pub const REPO: &str = "https://github.com/Triya-Labs/triya-solid";
+/// Where people report a problem or ask for something: the repository's new-issue page (Help ▸
+/// Report an Issue… and the title bar's Report a bug open a draft there, `links::PRODUCT` seam).
+pub const ISSUES: &str = "https://github.com/Triya-Labs/triya-solid/issues/new";
+/// The release notes (the version in the title bar and the Help menu opens them).
+pub const RELEASES: &str = "https://github.com/Triya-Labs/triya-solid/releases";
+/// The user documentation: the tutorials (Help ▸ Documentation).
+pub const DOCS: &str = "https://github.com/Triya-Labs/triya-solid/tree/main/triya/docs/tutorials#readme";
 /// The name the MCP server reports in `serverInfo.name` (`triya-cli mcp`).
 pub const MCP_SERVER_NAME: &str = "triya-solid";
 /// The upstream project Triya Solid is a downstream fork of.

@@ -23,6 +23,10 @@ const MAX_BODY: usize = 24_000;
 const MAX_REPORT: usize = 3 * 4 * MAX_ANSWER + MAX_BODY + 1000;
 const MAX_IMAGE_PIXELS: usize = 16_000_000;
 const ISSUE_URL: &str = "https://github.com/tangency-labs/solidcraft/issues/new";
+// Modified by Triya Solid: a product built on SolidCraft files its issues on its own tracker.
+fn issue_url() -> &'static str {
+    crate::links::PRODUCT.get().map_or(ISSUE_URL, |p| p.issues)
+}
 /// GitHub turns away a request whose link and headers together pass about 7,000 bytes: someone
 /// who isn't signed in gets "Whoops, something went wrong!" instead of the form (#20510).
 const GITHUB_REQUEST: usize = 7000;
@@ -717,7 +721,8 @@ fn sign_in_length(url: &str) -> usize {
 /// copied into the browser editor; never discard them.
 pub fn draft_url(title: &str, body: &str) -> (String, bool) {
     let title = limited(title, 160);
-    let base = format!("{ISSUE_URL}?title={}", encode(&title));
+    // Modified by Triya Solid: the product's own issue tracker (`links::PRODUCT`)
+    let base = format!("{}?title={}", issue_url(), encode(&title));
     if body.len() <= MAX_URL {
         let url = format!("{base}&body={}", encode(body));
         if url.len() <= MAX_URL && sign_in_length(&url) <= MAX_SIGN_IN_URL {

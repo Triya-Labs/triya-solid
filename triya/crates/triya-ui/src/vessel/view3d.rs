@@ -308,7 +308,9 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context, view: 
     let Some((doc, r)) = preview(p) else { return };
     let proj = solidcraft_ui_egui::viewport::projection(app, vp);
     let t = Tokens::get();
-    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::unique("triya_view3d"))).with_clip_rect(view);
+    // Background order: over the 3D view (drawn earlier in that order), under every window and
+    // menu (Middle and up), so the marks never cover About, the welcome card or a dialog.
+    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Background, egui::Id::unique("triya_view3d"))).with_clip_rect(view);
     let tables = p.tables.clone();
     // Nozzle geometry for marks and the selected one's outline.
     let geoms: Vec<NozzleGeom> = match tables.as_deref() {
