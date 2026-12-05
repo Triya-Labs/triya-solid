@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>C group</title>
+  <path d="M6 10L11 10M15 10L20 10M24 10L29 10M33 10L38 10M42 10L47 10M51 10L56 10" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M58 10L58 15M58 19L58 24M58 28L58 33M58 37L58 42M58 46L58 51" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M58 54L53 54M49 54L44 54M40 54L35 54M31 54L26 54M22 54L17 54M13 54L8 54" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6 54L6 49M6 45L6 40M6 36L6 31M6 27L6 22M6 18L6 13" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14 44L30 20" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="42" cy="36" r="9" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

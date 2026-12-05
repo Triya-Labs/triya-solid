@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Extrude cut</title>
+  <path d="M32 14L59.71 30L32 46L4.29 30Z" fill="#e2e8ef"/>
+  <path d="M4.29 42L32 58L32 46L4.29 30Z" fill="#b8c3cf"/>
+  <path d="M59.71 42L32 58L32 46L59.71 30Z" fill="#8e9faf"/>
+  <path d="M32 14L59.71 30L32 46L4.29 30Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4.29 42L32 58L32 46L4.29 30Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M59.71 42L32 58L32 46L59.71 30Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 22L45.86 30L32 38L18.14 30Z" fill="#ffffff" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.14 30L32 22L45.86 30" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 2L32 24" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.61 19.05L32 24L35.39 19.05" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

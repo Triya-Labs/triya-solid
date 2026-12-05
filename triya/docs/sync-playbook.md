@@ -17,6 +17,19 @@ git push -u origin sync/upstream && gh pr create --fill --label upstream-sync
 ```
 Record in `PROGRESS.md` Log: upstream range merged, seams re-placed, anything that moved.
 
+## 1a. Merging a release tag from upstream's release branch (v0.55.0 and later)
+Upstream tags releases on a release branch, so `git merge-base --all main <tag>` can return two
+bases (v0.55.0: v0.53.0 and `37a586d`) and `git merge <tag>` then reports hundreds of false
+conflicts. Merge against the previous tag instead and record both parents:
+```bash
+git merge-tree --write-tree --merge-base=v0.53.0 main v0.55.0   # tree id + the real conflicts
+git checkout -B <branch> main && git read-tree -u --reset <tree>  # conflict markers in the files
+# resolve, git add -A, then:
+git commit-tree "$(git write-tree)" -p main -p v0.55.0 -m "Merge SolidCraft v0.55.0" | xargs git reset --soft
+```
+Then `cargo update -w`, `bash triya/ci/refresh-seam-patches.sh <tag>`, bump the tag in
+`triya-ci.yml` and the `triya/ci/*.sh` defaults, and add recipes for new icon ids (below).
+
 ## 2. Resolving conflicts (agent recipe)
 Conflicts can only occur in: (a) seam files (`Cargo.toml`, `engine/cmd/mod.rs`,
 `ui-egui/toolbar.rs`, `ui-egui/workspace.rs`, `home.rs`, `help.rs`, the three locale JSONs, `xtask/layers.rs`, `xtask/web_offline.rs`),

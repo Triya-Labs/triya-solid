@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Prefs pen</title>
+  <path d="M37.33 16L56 34.67L45.33 45.33" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M15.54 48.46A7.54 7.54 0 0 0 26.21 48.46L54.44 20.23A5.33 5.33 0 0 0 54.44 12.69L51.31 9.56A5.33 5.33 0 0 0 43.77 9.56L15.54 37.79A7.54 7.54 0 0 0 15.54 48.46Z" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10.67 53.33L15.38 48.62" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

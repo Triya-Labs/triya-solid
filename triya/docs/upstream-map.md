@@ -1,6 +1,30 @@
 # Upstream map: SolidCraft for the Triya CAD 3D fork
 
-## v0.53.0 delta (base since 2026-12-01)
+## v0.55.0 delta (base since 2026-12-05)
+
+Upstream `021f715` (4 Dec 2026), 11,788 commits after v0.53.0; design format 76 → 78, drawing
+format 15. Merged with a merge commit against base v0.53.0 (4 text conflicts: `.gitattributes`,
+`README.md`, seam 3 in `engine/cmd/mod.rs`, seam 11 in `xtask/layers.rs`).
+
+- **Merge bases**: v0.55.0 sits on upstream's release branch, so `git merge-base --all main v0.55.0`
+  returns v0.53.0 *and* v0.25.1's `37a586d`; a plain `git merge` recurses over both and reports
+  ~600 false conflicts. Use `git merge-tree --write-tree --merge-base=v0.53.0 main v0.55.0` and
+  `git commit-tree <tree> -p main -p v0.55.0` (`sync-playbook.md` §1a).
+- **Crates**: 15 new upstream crates (feature-* crates split out of the kernel/engine, math,
+  cadmpeg, bookmarks, kernel-probe, solidcore-kernel, cad-values, solidcore-convert);
+  `solidcraft-develop` is gone. No Triya crate depends on any of them.
+- **Start-up**: upstream's shells add `kernel::rigor::follow_designs()` (designs with "Certify
+  geometry" off build blends several times faster; tests and anything that never calls it always
+  certify), `use_step_import_store()`, `plugin::configure_compile_cache()` (desktop) and
+  `install_logic_input_guard(ctx)` before the first pass. Both Triya shells call them.
+- **Web shell**: new `src/pointer_stream.rs` (pen/touch source per pointer event);
+  `raw_input_hook_with_taps` became `raw_input_hook_with_input`. Copied and three-way merged.
+- **Icons**: new ids `model/c_group`, `model/extrude_cut`, `flat/prefs_pen`, `flat/sort_by`; Triya
+  recipes in `triya/icons/tools/` (originals for the first two, Tabler for the others).
+- **Seams**: unchanged in count; seam 3 now sits between `tolerance_stack` and `vertex_chamfer`,
+  seam 11's chains follow upstream's new feature-crate chains.
+
+## v0.53.0 delta (base from 2026-12-01 to 2026-12-05)
 
 Upstream `3e72c48`, ~19,100 commits after v0.25.1; design format 41 → 76. Merged with a merge
 commit (Phase A of `triya/PLAN-2.md`; 10 text conflicts).
