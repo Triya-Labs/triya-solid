@@ -33,6 +33,6 @@ solidcore/crates/solidcore/tests/data/threads/** -text
 README.md                               merge=ours
 NOTICE                                  merge=ours
 .github/workflows/triya-ci.yml          merge=ours
-.github/workflows/triya-pages.yml       merge=ours
+.github/workflows/triya-cloudflare.yml  merge=ours
 .github/workflows/upstream-sync.yml     merge=ours
 # Everything under triya/ is ours by construction (upstream never has these paths).

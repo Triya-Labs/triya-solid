@@ -182,7 +182,8 @@ extension slot is the one exception and is named for greppability).
   with `$ref:<step>.<field>` (skeleton's `emit.rs`).
 - `xtask web-offline` read `apps/solidcraft-web/sw.js` unconditionally; the skeleton's seam
   prefers `$TRUNK_SOURCE_DIR/sw.js`, so `triya/apps/triya-web/sw.js` gets its own asset list.
-  Upstream `pages.yml` hard-codes `/solidcraft/app/`; ours is `triya-pages.yml`.
+  Upstream `pages.yml` hard-codes `/solidcraft/app/`; Triya deploys only to Cloudflare
+  (`triya-cloudflare.yml`); GitHub Pages is retired (2026-12-05).
 - `deny.toml` has no licence allowlist (policy is prose) but `cargo deny` denies **git
   dependencies** — add crates from crates.io only. Upstream pins Rust 1.95; clippy on a newer
   toolchain may flag upstream code (`kernel/prism_local.rs` under 1.97) — not ours to fix; use
@@ -204,7 +205,7 @@ extension slot is the one exception and is named for greppability).
 | Publishing (`origin` = bherbruck) | §8 above |
 | Claim = a draft PR | Not used inside the fork |
 | Roadmap (`ROADMAP.md`) | `triya/PLAN.md` + `PROGRESS.md`; never edit upstream `ROADMAP.md` |
-| Application releases | Tags `triya-vX.Y.Z[-beta]`; the Pages deploy is `triya-pages.yml`; upstream release workflows are disabled in the fork |
+| Application releases | Tags `triya-vX.Y.Z[-beta]`; the web deploy is `triya-cloudflare.yml` (CI tiers and runners: `triya/AGENTS.md` §9); upstream release workflows are disabled in the fork |
 | Design file format | Unchanged rule, plus: Triya never adds a pending format file (ADR-0005) |
 
 ## 10. When to stop and ask the owner

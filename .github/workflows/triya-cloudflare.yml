@@ -1,60 +1,142 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Triya CAD 3D on Cloudflare Workers: the web app at /app/ and a small landing page at /
-# (triya/docs/cloudflare.md). Needs the repository secrets CLOUDFLARE_API_TOKEN and
-# CLOUDFLARE_ACCOUNT_ID; without them the workflow builds and tests the site, then skips the deploy.
+# (triya/docs/cloudflare.md). The one home of the web app: it builds the site, runs the
+# offline/update test and the brand check, and deploys. Needs the repository secrets
+# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID; without them it builds and tests the site, then
+# skips the deploy.
+#
+# - Push to main (app code changed), or a manual run: build, test, deploy. A newer push cancels a
+#   deploy still running: only the newest main is deployed.
+# - Pull request: builds and tests the site (no deploy) when it touches the web shell, the
+#   offline test or the icons, or is labelled `full-ci`; checks the Worker when it touches
+#   triya/cloudflare. Otherwise only the `changes` job runs (seconds, on a free runner).
+#
+# Since the v0.53.0 merge SolidCraft's interface icons are under the SolidCraft Brand Licence
+# (LICENSE-BRAND); Triya builds draw their own (triya/icons/README.md), and the brand-asset check
+# below refuses to deploy a site that contains a brand-licensed file.
 name: Triya Cloudflare
 
 on:
-  # Since the v0.53.0 merge SolidCraft's interface icons are under the SolidCraft Brand Licence
-  # (LICENSE-BRAND); Triya builds draw their own (triya/icons/README.md), and the brand-asset
-  # check below refuses to deploy a site that contains a brand-licensed file.
   push:
     branches: [main]
-    paths: ['triya/**', 'crates/**', 'apps/**', 'Cargo.*', '.github/workflows/triya-cloudflare.yml']
-  # A PR that changes the Worker or this file builds and tests the site; only main deploys.
+    paths:
+      - '.github/workflows/triya-cloudflare.yml'
+      - 'triya/**'
+      - 'crates/**'
+      - 'apps/**'
+      - 'assets/**'
+      - 'vendor/**'
+      - 'solidcore/**'
+      - 'Cargo.*'
+      - 'ATTRIBUTION.md'
+      - '!triya/docs/**'
+      - '!triya/adr/**'
+      - '!triya/prompts/**'
+      - '!triya/cloud/**'
+      - '!triya/*.md'
   pull_request:
-    paths: ['triya/cloudflare/**', 'triya/ci/prune-r2.py', 'triya/apps/triya-web/landing/**', '.github/workflows/triya-cloudflare.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
-  group: triya-cloudflare
-  cancel-in-progress: false
+  group: triya-cloudflare-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
   TRUNK_VERSION: v0.21.14
 
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+  changes:
+    name: What this run needs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      site: ${{ steps.decide.outputs.site }}
+      worker: ${{ steps.decide.outputs.worker }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+        run: |
+          site=true; worker=false
+          if [ "$EVENT" = pull_request ]; then
+            files=""
+            for page in $(seq 1 30); do
+              batch=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100&page=$page" --jq '.[].filename')
+              [ -z "$batch" ] && break
+              files="$files$batch"$'\n'
+            done
+            site=$FULL_LABEL
+            if grep -qE '^(triya/apps/triya-web/|apps/solidcraft-web/|triya/icons/|xtask/src/web_offline|\.github/workflows/triya-cloudflare\.yml$)' <<<"$files"; then site=true; fi
+            if grep -qE '^(triya/cloudflare/|triya/ci/prune-r2\.py$|triya/apps/triya-web/landing/|\.github/workflows/triya-cloudflare\.yml$)' <<<"$files"; then worker=true; fi
+          fi
+          echo "site=$site worker=$worker"
+          echo "site=$site" >> "$GITHUB_OUTPUT"
+          echo "worker=$worker" >> "$GITHUB_OUTPUT"
+
+  worker:
+    name: Worker (clippy, R2 pruning self-test, dry-run deploy)
+    needs: changes
+    if: needs.changes.outputs.worker == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown, components: clippy }
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: triya/cloudflare
+          shared-key: triya-worker
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - working-directory: triya/cloudflare
+        # The dry run needs the assets directory (wrangler.toml: ../../site); the `site` job builds
+        # the real one, here the landing page stands in for it.
+        run: |
+          mkdir -p ../../site/app
+          cp ../apps/triya-web/landing/index.html ../../site/index.html
+          cargo clippy --release --target wasm32-unknown-unknown -- -D warnings
+          python3 ../ci/prune-r2.py --self-test triya-cad-3d-wasm
+          npx -y wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/worker"
+
+  site:
+    name: Web app (build, offline test, brand check, deploy from main)
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    # wasm-bindgen needs more than 16 GB for the ~310 MB linked wasm since v0.53.
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    timeout-minutes: 60
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Only main deploys; a manual run on another branch builds and tests.
+      DEPLOY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: wasm32-unknown-unknown }
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: triya-web }
+        with:
+          shared-key: triya-web
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install trunk
         run: |
           mkdir -p "$HOME/.local/bin"
           curl -sSL "https://github.com/trunk-rs/trunk/releases/download/${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: More swap (wasm-bindgen needs more than 16 GB for the ~310 MB linked wasm since v0.53)
-        run: |
-          sudo swapoff -a || true
-          sudo fallocate -l 16G /mnt/triya-swap && sudo chmod 600 /mnt/triya-swap
-          sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
-          free -g
       - name: Build the web app
         working-directory: triya/apps/triya-web
         run: trunk build --release
-      - name: Offline/update test
+      - name: Offline/update test (headless Chrome)
+        # The test regenerates sw.js to compare it with the build's; outside Trunk's hook it needs to
+        # be told which template the build used (xtask/src/web_offline.rs seam, PATCHES.md row 12).
         env: { TRUNK_SOURCE_DIR: '${{ github.workspace }}/triya/apps/triya-web' }
         # One retry: the last step ("the worker retires") times out now and then on runners because
         # Chrome has not yet fetched the development build's sw.js (main, run 46838871025; PR #37).
@@ -71,13 +153,17 @@ jobs:
           cp -r dist/triya-web/. site/app/
           cp triya/apps/triya-web/landing/index.html site/index.html 2>/dev/null || \
             printf '<!doctype html><meta charset="utf-8"><title>Triya CAD 3D</title><p><a href="app/">Open Triya CAD 3D</a></p>' > site/index.html
-          for w in site/app/*.wasm; do brotli -q 11 -o "r2/$(basename "$w").br" "$w" && rm "$w"; done
+          for w in site/app/*.wasm; do
+            brotli -q 11 -o "r2/$(basename "$w").br" "$w"
+            echo "::notice title=wasm size::$(basename "$w"): $(stat -c %s "$w") B raw, $(stat -c %s "r2/$(basename "$w").br") B brotli"
+            rm "$w"
+          done
           big="$(find site -type f -size +25M)"
           if [ -n "$big" ]; then echo "::error::over Cloudflare's 25 MiB file limit: $big"; exit 1; fi
           ls -l site/app r2
       - name: Upload the wasm to R2
         # Before the Worker: the new index.html must never name a wasm that isn't there yet.
-        if: github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         working-directory: triya/cloudflare
         run: |
           npx -y wrangler@4 r2 bucket create triya-cad-3d-wasm 2>/dev/null || true
@@ -86,7 +172,7 @@ jobs:
               --content-type application/wasm --content-encoding br --cache-control "public, max-age=31536000, immutable"
           done
       - name: Deploy
-        if: github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -97,17 +183,9 @@ jobs:
       - name: Delete old builds from R2 (keeps this one and the 3 newest others)
         # After the deploy, and never failing it: pages still open on an older build may ask for
         # theirs, so a few stay (triya/ci/prune-r2.py).
-        if: github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         continue-on-error: true
         run: python3 triya/ci/prune-r2.py triya-cad-3d-wasm --keep 3 $(cd r2 && ls *.br)
-      - name: Build the Worker (pull requests)
-        if: github.event_name == 'pull_request'
-        working-directory: triya/cloudflare
-        run: |
-          rustup target add wasm32-unknown-unknown
-          cargo clippy --release --target wasm32-unknown-unknown -- -D warnings
-          python3 ../ci/prune-r2.py --self-test triya-cad-3d-wasm
-          npx -y wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/worker"
       - name: No Cloudflare secrets
-        if: github.event_name != 'pull_request' && (env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '')
+        if: env.DEPLOY == 'true' && (env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '')
         run: echo "::notice::Built and tested the site; add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy (triya/docs/cloudflare.md)."

@@ -1,30 +1,38 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Triya CAD 3D — fork-specific gates. Upstream's CI workflow still runs (it tests the whole
-# workspace, Triya crates included); this one adds the overlay rules and the web shell.
+# Triya CAD 3D — fork-specific gates. Upstream's own workflows are disabled in this repository;
+# this one runs the overlay rules, Triya's crates and the upstream gates our seams can break.
+# The web app is built, tested and deployed by `Triya Cloudflare` (triya-cloudflare.yml).
+#
+# Runners (owner's decision, 2026-12-05): the Rust jobs run on Blacksmith's 16 vCPU / 64 GB
+# runners, billed per minute (the repository variable TRIYA_HEAVY_RUNNER, if set, picks another
+# runner label for all of them, e.g. blacksmith-8vcpu-ubuntu-2404); the light jobs (`changes`, `seams`, `gate`) on GitHub's standard
+# runners, free for this public repository. No swap files or compile-job limits: they were only
+# there to keep GitHub's 16 GB runners alive.
 #
 # Two tiers (triya/AGENTS.md §9):
-# - Fast gate, every run: `seams` and `triya-crates` (Triya's own crates: fmt, clippy, tests,
-#   examples, layers, wasm check). This is what a pull request waits for.
-#   It also runs on every push to main, which saves the compile caches pull requests start from.
-# - Full tier: the phase exits, the upstream round trip, the upstream gates, the web shell and the
-#   brand check of the built binaries. They block no merge: they run nightly, on a manual run
-#   ("Run workflow" on any branch) and on pull requests labelled `full-ci` (the label is read
-#   when the run starts: add it, then push or run the workflow on the branch). Free runners
-#   only (owner's decision, 2026-12-04): a full run costs about an hour on eight runners.
+# - Fast gate, every pull request push and every push to main: `seams` and `triya-crates`
+#   (Triya's own crates: fmt, clippy, tests, examples, layers, wasm check). A pull request that
+#   touches only documents or screenshots skips `triya-crates` (`changes` decides). The one check
+#   to require on main is `Triya CI gate`. Main's runs save the caches pull requests start from.
+# - Full tier: the phase exits (one job, one build), the round trip in unmodified upstream and the
+#   upstream gates. They block no merge. They run weekly (Sunday 20:30 UTC, and only if main moved
+#   that week), on a manual run ("Run workflow" on any branch) and on pull requests labelled
+#   `full-ci` (the label is read when the run starts: add it, then push or run the workflow).
 name: Triya CI
 
 on:
   pull_request:
   push:
     branches: [main]
-  # Nightly on main: catches flaky full-tier jobs and keeps main's caches from being evicted
-  # (GitHub drops a cache nobody read for 7 days). 20:30 UTC is 02:00 in India.
+  # Weekly on main (Sunday 20:30 UTC, Monday 02:00 in India). Skipped in seconds when nothing
+  # merged since the week before. Also keeps main's caches from expiring.
   schedule:
-    - cron: '30 20 * * *'
+    - cron: '30 20 * * 0'
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: triya-ci-${{ github.ref }}
@@ -33,9 +41,50 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
-  TRUNK_VERSION: v0.21.14
 
 jobs:
+  changes:
+    name: What this run needs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.decide.outputs.rust }}
+      full: ${{ steps.decide.outputs.full }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+        run: |
+          rust=true; full=false
+          case "$EVENT" in
+            workflow_dispatch) full=true ;;
+            schedule)
+              since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+              n=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=main&since=$since&per_page=1" --jq length)
+              if [ "$n" -gt 0 ]; then full=true; else rust=false; echo "::notice::main has not moved since $since: weekly run skipped"; fi ;;
+            pull_request)
+              [ "$FULL_LABEL" = true ] && full=true
+              # Documents and screenshots only → no Rust job. ATTRIBUTION.md is compiled into the
+              # About box (include_str!), so it counts as code; so does anything unrecognised.
+              files=""
+              for page in $(seq 1 30); do
+                batch=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100&page=$page" --jq '.[].filename')
+                [ -z "$batch" ] && break
+                files="$files$batch"$'\n'
+              done
+              code=$(grep -v -E '^$|^(screenshots|triya/docs|triya/adr|triya/prompts|triya/cloud)/|^triya/[^/]+\.md$|^[^/]+\.md$' <<<"$files" || true)
+              if grep -qx 'ATTRIBUTION.md' <<<"$files"; then code="$code ATTRIBUTION.md"; fi
+              if [ -z "$(tr -d '[:space:]' <<<"$code")" ] && [ "$full" = false ]; then
+                rust=false; echo "::notice::documents only: the Rust jobs are skipped"
+              fi ;;
+          esac
+          echo "rust=$rust full=$full"
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+
   seams:
     name: Seam whitelist + licence headers
     runs-on: ubuntu-24.04
@@ -71,18 +120,13 @@ jobs:
 
   triya-crates:
     name: Triya crates (clippy + tests)
-    runs-on: ubuntu-24.04
-    # The fast gate. Dependencies from crates.io come from rust-cache, saved by main only so pull
-    # requests never evict main's copy. No sccache: with it the test build took 60-100 min instead
-    # of ~35 and the runner was lost three times in five runs (47063763419, 47076999242 with its
-    # GitHub Actions backend, 47296748753 with a local cache), at three and four jobs.
-    env:
-      # Three rustc at a time, as upstream-gates: compiling the test targets peaks above 15 GB.
-      CARGO_BUILD_JOBS: '3'
-    # 150: since v0.53 a cold run's clippy + tests take ~55 min, the CLI examples then rebuild
-    # with other features (the cache is only saved after a run that finished), and the tests build
-    # two crates at a time.
-    timeout-minutes: 150
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    # The fast gate. Dependencies from crates.io come from rust-cache (Blacksmith serves the
+    # actions cache from its own store, unchanged actions), saved by main only so pull requests
+    # never evict main's copy.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -97,42 +141,24 @@ jobs:
         run: cargo fmt --all -- --check
       - name: clippy (Triya crates)
         run: cargo clippy -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli -p triya --all-targets -- -D warnings
-      - name: More swap (compiling the test targets of these crates peaks above 15 GB at 4 jobs; the runner was lost twice)
-        run: |
-          sudo swapoff -a || true
-          sudo fallocate -l 16G /mnt/triya-swap && sudo chmod 600 /mnt/triya-swap
-          sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
-          # Swap out idle compiler memory instead of dropping the page cache: near the limit the
-          # kernel otherwise evicts the running programs' own code and the machine stalls.
-          sudo sysctl -q vm.swappiness=100
-          free -g
       - name: build the tests (Triya crates)
-        # Two rustc at a time: at three, ui-egui (6 GB) and the links of the test binaries filled
-        # the 16 GB runner and it stalled for half an hour (PR #49, five lost runners). Memory is
-        # printed every two minutes and the build stops at 60, so a stall fails with a log.
-        env:
-          CARGO_BUILD_JOBS: '2'
-        run: |
-          ( while sleep 120; do free -m | sed -n 2,3p; ps -eo rss=,args= --sort=-rss | head -3 | cut -c1-150; done ) &
-          timeout --signal=INT 60m cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli --no-run
+        run: cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli --no-run
       - name: tests (Triya crates)
-        # Each test process may use 14 GB and the step 40 minutes (main: 13 minutes; the largest
-        # binary peaks near 8 GB): a test that runs away then fails with its name in the log
-        # instead of taking the runner with it (lost four times on PR #49).
+        # Each test process may use 14 GB (the largest binary peaks near 8 GB): a test that runs
+        # away fails with its name in the log instead of taking the runner with it.
         run: |
           ulimit -v 14000000
-          timeout --signal=INT 40m cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli
+          cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli
       - name: No brand-licensed asset in the desktop app and the CLI (triya/ci/check-brand-assets.py)
+        # Full tier only: `cargo build` resolves other features than `cargo test` and recompiles
+        # part of upstream. Pull requests keep the source check (`seams` job).
+        if: needs.changes.outputs.full == 'true'
         run: |
           cargo build -p triya -p triya-cli
           python3 triya/ci/check-brand-assets.py artifacts target/debug/triya target/debug/triya-cli \
             --depinfo target/debug/triya.d target/debug/triya-cli.d
-        # Full tier only: `cargo build` resolves other features than `cargo test` and recompiled
-        # about 13 minutes of upstream crates. Pull requests keep the source check (`seams` job);
-        # nightly, manual runs and `full-ci` check the built binaries.
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
       # The examples run the CLI that `cargo test` built for its integration tests:
-      # `cargo run -p triya-cli` alone resolved features again and recompiled for 17 minutes.
+      # `cargo run -p triya-cli` alone resolved features again and recompiled.
       - name: Example cylinder to STEP (size and measured volume, PLAN T0.5)
         run: |
           target/debug/triya-cli run triya/crates/triya-vessel/examples/cylinder.json --out "$RUNNER_TEMP/cyl.step"
@@ -147,71 +173,73 @@ jobs:
       - name: wasm check (Triya crates)
         run: cargo check --target wasm32-unknown-unknown -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-stdlib
 
-  phase3-exit:
-    name: Phase 3 exit (vessel A's six nozzles)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
+  # The one check to require on main: fails when a fast-gate job failed or was cancelled, passes
+  # when `triya-crates` was skipped for a documents-only pull request.
+  gate:
+    name: Triya CI gate
+    needs: [changes, seams, triya-crates]
+    if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          SEAMS: ${{ needs.seams.result }}
+          CRATES: ${{ needs.triya-crates.result }}
+          RUST: ${{ needs.changes.outputs.rust }}
+        run: |
+          echo "changes=$CHANGES seams=$SEAMS triya-crates=$CRATES (rust=$RUST)"
+          [ "$CHANGES" = success ] && [ "$SEAMS" = success ] || exit 1
+          [ "$CRATES" = success ] || { [ "$CRATES" = skipped ] && [ "$RUST" = false ]; }
+
+  # ---- Full tier ----------------------------------------------------------------------------
+
+  exits:
+    # One build for every phase exit: four jobs used to compile the same dependencies four times.
+    name: Phase exits (3, B, 4, E1, H.2 samples, E2)
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: triya }
-      - name: vessel A regenerates with every nozzle built or degraded gracefully
+        with:
+          shared-key: triya-exits
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: build the exit tests
+        id: build
+        run: |
+          cargo test -p triya-vessel --test phase3_exit --test incremental --test phase4_exit --no-run
+          cargo test -p triya-hx --lib --tests --no-run
+      - name: Phase 3 exit, vessel A regenerates with every nozzle built or degraded gracefully
         run: cargo test -p triya-vessel --test phase3_exit -- --ignored --nocapture
-      # Plan-2 Phase B exit, here to reuse this job's build: one nozzle moved on vessel A
-      # rebuilds only its host and the nozzles on it; the times go to the log.
+      # Plan-2 Phase B exit: one nozzle moved on vessel A rebuilds only its host and the nozzles
+      # on it; the times go to the log.
       - name: Phase B exit, vessel A regenerates incrementally after one nozzle moved
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo test -p triya-vessel --test incremental -- --ignored --nocapture
-
-  phase4-exit:
-    name: Phase 4 exit (vessels B and C whole, BOM)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with: { shared-key: triya }
-      - name: vessels B and C build every attachment and weigh within 2 % of the handbook
+      - name: Phase 4 exit, vessels B and C build every attachment and weigh within 2 % of the handbook
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo test -p triya-vessel --test phase4_exit -- --ignored --nocapture
-
-  hx-exit:
-    name: Phase E1 exit (one exchanger per rear head) and the samples
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with: { shared-key: triya }
-      - name: AEL, BEM, AEN, AEP, AES, AET, BEU, AEW regenerate within 0.1 % of their closed forms, bundles pull clear
-        run: cargo test -p triya-hx -- --ignored exit_ --nocapture --test-threads=2
+      - name: Phase E1 exit, AEL, BEM, AEN, AEP, AES, AET, BEU, AEW within 0.1 % of their closed forms, bundles pull clear
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: cargo test -p triya-hx -- --ignored exit_ --nocapture --test-threads=4
       - name: Plan-2 H.2, every sample (10 vessels, 8 exchangers) regenerates with every nozzle joined
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo test -p triya-hx --lib -- --ignored --exact sample_tests::samples_regenerate --nocapture
-
-  phase-e2-exit:
-    name: Phase E2 exit (a full bundle of 2,000 tubes)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with: { shared-key: triya }
-      - name: AEL 1300-6000 at full detail, every tube, plate and tubesheet within 0.1 % of the layout's volumes
+      - name: Phase E2 exit, AEL 1300-6000 at full detail, every tube, plate and tubesheet within 0.1 % of the layout's volumes
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo test -p triya-hx --lib -- --ignored --exact tests::bundle_full_detail_2000_tubes tests::a_bundle_of_over_1000_tubes_goes_into_its_component --nocapture --test-threads=1
 
   upstream-roundtrip:
     name: Opens in unmodified upstream v0.55.0 (ADR-0006)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
-    runs-on: ubuntu-24.04
-    # 90: two cold debug builds (Triya's CLI and upstream's at the tag); ~45 min before phase B,
-    # over 60 once triya-shapes joined the CLI and the shared cache came from another job.
-    timeout-minutes: 90
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    # Two debug builds: Triya's CLI and upstream's at the tag.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Fetch upstream baseline tag
@@ -220,21 +248,24 @@ jobs:
           git fetch upstream --tags --quiet
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: triya }
+        with:
+          shared-key: triya-roundtrip
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Plan-2 F1: the GA is an upstream drawing, so the vessel is saved with its GA (the script is
       # vessel A's shell plus `vessel.ga.generate`). One run: each run builds upstream afresh.
       - name: a regenerated vessel with its GA, saved by Triya, opens in upstream's CLI with the same bodies
         run: bash triya/ci/upstream-roundtrip.sh triya/crates/triya-ga/examples/vessel-a-shell-ga.json
 
   upstream-gates:
-    # Since v0.22 upstream's own CI runs on Blacksmith runners, which this fork does not have, so
-    # its jobs sit queued here. This job runs the upstream gates our seams can break on GitHub's
-    # standard runners: the repository checks, workspace clippy, and the tests of the crates the
-    # seams touch (ribbon, product name, command registry, layers, web offline template).
+    # Upstream's own CI is disabled in this repository (it would bill dozens of Blacksmith jobs per
+    # push). This job runs the upstream gates our seams can break: the repository checks, workspace
+    # clippy, and the tests of the crates the seams touch (ribbon, product name, command registry,
+    # layers, web offline template).
     name: Upstream gates (repository checks, clippy, seam crates' tests)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    timeout-minutes: 75
     env:
       SOLIDCRAFT_GPU: software
     steps:
@@ -242,7 +273,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { components: 'clippy, rustfmt' }
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: triya-upstream-gates }
+        with:
+          shared-key: triya-upstream-gates
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install a software Vulkan driver (lavapipe)
         run: |
           sudo apt-get update
@@ -262,70 +295,13 @@ jobs:
           cargo xtask app-geometry
           cargo xtask skills
           cargo xtask ui-text-ids
-      - name: More swap (since v0.53 the workspace clippy outgrows the runner's 16 GB and the runner is lost)
-        run: |
-          sudo swapoff -a || true
-          sudo fallocate -l 16G /mnt/triya-swap && sudo chmod 600 /mnt/triya-swap
-          sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
-          free -g
       - name: Clippy (workspace)
-        # Two rustc at a time: four at once on solidcraft-engine and ui-egui starved the runner, and
-        # three still lost it twice running on swap once the exchanger crates joined (3 Dec 2026).
-        run: cargo clippy -j 2 --workspace --all-targets --profile ci --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --profile ci --locked -- -D warnings
       - name: Tests of the crates with seams
         run: |
           # The ci profile, as upstream: egui's debug assertions trip in headless UI tests otherwise.
           # Scoped to the modules our seams touch (ribbon, catalogs, Home, Help, app bar). The
-          # render_workspace tests are upstream renderer tests our seams don't reach, and one of them
-          # exhausts a standard runner's memory under the software GPU.
-          cargo test --locked --profile ci -p solidcraft-ui-egui --lib -- --test-threads=2 \
+          # render_workspace tests are upstream renderer tests our seams don't reach.
+          cargo test --locked --profile ci -p solidcraft-ui-egui --lib -- --test-threads=4 \
             workspace:: i18n:: home:: help:: toolbar:: --skip render_workspace::
           cargo test --locked -p xtask
-
-  web-shell:
-    name: Triya web shell (trunk build + offline test)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    needs: [seams]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with: { targets: wasm32-unknown-unknown }
-      - uses: Swatinem/rust-cache@v2
-        with: { shared-key: triya-web }
-      - name: Install trunk
-        run: |
-          mkdir -p "$HOME/.local/bin"
-          curl -sSL "https://github.com/trunk-rs/trunk/releases/download/${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C "$HOME/.local/bin"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: More swap (wasm-bindgen needs more than 16 GB for the ~310 MB linked wasm since v0.53)
-        run: |
-          sudo swapoff -a || true
-          sudo fallocate -l 16G /mnt/triya-swap && sudo chmod 600 /mnt/triya-swap
-          sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
-          free -g
-      - name: Build
-        working-directory: triya/apps/triya-web
-        run: trunk build --release
-      - name: Offline/update test (headless Chrome)
-        # The test regenerates sw.js to compare it with the build's; outside Trunk's hook it needs to
-        # be told which template the build used (xtask/src/web_offline.rs seam, PATCHES.md row 12).
-        env: { TRUNK_SOURCE_DIR: '${{ github.workspace }}/triya/apps/triya-web' }
-        # One retry: the last step ("the worker retires") times out now and then on runners because
-        # Chrome has not yet fetched the development build's sw.js (main, run 46838871025; PR #37).
-        run: cargo xtask web-offline-test --site dist/triya-web || { echo "::warning::web-offline-test failed once; retrying"; cargo xtask web-offline-test --site dist/triya-web; }
-      - name: No brand-licensed asset in the site (triya/ci/check-brand-assets.py)
-        run: python3 triya/ci/check-brand-assets.py artifacts dist/triya-web --depinfo target/wasm32-unknown-unknown/web-release/triya-web.d
-      - name: Record wasm size (raw, gzip -9, brotli -q 11; Cloudflare's per-file limit is 25 MiB)
-        run: |
-          ls -la dist/triya-web/*.wasm
-          du -sh dist/triya-web
-          sudo apt-get install -y --no-install-recommends brotli >/dev/null
-          for w in dist/triya-web/*.wasm; do
-            gz=$(gzip -9 -n -c "$w" | wc -c); br=$(brotli -q 11 -c "$w" | wc -c)
-            echo "$w: gzip $gz B, brotli $br B"
-            if [ "$gz" -gt 26214400 ]; then echo "::warning::gzipped wasm is over Cloudflare's 25 MiB file limit ($gz B; brotli $br B)"; fi
-          done
-      - uses: actions/upload-artifact@v4
-        with: { name: triya-web-dist, path: dist/triya-web, retention-days: 7 }
