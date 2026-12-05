@@ -1,0 +1,21 @@
+{
+  "schema": "triya.vessel/1.0",
+  "id": "F-701",
+  "title": "Basket filter with a bolted cover",
+  "global": {"orientation": "vertical", "datum": "bottom_tl", "diameter_basis": "inside", "angle_zero": "plant_north", "angle_sense": "clockwise_from_above", "default_material": "SA-516 Gr.70", "corrosion_allowance_mm": 3},
+  "elements": [
+    {"id": "E1", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1000, "thickness_mm": 8, "straight_flange_mm": 25, "description": "Bottom head"},
+    {"id": "E2", "kind": "cylinder", "length_mm": 1400, "thickness_mm": 8},
+    {"id": "E3", "kind": "body_flange", "thickness_mm": 8, "gasket_gap_mm": 3, "explicit": {"od_mm": 1255, "bolt_circle_mm": 1170, "bolt_count": 28, "bolt_hole_mm": 33, "thickness_mm": 60, "hub_od_mm": 1060, "hub_len_mm": 120}, "gasket": {"kind": "spiral_wound"}, "bolting": {}},
+    {"id": "E4", "kind": "flat_cover", "bolted": true, "thickness_mm": 50, "description": "Bolted cover"}
+  ],
+  "attachments": [
+    {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 900}, "angle_deg": 90, "nps": "8", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "cl", "mm": 900}, "service": "Inlet"},
+    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 300}, "angle_deg": 270, "nps": "8", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "cl", "mm": 900}, "service": "Outlet"},
+    {"id": "N3", "mark": "N3", "kind": "nozzle", "host": "E1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "head_radial_at_r", "radius_mm": 0}, "nps": "2", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 150}, "service": "Drain"},
+    {"id": "N4", "mark": "N4", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 1250}, "angle_deg": 0, "nps": "1", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 150}, "service": "Vent"},
+    {"id": "LG1", "kind": "leg", "host": "E1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 45, "count": 4, "section": {"pipe": {"nps": "3", "schedule": "40"}}, "length_mm": 700, "attach": "head", "base_plate": {"len_mm": 160, "wid_mm": 160, "thk_mm": 12}, "start_angle_deg": 45}
+  ],
+  "design_data": {"code": "ASME VIII-1 2025", "mawp_int": {"kpa": 1000, "at_c": 80}, "design_temp_c": 80, "mdmt_c": -29, "hydrotest_kpa": 1300},
+  "notes": ["A basket filter body: a bolted flat cover on a weld-neck body flange (gasket and studs modelled), side inlet and outlet, on four legs."]
+}

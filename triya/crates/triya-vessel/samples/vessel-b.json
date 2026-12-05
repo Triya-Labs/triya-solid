@@ -1,0 +1,298 @@
+{
+  "attachments": [
+    {
+      "anchor_bolts": {
+        "count": 2,
+        "dia_mm": 24.0
+      },
+      "angle_deg": 180.0,
+      "axial": {
+        "mm": 1000.0,
+        "ref": "datum"
+      },
+      "base_plate": {
+        "len_mm": 1100.0,
+        "thk_mm": 16.0,
+        "wid_mm": 200.0
+      },
+      "contact_angle_deg": 120.0,
+      "frame": {
+        "type": "radial"
+      },
+      "height_mm": 800.0,
+      "host": "E2",
+      "id": "S1",
+      "kind": "saddle",
+      "rib_count": 4,
+      "rib_thk_mm": 10.0,
+      "wear_plate": {
+        "angle_deg": 132.0,
+        "thk_mm": 10.0,
+        "width_mm": 300.0
+      },
+      "web_thk_mm": 12.0,
+      "width_mm": 200.0
+    },
+    {
+      "anchor_bolts": {
+        "count": 2,
+        "dia_mm": 24.0
+      },
+      "angle_deg": 180.0,
+      "axial": {
+        "mm": 4000.0,
+        "ref": "datum"
+      },
+      "base_plate": {
+        "len_mm": 1100.0,
+        "thk_mm": 16.0,
+        "wid_mm": 200.0
+      },
+      "contact_angle_deg": 120.0,
+      "description": "Sliding saddle",
+      "frame": {
+        "type": "radial"
+      },
+      "height_mm": 800.0,
+      "host": "E2",
+      "id": "S2",
+      "kind": "saddle",
+      "rib_count": 4,
+      "rib_thk_mm": 10.0,
+      "wear_plate": {
+        "angle_deg": 132.0,
+        "thk_mm": 10.0,
+        "width_mm": 300.0
+      },
+      "web_thk_mm": 12.0,
+      "width_mm": 200.0
+    },
+    {
+      "angle_deg": 0.0,
+      "attach": "set_in",
+      "axial": {
+        "mm": 500.0,
+        "ref": "datum"
+      },
+      "flange": {
+        "class": 150,
+        "facing": "rf",
+        "standard": "B16.5",
+        "type": "wn"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "N1",
+      "inside_projection_mm": 0.0,
+      "kind": "nozzle",
+      "neck_type": "pipe",
+      "nps": "4",
+      "projection": {
+        "from": "od",
+        "mm": 200.0
+      },
+      "schedule": "STD",
+      "service": "Inlet"
+    },
+    {
+      "angle_deg": 0.0,
+      "attach": "set_in",
+      "axial": {
+        "mm": 4500.0,
+        "ref": "datum"
+      },
+      "flange": {
+        "class": 150,
+        "facing": "rf",
+        "standard": "B16.5",
+        "type": "wn"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "N2",
+      "inside_projection_mm": 0.0,
+      "kind": "nozzle",
+      "neck_type": "pipe",
+      "nps": "4",
+      "projection": {
+        "from": "od",
+        "mm": 200.0
+      },
+      "schedule": "STD",
+      "service": "Outlet"
+    },
+    {
+      "angle_deg": 180.0,
+      "attach": "set_on",
+      "axial": {
+        "mm": 2500.0,
+        "ref": "datum"
+      },
+      "flange": {
+        "class": 150,
+        "facing": "rf",
+        "standard": "B16.5",
+        "type": "wn"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "host": "E2",
+      "id": "N3",
+      "inside_projection_mm": 0.0,
+      "kind": "nozzle",
+      "neck_type": "pipe",
+      "nps": "2",
+      "projection": {
+        "from": "od",
+        "mm": 250.0
+      },
+      "schedule": "80",
+      "service": "Drain"
+    },
+    {
+      "angle_deg": 0.0,
+      "attach": "set_in",
+      "axial": {
+        "mm": 0.0,
+        "ref": "host_from"
+      },
+      "flange": {
+        "class": 150,
+        "facing": "rf",
+        "standard": "B16.5",
+        "type": "blind"
+      },
+      "frame": {
+        "radius_mm": 0.0,
+        "type": "parallel_to_axis"
+      },
+      "host": "E3",
+      "id": "N4",
+      "inside_projection_mm": 0.0,
+      "kind": "nozzle",
+      "manway": {
+        "cover": true,
+        "davit": false,
+        "hinge": false,
+        "kind": "manway"
+      },
+      "neck_type": "pipe",
+      "nps": "20",
+      "projection": {
+        "from": "od",
+        "mm": 300.0
+      },
+      "schedule": "STD",
+      "service": "Manway"
+    },
+    {
+      "angle_deg": 90.0,
+      "axial": {
+        "mm": 1500.0,
+        "ref": "datum"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "hole_dia_mm": 50.0,
+      "host": "E2",
+      "id": "T1",
+      "kind": "lifting_lug",
+      "plate": {
+        "height_mm": 150.0,
+        "len_mm": 250.0,
+        "thk_mm": 20.0
+      },
+      "style": "trunnion"
+    },
+    {
+      "angle_deg": 270.0,
+      "axial": {
+        "mm": 3500.0,
+        "ref": "datum"
+      },
+      "frame": {
+        "type": "radial"
+      },
+      "hole_dia_mm": 50.0,
+      "host": "E2",
+      "id": "T2",
+      "kind": "lifting_lug",
+      "plate": {
+        "height_mm": 150.0,
+        "len_mm": 250.0,
+        "thk_mm": 20.0
+      },
+      "style": "trunnion"
+    }
+  ],
+  "design_data": {
+    "code": "ASME VIII-1 2025",
+    "design_temp_c": 80.0,
+    "hydrotest_kpa": 910.0,
+    "joint_eff": 1.0,
+    "mawp_int": {
+      "at_c": 80.0,
+      "kpa": 700.0
+    },
+    "mdmt_c": -10.0,
+    "pwht": false,
+    "rt": "Full"
+  },
+  "elements": [
+    {
+      "description": "Left head",
+      "diameter_mm": 1200.0,
+      "id": "E1",
+      "kind": "head",
+      "preset": "kloepper_din28011",
+      "straight_flange_mm": 35.0,
+      "thickness_mm": 10.0
+    },
+    {
+      "description": "5000 TL\u2013TL less two 35 mm straight flanges",
+      "id": "E2",
+      "kind": "cylinder",
+      "length_mm": 4930.0,
+      "thickness_mm": 10.0
+    },
+    {
+      "description": "Right head",
+      "id": "E3",
+      "kind": "head",
+      "preset": "kloepper_din28011",
+      "straight_flange_mm": 35.0,
+      "thickness_mm": 10.0
+    }
+  ],
+  "global": {
+    "angle_sense": "clockwise_from_above",
+    "angle_zero": "plus_y",
+    "corrosion_allowance_mm": 1.5,
+    "datum": "left_tl",
+    "default_material": "SA-516 Gr.70",
+    "diameter_basis": "inside",
+    "insulation_thickness_mm": 0.0,
+    "orientation": "horizontal",
+    "plant_elevation_mm": 0.0
+  },
+  "id": "V-201",
+  "notes": [
+    "A horizontal drum with Kl\u00f6pper heads on a fixed and a sliding saddle, a manway in the head and lifting trunnions."
+  ],
+  "revisions": [
+    {
+      "by": "SSP",
+      "date": "2026-11-08",
+      "desc": "Issued for beta",
+      "rev": "0"
+    }
+  ],
+  "schema": "triya.vessel/1.0",
+  "title": "Horizontal drum on saddles"
+}

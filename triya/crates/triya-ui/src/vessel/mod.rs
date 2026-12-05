@@ -425,7 +425,7 @@ impl VesselPanel {
                     self.select_attachment(&a);
                 }
             }
-            "vessel.template.new" | "vessel.new" => {
+            "vessel.template.new" | "vessel.new" | "vessel.sample.open" | "hx.new" => {
                 self.fit_pending = true;
                 // The main course: the first cylinder (the place most edits start from).
                 let first_cyl = self.doc.as_ref().and_then(|d| {

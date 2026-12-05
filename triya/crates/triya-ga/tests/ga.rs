@@ -256,7 +256,7 @@ fn ga_commands_never_panic_on_hostile_params() {
         s.execute("vessel.new", &json!({ "doc": doc })).unwrap();
         // A valid set of options composes a whole drawing (seconds), so the composing commands
         // get only the malformed ones; preview and export (refused without a drawing) get all.
-        let composes = matches!(spec.id, "vessel.ga.generate" | "vessel.ga.update" | "drawing.generate_ga");
+        let composes = matches!(spec.id, "vessel.ga.generate" | "vessel.ga.update");
         for p in hostile.iter().filter(|p| {
             !composes
                 || triya_drawing::commands::options_from("t", Default::default(), p).is_err()

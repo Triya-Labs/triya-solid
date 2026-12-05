@@ -1594,28 +1594,20 @@ mod web {
         }
     }
 
-    /// The reference vessel `?vessel=` names, opened (and regenerated with `&regenerate`); false
-    /// when the query names none.
+    /// The sample `?sample=<id>` names (`vessel.sample.list`; `?vessel=a|b|c` are the reference
+    /// vessels A–C), opened (and regenerated with `&regenerate`); false when the query names none.
     fn open_reference_vessel(app: &mut SolveApp, q: &str) -> bool {
-        let text = match q.split(['?', '&']).find_map(|kv| kv.strip_prefix("vessel=")) {
-            Some("a") => include_str!("../../../crates/triya-vessel/tests/reference/vessel-a.json"),
-            Some("b") => include_str!("../../../crates/triya-vessel/tests/reference/vessel-b.json"),
-            Some("c") => include_str!("../../../crates/triya-vessel/tests/reference/vessel-c.json"),
+        let pairs: Vec<(String, String)> = url::form_urlencoded::parse(q.trim_start_matches('?').as_bytes()).into_owned().collect();
+        let value = |key: &str| pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
+        let id = match (value("sample"), value("vessel")) {
+            (Some(id), _) => id.chars().take(64).collect::<String>(),
+            (None, Some(v @ ("a" | "b" | "c"))) => format!("vessel-{v}"),
             _ => return false,
         };
-        let mut doc: serde_json::Value = match serde_json::from_str(text) {
-            Ok(d) => d,
-            Err(e) => {
-                app.set_status(format!("reference vessel: {e}"), true);
-                return false;
-            }
-        };
         // `&shell`: without its attachments.
-        if q.split(['?', '&']).any(|kv| kv == "shell") {
-            doc["attachments"] = serde_json::json!([]);
-        }
-        if let Err(e) = app.run("vessel.new", serde_json::json!({"doc": doc, "replace": true})) {
-            app.set_status(format!("reference vessel: {e}"), true);
+        let shell = pairs.iter().any(|(k, _)| k == "shell");
+        if let Err(e) = app.run("vessel.sample.open", serde_json::json!({"id": id, "replace": true, "shell": shell})) {
+            app.set_status(format!("sample `{id}`: {e}"), true);
             return false;
         }
         if q.contains("regenerate") {

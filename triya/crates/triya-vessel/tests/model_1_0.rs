@@ -218,7 +218,10 @@ fn templates_start_valid_vessels_and_resize() {
     let mut s = Session::default();
     let list = run(&mut s, "vessel.template.list", json!({}));
     let ids: Vec<&str> = list["templates"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["vertical-skirt", "vertical-legs", "horizontal-saddles", "column"]);
+    assert_eq!(
+        ids,
+        ["vertical-skirt", "vertical-legs", "horizontal-saddles", "column", "jacketed-reactor", "knock-out-drum", "air-receiver", "storage-on-lugs"]
+    );
     for id in ids {
         let mut t = Session::default();
         let r = run(&mut t, "vessel.template.new", json!({"template": id}));
@@ -235,6 +238,44 @@ fn templates_start_valid_vessels_and_resize() {
     assert!(s.execute("vessel.template.new", &json!({"template": "column"})).is_err(), "the design has a vessel");
     assert!(s.execute("vessel.template.new", &json!({"template": "teapot", "replace": true})).is_err());
     assert!(s.execute("vessel.template.new", &json!({"template": "column", "replace": true, "length_mm": 10})).is_err(), "shorter than the heads");
+}
+
+/// Plan-2 H.2: the sample library. Ten vessels and eight exchangers, each a valid document
+/// that opens in an empty design, resolves, and passes the geometric checks (no clashes, no
+/// errors); the exchangers' own checks and regeneration are in `triya-hx/src/sample_tests.rs`.
+#[test]
+fn every_sample_opens_resolves_and_checks_clean() {
+    registered();
+    let mut s = Session::default();
+    let list = run(&mut s, "vessel.sample.list", json!({}));
+    let samples = list["samples"].as_array().unwrap();
+    let kinds = |k: &str| samples.iter().filter(|x| x["kind"] == k).count();
+    assert_eq!((kinds("vessel"), kinds("exchanger")), (10, 8), "{list}");
+    for x in samples {
+        let id = x["id"].as_str().unwrap();
+        assert!(!x["title"].as_str().unwrap().is_empty() && x["diameter_mm"].as_f64().unwrap() > 0.0, "{x}");
+        assert!(x["length_mm"].as_f64().unwrap() > 0.0, "{id}: no tangent lines");
+        let mut t = Session::default();
+        let r = run(&mut t, "vessel.sample.open", json!({"id": id}));
+        assert_eq!(r["sample"], id);
+        assert_eq!(r["doc"]["schema"], "triya.vessel/1.0", "{id}: samples are saved in the current model");
+        let doc = triya_vessel::commands::stored_doc(&t).unwrap();
+        triya_vessel::eval::resolve(&doc).unwrap_or_else(|e| panic!("{id}: {e}"));
+        if x["kind"] == "vessel" {
+            assert!(doc.attachments.len() >= 5, "{id}: a sample shows a finished vessel");
+            let check = run(&mut t, "vessel.check", json!({"clearance_mm": 0}));
+            assert!(check["errors"].as_array().unwrap().is_empty() && check["clashes"].as_array().unwrap().is_empty(), "{id}: {check}");
+        }
+        assert!(t.execute("vessel.sample.open", &json!({"id": id})).is_err(), "{id}: refused over a vessel without replace");
+        let shell = run(&mut t, "vessel.sample.open", json!({"id": id, "replace": true, "shell": true}));
+        assert_eq!(shell["doc"]["attachments"].as_array().map_or(0, Vec::len), 0);
+    }
+    assert!(s.execute("vessel.sample.open", &json!({"id": "teapot"})).is_err());
+    // One undo step takes the opened sample away again.
+    let mut u = Session::default();
+    let before = u.undo.len();
+    run(&mut u, "vessel.sample.open", json!({"id": "vessel-b"}));
+    assert_eq!(u.undo.len(), before + 1);
 }
 
 #[test]
@@ -360,4 +401,28 @@ fn check_finds_clashes_rings_and_seams() {
     let r = run(&mut s, "vessel.check", json!({}));
     assert!(r["seam_near"].as_array().unwrap().iter().any(|n| n["seam"] == json!(["E2", "E3"])), "{r}");
     assert!(s.execute("vessel.check", &json!({"clearance_mm": -1})).is_err());
+}
+
+#[test]
+fn a_replacing_vessel_takes_the_old_ones_bodies_away() {
+    registered();
+    let mut s = Session::default();
+    // Vessel B's shell, built; then sample C's shell in its place, and a template in C's place.
+    run(&mut s, "vessel.sample.open", json!({"id": "vessel-b", "shell": true}));
+    run(&mut s, "vessel.regenerate", json!({}));
+    let user = s.doc.features.len();
+    assert!(user > 0);
+    run(&mut s, "vessel.sample.open", json!({"id": "vessel-c", "shell": true, "replace": true}));
+    assert!(s.doc.features.is_empty() && s.doc.timeline_groups.is_empty(), "vessel B's features and folder are gone");
+    let r = run(&mut s, "vessel.regenerate", json!({}));
+    let c = s.doc.features.len();
+    assert_eq!(r["features"].as_array().map(Vec::len), Some(c));
+    assert_eq!(s.doc.timeline_groups.len(), 1);
+    // One undo brings vessel B back with its bodies.
+    run(&mut s, "edit.undo", json!({}));
+    run(&mut s, "edit.undo", json!({}));
+    assert_eq!(s.doc.features.len(), user);
+    // `vessel.new` and templates clear the same way.
+    run(&mut s, "vessel.new", json!({"replace": true}));
+    assert!(s.doc.features.is_empty());
 }

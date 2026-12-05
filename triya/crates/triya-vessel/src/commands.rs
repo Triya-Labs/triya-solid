@@ -42,6 +42,8 @@ pub static COMMANDS: &[CommandSpec] = &[
     ),
     crate::place::specs::TEMPLATE_NEW_SPEC,
     crate::place::specs::TEMPLATE_LIST_SPEC,
+    crate::samples::specs::SAMPLE_OPEN_SPEC,
+    crate::samples::specs::SAMPLE_LIST_SPEC,
     crate::edit::specs::ELEMENT_ADD,
     crate::edit::specs::FLANGE_PAIR_INSERT,
     crate::edit::specs::ATTACHMENT_ADD,
@@ -171,8 +173,36 @@ fn new(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
             doc
         }
     };
+    clear_generated(s)?;
     store(s, &doc, &Generated::default())?;
     Ok(json!({"doc": doc.to_value()?}))
+}
+
+/// Before a new vessel replaces the design's vessel (`replace: true`): delete what the old one's
+/// regenerations made, and its timeline folder once that is empty, so the new vessel's features
+/// neither sit beside the old bodies nor collide with their names. Features the user added stay.
+/// One step of the caller's undo.
+pub(crate) fn clear_generated(s: &mut Session) -> solidcraft_engine::Result<()> {
+    if !crate::storage::has_vessel(s) {
+        return Ok(());
+    }
+    // A stored vessel that no longer reads has nothing this can trust: leave the timeline.
+    let Ok(old) = crate::storage::load(s) else { return Ok(()) };
+    let g = old.generated;
+    let mut gone: Vec<u64> = g.features.iter().copied().chain(g.parts.values().flat_map(|r| r.features.iter().copied())).collect();
+    gone.sort_unstable();
+    gone.dedup();
+    gone.retain(|f| s.doc.feature(*f).is_some());
+    if !gone.is_empty() {
+        sub(s, &CommandCall { id: "timeline.delete".into(), params: json!({"features": gone}) })?;
+    }
+    if let Some(id) = g.group {
+        let empty = s.doc.timeline_groups.iter().find(|x| x.id == id).map(|x| x.features.is_empty() && x.joints.is_empty());
+        if empty == Some(true) && !s.doc.timeline_groups.iter().any(|x| x.parent == Some(id)) {
+            sub(s, &CommandCall { id: "timeline.delete".into(), params: json!({"groups": [id]}) })?;
+        }
+    }
+    Ok(())
 }
 
 fn set(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {

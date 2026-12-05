@@ -13,7 +13,7 @@ on:
     paths: ['triya/**', 'crates/**', 'apps/**', 'Cargo.*', '.github/workflows/triya-cloudflare.yml']
   # A PR that changes the Worker or this file builds and tests the site; only main deploys.
   pull_request:
-    paths: ['triya/cloudflare/**', '.github/workflows/triya-cloudflare.yml']
+    paths: ['triya/cloudflare/**', 'triya/ci/prune-r2.py', 'triya/apps/triya-web/landing/**', '.github/workflows/triya-cloudflare.yml']
   workflow_dispatch:
 
 permissions:
@@ -94,12 +94,19 @@ jobs:
           workingDirectory: triya/cloudflare
           wranglerVersion: "4"
           command: deploy
+      - name: Delete old builds from R2 (keeps this one and the 3 newest others)
+        # After the deploy, and never failing it: pages still open on an older build may ask for
+        # theirs, so a few stay (triya/ci/prune-r2.py).
+        if: github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        continue-on-error: true
+        run: python3 triya/ci/prune-r2.py triya-cad-3d-wasm --keep 3 $(cd r2 && ls *.br)
       - name: Build the Worker (pull requests)
         if: github.event_name == 'pull_request'
         working-directory: triya/cloudflare
         run: |
           rustup target add wasm32-unknown-unknown
           cargo clippy --release --target wasm32-unknown-unknown -- -D warnings
+          python3 ../ci/prune-r2.py --self-test triya-cad-3d-wasm
           npx -y wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/worker"
       - name: No Cloudflare secrets
         if: github.event_name != 'pull_request' && (env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '')

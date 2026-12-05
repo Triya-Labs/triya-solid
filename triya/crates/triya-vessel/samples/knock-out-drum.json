@@ -1,0 +1,26 @@
+{
+  "schema": "triya.vessel/1.0",
+  "id": "V-401",
+  "title": "Knock-out drum on a skirt",
+  "global": {"orientation": "vertical", "datum": "bottom_tl", "diameter_basis": "inside", "angle_zero": "plant_north", "angle_sense": "clockwise_from_above", "default_material": "SA-516 Gr.70", "corrosion_allowance_mm": 3},
+  "elements": [
+    {"id": "E0", "kind": "skirt", "height_mm": 1800, "thickness_mm": 10, "base_ring": {"od_mm": 1600, "id_mm": 1200, "thickness_mm": 20}, "material": "SA-283 Gr.C"},
+    {"id": "E1", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1200, "thickness_mm": 12, "straight_flange_mm": 40, "description": "Bottom head"},
+    {"id": "E2", "kind": "cylinder", "length_mm": 3600, "thickness_mm": 12},
+    {"id": "E3", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 12, "straight_flange_mm": 40, "description": "Top head"}
+  ],
+  "attachments": [
+    {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 2000}, "angle_deg": 0, "nps": "8", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 250}, "pad": {"width_mm": 60, "thickness_mm": 12}, "service": "Gas inlet"},
+    {"id": "IP1", "kind": "impingement_plate", "host": "E2", "axial": {"ref": "host_from", "mm": 2000}, "angle_deg": 0, "width_mm": 350, "length_mm": 350, "thk_mm": 10, "gap_mm": 150},
+    {"id": "DM1", "kind": "demister", "host": "E2", "axial": {"ref": "host_from", "mm": 3200}, "thickness_mm": 150, "grid_thk_mm": 5},
+    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E3", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "8", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "cl", "mm": 1000}, "service": "Gas outlet"},
+    {"id": "N3", "mark": "N3", "kind": "nozzle", "host": "E1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "head_radial_at_r", "radius_mm": 0}, "nps": "3", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Liquid outlet"},
+    {"id": "N4", "mark": "N4", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 300}, "angle_deg": 90, "nps": "2", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Level (low)"},
+    {"id": "N5", "mark": "N5", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 1300}, "angle_deg": 90, "nps": "2", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Level (high)"},
+    {"id": "M1", "mark": "M1", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 2900}, "angle_deg": 180, "nps": "20", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 300}, "manway": {"davit": true}, "service": "Manway"},
+    {"id": "SO1", "kind": "skirt_opening", "host": "E0", "axial": {"ref": "host_from", "mm": 900}, "angle_deg": 90, "purpose": "access", "diameter_mm": 450},
+    {"id": "AC1", "kind": "anchor_chair", "host": "E0", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 22.5, "count": 8, "height_mm": 300, "width_mm": 180, "gusset_thk_mm": 16, "top_plate_thk_mm": 25, "bolt_dia_mm": 27}
+  ],
+  "design_data": {"code": "ASME VIII-1 2025", "mawp_int": {"kpa": 350, "at_c": 120}, "design_temp_c": 120, "mdmt_c": -29, "hydrotest_kpa": 460},
+  "notes": ["A vertical knock-out drum: a gas inlet with an impingement plate, a mesh demister under the top head, and level connections."]
+}

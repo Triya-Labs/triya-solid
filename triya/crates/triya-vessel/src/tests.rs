@@ -161,6 +161,8 @@ fn vessel_commands_never_panic_on_hostile_params() {
         "text",
         "sheet",
         "by",
+        "id",
+        "shell",
     ];
     let hostile = [
         Value::Null,

@@ -35,6 +35,7 @@ pub mod patch;
 pub mod place;
 pub mod presets;
 pub mod regen;
+pub mod samples;
 pub mod schema;
 pub mod shapes;
 pub mod step;
