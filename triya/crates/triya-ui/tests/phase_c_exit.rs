@@ -52,12 +52,14 @@ impl Run {
 
     fn frame(&mut self, events: Vec<Event>) {
         self.time += 1.0 / 60.0;
-        let raw = egui::RawInput {
+        let mut raw = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1000.0))),
             time: Some(self.time),
             events: [vec![Event::ModifiersChanged(self.modifiers)], events].concat(),
             ..Default::default()
         };
+        // As the shells do: the panel sees the raw input before the app.
+        self.panel.raw_input_hook(&self.app, &self.ctx, &mut raw);
         let (app, panel) = (&mut self.app, &mut self.panel);
         let mut out = self.ctx.run_ui(raw, |ui| {
             app.logic(ui.ctx());

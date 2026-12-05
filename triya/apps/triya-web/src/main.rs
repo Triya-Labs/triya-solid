@@ -1544,6 +1544,8 @@ mod web {
             } else {
                 raw.dropped_files.clear();
             }
+            // A nozzle table pasted on the Schedule page is the Vessel panel's, not the design's.
+            self.vessel.raw_input_hook(&self.app, ctx, raw);
             // Before the app's own hook, which adds the control channel's events.
             self.space_mouse.raw_input_hook(ctx, self.app.preferences.space_mouse_enabled, raw);
             // The raw pointer stream: Pencil mode and pen clicks read the source from it.
