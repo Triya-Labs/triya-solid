@@ -11,6 +11,9 @@ pub mod mark;
 
 /// The product name shown to people.
 pub const APP_NAME: &str = "Triya Solid";
+/// Names the product had before (ADR-0008), still read where an older install or design wrote
+/// them: the desktop settings folder and the vessel's `triya/meta.json`. Never shown.
+pub const LEGACY_APP_NAMES: &[&str] = &["Triya CAD 3D"]; // triya-rename: keep
 /// Reverse-DNS application id (desktop entries, the web manifest `id`, metadata keys).
 pub const APP_ID: &str = "in.openengtools.triya";
 /// The organisation that publishes Triya Solid.
@@ -18,7 +21,7 @@ pub const ORG: &str = "Open Engineering Tools";
 /// Triya Solid's own version (the `triya-vX.Y.Z` tag it is released as). The crates keep
 /// upstream's workspace version, which says which SolidCraft release is underneath.
 pub const VERSION: &str = "0.2.0";
-/// The product's home page (the GitHub Pages site for the beta; PROGRESS.md "Decisions").
+/// The product's home page: the Cloudflare site (landing page at `/`, the app at `/app/`).
 pub const HOMEPAGE: &str = "https://triya-solid.openengtools.com/";
 /// The product's source repository.
 pub const REPO: &str = "https://github.com/Triya-Labs/triya-solid";
@@ -63,6 +66,12 @@ mod tests {
         assert!(t.contains("Not affiliated with the SolidCraft project."));
         assert!(t.contains(UPSTREAM_SHA));
         assert!(t.contains("Tabler Icons (© Paweł Kuna, MIT License)"), "the icons' MIT notice");
+    }
+
+    #[test]
+    fn legacy_names_are_not_the_current_name() {
+        assert!(!LEGACY_APP_NAMES.contains(&APP_NAME));
+        assert!(LEGACY_APP_NAMES.iter().all(|n| !n.is_empty()));
     }
 
     #[test]

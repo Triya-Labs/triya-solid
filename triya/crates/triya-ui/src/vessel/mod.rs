@@ -769,14 +769,15 @@ impl VesselPanel {
 }
 
 /// Upstream's note that the design holds the data of a plugin that is not installed, for the
-/// vessel's own files (`triya/meta.json` names them [`triya_brand::APP_NAME`], else `triya`).
+/// vessel's own files (`triya/meta.json` names them [`triya_brand::APP_NAME`] or, in designs saved
+/// before the rename, one of [`triya_brand::LEGACY_APP_NAMES`]; else `triya`).
 /// How many entries `key` lists in a command's result.
 fn count(v: &Value, key: &str) -> usize {
     v.get(key).and_then(Value::as_array).map_or(0, Vec::len)
 }
 
 pub fn is_triya_plugin_notice(text: &str) -> bool {
-    [triya_brand::APP_NAME, triya_vessel::storage::PLUGIN_ID].iter().any(|name| notice_names(text, name))
+    [triya_brand::APP_NAME, triya_vessel::storage::PLUGIN_ID].iter().chain(triya_brand::LEGACY_APP_NAMES).any(|name| notice_names(text, name))
 }
 
 fn notice_names(text: &str, name: &str) -> bool {

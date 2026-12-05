@@ -125,9 +125,15 @@ fn services(cc: &eframe::CreationContext<'_>) -> Services {
     }
 }
 
-/// The per-user settings folder (eframe's `app.ron`), separate from SolidCraft's.
+/// The per-user settings folder (eframe's `app.ron`), separate from SolidCraft's. An install
+/// from before the rename (ADR-0008) keeps its folder, so its preferences and recent files stay.
 fn settings_dir() -> Option<std::path::PathBuf> {
-    eframe::storage_dir(triya_brand::APP_NAME)
+    let current = eframe::storage_dir(triya_brand::APP_NAME)?;
+    if current.exists() {
+        return Some(current);
+    }
+    let legacy = triya_brand::LEGACY_APP_NAMES.iter().filter_map(|name| eframe::storage_dir(name)).find(|dir| dir.exists());
+    Some(legacy.unwrap_or(current))
 }
 
 fn viewport() -> egui::ViewportBuilder {

@@ -4,6 +4,12 @@ name = "triya-solid"
 main = "build/index.js"
 compatibility_date = "2026-10-01"
 
+# The public address (ADR-0008). openengtools.com is on Cloudflare's nameservers, so the deploy
+# creates the DNS record and the certificate itself; the API token needs Zone · Workers Routes ·
+# Edit and Zone · DNS · Edit on that zone (triya/docs/cloudflare.md, step 3). The workers.dev
+# address keeps working beside it.
+routes = [{ pattern = "triya-solid.openengtools.com", custom_domain = true }]
+
 [build]
 command = "cargo install -q worker-build --version ^0.8.7 && worker-build --release"
 

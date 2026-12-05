@@ -2,7 +2,8 @@
 # Triya Solid tutorials
 
 Four short tutorials, each 10 to 20 minutes, in the web app or the desktop app (they look the
-same). Screen recordings of each are attached to the `triya-v0.2.0` release on GitHub.
+same). Screen recordings of each are attached to the
+[GitHub releases](https://github.com/Triya-Labs/triya-solid/releases).
 
 | # | Tutorial | You learn |
 | --- | --- | --- |
@@ -11,7 +12,8 @@ same). Screen recordings of each are attached to the `triya-v0.2.0` release on G
 | 3 | [Drawings, weights and exports](03-drawings-and-exports.md) | the GA and drawing set, PDF and DXF, weights and centres of gravity, take-off, datasheets, STEP |
 | 4 | [Samples, scripts and AI agents](04-samples-and-scripts.md) | the sample library, links that open a sample, the command line, MCP |
 
-Before you start: open the app (the address is in the root [README](../../../README.md)), and on
+Before you start: open the app at
+[triya-solid.openengtools.com/app](https://triya-solid.openengtools.com/app/), and on
 the ribbon click the **VESSEL** tab. Everything in these tutorials happens in the Vessel
 workspace that appears: the component tree on the left, the 3D view in the middle, the inspector
 on the right, the elevation strip along the bottom and the toolbar on top. Press `?` for the
