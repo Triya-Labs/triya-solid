@@ -7,7 +7,10 @@ The workflow `.github/workflows/triya-cloudflare.yml` builds the web app on ever
 - `https://triya-cad-3d.<your-subdomain>.workers.dev/` — landing page
 - `https://triya-cad-3d.<your-subdomain>.workers.dev/app/` — the app (`?vessel=a` opens vessel A)
 
-It runs beside the GitHub Pages workflow; either can be switched off in Settings → Actions.
+It is the web app's only deploy: the GitHub Pages workflow was retired on 5 Dec 2026. The same
+workflow builds and tests the site (no deploy) on pull requests that touch the web shell, the
+offline test or the icons, or carry the `full-ci` label, and checks the Worker on pull requests
+that touch `triya/cloudflare/`. A newer push to `main` cancels a deploy still running.
 
 ## One-time setup (owner)
 
@@ -65,8 +68,7 @@ build is not in the listing, and a failure is a warning, never a failed deploy.
 
 `triya/apps/triya-web/landing/index.html` becomes the site root (`/`), with the app under
 `/app/`. It is one self-contained HTML file (no script, no web fonts, relative links) with links
-straight into the samples (`app/?sample=<id>&regenerate`). The GitHub Pages workflow copies the
-same file.
+straight into the samples (`app/?sample=<id>&regenerate`).
 
 ## Why there is a Worker
 
@@ -77,7 +79,7 @@ served by Cloudflare directly; a request for `<name>.wasm` matches no file and r
 (`triya/cloudflare/src/lib.rs`), which returns the brotli bytes from R2 unchanged with
 `Content-Encoding: br`, and the browser unpacks them. (Without the R2 object it falls back to a
 `<name>.wasm.gz` among the static files, the v0.22 layout.) The address stays the same, so offline
-use and updates through `sw.js` work as on GitHub Pages. Old builds' objects are deleted after
+use and updates through `sw.js` work as on any static host. Old builds' objects are deleted after
 each deploy, all but the newest few (above).
 
 The Worker is Rust (`worker` crate, MIT OR Apache-2.0), built by `worker-build` at deploy time;

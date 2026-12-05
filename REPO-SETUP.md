@@ -116,14 +116,22 @@ git push origin main
 
 **Actions → Workflows → disable** (click the workflow → ⋯ → *Disable workflow*; this avoids
 editing/deleting upstream workflow files, which would conflict on every merge):
-- `Release`, `WinGet`, `Snap Store`, `Flatpak Pages`, `Claim`, `Pages` (replaced by `Triya Pages`), `Generated files`, `Lists`.
-- Keep **`CI`** enabled (upstream's quality gate; it tests Triya crates too because they are workspace members) and the three `triya-*` workflows.
+- **Every upstream workflow** (`CI`, `Release`, `WinGet`, `Snap Store`, `Flatpak Pages`, `Claim`,
+  `Pages`, `Generated files`, `Lists`, the SolidCore and rig workflows, …). Since the repository
+  moved to an organisation with the Blacksmith app installed, upstream's workflows find runners
+  and bill Blacksmith minutes. `Triya CI` runs the upstream gates our seams can break instead.
+- Keep **`Triya CI`**, **`Triya Cloudflare`** and **`Upstream sync`** (manual) enabled. After each
+  upstream merge, disable any workflow file the merge added.
+- Fork pull requests: Actions → General → *Fork pull request workflows from outside
+  collaborators* → **Require approval for all external contributors**, so a stranger's pull
+  request cannot spend Blacksmith minutes.
 
-**Pages** → Source: **GitHub Actions**. The site lands at `https://<you>.github.io/triya-cad-3d/`
-(app at `/app/`). When the OET domain is ready, add a `CNAME` in `triya-pages.yml` (see comment there).
+**Pages**: not used. The web app deploys to Cloudflare (`triya-cloudflare.yml`,
+`triya/docs/cloudflare.md`).
 
 **Branches** → protect `main`: require a pull request (0 approvals is fine for a solo project),
-require `CI` and `Triya CI` status checks, block force pushes. Agents then always work on
+require the status checks **`Triya CI gate`** and **`Seam whitelist + licence headers`**, block
+force pushes. Agents then always work on
 branches and merge with `gh pr merge --squash` once green.
 
 **General** → Features: Issues on, Discussions on (future beta testers), Wiki off.
