@@ -102,8 +102,15 @@ jobs:
           sudo fallocate -l 16G /mnt/triya-swap && sudo chmod 600 /mnt/triya-swap
           sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
           free -g
+      - name: build the tests (Triya crates)
+        run: cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli --no-run
       - name: tests (Triya crates)
-        run: cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli
+        # Each test process may use 14 GB and the step 40 minutes (main: 13 minutes; the largest
+        # binary peaks near 8 GB): a test that runs away then fails with its name in the log
+        # instead of taking the runner with it (lost four times on PR #49).
+        run: |
+          ulimit -v 14000000
+          timeout --signal=INT 40m cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli
       - name: No brand-licensed asset in the desktop app and the CLI (triya/ci/check-brand-assets.py)
         run: |
           cargo build -p triya -p triya-cli
