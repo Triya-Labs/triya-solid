@@ -103,7 +103,12 @@ jobs:
           sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
           free -g
       - name: build the tests (Triya crates)
-        run: cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli --no-run
+        # Main builds these in about 23 minutes. Memory is printed every two minutes and the build
+        # stops at 50, so a build that swaps itself to a standstill fails with a log (PR #49 lost
+        # its runner five times here) instead of taking the runner with it.
+        run: |
+          ( while sleep 120; do free -m | sed -n 2,3p; ps -eo rss=,args= --sort=-rss | head -3 | cut -c1-150; done ) &
+          timeout --signal=INT 50m cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli --no-run
       - name: tests (Triya crates)
         # Each test process may use 14 GB and the step 40 minutes (main: 13 minutes; the largest
         # binary peaks near 8 GB): a test that runs away then fails with its name in the log
