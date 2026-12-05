@@ -101,11 +101,11 @@ jobs:
           git remote add upstream https://github.com/tangency-labs/solidcraft.git || true
           git fetch upstream --tags --quiet
       - name: Whitelist check against the upstream base
-        run: bash triya/ci/check-patch-whitelist.sh v0.53.0
+        run: bash triya/ci/check-patch-whitelist.sh v0.55.0
       - name: Triya's own icon masters cover every icon id and copy no brand-licensed one
         run: python3 triya/ci/check-brand-assets.py source
       - name: Seam patches match the tree
-        run: bash triya/ci/refresh-seam-patches.sh --check v0.53.0
+        run: bash triya/ci/refresh-seam-patches.sh --check v0.55.0
       - name: SPDX headers on Triya files (Rust, TOML, shell, JS, HTML, Triya workflows)
         run: |
           missing=$(grep -rL "SPDX-License-Identifier: MIT OR Apache-2.0" --include='*.rs' --include='*.toml' --include='*.sh' --include='*.js' --include='*.html' --include='*.yml' triya/ .github/workflows/triya-*.yml .github/workflows/upstream-sync.yml || true)
@@ -173,7 +173,7 @@ jobs:
           target/debug/triya-cli run triya/crates/triya-vessel/examples/vessel-a-shell.json --out "$RUNNER_TEMP/vessel-a.step"
           test -s "$RUNNER_TEMP/vessel-a.step" && ls -la "$RUNNER_TEMP/vessel-a.step"
       - name: layers + assets (upstream xtask)
-        run: bash triya/ci/use-upstream-base.sh v0.53.0 && cargo xtask layers && cargo xtask assets
+        run: bash triya/ci/use-upstream-base.sh v0.55.0 && cargo xtask layers && cargo xtask assets
       - name: wasm check (Triya crates)
         run: cargo check --target wasm32-unknown-unknown -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-stdlib
 
@@ -238,7 +238,7 @@ jobs:
         run: cargo test -p triya-hx --lib -- --ignored --exact tests::bundle_full_detail_2000_tubes tests::a_bundle_of_over_1000_tubes_goes_into_its_component --nocapture --test-threads=1
 
   upstream-roundtrip:
-    name: Opens in unmodified upstream v0.53.0 (ADR-0006)
+    name: Opens in unmodified upstream v0.55.0 (ADR-0006)
     needs: changes
     if: needs.changes.outputs.full == 'true'
     runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
@@ -287,7 +287,7 @@ jobs:
       - name: Repository checks (format, assets, layers, lists, UI containers, licences, mesh decisions, app geometry, skills, text ids)
         run: |
           cargo fmt --all -- --check
-          bash triya/ci/use-upstream-base.sh v0.53.0
+          bash triya/ci/use-upstream-base.sh v0.55.0
           cargo xtask assets
           cargo xtask layers
           cargo xtask lists

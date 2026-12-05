@@ -12,7 +12,7 @@
 # (v0.53.0's own code names 3 more solidcore paths than it allows). Against the upstream tag only
 # the seams and the overlay crates count.
 #
-#   bash triya/ci/use-upstream-base.sh v0.53.0 && cargo xtask layers
+#   bash triya/ci/use-upstream-base.sh v0.55.0 && cargo xtask layers
 set -euo pipefail
 base="${1:?usage: use-upstream-base.sh <upstream tag>}"
 if [ "$(git rev-parse --is-shallow-repository)" = true ]; then

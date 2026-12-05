@@ -90,7 +90,7 @@ extension slot is the one exception and is named for greppability).
 - Tests first per task: the acceptance test named in PLAN.md exists and fails before the
   implementation lands.
 - `cargo xtask ci` green; `cargo test -p triya-stdlib -p triya-vessel -p triya-drawing -p triya-ui`
-  green; `bash triya/ci/check-patch-whitelist.sh v0.53.0` green; wasm builds
+  green; `bash triya/ci/check-patch-whitelist.sh v0.55.0` green; wasm builds
   (`cargo xtask wasm`); the web app serves (`trunk serve` in `triya/apps/triya-web`) and the
   vessel regenerates in the browser for UI tasks (take a screenshot via `solidcraft-cli snapshot`
   or the control channel and look at it).
@@ -109,7 +109,7 @@ extension slot is the one exception and is named for greppability).
   `gh pr merge --squash --delete-branch`. Never push to `main` directly; never force-push `main`.
 - Commit messages: `triya(<crate>): <what>` for overlay code, `seam: <file> — <why>` for the
   rare upstream touch, `plan: …` / `docs: …` for documents. Reference PLAN task ids (`T2.3`).
-- **Upstream base: v0.53.0** (merged 2026-12-01, ADR-0002 amendment 3; v0.25.1 from 2026-10-28, v0.22.0 from 2026-10-25). The Triya 2.0 plan is `triya/PLAN-2.md`. Until the tag
+- **Upstream base: v0.55.0** (merged 2026-12, ADR-0002 amendment 4; v0.53.0 from 2026-12-01, v0.25.1 from 2026-10-28, v0.22.0 from 2026-10-25). The Triya 2.0 plan is `triya/PLAN-2.md`. Until the tag
   `triya-v0.1.0-beta` exists, merge an upstream release tag only when the owner asks; never
   `upstream/main` between releases. The `upstream-sync` workflow is manual-only until then.
   Recipe: `docs/sync-playbook.md` (incl. §5, re-merging the copied web shell).
@@ -124,7 +124,12 @@ extension slot is the one exception and is named for greppability).
   (the Triya CLI wrapper registers `vessel.*` then delegates to upstream's CLI; plain
   `solidcraft-cli` does not know the vessel commands); MCP: `cargo run -p triya-cli -- mcp`.
 
-## 8a. Upstream facts you will trip over (verified in v0.22.0, re-checked in v0.25.1 and v0.53.0; details in `docs/upstream-map.md`, newest delta first)
+## 8a. Upstream facts you will trip over (verified in v0.22.0, re-checked in v0.25.1, v0.53.0 and v0.55.0; details in `docs/upstream-map.md`, newest delta first)
+- v0.55.0: format `solidcraft/78`; upstream's release branch gives `git merge <tag>` two merge
+  bases (hundreds of false conflicts): merge with `git merge-tree --write-tree --merge-base=<old tag>`
+  + `git commit-tree -p main -p <tag>` (`docs/sync-playbook.md` §1a); shells call
+  `kernel::rigor::follow_designs()` (each design's "Certify geometry"), `use_step_import_store()`
+  and `install_logic_input_guard`; four new icon ids got Triya recipes.
 - v0.53.0: solidcore replaces truck (never enable `backend-occt`, LGPL); format `solidcraft/76`;
   the registry is cached once, so the slot's `gathered()` list is returned through seam 23;
   upstream owns `drawing.*` (incl. `drawing.export`), Triya's GA commands are `vessel.ga.*`;

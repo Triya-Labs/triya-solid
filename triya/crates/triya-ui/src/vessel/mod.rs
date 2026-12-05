@@ -641,6 +641,27 @@ impl VesselPanel {
         }
     }
 
+    /// Call from the shell's `raw_input_hook`, before the app's: while the Schedule page is open and
+    /// no text field has the keyboard, a paste (Ctrl+V) is the nozzle table for the paste box.
+    /// Since v0.55 upstream's clipboard shortcuts take every such paste for the design's own
+    /// clipboard (`edit_clipboard::handle`), so the panel takes it out of the input first.
+    pub fn raw_input_hook(&mut self, app: &SolveApp, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let active = app.ui.tab == triya_vessel::commands::TAB && !app.home.open && self.page == Page::Schedule && self.doc.is_some();
+        if !active || ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        let Some(text) = raw.events.iter().find_map(|e| if let egui::Event::Paste(s) = e { Some(s.clone()) } else { None }) else {
+            return;
+        };
+        // Ctrl+V sent as a key press beside the paste would paste upstream's clipboard too.
+        raw.events.retain(|e| match e {
+            egui::Event::Paste(_) => false,
+            egui::Event::Key { key: egui::Key::V, pressed: true, modifiers, .. } => !(modifiers.command && !modifiers.alt),
+            _ => true,
+        });
+        self.schedule.taken = Some(text);
+    }
+
     /// Draw the workspace (only while the `VESSEL` tab is active) and run what it queued.
     pub fn show(&mut self, app: &mut SolveApp, ctx: &egui::Context) {
         self.watch_status(app);

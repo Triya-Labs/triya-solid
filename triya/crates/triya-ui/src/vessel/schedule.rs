@@ -26,6 +26,8 @@ pub struct Schedule {
     /// The pasted text waiting to become rows.
     pub pasted: String,
     pub show_paste: bool,
+    /// A paste taken from the window's input before the app saw it ([`VesselPanel::raw_input_hook`]).
+    pub taken: Option<String>,
 }
 
 /// A schedule column.
@@ -301,10 +303,14 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     };
     let Some(r) = p.resolved().cloned() else { return };
     let units = p.units;
-    // A paste with nothing focused lands in the paste box.
-    if !ui.ctx().egui_wants_keyboard_input()
-        && let Some(text) = ui.ctx().input(|i| i.events.iter().find_map(|e| if let egui::Event::Paste(s) = e { Some(s.clone()) } else { None }))
-    {
+    // A paste with nothing focused lands in the paste box: taken from the window's input before
+    // upstream's clipboard shortcuts (v0.55) consume it, or still in this pass's events.
+    let taken = p.schedule.taken.take();
+    if let Some(text) = taken.or_else(|| {
+        (!ui.ctx().egui_wants_keyboard_input())
+            .then(|| ui.ctx().input(|i| i.events.iter().find_map(|e| if let egui::Event::Paste(s) = e { Some(s.clone()) } else { None })))
+            .flatten()
+    }) {
         p.schedule.pasted = text;
         p.schedule.show_paste = true;
     }

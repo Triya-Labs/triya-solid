@@ -50,7 +50,9 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }
-    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // First: a nozzle table pasted on the Schedule page is the panel's, not the design's.
+        self.vessel.raw_input_hook(&self.solve, ctx, raw);
         self.solve.raw_input_hook(raw);
     }
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -165,10 +167,14 @@ fn main() -> eframe::Result {
     if let Err(e) = triya_ui::register() {
         let _ = writeln!(std::io::stderr(), "{}: {e}", triya_brand::APP_NAME);
     }
-    // Upstream's start sequence (apps/solidcraft, v0.53): the kernel's fix set, the message
+    // Upstream's start sequence (apps/solidcraft, v0.55): the kernel's fix set, each design's own
+    // "Certify geometry" setting, the STEP import store, the plugin compile cache, the message
     // catalogs, the look's tables (icons, glyphs, built-in themes, before preferences are read),
     // the workspace tabs and the navigation slots.
     solidcraft_engine::kernel::start();
+    solidcraft_engine::kernel::rigor::follow_designs();
+    solidcraft_engine::use_step_import_store();
+    solidcraft_engine::plugin::configure_compile_cache();
     solidcraft_ui_egui::i18n::install();
     solidcraft_look::install_tables();
     solidcraft_ui_egui::workspace::install_tabs();
@@ -207,6 +213,8 @@ fn main() -> eframe::Result {
         triya_brand::APP_NAME,
         options,
         Box::new(move |cc| {
+            // As upstream (v0.55): logic-only passes between frames never replay stale input.
+            solidcraft_ui_egui::install_logic_input_guard(&cc.egui_ctx);
             solidcraft_ui_egui::fonts::setup_fonts(&cc.egui_ctx);
             let mut app = SolveApp::new(Session::default(), services(cc));
             app.apply_off_thread = Some(solidcraft_ui_egui::dialogs::APPLY_AT_ONCE);

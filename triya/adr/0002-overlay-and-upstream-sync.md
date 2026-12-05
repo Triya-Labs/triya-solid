@@ -70,3 +70,13 @@ Two things changed in what an upgrade must check:
   (2026-12-01) to replace them with Triya's own icons; the Pages and Cloudflare deploys stay
   manual-only until that replacement lands (PROGRESS.md "Owner decisions").
   Every upgrade now checks `LICENSE-BRAND` and ATTRIBUTION.md for newly brand-licensed files.
+
+## Amendment 4, 2026-12-05 — v0.55.0 (beta base)
+The owner (Shubham, 2026-12-05) asked to move the fork onto upstream v0.55.0 (`021f715`, 11,788
+commits after v0.53.0: speed work, fillet improvements, per-design "Certify geometry") as the base
+for the beta. Same procedure: one merge commit of the tag. Because upstream tags releases on a
+release branch, git sees two merge bases; the merge is built with `git merge-tree
+--merge-base=v0.53.0` and `git commit-tree` (`docs/sync-playbook.md` §1a), which yields the same
+two-parent merge commit. The base for the seam whitelist, the patches and the round-trip job is
+now v0.55.0. Designs saved from now on are `solidcraft/78` and open in SolidCraft v0.55.0 and
+later. No new file came under `LICENSE-BRAND`; four new icon ids got Triya's own masters.

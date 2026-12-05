@@ -86,8 +86,11 @@ fn shown_features(app: &SolveApp, compact: bool) -> usize {
 }
 
 pub(super) fn rows(app: &mut SolveApp, rows: &mut Rows<'_>, component: u64, path: &[u64], depth: usize, acts: &mut Actions) {
-    // A search lists only what it finds, and it doesn't look for features.
+    // Keep search results flat inside their own Features folder, even when the
+    // normal browser shows the combined History. The history marker and its
+    // drag targets belong to the unfiltered history, not the result list.
     if app.tree.search.on() {
+        search_rows(app, rows, component, path, depth, acts);
         return;
     }
     // Compact history: every feature of the component, sketches too, in history order with the
@@ -412,9 +415,12 @@ fn pass_over(app: &mut SolveApp, rows: &mut Rows<'_>, here: &Here, index: usize,
 fn write_order_key(here: &Here, id: u64, key: &mut String) {
     use std::fmt::Write as _;
     key.clear();
+    // A component placed twice lists its features under each placement: each row needs a key of
+    // its own, or a click on the second placement's row is taken by the first's.
     let _ = match here.body_row {
         Some(row) => write!(key, "{row}/s:{id}"),
-        None => write!(key, "f:{id}"),
+        None if here.path.is_empty() => write!(key, "f:{id}"),
+        None => write!(key, "{}/f:{id}", here.scope),
     };
 }
 
@@ -646,6 +652,59 @@ fn lit_by_selection(app: &SolveApp) -> BTreeSet<u64> {
     lit
 }
 
+/// Show only matching feature rows, reusing their normal selection and edit behavior.
+fn search_rows(app: &mut SolveApp, rows: &mut Rows<'_>, component: u64, path: &[u64], depth: usize, acts: &mut Actions) {
+    if app.tree.search.hits().and_then(|hits| hits.feature_ids(path)).is_none() {
+        return;
+    }
+    let scope = if path.is_empty() { format!("c{component}") } else { occurrence_key(path) };
+    let key = format!("{scope}/features");
+    let open = is_open(app, &key, false);
+    let r = node_row(
+        rows,
+        Spec { key: &key, ..Default::default() },
+        Row { depth, fold: Some(open), icon: "folder", label: tr!("ui.features"), dim: true, ..Default::default() },
+    );
+    if r.fold || r.clicked {
+        toggle(app, &key, false);
+    }
+    if !open {
+        return;
+    }
+    let Some(ids) = app.tree.search.hits().and_then(|hits| hits.feature_ids(path)) else { return };
+    let features = &app.session.doc.features;
+    // Only an open folder needs its indices. The current model already indexes
+    // the component's non-sketch features in history order.
+    let indices: Vec<usize> = match current_model(app) {
+        Some(model) => model
+            .features
+            .get(&component)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|&index| features.get(index).is_some_and(|feature| ids.contains(&feature.id)))
+            .collect(),
+        None => features
+            .iter()
+            .enumerate()
+            .filter_map(|(index, feature)| (feature.component == component && ids.contains(&feature.id)).then_some(index))
+            .collect(),
+    };
+    let here = Here { component, path, scope: &scope, body_row: None };
+    let mut window = Window::new(rows.ui());
+    let mut order_key = String::new();
+    for index in indices {
+        if window.builds() {
+            window.catch_up(rows.ui());
+            let _ = feature_row(app, rows, acts, &here, index, depth + 1, None, Mark::None, None);
+            window.catch_up(rows.ui());
+        } else {
+            pass_over(app, rows, &here, index, &mut window, &mut order_key);
+        }
+    }
+    window.catch_up(rows.ui());
+}
+
 /// One feature or sketch row; returns whether its fold arrow was clicked.
 #[allow(clippy::too_many_arguments)]
 fn feature_row(
@@ -722,6 +781,7 @@ fn feature_row(
             name: true,
             rename: true,
             selected,
+            emphasis: app.tree.search.hits().filter(|h| h.feature_ids(path).is_some_and(|ids| ids.contains(&id))).and_then(|h| h.span(&label)),
             dim: dim || (!is_sketch && eye == Some(false)),
             cut,
             action,
@@ -751,6 +811,9 @@ fn feature_row(
     let scope = here.scope;
     if let Some(rect) = r.rect {
         crate::scenario::publish_handle(&format!("row:browser-feature:{scope}:{id}"), rect.center());
+        if let Some(at) = r.eye_at {
+            crate::scenario::publish_handle(&format!("eye:browser-feature:{scope}:{id}"), at);
+        }
         acknowledge_reveals(app, rows.ui(), path, id, rect);
     }
     if r.slow_rename {

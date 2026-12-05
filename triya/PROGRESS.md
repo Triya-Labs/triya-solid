@@ -1,8 +1,8 @@
 # Triya CAD 3D — progress
 
-**Phase:** Triya 2.0 (`triya/PLAN-2.md`), phases A to G done, H (release) code done: samples, tutorials, limitations, Cloudflare guide (SolidCraft v0.53.0; equipment model 1.0) · **Next:** owner review of H, then the tag `triya-v0.2.0` (owner gate); handoffs `triya/docs/handoff/A.md` … `H.md`
+**Phase:** Triya 2.0 (`triya/PLAN-2.md`), phases A to G done, H (release) code done: samples, tutorials, limitations, Cloudflare guide (SolidCraft v0.55.0; equipment model 1.0) · **Next:** owner review of H, then the tag `triya-v0.2.0` (owner gate); handoffs `triya/docs/handoff/A.md` … `H.md`
 **Blockers:** Cloudflare secrets (owner, guide in `triya/docs/cloudflare.md`); the tag waits for the owner. The 0.1 beta tag (T7.5) was never created and will not be: 0.2.0 is the first tag.
-**Upstream base:** SolidCraft v0.53.0 @ 3e72c48 (merged 2026-12-01, Phase A; v0.25.1 @ 37a586d from 2026-10-28, PR #35; v0.22.0 @ 0537623 from 2026-10-25, PR #34; was v0.14.0 @ 2bb9c81)
+**Upstream base:** SolidCraft v0.55.0 @ 021f715 (merged 2026-12-05, beta workstream 2; v0.53.0 @ 3e72c48 from 2026-12-01, Phase A; v0.25.1 @ 37a586d from 2026-10-28, PR #35; v0.22.0 @ 0537623 from 2026-10-25, PR #34; was v0.14.0 @ 2bb9c81)
 
 ## Done
 | id | task | PR | date | notes |
@@ -380,3 +380,4 @@ Re-run on SolidCraft v0.53.0 / solidcore (Plan-2 A.5, 1 Dec 2026, release, `exam
 - 2026-12-04 — Phase G (thread "Build Triya 2.0 phase G"): weights and centres of gravity by case, material take-off (CSV, XLSX), datasheet export and import (CSV, pasted Excel, JSON), STEP per component, and the workspace's Export menu and Weights page; handoff `triya/docs/handoff/G.md`.
 - 2026-12-04 — Phase H (thread "Release Triya 2.0 phase H"): Cloudflare guide, R2 pruning, landing page, 18 samples and the Samples…/Exchanger… pages, tutorials with recordings, READMEs, limitations and release notes for 0.2.0; handoff `triya/docs/handoff/H.md`.
 - 2026-12-05 — Thread "Move Triya CI to Blacksmith": Triya CI and Triya Cloudflare moved to Blacksmith runners with tiers above; Triya Pages retired.
+- 2026-12-05 — Beta workstream 2 (thread "Upgrade Triya to SolidCraft 0.55"): upstream v0.55.0 (`021f715`, 11,788 commits, format 76 → 78) merged with a merge commit built by `git merge-tree --merge-base=v0.53.0` (git sees two merge bases; `docs/sync-playbook.md` §1a); 4 text conflicts; recipes for 4 new icon ids; web shell re-merged (pointer stream); both shells call v0.55's start-up (`rigor::follow_designs`, STEP import store, input guard); whitelist, patches and CI against v0.55.0 (ADR-0002 amendment 4).

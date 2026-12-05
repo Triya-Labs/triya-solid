@@ -1,6 +1,6 @@
 # Upstream files touched by the Triya CAD 3D overlay
 
-Base: SolidCraft v0.53.0, commit `3e72c48` (`git diff v0.53.0` → `0001-seams.patch`;
+Base: SolidCraft v0.55.0, commit `021f715` (`git diff v0.55.0` → `0001-seams.patch`;
 `Cargo.lock` separately in `0002-cargo-lock.patch`). Every seam in a file whose syntax has
 comments carries `// Modified by Triya CAD 3D: <why>`. JSON has no comment syntax, so the six
 catalog lines are recorded only here.
@@ -13,7 +13,7 @@ root, then `cargo update --workspace` (or let cargo regenerate the lock) instead
 |---|------|--------|--------|--------|
 | 1 | `Cargo.toml` | `[workspace] members` | `+ "triya/crates/*", "triya/apps/*"` on the members line | the overlay crates and apps are workspace members |
 | 2 | `Cargo.toml` | `[workspace.dependencies]`, after `solidcraft-derive` | 6 `triya-* = { path = … }` entries (`triya-ga` since Plan-2 F1) | overlay crates reference each other with `{ workspace = true }` like upstream's |
-| 3 | `crates/engine/src/cmd/mod.rs` | the sorted `mod` group, between `tab_views` and `view_dxf` | `pub mod triya_extra;` | the extension slot module (new file, below) |
+| 3 | `crates/engine/src/cmd/mod.rs` | the sorted `mod` group, between `tolerance_stack` and `vertex_chamfer` (v0.55.0) | `pub mod triya_extra;` | the extension slot module (new file, below) |
 | 4 | `crates/engine/src/cmd/mod.rs` | end of `command_specs()` | `triya_extra::extend(&mut v);` | registered slices join the registry, so `find_command`, `Session::execute`, the toolbar, palette, CLI, control channel and MCP all see `vessel.*` |
 | 5 | `crates/engine/src/cmd/triya_extra.rs` | new file | `register(&'static [CommandSpec])` + `extend(&mut Vec)` over a `RwLock<Vec<&'static [CommandSpec]>>`, and `gathered()`: the whole registry gathered again on each registration | `triya-vessel` depends on the engine, so the engine cannot list its commands without a cycle; the app registers them at startup instead. Since v0.53 upstream caches the registry in a `OnceLock` (`all_command_specs`), so the slot keeps its own gathered list (row 23) |
 | 6 | `crates/ui-egui/src/workspace.rs` | `pub const TABS` | `+ "VESSEL"`; in v0.53's test `specialty_tabs_show_by_default_and_stay_hidden_for_features` the expected tab menu gains `"Vessel"` | the ribbon's tab list is a fixed constant (moved here from `toolbar.rs` in v0.22's ribbon redesign) |

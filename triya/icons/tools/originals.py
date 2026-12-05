@@ -447,6 +447,13 @@ def c_fix():
             line(46, 34, 40, 44, 'a3'), line(10, 54, 54, 54, 'line')]
 
 
+def c_group():
+    """A sketch group: a line and a circle inside a dashed frame."""
+    frame = dashed(6, 10, 58, 10, 5, 4, 'a3', 2.8) + dashed(58, 10, 58, 54, 5, 4, 'a3', 2.8) + dashed(58, 54, 6, 54, 5, 4, 'a3', 2.8) + \
+        dashed(6, 54, 6, 10, 5, 4, 'a3', 2.8)
+    return frame + [line(14, 44, 30, 20, 'line'), circle(42, 36, 9, 'line')]
+
+
 def c_horizontal():
     return [line(8, 40, 56, 40, 'line'), poly([(22, 14), (22, 30)], stroke='a3'), poly([(42, 14), (42, 30)], stroke='a3'), line(22, 22, 42, 22, 'a3')]
 
@@ -632,6 +639,13 @@ def component():
 def extrude():
     base = [poly([iso(-16, -16, 0, 1, 32, 48), iso(16, -16, 0, 1, 32, 48), iso(16, 16, 0, 1, 32, 48), iso(-16, 16, 0, 1, 32, 48)], True, 'line', 'p1')]
     return base + _active_block(-10, -10, 0, 10, 10, 20, 1.0, 32, 48) + arrow(52, 30, 52, 8, 'a3', 6)
+
+
+def extrude_cut():
+    """A block with a rectangular pocket and the cut direction pointing into it."""
+    pocket = [iso_poly([(-8, -8, 12), (8, -8, 12), (8, 8, 12), (-8, 8, 12)], 1.0, 32, 42, close=True, stroke='a3', fill='gap'),
+              iso_poly([(-8, 8, 12), (-8, -8, 12), (8, -8, 12)], 1.0, 32, 42, stroke='a3')]
+    return block(-16, -16, 0, 16, 16, 12, 1.0, 32, 42) + pocket + arrow(32, 2, 32, 24, 'a3', 6)
 
 
 def revolve():

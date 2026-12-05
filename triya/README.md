@@ -1,7 +1,7 @@
 # Triya CAD 3D overlay
 
 Triya CAD 3D is a downstream fork of [SolidCraft](https://github.com/tangency-labs/solidcraft)
-(v0.53.0, commit `3e72c48`, MIT OR Apache-2.0, © SolidCraft contributors; not affiliated with the
+(v0.55.0, commit `021f715`, MIT OR Apache-2.0, © SolidCraft contributors; not affiliated with the
 SolidCraft project), published by Open Engineering Tools (https://openengtools.com).
 
 Everything of Triya's lives under `triya/`; upstream is touched only at the seams listed in
