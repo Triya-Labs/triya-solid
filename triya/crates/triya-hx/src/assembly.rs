@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Components and the bundle pull (Plan-2 E1.5).
 //!
 //! After every regeneration the post hook puts the exchanger's bodies into four components,

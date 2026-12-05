@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The workspace's keys (Plan-2 C.4) and the keyboard map (`?`). They act only while the
 //! `VESSEL` tab is active, no text field has the keyboard, and the key is not bound to an
 //! upstream command in the person's keyboard profile (upstream runs its shortcuts first, so a key

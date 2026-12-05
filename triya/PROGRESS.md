@@ -1,4 +1,6 @@
-# Triya CAD 3D — progress
+# Triya Solid — progress
+
+(Named Triya CAD 3D until 2026-12-05, ADR-0008; dated entries below keep the name they were written with.)
 
 **Phase:** Triya 2.0 (`triya/PLAN-2.md`), phases A to G done, H (release) code done: samples, tutorials, limitations, Cloudflare guide (SolidCraft v0.55.0; equipment model 1.0) · **Next:** owner review of H, then the tag `triya-v0.2.0` (owner gate); handoffs `triya/docs/handoff/A.md` … `H.md`
 **Blockers:** Cloudflare secrets (owner, guide in `triya/docs/cloudflare.md`); the tag waits for the owner. The 0.1 beta tag (T7.5) was never created and will not be: 0.2.0 is the first tag.
@@ -228,6 +230,7 @@
 - 2026-12-04 — H fix: `vessel.new`, `vessel.template.new` and `vessel.sample.open` with `replace: true` now delete the old vessel's generated features (and its timeline folder once empty) in the same undo step; before, the old bodies stayed and the new vessel's regenerate could fail on a clashing feature name (found by the tutorial recordings). User features stay. The workspace toolbar's groups (Quick add, Place) move to the next row whole.
 - 2026-12-04 — H hosting: after a successful deploy the workflow deletes R2 objects other than the current build and the 3 newest others (`triya/ci/prune-r2.py`, Cloudflare REST API, the deploy token's R2 edit right; warnings only, never fails a deploy). The site root is a static landing page; the app stays under `/app/`.
 - 2026-12-05 — CI on Blacksmith (beta plan W1, owner-approved): Rust jobs on `blacksmith-16vcpu-ubuntu-2404` (repo variable `TRIYA_HEAVY_RUNNER` overrides), `changes`/`seams`/`gate` on free `ubuntu-24.04`; required check `Triya CI gate`; documents-only PRs skip the Rust job; full tier weekly (Sunday 20:30 UTC, only if main moved) + `full-ci` + manual, the four exit jobs merged into one; the web shell job folded into `Triya Cloudflare` (PRs build the site only when they touch it or carry `full-ci`; newer main pushes cancel older deploys); `triya-pages.yml` retired; swap files and `CARGO_BUILD_JOBS` limits removed. Details `triya/AGENTS.md` §9.
+- 2026-12-05 — Rename: the product is **Triya Solid** (ADR-0008), repo `Triya-Labs/triya-solid`, site `https://triya-solid.openengtools.com/` (Worker `triya-solid` with a custom-domain route, bucket `triya-solid-wasm`), MCP name `triya-solid`, seam marker `Modified by Triya Solid`. App id, binaries, crates, command ids and the metadata key are kept. `triya/ci/rename-triya-solid.sh` does it (idempotent, `--check`); `triya_brand::LEGACY_APP_NAMES` keeps older desktop settings folders and older designs' plugin notice working. Dated history keeps the old name.
 ## Owner decisions
 | opened | question | status | answer |
 |---|---|---|---|
@@ -247,6 +250,8 @@
 | 2026-10-20 | T7.5: create `triya-v0.1.0-beta` (`gh api repos/shubhs650/triya-cad-3d/git/refs -f ref=refs/tags/triya-v0.1.0-beta -f sha=<main sha>`), after Pages is enabled and the items above are answered; then announce internally. | open | |
 | 2026-10-22 | Cloudflare: add repository secrets `CLOUDFLARE_API_TOKEN` ("Edit Cloudflare Workers" token) and `CLOUDFLARE_ACCOUNT_ID`, then run the Triya Cloudflare workflow; optional custom domain (`triya/docs/cloudflare.md`). | open | |
 | 2026-12-01 | SolidCraft Brand Licence: upstream 0.53 compiles ~500 brand-licensed interface icons into every build; distributing Triya (web deploy, installers) needs SolidCraft's written permission or our own icon set. Options: ask SolidCraft (recommended), replace the icons, or both in parallel. | decided (owner, 2026-12-01 14:54Z) | **replace the icons with our own** before any public release; done 2026-12-02 (Done "Icons"); deploys run on push again |
+| 2026-12-05 | Repo settings the GitHub proxy refuses to change: Settings → General → Website = `https://triya-solid.openengtools.com` (today `solidcraft.io`), and Features → tick **Issues** (off today; README, About and U5 link to Triya's issues). | open | |
+
 ## Kernel cases (`triya/crates/triya-vessel/tests/kernel-cases/`)
 Re-run on SolidCraft v0.53.0 / solidcore (Plan-2 A.5, 1 Dec 2026, release, `examples/kernel_case.rs`): **all four are fixed**, each in about a second, and match closed forms computed independently (numerical integration over the footprint).
 
@@ -381,3 +386,4 @@ Re-run on SolidCraft v0.53.0 / solidcore (Plan-2 A.5, 1 Dec 2026, release, `exam
 - 2026-12-04 — Phase H (thread "Release Triya 2.0 phase H"): Cloudflare guide, R2 pruning, landing page, 18 samples and the Samples…/Exchanger… pages, tutorials with recordings, READMEs, limitations and release notes for 0.2.0; handoff `triya/docs/handoff/H.md`.
 - 2026-12-05 — Thread "Move Triya CI to Blacksmith": Triya CI and Triya Cloudflare moved to Blacksmith runners with tiers above; Triya Pages retired.
 - 2026-12-05 — Beta workstream 2 (thread "Upgrade Triya to SolidCraft 0.55"): upstream v0.55.0 (`021f715`, 11,788 commits, format 76 → 78) merged with a merge commit built by `git merge-tree --merge-base=v0.53.0` (git sees two merge bases; `docs/sync-playbook.md` §1a); 4 text conflicts; recipes for 4 new icon ids; web shell re-merged (pointer stream); both shells call v0.55's start-up (`rigor::follow_designs`, STEP import store, input guard); whitelist, patches and CI against v0.55.0 (ADR-0002 amendment 4).
+- 2026-12-05 — Rename (thread "Rename app to Triya Solid", plan workstream 3): scripted rename to Triya Solid over ~250 files, ADR-0008, professional README, Cloudflare custom domain `triya-solid.openengtools.com`; merges after the SolidCraft v0.55.0 merge, by re-running the script on the new main.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Resolution: the vessel's elements as axial stations (`z_from`, `z_to` from the datum) with
 //! inside radii, the inside radius at any `z`, and the warnings a drawing should carry.
 //!

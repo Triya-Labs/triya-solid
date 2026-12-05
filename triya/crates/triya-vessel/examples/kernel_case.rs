@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 A.5: re-run a captured kernel case (`tests/kernel-cases/*.json`) on the current kernel.
 //!
 //! ```text

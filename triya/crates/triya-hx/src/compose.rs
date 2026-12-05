@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! An exchanger as a vessel document: the pressure parts as the vessel engine's own elements,
 //! in stack order from the front (Plan-2 E1.2, E1.4), plus default nozzles and saddles.
 //!

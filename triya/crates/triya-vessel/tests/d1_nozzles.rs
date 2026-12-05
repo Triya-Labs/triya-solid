@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 D1.4/D1.5 acceptance: every new nozzle type and detail on one vessel. Each nozzle joins
 //! its host by the volume it should add (`nozzle::expected_change`, checked by the build), each
 //! flange and detail body measures as its closed form, the elbow turns the right way, and the

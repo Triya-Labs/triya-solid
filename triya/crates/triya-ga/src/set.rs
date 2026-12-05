@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The drawing set (Plan-2 F2.4): which sheets a design's GA drawing holds, in which order, on
 //! which paper, and the drawing list the GA sheet carries. One drawing holds the whole set, so
 //! upstream numbers its sheets (`N OF M` in every title block) and `vessel.ga.export` writes them

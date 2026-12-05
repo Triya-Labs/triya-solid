@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! T7.2: time `vessel.regenerate` for a vessel JSON file, natively or as WebAssembly.
 //!
 //! ```text

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The plan: ordinary engine commands that build the resolved vessel.
 //!
 //! Every shell element becomes a closed half-profile in a sketch on the plane through the axis

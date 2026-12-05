@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //
 // Plan-2 C.5 walkthrough: reference vessel A from a template in the Vessel workspace, driven
 // over the control channel like a person (clicks, typed values, one paste), with a screenshot

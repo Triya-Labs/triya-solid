@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 // Copied from SolidCraft v0.53.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
 //! Release channels. The site serves the stable web app at `/app/`, the release candidate at
 //! `/app-rc/` and the bleeding-edge build at `/app-edge/`: one origin, so one set of browser

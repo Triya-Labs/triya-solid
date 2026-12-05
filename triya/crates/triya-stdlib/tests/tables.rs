@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! PLAN T3.1 acceptance: the shipped B16.5 Class 150/300 and B36.10M tables (row counts, spot
 //! values, provenance on every row) and the validator rules of `docs/standards-library.md` §4.
 

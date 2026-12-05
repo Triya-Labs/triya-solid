@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Title block templates (`docs/drawing-model.md` §5): a small SVG file with `{{placeholders}}`,
 //! read as a subset (`<svg viewBox>` or `width`/`height`, `<line>`, `<rect>`, `<text x y
 //! font-size text-anchor>`), so every plotter (SVG, DXF, PDF, the egui preview) draws the same

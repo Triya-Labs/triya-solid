@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Material take-off (Plan-2 G.2, `vessel.mto`, `vessel.mto.export`): what the vessel is made
 //! from, by stock, summed from the BOM's lines ([`crate::weights::collect`]):
 //! - **plates** by material and thickness (net area: the part's volume over its thickness, so

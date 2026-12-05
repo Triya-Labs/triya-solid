@@ -10,7 +10,7 @@ license = "(MIT OR Apache-2.0) AND LicenseRef-SolidCraft-Brand AND OFL-1.1"
 [lints]
 workspace = true
 
-# Modified by Triya CAD 3D: build with the fork's own icon masters (build.rs) instead of the brand-licensed ones.
+# Modified by Triya Solid: build with the fork's own icon masters (build.rs) instead of the brand-licensed ones.
 [features]
 overlay-icons = []
 

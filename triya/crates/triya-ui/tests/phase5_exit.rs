@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Phase 5 exit (M2) and the T5.5 synthetic usability run. Every field of every element and
 //! attachment kind is editable from the panel, through the same `vessel.set` JSON an MCP client
 //! sends; a shell diameter change at the bottom propagates up the stack and moves what sits on

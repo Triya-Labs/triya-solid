@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Extension hooks: how a crate above this one (`triya-hx`, Plan-2 E1) adds parts to a vessel
 //! without this crate knowing it (a dependency the other way would be a Cargo cycle).
 //!

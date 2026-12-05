@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! The Triya CAD 3D mark, drawn in code: a vertical pressure vessel (shell, two 2:1 ellipsoidal
+// Copyright (c) 2026 Triya Solid contributors
+//! The Triya Solid mark, drawn in code: a vertical pressure vessel (shell, two 2:1 ellipsoidal
 //! heads with their tangent lines, one flanged nozzle) standing on a skirt, on a slate tile.
 //!
 //! Original artwork; nothing is traced from another product. The web app's PNG icons

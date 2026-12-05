@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Details around nozzles and body flanges (Plan-2 D1.3–D1.5): gaskets, studs and nuts, manway
 //! covers with their davit or hinge, internal pipes (straight, an elbow, a perforated sparger,
 //! a cap) and vortex breakers. Each is resolved into [`Part`]s exactly as a support is: one body

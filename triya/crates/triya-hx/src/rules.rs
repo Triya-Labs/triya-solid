@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Derived defaults: the geometric proportions an exchanger starts from when the user gives only
 //! its designation and size. **Derived defaults, not a code check**: none of these is a design
 //! calculation (owner decision 2026-12-01: no calculations), none comes from a copyrighted

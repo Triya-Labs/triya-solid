@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D general-arrangement drawings as **upstream drawings** (Plan-2 phase F1, decision
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid general-arrangement drawings as **upstream drawings** (Plan-2 phase F1, decision
 //! O3). The rules of `triya-drawing` (layout, dimensions in rows, marks, notes, tables) are
 //! composed into a drawing of the design with upstream's own `drawing.*` commands, so the GA opens
 //! in the Drawing workspace, its views are upstream's exact hidden-line views of the regenerated

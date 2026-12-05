@@ -3,7 +3,7 @@
 Tick every box with evidence (PR, screenshot path, measurement) in `PROGRESS.md`.
 
 ## A. Product
-- [ ] Installable PWA named **Triya CAD 3D**, served over HTTPS (GitHub Pages or OET domain),
+- [ ] Installable PWA named **Triya Solid**, served over HTTPS (GitHub Pages or OET domain),
       works offline after first load; update to a new build verified with `web-offline-test`.
       *Open: built and offline-tested in CI (#6, Triya CI web-shell); not deployed — GitHub Pages is not enabled (owner).*
 - [x] About shows the attribution sentence (ADR-0006) with upstream version + sha.

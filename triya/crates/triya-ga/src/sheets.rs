@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The set's sheets after the GA and the nozzle orientation (Plan-2 F2): the setting plan, the
 //! exchanger's tubesheet layout, baffles and bundle, and the nozzle and support details.
 //!

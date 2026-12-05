@@ -10,12 +10,12 @@ use crate::{SolveApp, app_bar};
 use solidcraft_theme::Tokens;
 
 pub use crate::workspace::TABS;
-// Modified by Triya CAD 3D: a fork's shell names the product in the app bar, start page and Help menu.
+// Modified by Triya Solid: a fork's shell names the product in the app bar, start page and Help menu.
 pub static APP_NAME: std::sync::OnceLock<(&'static str, &'static str)> = std::sync::OnceLock::new();
 pub fn app_name() -> (&'static str, &'static str) {
     APP_NAME.get().copied().unwrap_or(("SolidCraft", "About SolidCraft"))
 }
-pub static BRAND_MARK: std::sync::OnceLock<fn(&egui::Painter, egui::Pos2)> = std::sync::OnceLock::new(); // Modified by Triya CAD 3D: the shell's own app bar mark
+pub static BRAND_MARK: std::sync::OnceLock<fn(&egui::Painter, egui::Pos2)> = std::sync::OnceLock::new(); // Modified by Triya Solid: the shell's own app bar mark
 pub fn brand_mark(p: &egui::Painter, at: egui::Pos2) {
     BRAND_MARK.get().map_or_else(|| solidcraft_look::glyphs::brand_mark(p, at), |f| f(p, at))
 }
@@ -277,8 +277,8 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
             let bar = app_bar::AppBar {
                 items: Some(&preview_layout),
                 quick_ids: &quick_ids,
-                mark: &brand_mark,  // Modified by Triya CAD 3D: the shell's mark
-                name: app_name().0, // Modified by Triya CAD 3D: product name from the shell
+                mark: &brand_mark,  // Modified by Triya Solid: the shell's mark
+                name: app_name().0, // Modified by Triya Solid: product name from the shell
                 leading: crate::parts_library::available(app).then_some(vec2(app_bar::ITEM_HEIGHT, app_bar::ITEM_HEIGHT)),
                 home: app_bar::BarButton { id: "home", icon: "home", tip: tr!(app, "ui.start_page"), enabled: idle, narrow: false, wide_only: false },
                 file: tr!(app, "ui.file"),

@@ -1,7 +1,7 @@
-Triya CAD 3D
-Copyright (c) 2026 Triya CAD 3D contributors (Open Engineering Tools)
+Triya Solid
+Copyright (c) 2026 Triya Solid contributors (Open Engineering Tools)
 
-Triya CAD 3D is based on SolidCraft, version 0.53.0 (commit 3e72c48cab23928618506027d7832d0477d56b56),
+Triya Solid is based on SolidCraft, version 0.53.0 (commit 3e72c48cab23928618506027d7832d0477d56b56),
 Copyright (c) 2026 SolidCraft contributors, licensed under MIT OR Apache-2.0
 (https://github.com/tangency-labs/solidcraft). SolidCraft's own NOTICE, LICENSE-MIT,
 LICENSE-APACHE, LICENSE-BRAND, ATTRIBUTION.md and THIRD-PARTY-LICENSES.txt are retained in this
@@ -12,27 +12,27 @@ SolidCraft's branding and interface icon artwork (assets/branding, assets/icons/
 masters in crates/look/icons/design/svg whose ATTRIBUTION.md row names LICENSE-BRAND, and the
 mark drawn by crates/viewport/src/app_icon.rs) are under the SolidCraft Brand Licence, not
 MIT OR Apache-2.0. They stay in this repository as part of the SolidCraft source but are not
-compiled into Triya CAD 3D builds: Triya CAD 3D does not use the SolidCraft name, logo or app
+compiled into Triya Solid builds: Triya Solid does not use the SolidCraft name, logo or app
 icon, and its interface icons are its own (triya/icons/README.md). Triya CI checks every desktop
 and web build for brand-licensed files (triya/ci/check-brand-assets.py).
 
-Triya CAD 3D's interface icons include glyphs from Tabler Icons 3.35.0
+Triya Solid's interface icons include glyphs from Tabler Icons 3.35.0
 (https://tabler.io/icons), Copyright (c) 2020-2025 Paweł Kuna, MIT License
 (triya/icons/LICENSE-TABLER.txt), recoloured and composed; the rest are original drawings or
 SolidCraft masters licensed MIT OR Apache-2.0, as each ATTRIBUTION.md row says.
 
-Triya CAD 3D is an independent project of Open Engineering Tools and is not affiliated with or
+Triya Solid is an independent project of Open Engineering Tools and is not affiliated with or
 endorsed by the SolidCraft project or Tangency Labs.
 
 Files in this repository that were modified from SolidCraft carry the comment
-"Modified by Triya CAD 3D" (Apache License 2.0, section 4(b)). All files under triya/ are
-original to Triya CAD 3D unless their ATTRIBUTION.md row says otherwise, and are licensed
+"Modified by Triya Solid" (Apache License 2.0, section 4(b)). All files under triya/ are
+original to Triya Solid unless their ATTRIBUTION.md row says otherwise, and are licensed
 MIT OR Apache-2.0 at your option.
 
 Standards data under triya/crates/triya-stdlib/data/ consists of dimensional facts of public
 standards, re-keyed from the sources recorded per row (including gumyr/bd_warehouse, Apache-2.0).
 Verify values against the current edition of the relevant standard before use.
 
-The Triya CAD 3D mark is original artwork drawn in code (triya/crates/triya-brand/src/mark.rs);
-the web app's icon files are exports of it (ATTRIBUTION.md, "Triya CAD 3D files"). It contains no
+The Triya Solid mark is original artwork drawn in code (triya/crates/triya-brand/src/mark.rs);
+the web app's icon files are exports of it (ATTRIBUTION.md, "Triya Solid files"). It contains no
 SolidCraft artwork and no artwork from commercial CAD products.

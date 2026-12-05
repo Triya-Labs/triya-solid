@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Orthographic projection of 3D wireframes into a view: circles stay exact (a circle, an
 //! ellipse or a line, as the view sees them), cylinders and cones get their silhouette lines,
 //! and an optional occluder (the vessel's shell, seen from the side) splits edges into visible

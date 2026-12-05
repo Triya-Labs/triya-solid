@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The plan-view orientation widget (PLAN T5.4): the shell as a circle seen down the vessel axis
 //! (from above for a vertical vessel, from the left end for a horizontal one), azimuth ticks and
 //! labels, the 0° reference and the sense of rotation, every attachment at its angle. Directions

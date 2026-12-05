@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The attachment panel (PLAN T5.3): nozzles, supports and details with their host, axial
 //! reference (from the datum, or from the host's start), azimuth with snapping (22.5° on a shell,
 //! 5° on a head), frame, the nozzle's pipe, flange, projection and pad, the `standard_ref` and

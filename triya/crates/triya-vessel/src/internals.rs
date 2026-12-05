@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Internals (Plan-2 D2.4): tray support rings with a downcomer's bolting bars, a demister pad on
 //! its support ring between grids, segmental baffles, weirs, impingement plates and inlet
 //! distributor headers. Like the supports ([`crate::support`]) every part is a body of its own,

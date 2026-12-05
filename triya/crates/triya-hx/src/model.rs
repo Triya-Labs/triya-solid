@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The vessel document's `exchanger` block, as Triya reads it (Plan-2 E1), and the exchanger it
 //! resolves to with every derived default filled in.
 //!

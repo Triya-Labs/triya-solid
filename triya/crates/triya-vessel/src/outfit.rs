@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Skirt openings and fire-proofing (Plan-2 D2.1) and the outfit (D2.5): nameplates, earthing
 //! bosses, davit sockets, platforms and ladders. Like the supports ([`crate::support`]) every
 //! part is a body of its own, placed against the shell and never joined to it, its volume in

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The general-arrangement sheet: views, dimensions, tables and the title block laid out on one
 //! sheet (`docs/drawing-model.md`, ADR-0004), from the vessel model alone.
 //!

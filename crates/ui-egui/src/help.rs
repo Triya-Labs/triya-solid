@@ -171,7 +171,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context, anchor: egui::Pos2) {
         let mut items = Vec::new();
         for (id, label, icon) in [
             ("docs", "Documentation", "library"),
-            ("about", crate::toolbar::app_name().1, "help"), // Modified by Triya CAD 3D: product name from the shell
+            ("about", crate::toolbar::app_name().1, "help"), // Modified by Triya Solid: product name from the shell
             ("updates", tr!("update.check_for_updates"), "update"),
             ("shortcuts", "Keyboard Shortcuts", "list"),
             ("messages", "Messages…", "list"),

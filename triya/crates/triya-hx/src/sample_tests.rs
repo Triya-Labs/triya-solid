@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 H.2, the sample library (`triya_vessel::samples`): the eight exchangers are what
 //! `hx.new` makes of their designations, and every sample, vessel or exchanger, regenerates.
 //!

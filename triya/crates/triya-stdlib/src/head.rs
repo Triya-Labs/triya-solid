@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Formed head presets and their depth formulas (plain geometry, millimetres).
 //!
 //! A torispherical head is a spherical crown of radius `L` blended into the shell by a knuckle

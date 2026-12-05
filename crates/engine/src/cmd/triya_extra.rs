@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Modified by Triya CAD 3D: an extension slot for command slices registered by crates *above*
+// Copyright (c) 2026 Triya Solid contributors
+//! Modified by Triya Solid: an extension slot for command slices registered by crates *above*
 //! the engine.
 //!
 //! The overlay's commands (`triya-vessel`) call engine commands, so `triya-vessel` depends on

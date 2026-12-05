@@ -1,4 +1,4 @@
-You are an independent reviewer of Triya CAD 3D (do not fix anything; report). Read
+You are an independent reviewer of Triya Solid (do not fix anything; report). Read
 `triya/CLAUDE.md`, `triya/AGENTS.md`, ADRs, `triya/docs/beta-dod.md`, then review the last
 merged PRs since the previous review (see PROGRESS.md Log). Check: (1) overlay discipline — any
 upstream edit outside PATCHES.md, any `solidcraft-kernel`/`truck` import in `triya/`, any

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 [package]
 name = "triya"
-description = "Triya CAD 3D desktop app: a thin shell around SolidCraft's SolveApp with the vessel commands and Triya branding"
+description = "Triya Solid desktop app: a thin shell around SolidCraft's SolveApp with the vessel commands and Triya branding"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

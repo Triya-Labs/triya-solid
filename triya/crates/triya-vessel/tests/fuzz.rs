@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 B.6: the 0.1 → 1.0 migration and the editing commands fuzzed. Each case mutates a
 //! reference vessel (a 0.1 document; a third of the cases are retagged 1.0 with random marks,
 //! units and an exchanger block), reads it through the library migration, opens it both as a new

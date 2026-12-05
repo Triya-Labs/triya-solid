@@ -1,11 +1,11 @@
-# Triya CAD 3D overlay
+# Triya Solid overlay
 
-Triya CAD 3D is a downstream fork of [SolidCraft](https://github.com/tangency-labs/solidcraft)
+Triya Solid is a downstream fork of [SolidCraft](https://github.com/tangency-labs/solidcraft)
 (v0.55.0, commit `021f715`, MIT OR Apache-2.0, © SolidCraft contributors; not affiliated with the
 SolidCraft project), published by Open Engineering Tools (https://openengtools.com).
 
 Everything of Triya's lives under `triya/`; upstream is touched only at the seams listed in
-`patches/PATCHES.md`, each marked `// Modified by Triya CAD 3D`. Upstream's rules apply
+`patches/PATCHES.md`, each marked `// Modified by Triya Solid`. Upstream's rules apply
 unchanged (`CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`): no panics outside tests, everything is a
 command, the UI is thin, `cargo xtask layers` passes, wasm32 builds.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The sheet model (`docs/drawing-model.md` §1). Coordinates are sheet millimetres, origin at the
 //! bottom-left corner, y up; a view's edges are in view millimetres (the model's, projected) and
 //! placed on the sheet at `origin` with `scale`.

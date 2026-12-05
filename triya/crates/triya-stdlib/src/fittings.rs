@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Gaskets, ring-joint grooves, couplings and branch outlets (Plan-2 D1.7). Lengths in mm.
 //!
 //! - [`GasketRow`]: a spiral-wound gasket for a B16.5 flange (ASME B16.20 dimensions): the

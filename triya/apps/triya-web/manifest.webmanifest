@@ -1,6 +1,6 @@
 {
-  "name": "Triya CAD 3D",
-  "short_name": "Triya CAD",
+  "name": "Triya Solid",
+  "short_name": "Triya Solid",
   "id": "in.openengtools.triya",
   "description": "Parametric 3D CAD for pressure-vessel engineers, by Open Engineering Tools. Based on SolidCraft.",
   "start_url": "./",

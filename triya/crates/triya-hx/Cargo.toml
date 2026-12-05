@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 [package]
 name = "triya-hx"
-description = "Triya CAD 3D TEMA shell-and-tube exchangers: the designation, the exchanger's stack and parts on the vessel engine, and the hx.* commands"
+description = "Triya Solid TEMA shell-and-tube exchangers: the designation, the exchanger's stack and parts on the vessel engine, and the hx.* commands"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

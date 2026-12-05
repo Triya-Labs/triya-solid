@@ -924,7 +924,7 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
         ("home:settings", tr!(app, "home.settings").into(), format!("{primary},"), None, true, FileAction::Settings),
         ("home:shortcuts", tr!(app, "home.shortcuts").into(), String::new(), None, true, FileAction::Shortcuts),
         ("home:crashes", tr!(app, "home.crashes").into(), String::new(), None, true, FileAction::Crashes),
-        ("home:about", app.tr_label(crate::toolbar::app_name().1).into(), String::new(), None, true, FileAction::About), // Modified by Triya CAD 3D: product name from the shell
+        ("home:about", app.tr_label(crate::toolbar::app_name().1).into(), String::new(), None, true, FileAction::About), // Modified by Triya Solid: product name from the shell
     ];
     let mut rail = Vec::with_capacity(nav.len() + 2 + crate::links::LINKS.len() + 1);
     for (index, (id, label, shortcut, section, enabled, chosen)) in nav.into_iter().enumerate() {

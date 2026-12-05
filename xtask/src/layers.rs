@@ -148,7 +148,7 @@ pub const TABLE: &[(&str, Class)] = &[
     // the UI kit's component gallery (docs.solidcraft.io/kit/), desktop and browser
     ("ui-kit-gallery", Class::Exempt),
     ("xtask", Class::Exempt),
-    // Modified by Triya CAD 3D: the overlay crates (triya/crates/*, triya/apps/*). triya-vessel,
+    // Modified by Triya Solid: the overlay crates (triya/crates/*, triya/apps/*). triya-vessel,
     // triya-hx, triya-drawing and triya-ga sit beside the engine (L4), triya-ui beside ui-egui (L5); see INTRA_LAYER_ORDER.
     ("triya-brand", Class::Standalone),
     ("triya-stdlib", Class::Layer(0)),
@@ -187,7 +187,7 @@ pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
     &["kernel", "feature-sheet-metal"],
     &["feature-holes", "feature-fabrication"],
     &["feature-sheet-metal", "feature-plastic"],
-    // Modified by Triya CAD 3D: overlay crates use the upstream crate of their own layer.
+    // Modified by Triya Solid: overlay crates use the upstream crate of their own layer.
     &["engine", "triya-vessel", "triya-hx", "triya-drawing", "triya-ga"],
     &["ui-egui", "triya-ui"],
 ];

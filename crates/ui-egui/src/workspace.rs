@@ -30,7 +30,7 @@ pub fn tab_name(tab: &str) -> String {
     solidcraft_ui_text::tr_label(&cased).to_string()
 }
 
-pub const TABS: &[&str] = &["MODEL", "SURFACE", "ASSEMBLE", "INSERT", "INSPECT", "MANAGE", "VIEW", "VESSEL"]; // Modified by Triya CAD 3D: the pressure-vessel tab (triya-vessel commands)
+pub const TABS: &[&str] = &["MODEL", "SURFACE", "ASSEMBLE", "INSERT", "INSPECT", "MANAGE", "VIEW", "VESSEL"]; // Modified by Triya Solid: the pressure-vessel tab (triya-vessel commands)
 
 pub const DRAWING_TABS: &[&str] = &["DRAWING LAYOUT", "DRAWING ANNOTATE", "DRAWING PARTS", "DRAWING REVIEW"];
 
@@ -1039,7 +1039,7 @@ pub const SECTIONS: &[Section] = &[
     Section { tab: "WELDMENTS", panel: "CREATE", promoted: 4, ids: &["frame.member", "weld.create", "frame.end_cap", "frame.plate", "frame.gusset"] },
     Section { tab: "WELDMENTS", panel: "MODIFY", promoted: 1, ids: &["frame.rotate_member", "frame.trim"] },
     Section { tab: "WELDMENTS", panel: "CONFIGURE", promoted: 2, ids: CONFIGURE },
-    // Modified by Triya CAD 3D: the VESSEL tab's sections; commands join them through their own `.at("VESSEL", …)` (PLACEMENTS).
+    // Modified by Triya Solid: the VESSEL tab's sections; commands join them through their own `.at("VESSEL", …)` (PLACEMENTS).
     Section { tab: "VESSEL", panel: "CREATE", promoted: 2, ids: &[] },
     Section { tab: "VESSEL", panel: "INSERT", promoted: 2, ids: &[] },
     Section { tab: "VESSEL", panel: "MODIFY", promoted: 2, ids: &[] },
@@ -1230,7 +1230,7 @@ pub fn ribbon_family_label(family: &crate::sketch_families::Family) -> &'static 
 
 /// Registry placement → default ribbon destination, after explicit id overrides.
 pub const PLACEMENTS: &[(&str, &str, &str, &str)] = &[
-    // Modified by Triya CAD 3D: vessel commands keep their own tab.
+    // Modified by Triya Solid: vessel commands keep their own tab.
     ("VESSEL", "CREATE", "VESSEL", "CREATE"),
     ("VESSEL", "INSERT", "VESSEL", "INSERT"),
     ("VESSEL", "MODIFY", "VESSEL", "MODIFY"),
@@ -2654,7 +2654,7 @@ mod tests {
         let rows: Vec<_> = crate::toolbar_custom::toolbar_items(&h.app).into_iter().filter(|i| i.id == "ui.toolbarTab").collect();
         assert_eq!(
             rows.iter().map(|i| i.label.as_str()).collect::<Vec<_>>(),
-            // Modified by Triya CAD 3D: the VESSEL tab (row 6) is a choosable tab too.
+            // Modified by Triya Solid: the VESSEL tab (row 6) is a choosable tab too.
             ["Model", "Surface", "Assemble", "Insert", "Inspect", "Manage", "View", "Vessel", "Sheet Metal", "Weldments"]
         );
         assert!(rows.iter().all(|i| i.shortcut == "current"), "all existing tabs stay on by default");

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D's About window, drawn by the app shells around `SolveApp::ui`.
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid's About window, drawn by the app shells around `SolveApp::ui`.
 //!
 //! Upstream's Help menu (the ? button) sets `app.help.about`; [`About::show`] takes that request
-//! over (clears the flag and opens this window instead), so the product people see is Triya CAD 3D
+//! over (clears the flag and opens this window instead), so the product people see is Triya Solid
 //! with the attribution sentence from [`triya_brand::about_text`]. The shell calls [`About::intercept`]
 //! before `app.ui`, so a request from the last frame (control channel `ui.help`) never reaches
 //! upstream's window, and [`About::show`] after it, so a menu click handled inside `app.ui` opens
@@ -14,7 +14,7 @@ use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
 
 /// Window title (also its egui id source).
-pub const TITLE: &str = "About Triya CAD 3D";
+pub const TITLE: &str = "About Triya Solid";
 /// Rows of the root `ATTRIBUTION.md`, shown in the window.
 const ATTRIBUTION: &str = include_str!("../../../../ATTRIBUTION.md");
 

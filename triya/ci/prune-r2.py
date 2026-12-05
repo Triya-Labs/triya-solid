@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 """Delete old web-app builds from the R2 bucket the Cloudflare Worker serves the wasm from.
 
 Every deploy uploads `<name>-<hash>.wasm.br` (about 45 MB) to the bucket; nothing else removes

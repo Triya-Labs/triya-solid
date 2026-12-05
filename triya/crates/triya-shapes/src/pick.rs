@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Ray picks on surfaces of revolution.
 //!
 //! A point `p` has the axial coordinate `z = p·axis` and the radius `ρ = |p − z axis|` (the axis

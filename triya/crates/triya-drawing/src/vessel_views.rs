@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The vessel's views, drawn analytically from the model (`docs/drawing-model.md` §2, ADR-0004):
 //! no regenerate and no kernel. The shell comes from the same half-profiles the revolve is built
 //! from (`triya_vessel::emit::profile`), nozzles from their resolved frames, supports from the

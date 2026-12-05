@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 D2 acceptance: every new support, internal and outfit part builds and measures as its
 //! closed form.
 //! - D2.1: a skirt's access opening and vents (the sleeves, and the holes the skirt's own plan

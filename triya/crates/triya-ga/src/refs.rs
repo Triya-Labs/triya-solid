@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! From points of the analytic vessel to upstream's picks on its regenerated bodies.
 //!
 //! Upstream saves what a dimension or a leader points at by name, and takes it as a pick: an

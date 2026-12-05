@@ -1,4 +1,4 @@
-# Triya CAD 3D — setup for Claude Code **cloud** development (Projects)
+# Triya Solid — setup for Claude Code **cloud** development (Projects)
 
 You will not have a local clone. Everything runs in Claude Code cloud sessions (claude.ai/code),
 coordinated by a **Project**, pushing to your GitHub fork. This replaces the local steps in
@@ -15,10 +15,10 @@ deletions** (use `gh api`), but allows force-pushes to unprotected branches.
 ---
 
 ## Step 1 — Fork (GitHub UI, 2 min)
-1. https://github.com/tangency-labs/solidcraft → **Fork** → owner: you; name **`triya-cad-3d`**;
+1. https://github.com/tangency-labs/solidcraft → **Fork** → owner: you; name **`triya-solid`**;
    **untick "Copy the main branch only"** (you need the `v0.14.0` tag). Public.
 2. Install the **Claude GitHub App** on the fork: https://github.com/apps/claude → Configure →
-   select `triya-cad-3d`. Projects require the app on every repository a thread clones.
+   select `triya-solid`. Projects require the app on every repository a thread clones.
 
 ## Step 2 — Freeze `main` on v0.14.0 (GitHub UI, 3 min, no git needed)
 1. In the fork, open the branch/tag switcher → **Tags** → `v0.14.0`. In the switcher again, type
@@ -30,13 +30,13 @@ deletions** (use `gh api`), but allows force-pushes to unprotected branches.
    before branch protection exists — the proxy allows it.)
 
 ## Step 3 — Get the kit into the repo
-**Option A (recommended): tell me the fork name** (`<you>/triya-cad-3d`) once the Claude GitHub
+**Option A (recommended): tell me the fork name** (`Triya-Labs/triya-solid`) once the Claude GitHub
 App is installed. From this session I can attach the repo, apply the kit and seams on a branch
 `triya/kickoff-kit`, run the whitelist check, and open the PR for you to merge.
 
-**Option B: via the Project.** Create the Project (Step 5), add `triya-cad-3d-kickoff-kit.zip`
+**Option B: via the Project.** Create the Project (Step 5), add `triya-solid-kickoff-kit.zip`
 to its **Library**, and make the first thread's task:
-> Unzip `/mnt/project-files/triya-cad-3d-kickoff-kit.zip` into the repository root (add files,
+> Unzip `/mnt/project-files/triya-solid-kickoff-kit.zip` into the repository root (add files,
 > never replace existing folders), run `git apply --3way triya/patches/0001-seams.patch` and
 > `git apply --3way triya/patches/0002-cargo-lock.patch`, append the line `@triya/CLAUDE.md` to
 > the root `CLAUDE.md`, run `bash triya/ci/check-patch-whitelist.sh v0.14.0`, commit as
@@ -55,9 +55,9 @@ Merge that PR (squash). From here on, the repo is the source of truth.
   workspace in the setup script — it would exceed the 5-minute cache limit and never be cached.
 
 ## Step 5 — Create the Project (claude.ai/code → Projects → New project)
-- **Name**: Triya CAD 3D · **Goal**: "Ship the Triya CAD 3D beta (installable PWA with the
+- **Name**: Triya Solid · **Goal**: "Ship the Triya Solid beta (installable PWA with the
   parametric vessel module and GA drawing export) by 8 Nov 2026 per `triya/PLAN.md`."
-- **Context**: repository `<you>/triya-cad-3d`.
+- **Context**: repository `Triya-Labs/triya-solid`.
 - **Project settings → Environment**: `triya-cad`.
 - **Project settings → Memory → Project instructions**: paste `triya/cloud/project-instructions.md`.
 - **Project settings → General**: Thread model Opus, effort high for Phases 0–2 (geometry and seams
@@ -81,7 +81,7 @@ Send, one at a time at first (per the docs' advice to check how the first thread
   accept the rebuild.
 - **Memory**: 16 GB is enough for the workspace; if a link step is killed, `CARGO_BUILD_JOBS=2`.
 - **Tags**: the beta tag `triya-v0.1.0-beta` is created with
-  `gh api repos/<you>/triya-cad-3d/git/refs -f ref=refs/tags/triya-v0.1.0-beta -f sha=<sha>`
+  `gh api repos/Triya-Labs/triya-solid/git/refs -f ref=refs/tags/triya-v0.1.0-beta -f sha=<sha>`
   (git tag pushes are rejected by the proxy).
 - **Branch cleanup**: `gh pr merge --squash --delete-branch` deletes via the API — fine.
 - **Screenshots**: `solidcraft-cli snapshot`/`ui.render` work headless (software rendering); the

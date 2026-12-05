@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 """Original drawings for Triya's icon masters, on the 64 grid.
 
 Drawn from the commands' meaning (what a sketch tool makes, what a weld joint looks like in

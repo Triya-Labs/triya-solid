@@ -1,6 +1,8 @@
 # ADR-0006 — Rename the display layer only; keep upstream identifiers; attribution wording
 
-**Status:** accepted 2026-10-18
+**Status:** accepted 2026-10-18; display name and addresses superseded by
+[ADR-0008](0008-rename-to-triya-solid.md) (2026-12-05: "Triya Solid", Triya-Labs/triya-solid,
+triya-solid.openengtools.com). Everything else here still holds.
 
 ## Decision
 **Rename**: display name "Triya CAD 3D"; organisation "Open Engineering Tools"; app/bundle id

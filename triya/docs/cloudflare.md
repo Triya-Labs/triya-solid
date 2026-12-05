@@ -4,18 +4,23 @@
 The workflow `.github/workflows/triya-cloudflare.yml` builds the web app on every push to `main`
 (and on demand from the Actions tab) and deploys it to Cloudflare Workers:
 
-- `https://triya-cad-3d.<your-subdomain>.workers.dev/` — landing page
-- `https://triya-cad-3d.<your-subdomain>.workers.dev/app/` — the app (`?vessel=a` opens vessel A)
+- `https://triya-solid.openengtools.com/` — landing page
+- `https://triya-solid.openengtools.com/app/` — the app (`?vessel=a` opens vessel A)
 
 It is the web app's only deploy: the GitHub Pages workflow was retired on 5 Dec 2026. The same
 workflow builds and tests the site (no deploy) on pull requests that touch the web shell, the
 offline test or the icons, or carry the `full-ci` label, and checks the Worker on pull requests
 that touch `triya/cloudflare/`. A newer push to `main` cancels a deploy still running.
 
+The Worker is also reachable at `https://triya-solid.<your-subdomain>.workers.dev/`. The custom
+domain is set in `triya/cloudflare/wrangler.toml` (`routes`, `custom_domain = true`): the first
+deploy creates its DNS record and certificate, because openengtools.com is on Cloudflare's
+nameservers.
+
 ## One-time setup (owner)
 
 A step-by-step version, written for someone new to Cloudflare,
-is the guide [Deploy Triya CAD 3D to Cloudflare](https://claude.ai/artifact/C3pyuSiWdnYozg652nePzQ).
+is the guide [Deploy Triya Solid to Cloudflare](https://claude.ai/artifact/C3pyuSiWdnYozg652nePzQ).
 In short:
 
 1. **Account and subdomain.** Create a Cloudflare account (the free plan is enough). Open
@@ -24,12 +29,13 @@ In short:
    ask for it interactively.
 2. **R2.** Storage & databases → R2 → *Purchase R2* / *Enable R2*. The checkout asks for a payment
    method even though the free allowance (10 GB-month, 1 M class A, 10 M class B operations)
-   covers Triya. The workflow creates the bucket `triya-cad-3d-wasm` itself.
+   covers Triya. The workflow creates the bucket `triya-solid-wasm` itself.
 3. **API token.** My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers**.
    It must include Account · Workers Scripts · Edit, Account · Workers R2 Storage · Edit,
    Account · Account Settings · Read, User · Memberships · Read and User · User Details · Read
-   (add any that is missing). Account resources: your account; zone resources: *All zones*. No IP
-   filter (GitHub's runners change address).
+   (add any that is missing). For the custom domain add **Zone · Workers Routes · Edit** and
+   **Zone · DNS · Edit**. Account resources: your account; zone resources: *All zones* (or at least
+   openengtools.com). No IP filter (GitHub's runners change address).
 4. **Account ID.** Workers & Pages → *Account details* → copy *Account ID* (or Ctrl + K →
    "Copy account ID").
 5. **Secrets.** GitHub → repository Settings → Secrets and variables → Actions → New repository
@@ -39,10 +45,12 @@ In short:
    The Deploy step's log ends with the address. Every later push to `main` that touches the app
    deploys again.
 
-Custom domain (optional, the domain's DNS must be on Cloudflare): Workers & Pages →
-triya-cad-3d → Settings → Domains & Routes → Add → Custom domain, e.g. `cad.openengtools.in`.
-The app then lives at `https://cad.openengtools.in/app/`; nothing in the build changes, because
-the app uses relative URLs.
+Custom domain: `triya-solid.openengtools.com` comes from `wrangler.toml`, so there is nothing to
+click. If the Deploy step fails on it (a token without the two Zone permissions, or a DNS record
+of that name that already exists), fix the token or delete the old record and re-run. To move the
+site to another name, change `routes` in `wrangler.toml` and `triya-brand::HOMEPAGE`; the app
+itself uses relative URLs, so the build does not change. Check the custom domain under Workers &
+Pages → triya-solid → Settings → Domains & Routes.
 
 Without the two secrets the workflow still builds and tests the site and skips the deploy.
 
@@ -54,6 +62,7 @@ Without the two secrets the workflow still builds and tests the site and skips t
 | `Please enable R2 through the Cloudflare Dashboard` (10042) | R2 not enabled | step 2, re-run |
 | `register a workers.dev subdomain` | no subdomain yet | step 1, re-run |
 | `Could not route to /accounts/…` | wrong account ID | step 4, replace the secret |
+| `A DNS record managed by Workers already exists` or a custom-domain error | old record of that name, or token lacks Zone · DNS / Workers Routes | delete the record in DNS, or add the permissions (step 3), re-run |
 | Offline/update test: `the worker retires` timed out | known timing flake (~1 run in 8) | re-run failed jobs |
 
 ## Old builds in R2
@@ -74,7 +83,7 @@ straight into the samples (`app/?sample=<id>&regenerate`).
 
 Cloudflare refuses any static file over 25 MiB, and since SolidCraft v0.53 the app's WebAssembly
 is ~181 MiB (43 MiB as brotli, 63 MiB as gzip). The workflow uploads it to the R2 bucket
-`triya-cad-3d-wasm` as `<name>.wasm.br` and leaves it out of the static files. Every other file is
+`triya-solid-wasm` as `<name>.wasm.br` and leaves it out of the static files. Every other file is
 served by Cloudflare directly; a request for `<name>.wasm` matches no file and reaches the Worker
 (`triya/cloudflare/src/lib.rs`), which returns the brotli bytes from R2 unchanged with
 `Content-Encoding: br`, and the browser unpacks them. (Without the R2 object it falls back to a
@@ -93,7 +102,7 @@ cd triya/apps/triya-web && trunk build --release && cd -
 mkdir -p site/app && cp -r dist/triya-web/. site/app/
 for w in site/app/*.wasm; do brotli -q 11 -o "$w.br" "$w" && rm "$w"; done
 cd triya/cloudflare
-for f in ../../site/app/*.br; do npx wrangler@4 r2 object put "triya-cad-3d-wasm/$(basename "$f")" --file "$f" --local; done
+for f in ../../site/app/*.br; do npx wrangler@4 r2 object put "triya-solid-wasm/$(basename "$f")" --file "$f" --local; done
 rm ../../site/app/*.br && npx wrangler@4 dev
 ```
 

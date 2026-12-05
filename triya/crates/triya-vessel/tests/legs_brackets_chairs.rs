@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! T4.2 acceptance: pipe legs under a head and angle legs on a shell (each with its base plate),
 //! bracket lugs (gussets, top plate with its bolt hole, bottom plate) and anchor chairs on a
 //! skirt's base ring. Every body's measured volume matches its closed form, and each pattern has

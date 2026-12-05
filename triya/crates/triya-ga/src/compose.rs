@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! `vessel.ga.generate` / `vessel.ga.update`: the GA sheet of `triya-drawing` (its layout, its
 //! rules for dimensions, marks and tables) composed as an upstream drawing (Plan-2 F1.2–F1.4).
 //!

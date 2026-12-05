@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The component tree (Plan-2 C.1): the vessel, its elements in stack order, and under each
 //! element what sits on it (nozzles, manways, supports, details) by mark. A click selects (the
 //! inspector follows; an element is also where the next quick add and attachment go); the

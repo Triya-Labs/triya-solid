@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The bundle commands (Plan-2 E2): `hx.layout` reads the tube layout, the baffles and the bundle's
 //! bill of materials; `hx.tube.set`, `hx.bundle.set` and `hx.baffles.set` change the block's
 //! `tubes`, `bundle` and `baffles` objects (only the keys given; `null` goes back to the derived

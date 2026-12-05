@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Laying out a sheet of the set that Triya draws from the analytic model (Plan-2 F2: the
 //! tubesheet layout, the baffles, the bundle): its tables stacked above the title block from the
 //! right, its views in rows in what is left, all at the largest standard scale that fits.

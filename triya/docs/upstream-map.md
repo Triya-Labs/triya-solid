@@ -1,4 +1,4 @@
-# Upstream map: SolidCraft for the Triya CAD 3D fork
+# Upstream map: SolidCraft for the Triya Solid fork
 
 ## v0.55.0 delta (base since 2026-12-05)
 
@@ -1010,7 +1010,7 @@ reach the goal without touching that file (with the trade-off noted).
 | 14 | `apps/solidcraft-web/sw.js:33,36` + `xtask/src/web_offline.rs:76` template path | fork-named cache prefixes; parameterise the template path for `triya-web` | Partly — own `sw.js` copy in `triya/apps/triya-web`, own post-build hook |
 | 15 | `.github/workflows/{release,claim,winget,snap-store,flatpak-pages,pages}.yml` | disable crons/`release:` triggers; fix `--public-url /solidcraft/app/` | No (they fire in any fork with Actions enabled) — delete or add `if: github.repository == 'bherbruck/solidcraft'` |
 | 16 | `crates/ui-egui/src/update.rs:27-33,53` | repoint `REPO`/API URLs or leave and disable `Services::http_get` in Triya apps | Yes (`http_get: None`, `http_download: None`) |
-| 17 | Brand display strings (§2.3 table) | "Triya CAD 3D" where the fork's apps show them | Yes for strings inside `crates/ui-egui` (home/help/about) only by accepting "SolidCraft" there; app-level strings live in the fork's own `apps/triya` |
+| 17 | Brand display strings (§2.3 table) | "Triya Solid" where the fork's apps show them | Yes for strings inside `crates/ui-egui` (home/help/about) only by accepting "SolidCraft" there; app-level strings live in the fork's own `apps/triya` |
 | 18 | `crates/doc/src/format/pending/<name>.rs` (new file) | only if a vessel definition cannot live in `metadata["com.triya.vessel"]` | Yes — use `document.metadata.set` (§4.2); no format change |
 | 19 | `.config/nextest.toml` `default-filter` | exclude Triya heavy tests from PR shards | Yes (`#[ignore]` + env gate) |
 | 20 | `ATTRIBUTION.md` | rows for every Triya file under `assets/` or with an asset extension (icons exported as PNG, STEP/STL fixtures, screenshots) | No, when such files exist (`cargo xtask assets` fails otherwise); yes if Triya ships no file assets and draws icons in code |

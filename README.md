@@ -1,110 +1,170 @@
-# Triya CAD 3D
+<div align="center">
 
-Parametric 3D CAD in the browser for pressure vessels and TEMA shell-and-tube heat exchangers:
-a vessel and exchanger modeller (shells, heads, cones, flanges, nozzles with ASME B16.5/B16.47
-flanges, skirts, saddles, legs, lugs, internals, platforms; exchangers from a designation such as
-`AES 600-4000`, with their tube bundles), drawing sets, weights and material take-offs. Part of
-[Open Engineering Tools](https://openengtools.com). Installable PWA, works offline, no login, no
-cookies. Geometry only: Triya does no code calculation.
+<img src="triya/apps/triya-web/icons/192x192/in.openengtools.triya.png" width="96" height="96" alt="Triya Solid">
 
-> **Based on [SolidCraft](https://github.com/tangency-labs/solidcraft) v0.55.0**, © SolidCraft
-> contributors, MIT OR Apache-2.0. Triya CAD 3D is an independent project and is not affiliated
-> with or endorsed by the SolidCraft project. See [NOTICE](NOTICE).
+# Triya Solid
 
-**Release:** 0.2.0 (Triya 2.0), [release notes](triya/docs/releases/v0.2.0.md),
-[limitations with numbers](triya/docs/limitations.md). Work in progress and decisions:
-[`triya/PROGRESS.md`](triya/PROGRESS.md).
+**Parametric 3D CAD for pressure vessels and shell-and-tube heat exchangers, in your browser.**
+
+Model a vessel or a TEMA exchanger from a few numbers, edit it like any parametric part, and
+get the general-arrangement drawing set, weights and material take-off from the same model.
+Free and open source. No install, no login, works offline.
+
+[![Open Triya Solid](https://img.shields.io/badge/Open-Triya%20Solid-b4532a?style=for-the-badge)](https://triya-solid.openengtools.com/app/)
+
+[![Triya CI](https://github.com/Triya-Labs/triya-solid/actions/workflows/triya-ci.yml/badge.svg?branch=main)](https://github.com/Triya-Labs/triya-solid/actions/workflows/triya-ci.yml)
+[![Licence: MIT OR Apache-2.0](https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-blue)](#licence-and-attribution)
+[![Latest release](https://img.shields.io/github/v/release/Triya-Labs/triya-solid?include_prereleases&label=release)](https://github.com/Triya-Labs/triya-solid/releases)
+[![Built with Rust](https://img.shields.io/badge/built%20with-Rust-dea584)](https://www.rust-lang.org/)
+
+[**Open the app**](https://triya-solid.openengtools.com/app/) ·
+[Website](https://triya-solid.openengtools.com/) ·
+[Tutorials](triya/docs/tutorials/README.md) ·
+[Limitations](triya/docs/limitations.md) ·
+[Report a bug](https://github.com/Triya-Labs/triya-solid/issues/new)
+
+</div>
 
 ![The Vessel workspace: component tree, 3D view, inspector, elevation strip and orientation wheel](triya/docs/img/phase-c-workspace.png)
 
+## Why Triya Solid
+
+Drafting a pressure vessel or an exchanger in a general-purpose CAD tool means rebuilding the
+same shells, heads, nozzles and supports by hand, then drawing the GA separately and keeping both
+in step. Triya Solid knows what a vessel is made of: you describe it as a stack of courses, heads
+and attachments, and it builds the solid model, the drawings and the tables from that one
+description. Change the diameter and everything follows.
+
+It is a full parametric CAD system underneath, so anything Triya does not model yet you can add
+with ordinary sketches and features.
+
+## Features
+
+| | |
+| --- | --- |
+| **Vessels** | Shells, cones with knuckles, every common head, body flange pairs with gaskets and studs, bolted covers. Nozzles from ASME B16.5 / B16.47 flange tables in six placement frames, with pads, handholes and spargers. Skirts with openings and fire-proofing, saddles, legs with bracing, brackets, lugs, trunnions, jackets and limpet coils. Trays, demisters, baffles, weirs, nameplates, platforms and ladders. |
+| **Heat exchangers** | Type a TEMA designation such as `AES 600-4000` (front heads A B C N D, shells E F G H J K X, rear heads L M N P S T U W) and get the heads, shell, tubesheets, tube bundle, baffles, tie rods, nozzles and saddles. Tubesheet layout editor, three levels of detail, and a bundle you can pull. |
+| **Vessel workspace** | Component tree, an inspector that shows where each value comes from (typed, inherited, derived, or a table and how well it is verified), an elevation strip with draggable seams and nozzles, an orientation wheel, place tools with handles in the 3D view, live geometric checks, and a nozzle schedule you paste from a spreadsheet. Regeneration is incremental. |
+| **Drawing sets** | General arrangement, nozzle orientation, setting plan, tubesheet layout, baffles, bundle, nozzle and support details, as editable drawings that follow your changes. Export to PDF, DXF, SVG and PNG. |
+| **Weights and data** | Empty, operating, test, lifting and bundle weights with centres of gravity. Material take-off and datasheets to Excel and CSV (datasheets read back in). STEP per component. |
+| **General CAD** | Constraint sketcher, parametric timeline, extrude, revolve, sweep, loft, shell, fillet, patterns and assemblies, STEP AP242 and IGES import and export. Every dimension of a vessel is also a named parameter (`V<vessel>_<element>_<field>`). |
+| **Automation** | Everything is a command, reachable from scripts, the command line and the MCP server for AI agents (`vessel.regenerate`, `vessel.ga.generate`, `vessel.weights`, `hx.new`, …). |
+| **Samples** | Ten sample vessels, eight sample exchangers and eight vessel templates to start from. |
+
 ![The generated GA sheet of reference vessel A (A1)](triya/docs/img/vessel-a-ga.png)
 
-## What you get
-- Everything SolidCraft 0.53 does: sketcher with constraints, parametric timeline, extrude /
-  revolve / sweep / loft / shell / fillet / patterns / assemblies, drawings, STEP AP242 & IGES
-  I/O, MCP server for AI agents, desktop and web.
-- **Vessel workspace** (VESSEL tab): component tree, an inspector that says where each value
-  comes from (typed, inherited, derived, a table and how well it is verified), an elevation strip
-  with draggable seams and nozzles, an orientation wheel, place tools with handles in the 3D view,
-  live geometric checks, a nozzle schedule you paste from a spreadsheet. Regeneration is
-  incremental. Every dimension is also a named user parameter (`V<vessel>_<element>_<field>`).
-- **Vessels in detail**: every common head, cones with knuckles, body flange pairs with gaskets
-  and studs, bolted covers; nozzles in six frames with every common neck, pads, handholes,
-  spargers; skirts with openings and fire-proofing, saddles, legs with bracing, brackets, lugs,
-  trunnions, jackets, limpet coils; trays, demisters, baffles, weirs; nameplates, platforms,
-  ladders.
-- **TEMA shell-and-tube exchangers**: type `AES 600-4000` (fronts A B C N D, shells E F G H J K X,
-  rears L M N P S T U W) and get the heads, shell, tubesheets, bundle, baffles, tie rods, nozzles
-  and saddles; a tubesheet editor, three levels of detail, and a bundle you can pull.
-- **Drawing sets** as editable SolidCraft drawings that follow your changes: GA, nozzle
-  orientation, setting plan, tubesheet layout, baffles, bundle, nozzle and support details; PDF,
-  DXF, SVG and PNG.
-- **Weights and data**: empty, operating, test, lifting and bundle weights with centres of
-  gravity; material take-off and datasheets to Excel and CSV (datasheets read back); STEP per
-  component.
-- **Samples and templates**: ten sample vessels, eight sample exchangers, eight vessel templates.
-- **Agent-friendly**: everything is a command reachable from scripts, the CLI and MCP
-  (`vessel.sample.open`, `vessel.regenerate`, `vessel.ga.generate`, `vessel.weights`, `hx.new`, …).
-  Run `triya-cli commands` for the full list.
+## Get started
 
-## Quick start
-**Web:** the app runs on Cloudflare (setup: [`triya/docs/cloudflare.md`](triya/docs/cloudflare.md));
-open `…/app/`, then install it from the address bar; it works offline after the first load.
-`…/app/?sample=hx-aes&regenerate` opens and builds a sample (ids in
-[tutorial 4](triya/docs/tutorials/04-samples-and-scripts.md)).
+### In the browser
 
-**Learn it:** four short [tutorials](triya/docs/tutorials/README.md): your first vessel, an
-exchanger from its designation, drawings and exports, samples and scripts.
+Open **[triya-solid.openengtools.com/app](https://triya-solid.openengtools.com/app/)**. The first
+start downloads about 45 MB; after that the app starts from your browser's copy and works offline.
+Use *Install* in the address bar to give it its own window.
 
-**Build it yourself:**
+Try a sample straight away:
+[vertical vessel on a skirt](https://triya-solid.openengtools.com/app/?sample=vessel-a&regenerate),
+[horizontal drum on saddles](https://triya-solid.openengtools.com/app/?sample=vessel-b&regenerate),
+[AES exchanger](https://triya-solid.openengtools.com/app/?sample=hx-aes&regenerate).
+Chrome, Edge and other browsers with WebGPU or WebGL2 are supported.
+
+### Learn it
+
+Four short tutorials (10 to 20 minutes each; screen recordings come with each GitHub release):
+
+1. [Your first vessel](triya/docs/tutorials/01-first-vessel.md)
+2. [An exchanger from its designation](triya/docs/tutorials/02-exchanger.md)
+3. [Drawings and exports](triya/docs/tutorials/03-drawings-and-exports.md)
+4. [Samples and scripts](triya/docs/tutorials/04-samples-and-scripts.md)
+
+### Desktop app and command line
+
+Build from source with Rust (the toolchain is pinned in `rust-toolchain.toml`):
+
+```bash
+cargo run --release -p triya        # desktop app
+```
+
+Headless, for scripts and batch work:
+
+```bash
+cargo run -p triya-cli -- run triya/crates/triya-vessel/examples/vessel-a-shell.json --out vessel.step
+cargo run -p triya-cli -- commands  # every command, including vessel.* and hx.*
+```
+
+For AI agents, `cargo run -p triya-cli -- mcp` starts an MCP server on stdio (it reports itself
+as `triya-solid`); point your agent at it and ask for a vessel in words.
+
+### Run the web app locally
+
 ```bash
 rustup target add wasm32-unknown-unknown && cargo install trunk --version 0.21.14 --locked
-cd triya/apps/triya-web && trunk serve        # http://127.0.0.1:8782
-cargo run --release -p triya                  # desktop app
+cd triya/apps/triya-web && trunk serve     # http://127.0.0.1:8782
 ```
-Headless: `cargo run -p triya-cli -- run triya/crates/triya-vessel/examples/vessel-a-shell.json --out vessel.step`
-(`triya-cli` is upstream's CLI with the `vessel.*` and `hx.*` commands registered). For AI
-agents: `cargo run -p triya-cli -- mcp` (MCP server on stdio, reports itself as `triya-cad-3d`).
 
-## Repository layout
-Upstream SolidCraft lives in `crates/`, `apps/`, `xtask/`, … and is modified only at the small
-seams listed in [`triya/patches/PATCHES.md`](triya/patches/PATCHES.md). Everything Triya adds is
-under [`triya/`](triya/): crates `triya-brand`, `triya-stdlib` (standard tables), `triya-shapes`
-(analytic shapes), `triya-vessel` (the vessel model and engine), `triya-hx` (exchangers),
-`triya-drawing` and `triya-ga` (drawings), `triya-ui` (the workspace); apps `triya-web` (PWA),
-`triya` (desktop), `triya-cli` (headless + MCP); the Cloudflare Worker in `triya/cloudflare`; plan,
-ADRs and docs. Read [`triya/ARCHITECTURE.md`](triya/ARCHITECTURE.md) first.
+## Scope and limitations
 
-## Limitations
-In short (numbers in [`triya/docs/limitations.md`](triya/docs/limitations.md)):
-- **No code calculations** and no compliance verdicts; derived defaults are proportions, not
-  checks. No proprietary standard tables: import your own.
-- **The browser holds its window while it regenerates** (vessel A with joined nozzles: about
-  25 s in Chrome, 14 s on the desktop, which regenerates in the background). Untick *Join
-  nozzles* for a quicker look.
-- **No modelled welds** (drawn on the sheet); a nozzle whose boolean fails is kept as a separate,
-  flagged body.
-- DXF dimensions are exploded into lines and text. UI strings are English only.
+Triya Solid models **geometry only**. It does no pressure-vessel code calculation (thickness,
+MAWP, reinforcement, wind or seismic) and gives no compliance verdict; derived defaults are
+proportions, not checks. Check every design with your own calculation tools. Flange and pipe
+tables carry per-row provenance and a verification level; verify against the current edition of
+the standard before use. No proprietary standard tables are shipped: import your own.
+
+Known limits, with numbers, are in [`triya/docs/limitations.md`](triya/docs/limitations.md). In
+short: the browser tab is busy while a vessel regenerates (a large vessel with joined nozzles
+takes tens of seconds), welds are drawn on the sheet rather than modelled, a nozzle whose boolean
+fails is kept as a separate flagged body, and the interface is in English.
 
 ## FAQ
-**Why are files `.sc` (SolidCraft's extension; `.solidcraft` still opens)?** On purpose: a design saved by Triya opens in unmodified SolidCraft
-with all its geometry (the vessel is built from ordinary sketches and features; the vessel model
-rides along in the file's plugin data), and SolidCraft's designs open in Triya. Checked by
-`triya/ci/upstream-roundtrip.sh`.
 
-**Can I edit the geometry by hand?** Yes, it is an ordinary parametric timeline. Regenerate
-replaces only the features the last regeneration made (the `Vessel <id>` folder).
+**What file format does it save?** Designs are `.sc` files, the format of SolidCraft, the CAD
+system Triya Solid is built on. A design saved by Triya opens in unmodified SolidCraft with all its
+geometry (the vessel is built from ordinary sketches and features, and the vessel model rides
+along in the file), and SolidCraft designs open in Triya. CI checks the round trip.
 
-## Brand assets
-The Triya mark is drawn in code (`triya/crates/triya-brand/src/mark.rs`); the web icons are exports
-of it, each with a row in [`ATTRIBUTION.md`](ATTRIBUTION.md). No SolidCraft or third-party artwork is
-used for Triya's branding. The screenshots in `triya/docs/img/` are of Triya itself.
+**Can I edit the geometry by hand?** Yes. It is an ordinary parametric timeline; regenerating the
+vessel replaces only the features the vessel built (the `Vessel <id>` folder).
+
+**Is my data uploaded anywhere?** No. The web app runs entirely in your browser and stores
+designs locally; there is no account, no server-side processing and no cookies.
+
+## Contributing
+
+Bug reports and ideas are welcome in [Issues](https://github.com/Triya-Labs/triya-solid/issues).
+For code, read [`triya/ARCHITECTURE.md`](triya/ARCHITECTURE.md) first.
+
+The repository is a fork of SolidCraft with an overlay. Upstream SolidCraft lives in `crates/`,
+`apps/`, `xtask/`, … and is changed only at the small seams listed in
+[`triya/patches/PATCHES.md`](triya/patches/PATCHES.md). Everything Triya adds is under
+[`triya/`](triya/):
+
+| Path | What it is |
+| --- | --- |
+| `triya/crates/triya-vessel` | the vessel model and the engine that turns it into commands |
+| `triya/crates/triya-hx` | TEMA shell-and-tube exchangers and tube bundles |
+| `triya/crates/triya-stdlib` | standard tables (flanges, pipe, heads) with provenance |
+| `triya/crates/triya-shapes` | analytic shapes, picks and clash tests |
+| `triya/crates/triya-drawing`, `triya-ga` | drawing model and the GA drawing set |
+| `triya/crates/triya-ui` | the Vessel workspace |
+| `triya/crates/triya-brand` | name, identifiers and attribution |
+| `triya/apps/triya-web`, `triya`, `triya-cli` | web app (PWA), desktop app, command line and MCP |
+| `triya/cloudflare` | the Worker that serves the web app |
+
+Rules for changes (and for AI agents working here) are in [`triya/CLAUDE.md`](triya/CLAUDE.md)
+and [`triya/AGENTS.md`](triya/AGENTS.md); decisions are recorded as ADRs in
+[`triya/adr/`](triya/adr/) and progress in [`triya/PROGRESS.md`](triya/PROGRESS.md).
 
 ## Licence and attribution
-MIT OR Apache-2.0, at your option — both for the upstream code and for Triya's additions.
-Triya CAD 3D is based on SolidCraft v0.55.0 (© SolidCraft contributors, MIT OR Apache-2.0); see
-[NOTICE](NOTICE). Every asset and data table has a row in [`ATTRIBUTION.md`](ATTRIBUTION.md)
-(source, licence, what was derived); third-party crate licences are in `THIRD-PARTY-LICENSES.txt`.
-No GPL/LGPL/AGPL code is used, and nothing comes from commercial CAD products. Data
-tables carry per-row provenance; verify against the current standard edition before use. This
-software performs no pressure-vessel code calculations and prints no compliance verdicts.
+
+Triya Solid is licensed under **MIT OR Apache-2.0**, at your option, both for the upstream code
+and for Triya's additions.
+
+Triya Solid is based on [SolidCraft](https://github.com/tangency-labs/solidcraft) v0.55.0 (© SolidCraft
+contributors, MIT OR Apache-2.0). It is an independent project of
+[Open Engineering Tools](https://openengtools.com) and is not affiliated with or endorsed by the
+SolidCraft project; see [NOTICE](NOTICE). SolidCraft's logo and interface icons are under the
+SolidCraft Brand Licence and are not part of Triya Solid builds: Triya's mark is drawn in code and
+its icons are its own or from Tabler Icons (MIT).
+
+Every asset and data table has a row in [`ATTRIBUTION.md`](ATTRIBUTION.md) (source, licence, what
+was derived); third-party crate licences are in `THIRD-PARTY-LICENSES.txt`. No GPL, LGPL or AGPL
+code is used, and nothing comes from commercial CAD products.

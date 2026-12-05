@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Standard references and presets (T4.4, `docs/standards-library.md` §2–3).
 //!
 //! An attachment with a `size_key` takes the fields of the matching support-preset row: a

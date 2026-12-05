@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The nozzle schedule (Plan-2 C.4): every nozzle and manway as one row of a grid, each cell
 //! editable (mark, size, rating, elevation, orientation, projection, service), and rows pasted
 //! from a spreadsheet: copy the datasheet's nozzle table in Excel (or any sheet), paste it here,

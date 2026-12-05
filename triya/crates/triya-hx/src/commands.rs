@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The `hx.*` commands (Plan-2 E1): start an exchanger from its designation, change its block,
 //! read what it resolved to. They store a vessel document (the vessel engine's `vessel.new` and
 //! `vessel.set` run inside them, one undo step); `vessel.regenerate` builds it, the exchanger's

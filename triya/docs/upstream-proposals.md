@@ -5,7 +5,7 @@ and the owner posts them (AGENTS.md §4: nothing is posted upstream in the owner
 agent). Each one, if accepted, removes seams or workarounds listed in `triya/patches/PATCHES.md`.
 Line numbers refer to v0.14.0 (`2bb9c81`).
 
-Fill in before posting: nothing. The fork's link is `https://github.com/shubhs650/triya-cad-3d`.
+Fill in before posting: nothing. The fork's link is `https://github.com/Triya-Labs/triya-solid`.
 After posting, add the issue URL to the table and to PROGRESS.md "Log".
 
 | # | title | removes | posted |
@@ -21,7 +21,7 @@ After posting, add the issue URL to the table and to PROGRESS.md "Log".
 
 **Title:** Registration point for out-of-tree command arrays
 
-Hi! I maintain Triya CAD 3D (https://github.com/shubhs650/triya-cad-3d), a downstream fork that
+Hi! I maintain Triya Solid (https://github.com/Triya-Labs/triya-solid), a downstream fork that
 adds a parametric pressure-vessel module on top of SolidCraft v0.14.0. It is based on SolidCraft
 and not affiliated with the project.
 
@@ -54,7 +54,7 @@ and a public test helper that runs the hostile-params sweep over a given slice w
 
 **Title:** Centralise brand constants (product name, app id, URLs, About text)
 
-Hi! Triya CAD 3D (https://github.com/shubhs650/triya-cad-3d) is a downstream fork of SolidCraft
+Hi! Triya Solid (https://github.com/Triya-Labs/triya-solid) is a downstream fork of SolidCraft
 v0.14.0. It is based on SolidCraft and not affiliated with the project. We rename only what users
 see and keep every identifier (`.solidcraft`, `solidcraft/N`, command ids, `SOLIDCRAFT_*`), so
 designs open in both.
@@ -106,7 +106,7 @@ let mut reading = Reading::new(now);
 // … rest unchanged
 ```
 
-(Context: Triya CAD 3D, https://github.com/shubhs650/triya-cad-3d, a downstream fork based on
+(Context: Triya Solid, https://github.com/Triya-Labs/triya-solid, a downstream fork based on
 SolidCraft v0.14.0, not affiliated with the project. We run your CI on our PRs.)
 
 ---
@@ -125,7 +125,7 @@ tabs), with the label taken from the catalog when present and from the tab id ot
 test would then cover only the built-in tabs. This depends on #1 (out-of-tree commands); post it
 after #1 is accepted, or fold it into that issue.
 
-(Context as above: Triya CAD 3D, https://github.com/shubhs650/triya-cad-3d, based on SolidCraft,
+(Context as above: Triya Solid, https://github.com/Triya-Labs/triya-solid, based on SolidCraft,
 not affiliated.)
 
 ---
@@ -148,7 +148,7 @@ Proposal: a serialisable "computed result" (the document plus the evaluated bodi
 the page can install, or a `compute_worker::run_command(id, params) -> Future<Result<…>>` that
 does both ends. We would use it for any long command registered from outside the crate.
 
-(Context: Triya CAD 3D, https://github.com/shubhs650/triya-cad-3d, a downstream fork based on
+(Context: Triya Solid, https://github.com/Triya-Labs/triya-solid, a downstream fork based on
 SolidCraft v0.53.0, not affiliated with the project.)
 
 ---

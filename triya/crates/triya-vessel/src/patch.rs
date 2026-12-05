@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! JSON Patch (RFC 6902) on the vessel document, for `vessel.set {patch}`: the stack editor and
 //! the attachment panel send one small patch per edit (`replace /elements/2/length_mm`), so an
 //! edit made in the UI is the same JSON a script or an MCP client would send. Pointers follow

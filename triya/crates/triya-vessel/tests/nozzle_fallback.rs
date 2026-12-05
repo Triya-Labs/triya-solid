@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! T3.5 acceptance: a deliberately degenerate nozzle falls back to a separate body with
 //! `flags.boolean_failed`, and the regeneration still succeeds.
 //!

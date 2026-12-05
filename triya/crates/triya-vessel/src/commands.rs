@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The `vessel.*` commands: upstream `CommandSpec`s registered through the engine's extension
 //! slot (`solidcraft_engine::cmd::triya_extra::register(COMMANDS)`, done by the app at startup).
 //!

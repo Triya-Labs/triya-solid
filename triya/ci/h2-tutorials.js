@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //
 // Plan-2 H.2: the screen recordings of tutorials 2 to 4 (triya/docs/tutorials/), driven over
 // the control channel of the web app like a person, with a screenshot after every action

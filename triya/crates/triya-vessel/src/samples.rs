@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The sample library (Plan-2 H.2): ten vessels and eight TEMA exchangers, finished designs to
 //! open, look at and change (`vessel.sample.list`, `vessel.sample.open`). Templates
 //! (`vessel.template.*`) are starting shapes that resize; samples open as they are.

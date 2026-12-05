@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The TEMA designation: three letters (front head, shell, rear head) and a size.
 //!
 //! The letters are the industry's common shorthand; what each one builds here is described in

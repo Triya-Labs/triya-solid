@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 [package]
 name = "triya-brand"
-description = "Triya CAD 3D: product name, identifiers and upstream attribution (no dependencies)"
+description = "Triya Solid: product name, identifiers and upstream attribution (no dependencies)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

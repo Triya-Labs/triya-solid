@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Engine tests of the exchanger: hostile input, every designation composes (or is refused
 //! with a reason), and the Plan-2 E1 exit check: one reference exchanger per rear head,
 //! regenerated, every body within 0.1 % of its closed form.

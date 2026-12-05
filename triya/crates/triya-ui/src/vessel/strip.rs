@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The elevation strip (Plan-2 C.2): the vessel to true scale along the bottom of the workspace,
 //! its axis left to right (bottom → top for a vertical vessel), drawn from the same profiles the
 //! generator revolves. Drag a seam to change the length below it (the skirt's base: its height),

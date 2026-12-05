@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! PLAN T1.1: the web app's icons are exports of the code-drawn mark, and the manifest and page
 //! list exactly those files. `TRIYA_WRITE_ICONS=1` rewrites the PNGs from the code.
 
@@ -73,7 +73,7 @@ fn manifest_lists_every_export_with_its_purpose() {
 #[test]
 fn page_links_the_manifest_icons_and_triya_binary() {
     let html = std::fs::read_to_string(web().join("index.html")).unwrap();
-    assert!(html.contains("<title>Triya CAD 3D</title>"));
+    assert!(html.contains("<title>Triya Solid</title>"));
     assert!(html.contains(r#"data-bin="triya-web""#));
     assert!(html.contains(r#"<link rel="manifest" href="manifest.webmanifest">"#));
     assert!(html.contains(r#"href="icons/32x32/in.openengtools.triya.png""#));

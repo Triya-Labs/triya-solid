@@ -1213,7 +1213,7 @@ const STATE_JS: &str = "(async () => {
   return { search: location.search, ready: document.readyState, build: document.documentElement.dataset.build ?? null,
     scriptStartedBuild: document.documentElement.dataset.started ?? null,
     scriptSharedBuild: document.documentElement.dataset.shared ?? null,
-    // Modified by Triya CAD 3D: `usable` (whole builds; sw.js marks them COMPLETE) is read by the
+    // Modified by Triya Solid: `usable` (whole builds; sw.js marks them COMPLETE) is read by the
     // overlapping-downloads step but was missing here, so that step always timed out.
     started: STARTED, controlled: !!navigator.serviceWorker.controller, caches: caches_, kept, retired, complete, usable: complete, filling,
     registered: (await navigator.serviceWorker.getRegistrations()).filter((r) => r.scope === scope).length,

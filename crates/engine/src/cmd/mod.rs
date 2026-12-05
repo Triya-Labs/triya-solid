@@ -383,7 +383,7 @@ mod tab_layouts;
 mod tab_views;
 pub(crate) mod threads;
 mod tolerance_stack;
-pub mod triya_extra; // Modified by Triya CAD 3D: extension slot for command slices registered by overlay crates above the engine
+pub mod triya_extra; // Modified by Triya Solid: extension slot for command slices registered by overlay crates above the engine
 mod vertex_chamfer;
 mod view_dxf;
 mod view_navigation;
@@ -730,7 +730,7 @@ pub fn command_specs() -> Vec<&'static CommandSpec> {
 /// time was most of what a lookup cost.
 fn all_command_specs() -> &'static [&'static CommandSpec] {
     static ALL: std::sync::OnceLock<Vec<&'static CommandSpec>> = std::sync::OnceLock::new();
-    // Modified by Triya CAD 3D: the registry with overlay commands registered at startup
+    // Modified by Triya Solid: the registry with overlay commands registered at startup
     if let Some(all) = triya_extra::gathered() {
         return all;
     }
@@ -873,7 +873,7 @@ fn gather_command_specs() -> Vec<&'static CommandSpec> {
     v.extend(drawing_ui::COMMANDS.iter());
     v.extend(render::COMMANDS.iter());
     v.extend(render_ui::COMMANDS.iter());
-    triya_extra::extend(&mut v); // Modified by Triya CAD 3D: commands registered at startup by overlay crates (triya-vessel)
+    triya_extra::extend(&mut v); // Modified by Triya Solid: commands registered at startup by overlay crates (triya-vessel)
     v
 }
 

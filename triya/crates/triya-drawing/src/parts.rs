@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Support parts as wireframes: each [`triya_vessel::support::Part`] is built from a short list
 //! of engine commands (a profile sketched on an explicit plane, then extruded or revolved; or a
 //! `solid.cylinder`), so the drawing reads the same calls back into edges instead of asking the

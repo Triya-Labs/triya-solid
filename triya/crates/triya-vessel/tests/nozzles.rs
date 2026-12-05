@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! T3.3 acceptance: six nozzle configurations, on a cylinder and on both heads, cut and joined
 //! by the kernel, each within tolerance of its reference volume (`nozzle::expected_change`).
 

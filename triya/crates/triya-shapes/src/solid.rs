@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Convex envelopes and the distance between them.
 //!
 //! An attachment's envelope is a few convex [`Solid`]s (a nozzle: its neck and its flange as

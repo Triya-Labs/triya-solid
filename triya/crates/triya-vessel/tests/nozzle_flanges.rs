@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! T3.4 acceptance: nozzle flanges (WN, SO, LWN, blind) from the B16.5 table, their volume
 //! against the revolved section less the bolt holes, the bolt count from the row; a manway
 //! carries its davit as a reference.

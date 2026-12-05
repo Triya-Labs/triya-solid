@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Regenerate without freezing the window, and by itself after each change (Plan-2 T6).
 //!
 //! Desktop: `vessel.regenerate` (incremental since Phase B: only the parts whose inputs changed)

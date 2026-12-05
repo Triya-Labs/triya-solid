@@ -1,4 +1,4 @@
-# Triya CAD 3D app icons
+# Triya Solid app icons
 
 These PNGs are exports of the Triya mark, which is drawn in code (`triya/crates/triya-brand/src/mark.rs`:
 a vertical pressure vessel with 2:1 heads, a flanged nozzle and a skirt on a slate tile). Don't

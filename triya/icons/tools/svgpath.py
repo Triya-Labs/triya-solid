@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 """SVG path data to the masters' subset: absolute M L C Q A Z only, uniformly scaled and moved.
 
 Every command of SVG 1.1 path data is read (relative or absolute M L H V C S Q T A Z); H and V

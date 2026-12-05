@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D shell-and-tube heat exchangers (Plan-2 phase E1).
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid shell-and-tube heat exchangers (Plan-2 phase E1).
 //!
 //! An exchanger is a vessel document: its pressure parts (channel, covers, tubesheets, shell,
 //! expansion joint, shell cover) are vessel elements composed from the TEMA-style designation

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The tubesheet layout editor (Plan-2 E2.3): the exchanger's tubesheet drawn from the layout
 //! engine, seen from the front (channel) end. The outer tube limit, the shell, the pass lanes,
 //! the impingement zones and every hole, coloured by pass; tie rods, plugs, dummy tubes and

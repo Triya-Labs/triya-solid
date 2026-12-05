@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 // Copied from SolidCraft v0.55.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
 //! Files in the browser. Designs are kept in the origin private file system (OPFS): read into
 //! the engine's in-memory files (`solidcraft_engine::io::vfs`) at start, written back whenever a
@@ -151,7 +151,7 @@ thread_local! {
 }
 
 /// Local storage keys of stored files (under the channel's name, see `channel.rs`).
-const LOCAL_PREFIX: &str = "triya.file."; // Triya CAD 3D: its own browser storage keys
+const LOCAL_PREFIX: &str = "triya.file."; // Triya Solid: its own browser storage keys
 
 fn local() -> Result<web_sys::Storage, String> {
     web_sys::window().and_then(|w| w.local_storage().ok().flatten()).ok_or_else(|| "this browser keeps no local storage".to_string())

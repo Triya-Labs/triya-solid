@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 B.4: incremental regeneration. A second regeneration with nothing changed builds
 //! nothing; a moved nozzle rebuilds its host (when it was cut into it) and the nozzles on that
 //! host, nothing else, and the result matches a full rebuild; a regeneration is one undo step and

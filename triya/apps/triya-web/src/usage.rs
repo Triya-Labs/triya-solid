@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 // Copied from SolidCraft v0.53.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
 //! Sends a usage statistics request with `fetch` (`solidcraft_ui_egui::usage_stats`): to its
 //! endpoints only (`allowed_url`), without cookies or credentials. The answer comes on the channel; the page never

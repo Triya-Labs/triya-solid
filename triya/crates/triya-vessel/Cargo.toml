@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 [package]
 name = "triya-vessel"
-description = "Triya CAD 3D pressure-vessel add-on: the vessel document, its axial resolution, the command plan that builds it and the vessel.* commands"
+description = "Triya Solid pressure-vessel add-on: the vessel document, its axial resolution, the command plan that builds it and the vessel.* commands"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

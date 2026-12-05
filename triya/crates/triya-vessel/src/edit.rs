@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The ribbon's editing commands (PLAN T5.1): add an element, an attachment or a support with
 //! sensible defaults, and export the BOM. Each one changes only the vessel document (one undo
 //! step, like `vessel.set`) and replies with the document and what it added, so the toolbar

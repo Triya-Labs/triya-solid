@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Where the vessel lives in a design (Plan-2 B.2, ADR-0005 amendment 1).
 //!
 //! **Plugin data** (the default since 1.0): the model is the design's plugin file

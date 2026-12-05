@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D desktop app: a thin shell around SolidCraft's `SolveApp`.
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid desktop app: a thin shell around SolidCraft's `SolveApp`.
 //!
 //! Usage: `triya [--control <port>] [--sample] [design.sc | part.step]…`
 //!
@@ -125,9 +125,15 @@ fn services(cc: &eframe::CreationContext<'_>) -> Services {
     }
 }
 
-/// The per-user settings folder (eframe's `app.ron`), separate from SolidCraft's.
+/// The per-user settings folder (eframe's `app.ron`), separate from SolidCraft's. An install
+/// from before the rename (ADR-0008) keeps its folder, so its preferences and recent files stay.
 fn settings_dir() -> Option<std::path::PathBuf> {
-    eframe::storage_dir(triya_brand::APP_NAME)
+    let current = eframe::storage_dir(triya_brand::APP_NAME)?;
+    if current.exists() {
+        return Some(current);
+    }
+    let legacy = triya_brand::LEGACY_APP_NAMES.iter().filter_map(|name| eframe::storage_dir(name)).find(|dir| dir.exists());
+    Some(legacy.unwrap_or(current))
 }
 
 fn viewport() -> egui::ViewportBuilder {
@@ -218,7 +224,7 @@ fn main() -> eframe::Result {
             solidcraft_ui_egui::fonts::setup_fonts(&cc.egui_ctx);
             let mut app = SolveApp::new(Session::default(), services(cc));
             app.apply_off_thread = Some(solidcraft_ui_egui::dialogs::APPLY_AT_ONCE);
-            // The OS title bar shows "Triya CAD 3D"; upstream's custom bar is SolidCraft's chrome.
+            // The OS title bar shows "Triya Solid"; upstream's custom bar is SolidCraft's chrome.
             app.custom_titlebar = false;
             // A new install starts on Triya's light theme; saved preferences load unchanged.
             triya_ui::load_prefs_or_defaults(&mut app, cc.storage.and_then(|s| solidcraft_ui_egui::prefs::stored(|k| s.get_string(k))));

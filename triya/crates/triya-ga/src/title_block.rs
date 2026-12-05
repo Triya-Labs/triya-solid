@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The Open Engineering Tools title block (`triya-drawing/templates/oet-title-block.svg`, the
 //! beta's) as an upstream title-block definition (Plan-2 F1.1): the same 180 × 56 mm grid, each
 //! value a live field of the drawing, its newest revision or its sheet, so editing a drawing

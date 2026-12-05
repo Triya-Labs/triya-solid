@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 SolidCraft contributors; Copyright (c) 2026 Triya CAD 3D contributors
-// Copied from SolidCraft v0.53.0 apps/solidcraft-web/compute-worker.js; Modified by Triya CAD 3D: the app files are triya-web*.
+// Copyright (c) 2026 SolidCraft contributors; Copyright (c) 2026 Triya Solid contributors
+// Copied from SolidCraft v0.53.0 apps/solidcraft-web/compute-worker.js; Modified by Triya Solid: the app files are triya-web*.
 // The Forms compute worker (src/compute_worker.rs): the app's own wasm, started in a worker.
 //
 // The page (src/form_check_worker.rs) sends the app's wasm-bindgen script and its compiled wasm,

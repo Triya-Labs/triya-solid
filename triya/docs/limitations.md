@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
-# Limitations of Triya CAD 3D 0.2.0, with numbers
+# Limitations of Triya Solid 0.2.0, with numbers
 
 Measured on a 4-vCPU Linux machine (cloud container) unless noted; a desktop PC is usually
 faster. Sources: `triya/PROGRESS.md` "Measurements", the phase handoffs in `triya/docs/handoff/`,

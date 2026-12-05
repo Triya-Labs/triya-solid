@@ -104,7 +104,7 @@ Triya today is about 20,500 lines of Rust across 5 crates and 3 apps. Most of th
 
 #### Text conflicts (10)
 
-`Cargo.toml`, `Cargo.lock`, `crates/engine/src/cmd/mod.rs`, `xtask/src/layers.rs` (our seams, re-placed in minutes); `crates/ui-egui/src/toolbar.rs`, `home.rs`, `help.rs` (the "Triya CAD 3D" name and mark seams 16 to 19, which need rewriting because the app bar moved into `ui-kit/app_bar_layout`); `README.md`, `NOTICE`, `.gitattributes` (ours win).
+`Cargo.toml`, `Cargo.lock`, `crates/engine/src/cmd/mod.rs`, `xtask/src/layers.rs` (our seams, re-placed in minutes); `crates/ui-egui/src/toolbar.rs`, `home.rs`, `help.rs` (the "Triya Solid" name and mark seams 16 to 19, which need rewriting because the app bar moved into `ui-kit/app_bar_layout`); `README.md`, `NOTICE`, `.gitattributes` (ours win).
 
 The VESSEL tab seam in `workspace.rs` and the six catalog lines merged cleanly.
 
@@ -130,7 +130,7 @@ The goal is the flow of PV Elite or AutoPIPE Vessel: you stack elements one afte
 Wireframe, not a design. The workspace sits next to upstream's Design, Render and Drawing workspaces and has its own ribbon tabs and panel layout.
 
 ```
-Triya CAD 3D | BUILD  NOZZLES  SUPPORTS  INTERNALS  EXCHANGER  CHECK  DRAWING  REPORT
+Triya Solid | BUILD  NOZZLES  SUPPORTS  INTERNALS  EXCHANGER  CHECK  DRAWING  REPORT
 Quick add: + Cylinder · + Cone · + 2:1 Head · + F&D Head · + Flange pair · + Skirt
 Place: Nozzle · Manway · Saddle · Lug · Clip                 mm ▾ · Regenerated 0.8 s ✓
 

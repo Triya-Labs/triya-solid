@@ -1,7 +1,7 @@
-# Preparing the Triya CAD 3D repository (step by step)
+# Preparing the Triya Solid repository (step by step)
 
 This is the one-time setup that turns `tangency-labs/solidcraft` into your fork
-`<you>/triya-cad-3d`, frozen on **v0.14.0** for the beta window, with the Triya overlay
+`Triya-Labs/triya-solid`, frozen on **v0.14.0** for the beta window, with the Triya overlay
 (`triya/`) committed and the automation armed-but-dormant. Follow it top to bottom once.
 Everything after this file is driven by Claude Code using `triya/CLAUDE.md`.
 
@@ -19,16 +19,16 @@ Chromium (upstream's `web-offline-test` drives headless Chrome), ~15 GB free dis
 
 1. Open https://github.com/tangency-labs/solidcraft → **Fork**.
 2. Owner: your account (or the `openengtools` org if you have made one).
-   Repository name: **`triya-cad-3d`**.
-   Description: `Triya CAD 3D — parametric 3D CAD PWA for pressure-vessel engineers, part of Open Engineering Tools. Based on SolidCraft.`
+   Repository name: **`triya-solid`**.
+   Description: `Triya Solid — parametric 3D CAD PWA for pressure-vessel engineers, part of Open Engineering Tools. Based on SolidCraft.`
    **Untick "Copy the main branch only"** — you want the tags (we freeze on the `v0.14.0` tag).
 3. Keep the fork **public** (GitHub Actions minutes are free for public repos; upstream's CI is heavy).
 
 ## 2. Clone and wire the remotes
 
 ```bash
-gh repo clone <you>/triya-cad-3d
-cd triya-cad-3d
+gh repo clone Triya-Labs/triya-solid
+cd triya-solid
 git remote add upstream https://github.com/tangency-labs/solidcraft.git
 git fetch upstream --tags
 git remote -v        # origin = your fork, upstream = tangency-labs
@@ -176,6 +176,6 @@ our NOTICE and About page use.
 
 - Don't rename `.solidcraft`, `solidcraft/N`, `solid.*` command ids or `SOLIDCRAFT_*` env vars. Files must stay interchangeable with upstream (ADR-0006).
 - Don't merge `upstream/main` before the beta ships (ADR-0002). The sync workflow is `workflow_dispatch`-only until you flip the cron on.
-- Don't edit upstream files outside `triya/patches/PATCHES.md`. If you must, add the row and the `Modified by Triya CAD 3D` marker in the same commit; CI fails otherwise.
+- Don't edit upstream files outside `triya/patches/PATCHES.md`. If you must, add the row and the `Modified by Triya Solid` marker in the same commit; CI fails otherwise.
 - Don't read FreeCAD, OpenCASCADE, CadQuery/OCP, SolveSpace, LibreCAD, QCAD or any GPL/LGPL/AGPL source — upstream's rule, and ours (ADR-0004, ADR-0006).
 - Don't extract data, tables or screenshots from PV Elite, COMPRESS or AutoPIPE Vessel. Public documentation and general conventions only (upstream's "no commercial CAD products" rule applies to UX inspiration as well).

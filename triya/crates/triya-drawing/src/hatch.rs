@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Hatching: a family of parallel lines clipped to closed loops by even-odd scanline clipping
 //! (`docs/drawing-model.md` §2, section view). The loops may overlap or nest: a point is inside
 //! when a ray from it crosses the loops an odd number of times, so a hollow profile (outside

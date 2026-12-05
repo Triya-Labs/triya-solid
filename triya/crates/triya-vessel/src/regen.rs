@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Incremental regeneration (Plan-2 B.4): which parts of a vessel need building again.
 //!
 //! A vessel is built as parts: each shell element (its own body), each nozzle (cut into its

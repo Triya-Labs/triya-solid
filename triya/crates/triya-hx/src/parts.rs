@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The exchanger's parts that are not stack elements (Plan-2 E1.3, E1.4), handed to the vessel
 //! engine through its parts hook (`triya_vessel::ext`): each is a separate body with its
 //! closed-form volume, built, measured, weighed and listed like a vessel's supports.

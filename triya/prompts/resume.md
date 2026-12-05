@@ -1,4 +1,4 @@
-Continue Triya CAD 3D development. Read `triya/PROGRESS.md`, then the current task(s) in
+Continue Triya Solid development. Read `triya/PROGRESS.md`, then the current task(s) in
 `triya/PLAN.md` and their acceptance tests, then the ARCHITECTURE/docs sections they touch. Run the
 AGENTS.md §1 session loop until the session budget is nearly used: claim → test first → implement
 in `triya/` → verify (`cargo xtask ci`, Triya tests, whitelist, look at UI output) → record → PR →

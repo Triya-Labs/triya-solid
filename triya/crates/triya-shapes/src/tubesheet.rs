@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The tube layout of a shell-and-tube bundle (Plan-2 E2.1): every tube hole of the tubesheet
 //! from the outer tube limit, the tube's diameter, pitch and layout angle, the pass lanes, a
 //! U-bundle's bend lane, the tie rods, the impingement zone and the user's edits.
