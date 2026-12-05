@@ -35,8 +35,10 @@ pub const WELCOME_TITLE: &str = "Welcome to Triya Solid";
 #[derive(Default)]
 pub struct Prompts {
     welcome: bool,
-    /// The welcome card was closed on an earlier visit.
+    /// The welcome card was closed (on an earlier visit, or in this one).
     welcomed: bool,
+    /// It was closed on an earlier visit: the install notice waits for a visit after the card's.
+    returning: bool,
     /// Not now on the install notice, at this time (ms since the Unix epoch).
     install_later_at: Option<f64>,
     /// The install notice was closed in this visit.
@@ -68,7 +70,7 @@ impl Prompts {
         let saved: Value = saved.and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
         let welcomed = saved.get("welcomed").and_then(Value::as_bool).unwrap_or(false);
         let install_later_at = saved.get("install_later_at").and_then(Value::as_f64);
-        Self { welcome: !welcomed && !skips_welcome(launch), welcomed, install_later_at, ..Self::default() }
+        Self { welcome: !welcomed && !skips_welcome(launch), welcomed, returning: welcomed, install_later_at, ..Self::default() }
     }
 
     /// What the shell keeps between visits.
@@ -113,7 +115,7 @@ impl Prompts {
     /// The install notice is showing for this offer state at `now_ms`.
     pub fn install_shown(&self, offered: bool, now_ms: f64) -> bool {
         offered
-            && self.welcomed
+            && self.returning
             && !self.welcome
             && !self.install_closed
             && !self.update_shown()
@@ -152,12 +154,15 @@ impl Prompts {
                 ui.add(egui::Image::new(&mark).fit_to_exact_size(vec2(48.0, 48.0)));
                 ui.vertical(|ui| {
                     ui.label(RichText::new(triya_brand::APP_NAME).size(20.0).strong());
-                    ui.label(
-                        RichText::new(
-                            "Parametric 3D CAD for pressure vessels and shell-and-tube heat exchangers, with general-arrangement drawings. \
-                             Free and open source.",
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(
+                                "Parametric 3D CAD for pressure vessels and shell-and-tube heat exchangers, with general-arrangement \
+                                 drawings. Free and open source.",
+                            )
+                            .color(t.text_dim),
                         )
-                        .color(t.text_dim),
+                        .wrap(),
                     );
                 });
             });
@@ -175,12 +180,15 @@ impl Prompts {
                 (Picked::Sample, Mode::Samples, "Open a sample", "A finished vessel, column, reactor or exchanger to look around", "welcome:sample"),
             ];
             for (what, mode, label, tip, name) in starts {
-                let r = ui_kit::button(ui, label, ui_kit::Button::Normal).on_hover_text(tip);
-                publish(name, r.rect);
-                if r.clicked() {
-                    vessel.open_gallery(app, mode);
-                    picked = Some(what);
-                }
+                ui.horizontal(|ui| {
+                    let r = ui_kit::button(ui, label, ui_kit::Button::Normal);
+                    publish(name, r.rect);
+                    if r.clicked() {
+                        vessel.open_gallery(app, mode);
+                        picked = Some(what);
+                    }
+                    ui.add(egui::Label::new(RichText::new(tip).color(t.text_dim).size(11.5)).wrap());
+                });
             }
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
@@ -200,17 +208,20 @@ impl Prompts {
                         solidcraft_ui_egui::install::start(app, offer);
                         picked = Some(Picked::Install);
                     }
-                    ui.label(RichText::new("It works offline after the first start.").color(t.text_dim));
+                    ui.add(egui::Label::new(RichText::new("Its own window, and it starts offline.").color(t.text_dim)).wrap());
                 });
             }
             ui.add_space(6.0);
-            ui.label(
-                RichText::new(
-                    "Triya models geometry only: it does no code calculation (thickness, MAWP, reinforcement, wind or seismic). \
-                     Check designs with your own calculation tools.",
+            ui.add(
+                egui::Label::new(
+                    RichText::new(
+                        "Triya models geometry only: it does no code calculation (thickness, MAWP, reinforcement, wind or seismic). \
+                         Check designs with your own calculation tools.",
+                    )
+                    .color(t.text_dim)
+                    .size(11.5),
                 )
-                .color(t.text_dim)
-                .size(11.5),
+                .wrap(),
             );
             ui.add_space(4.0);
             let r = ui_kit::button(ui, "Start with an empty design", ui_kit::Button::Ghost);
@@ -240,7 +251,7 @@ impl Prompts {
                 let frame = Container::popup_frame(ui.style()).fill(t.panel);
                 Container::show_backing(ui, frame, |ui| {
                     ui.set_max_width(360.0);
-                    ui.label(RichText::new(text).color(t.text));
+                    ui.add(egui::Label::new(RichText::new(text).color(t.text)).wrap());
                     ui.horizontal(|ui| {
                         let r = ui_kit::button(ui, action, ui_kit::Button::Primary);
                         publish(&format!("{id}:action"), r.rect);
@@ -332,8 +343,10 @@ mod tests {
 
     #[test]
     fn the_install_notice_waits_for_a_second_visit_and_not_now_lasts_30_days() {
-        let first = Prompts::new(None, "");
+        let mut first = Prompts::new(None, "");
         assert!(!first.install_shown(true, 0.0), "the welcome card has Install app itself");
+        first.close_welcome();
+        assert!(!first.install_shown(true, 0.0), "not right after the card either");
         let mut p = Prompts::new(Some(r#"{"welcomed":true}"#), "");
         assert!(p.install_shown(true, 1.0));
         assert!(!p.install_shown(false, 1.0), "nothing offered: nothing shown");

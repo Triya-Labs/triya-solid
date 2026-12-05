@@ -192,8 +192,10 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context, anchor: egui::Pos2) {
                 items.push(Item::action("version", &label, "update"));
             }
         }
-        items.push(Item::sep());
-        // Modified by Triya Solid: SolidCraft's community links only when the product keeps them
+        // Modified by Triya Solid: SolidCraft's community links (and their separator) only when the product keeps them
+        if !crate::links::shown().is_empty() {
+            items.push(Item::sep());
+        }
         items.extend(crate::links::shown().iter().map(|link| Item::action(link.id, solidcraft_ui_text::tr_by_id(link.menu), link.icon)));
         let plugins = crate::plugin_slots::items(app, crate::plugin_slots::Slot::Menu("Help"));
         if !plugins.is_empty() {
