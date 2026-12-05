@@ -76,8 +76,8 @@ Send, one at a time at first (per the docs' advice to check how the first thread
 ## Step 7 — What is different in the cloud (already written into the kit)
 - **Builds**: the first `cargo xtask ci` in a fresh VM takes 20–40 min on 4 vCPU and recompiles in
   every new thread. Threads therefore run `cargo check`/targeted `cargo test -p triya-*` while
-  working and leave the full `cargo xtask ci` to GitHub Actions on the PR (`CI` + `Triya CI` are
-  required checks). A thread that idles long enough loses its VM — keep phase threads busy or
+  working and leave the gates to GitHub Actions on the PR (`Triya CI gate` is the required check;
+  tiers and runners in `triya/AGENTS.md` §9). A thread that idles long enough loses its VM — keep phase threads busy or
   accept the rebuild.
 - **Memory**: 16 GB is enough for the workspace; if a link step is killed, `CARGO_BUILD_JOBS=2`.
 - **Tags**: the beta tag `triya-v0.1.0-beta` is created with
@@ -86,7 +86,7 @@ Send, one at a time at first (per the docs' advice to check how the first thread
 - **Branch cleanup**: `gh pr merge --squash --delete-branch` deletes via the API — fine.
 - **Screenshots**: `solidcraft-cli snapshot`/`ui.render` work headless (software rendering); the
   desktop app (`cargo run -p triya`) needs `Xvfb :99` in the VM — threads use the snapshot path.
-- **Pages**: `triya-pages.yml` deploys on merge to `main`; a thread cannot preview the deployed
+- **Web deploy**: `triya-cloudflare.yml` deploys on merge to `main`; a thread cannot preview the deployed
   PWA in a browser, so **you** install it on your laptop/phone and report back (DoD A).
 - **Owner tasks that stay with you**: GitHub settings (REPO-SETUP §6–§7), posting the two upstream
   issues (§9), opening the DXF/STEP in a viewer, installing the PWA, answering owner decisions.

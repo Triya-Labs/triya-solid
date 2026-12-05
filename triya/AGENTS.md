@@ -97,23 +97,37 @@ what to look at. No motivational text. If a result is uncertain (an unverified t
 tolerance you chose), say so in the PR and in the code comment.
 
 ## 9. CI tiers and keeping a branch current
-`Triya CI` (`.github/workflows/triya-ci.yml`) runs in two tiers:
-- **Fast gate** (every pull request): `seams` (whitelist, seam patches, brand-asset source check,
-  SPDX, illustrative rows) and `triya-crates` (fmt, clippy, tests of Triya's crates, the example
-  vessels through the CLI, layers, wasm check). A pull request merges when these are green.
-  About 45 minutes; crates.io dependencies come from main's cache, upstream's crates compile
-  each run (sccache made the runner run out of memory).
-- **Full tier**: phase exits, upstream round trip, upstream gates, web shell, the brand check of
-  the built binaries. It blocks no merge (free runners only, owner's decision 2026-12-04): it runs
-  nightly (20:30 UTC) and on a manual run. Before merging, run locally what the fast gate does not
-  cover and your change touches (a phase exit test, `triya/ci/upstream-roundtrip.sh`). To run it
-  on a pull request (an upstream merge, a seam change, a change to the CLI or the web shell, a change
-  to a phase exit's test), add the `full-ci` label and then push, or run the workflow on the
-  branch ("Run workflow", or `gh api -X POST repos/<owner>/<repo>/actions/workflows/triya-ci.yml/dispatches -f ref=<branch>`).
-- **A red nightly full tier** belongs to the threads whose PRs merged since the last green one:
+`Triya CI` (`.github/workflows/triya-ci.yml`) runs in two tiers. Rust jobs run on Blacksmith
+(`blacksmith-16vcpu-ubuntu-2404`, 64 GB, billed per minute; the repository variable
+`TRIYA_HEAVY_RUNNER` overrides the label); `changes`, `seams` and `gate` run on GitHub's free
+`ubuntu-24.04` (owner's decision, 2026-12-05). No swap files or `CARGO_BUILD_JOBS` limits: those
+were for GitHub's 16 GB runners.
+- **Fast gate** (every pull request push and every push to main): `seams` (whitelist, seam
+  patches, brand-asset source check, SPDX, illustrative rows) and `triya-crates` (fmt, clippy,
+  tests of Triya's crates, the example vessels through the CLI, layers, wasm check). The required
+  check is **`Triya CI gate`**. A pull request that touches only documents (root and `triya/*.md`
+  except `ATTRIBUTION.md`, `triya/docs`, `triya/adr`, `triya/prompts`, `triya/cloud`,
+  `screenshots`) skips `triya-crates`. Main's runs save the rust-cache that pull requests read.
+- **Full tier**: one `exits` job (phase 3, B, 4, E1, H.2 samples, E2 on one build), the round trip
+  in unmodified upstream, the upstream gates, and the brand check of the built binaries. It blocks
+  no merge and runs weekly (Sunday 20:30 UTC, skipped when main did not move that week), on a manual
+  run, and on pull requests labelled `full-ci`. Before merging, run locally what the fast gate
+  does not cover and your change touches (a phase exit test, `triya/ci/upstream-roundtrip.sh`), or
+  add `full-ci` (an upstream merge, a seam change, a change to the CLI or the web shell, a change
+  to a phase exit's test) and then push, or run the workflow on the branch ("Run workflow", or
+  `gh api -X POST repos/<owner>/<repo>/actions/workflows/triya-ci.yml/dispatches -f ref=<branch>`).
+- **Web app**: `Triya Cloudflare` (`triya-cloudflare.yml`) builds the site, runs the offline test
+  and the brand check, and deploys from main (a newer push cancels an older deploy). Pull requests
+  build it only when they touch the web shell, the offline test or the icons, or carry `full-ci`.
+  GitHub Pages is retired.
+- **A red weekly full tier** belongs to the threads whose PRs merged since the last green one:
   fix it before starting new work.
+- **Cost**: every Blacksmith minute is billed. Don't push to a pull request just to re-run CI,
+  don't dispatch the full tier when the fast gate and local runs cover the change, and keep
+  upstream's workflows disabled (each upstream merge may add new ones: check
+  `.github/workflows/` in the merge and ask the owner to disable them).
 
 **Merge `main` into a branch only when there is a real reason**: GitHub reports a conflict, the PR
 needs code that landed on main, or the owner asks. A merged PR's arrival on main is not a reason;
 each merge of main restarts CI. The fast gate tests the PR merged with main as it was at the push,
-and the nightly full tier checks the combination after the squash merge.
+and the weekly full tier checks the combination after the squash merge.
