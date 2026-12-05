@@ -13,8 +13,8 @@ routes = [{ pattern = "triya-solid.openengtools.com", custom_domain = true }]
 [build]
 command = "cargo install -q worker-build --version ^0.8.7 && worker-build --release"
 
-# The site the workflow assembles: the landing page at / and the web app at /app/, without its
-# `.wasm` (Cloudflare's per-file limit is 25 MiB; the Worker serves it from R2, below).
+# The site the workflow assembles: the web app at / (`/app/…` redirects there, `_redirects`),
+# without its `.wasm` (Cloudflare's per-file limit is 25 MiB; the Worker serves it from R2, below).
 [assets]
 directory = "../../site"
 binding = "ASSETS"

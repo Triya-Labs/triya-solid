@@ -104,6 +104,10 @@ pub fn comparable(v: &semver::Version) -> semver::Version {
 /// candidate and nightly releases are all tagged `v<version>`), else, for a development build or
 /// a string that is not a version, the release history.
 pub fn release_notes_url(version: &str, release_build: bool) -> String {
+    // Modified by Triya Solid: and its own release notes
+    if let Some(p) = crate::links::PRODUCT.get() {
+        return p.release_notes.to_string();
+    }
     const HISTORY: &str = "https://github.com/tangency-labs/solidcraft/releases";
     if release_build && parse_version(version).is_some() && version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')) {
         format!("{HISTORY}/tag/v{version}")
@@ -121,6 +125,10 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
 /// This build's version: the release workflow's `SOLIDCRAFT_VERSION` (with any nightly suffix)
 /// when it built this binary, else the crate version.
 pub fn current_version() -> &'static str {
+    // Modified by Triya Solid: a product built on SolidCraft shows its own version (`links::PRODUCT`)
+    if let Some(p) = crate::links::PRODUCT.get() {
+        return p.version;
+    }
     option_env!("SOLIDCRAFT_VERSION").filter(|v| !v.is_empty()).unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 

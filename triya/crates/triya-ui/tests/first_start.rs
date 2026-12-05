@@ -59,3 +59,63 @@ fn a_first_start_paints_clay_tokens() {
     assert_eq!(t.app_bar, egui::Color32::from_rgb(0xe6, 0xdf, 0xd3), "Clay's app bar (crates/look/themes/clay.json)");
     assert!(!a.ui.dark, "light mode");
 }
+
+/// Beta UX U1/U6: the web app's first visit shows the welcome card over an empty design; Open a
+/// sample opens the VESSEL workspace on the gallery's Samples page and the card stays closed on
+/// the next visit. With nothing to install, the card has no Install app.
+#[test]
+fn the_welcome_card_starts_the_vessel_workspace_and_stays_closed() {
+    use egui::{Event, PointerButton, Pos2, Rect, pos2, vec2};
+    use triya_ui::welcome::{Picked, Prompts};
+    triya_ui::register().ok();
+    solidcraft_look::install_tables();
+    let ctx = egui::Context::default();
+    solidcraft_ui_egui::fonts::setup_bundled_fonts(&ctx);
+    let mut a = app();
+    triya_ui::load_prefs_or_defaults(&mut a, None);
+    let mut panel = triya_ui::VesselPanel::default();
+    let mut prompts = Prompts::new(None, "");
+    assert!(prompts.welcome_open());
+    let mut picked = Vec::new();
+    let mut text = String::new();
+    let mut frame = |a: &mut SolveApp, panel: &mut triya_ui::VesselPanel, prompts: &mut Prompts, events: Vec<Event>, text: &mut String| {
+        let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1000.0))), events, ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| {
+            a.logic(ui.ctx());
+            a.ui(ui);
+            let ctx = ui.ctx().clone();
+            panel.show(a, &ctx);
+            picked.extend(prompts.show(a, panel, &ctx));
+        });
+        out.textures_delta.clear();
+        text.clear();
+        for clipped in &out.shapes {
+            if let egui::Shape::Text(t) = &clipped.shape {
+                text.push_str(t.galley.text());
+                text.push('\n');
+            }
+        }
+    };
+    for _ in 0..3 {
+        frame(&mut a, &mut panel, &mut prompts, Vec::new(), &mut text);
+    }
+    for want in [triya_ui::welcome::WELCOME_TITLE, "Open a sample", "A heat exchanger", "geometry only"] {
+        assert!(text.contains(want), "{want} in\n{text}");
+    }
+    assert!(!text.contains("Install app"), "no install offer here");
+    let at = solidcraft_ui_egui::scenario::rect_of("triya:welcome:sample").expect("Open a sample drawn").center();
+    let at = pos2(at.x, at.y);
+    for e in [
+        Event::PointerMoved(at),
+        Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Default::default() },
+        Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Default::default() },
+    ] {
+        frame(&mut a, &mut panel, &mut prompts, vec![e], &mut text);
+    }
+    assert_eq!(picked, [Picked::Sample]);
+    assert!(!prompts.welcome_open());
+    assert_eq!(a.ui.tab, triya_vessel::commands::TAB);
+    assert!(panel.gallery.open && panel.gallery.mode == triya_ui::vessel::gallery::Mode::Samples);
+    let saved = prompts.take_saved().expect("closing is remembered");
+    assert!(!Prompts::new(Some(&saved), "").welcome_open());
+}

@@ -71,7 +71,8 @@ pub(super) fn open_github(draft: &mut Draft, ctx: &egui::Context, path: &str) {
         }
         // Always keep the full text on the clipboard once the image paste version exceeds
         // the URL limit, even if the fallback wording would fit.
-        let url = format!("{}?title={}", super::ISSUE_URL, super::encode(&super::limited(&title, 160)));
+        // Modified by Triya Solid: the product's own issue tracker (`links::PRODUCT`)
+        let url = format!("{}?title={}", super::issue_url(), super::encode(&super::limited(&title, 160)));
         ctx.copy_text(body);
         ctx.open_url(egui::OpenUrl::new_tab(url));
     } else {

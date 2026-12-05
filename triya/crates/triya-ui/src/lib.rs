@@ -16,6 +16,7 @@
 //! - [`about_text`]: the brand and attribution sentence for the app shell's About page.
 //! - [`about::About`]: the About window, which takes over upstream's Help ▸ About.
 //! - [`icons`]: the code-drawn Triya mark as egui images and the window icon.
+//! - [`welcome::Prompts`]: the web app's first-visit welcome card, install and update notices.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
@@ -23,6 +24,7 @@ pub mod about;
 pub mod bundle;
 pub mod icons;
 pub mod vessel;
+pub mod welcome;
 
 pub use vessel::VesselPanel;
 
@@ -35,10 +37,24 @@ pub fn register() -> Result<(), String> {
     // Already set (a second call) is fine: the value is the same.
     let _ = solidcraft_ui_egui::toolbar::APP_NAME.set((triya_brand::APP_NAME, ABOUT_LABEL));
     let _ = solidcraft_ui_egui::toolbar::BRAND_MARK.set(icons::paint_app_bar_mark);
+    // Triya's version, release notes, docs and issue tracker in upstream's title bar, Help menu and
+    // Report an Issue; SolidCraft's Ko-fi and Discord links are not listed (seam `links::PRODUCT`).
+    let _ = solidcraft_ui_egui::links::PRODUCT.set(product());
     solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS)?;
     // Plan-2 E1: the exchanger's hooks and `hx.*` commands.
     triya_hx::register()?;
     solidcraft_engine::cmd::triya_extra::register(triya_ga::COMMANDS)
+}
+
+/// What upstream's chrome says about the product (`solidcraft_ui_egui::links::PRODUCT`).
+pub fn product() -> solidcraft_ui_egui::links::Product {
+    solidcraft_ui_egui::links::Product {
+        version: triya_brand::VERSION,
+        release_notes: triya_brand::RELEASES,
+        docs: triya_brand::DOCS,
+        issues: triya_brand::ISSUES,
+        community_links: false,
+    }
 }
 
 /// The theme a new install starts on: upstream's built-in Clay, a warm light theme (owner

@@ -22,7 +22,7 @@ command, the UI is thin, `cargo xtask layers` passes, wasm32 builds.
 | `crates/triya-ga` | L4 | composes the drawing set as an upstream drawing through `drawing.*` commands; the `vessel.ga.*` commands |
 | `crates/triya-ui` | L5 (beside ui-egui) | `register()` the commands and the product name, the Vessel workspace (tree, inspector, strip, wheel, place tools, gallery, schedule, bundle, drawing, weights), the About window |
 | `apps/triya-cli` | app | upstream's `solidcraft-cli` source compiled with `vessel.*` and `hx.*` registered first; `run`, `eval`, `snapshot`, `commands`, `mcp`, … all know them |
-| `apps/triya-web` | app | copy of `apps/solidcraft-web` with Triya branding and the overlay wired in; `landing/` is the site root |
+| `apps/triya-web` | app | copy of `apps/solidcraft-web` with Triya branding and the overlay wired in; it is the site root (`_redirects` sends the old `/app/` there) |
 | `apps/triya` | app | the desktop shell |
 | `cloudflare/` | own workspace | the Cloudflare Worker that serves the wasm from R2 (`docs/cloudflare.md`) |
 

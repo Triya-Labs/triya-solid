@@ -13,6 +13,29 @@ use crate::prefs::Prefs;
 pub const KOFI_URL: &str = "https://ko-fi.com/bherbruck";
 pub const DISCORD_URL: &str = "https://discord.gg/FtU4NQNVDH";
 
+// Modified by Triya Solid: a product built on SolidCraft names its own version, pages and issue tracker.
+/// A product built on this crate (a fork's app shell), set once before the first frame. Unset,
+/// everything is SolidCraft's.
+pub struct Product {
+    /// Its version: the application bar, the Help menu and diagnostics (`update::current_version`).
+    pub version: &'static str,
+    /// Its release notes, documentation and GitHub new-issue page (Report an Issue's draft).
+    pub release_notes: &'static str,
+    pub docs: &'static str,
+    pub issues: &'static str,
+    /// Whether SolidCraft's own support and community links ([`LINKS`]) are listed anywhere.
+    pub community_links: bool,
+}
+pub static PRODUCT: std::sync::OnceLock<Product> = std::sync::OnceLock::new();
+/// The links listed in the Help menu, the start page and the title bar: none for a product without them.
+pub fn shown() -> &'static [Link] {
+    if PRODUCT.get().is_some_and(|p| !p.community_links) { &[] } else { LINKS }
+}
+/// The first words of the diagnostic information: the product and its version, ahead of SolidCraft's.
+pub fn product_line() -> String {
+    PRODUCT.get().map(|p| format!("{} {} on ", crate::toolbar::app_name().0, p.version)).unwrap_or_default()
+}
+
 /// One link and every place that shows it.
 pub struct Link {
     /// The id the Help menu and the start page's links go by.
@@ -93,7 +116,8 @@ pub fn run(ctx: &egui::Context, id: &str) -> bool {
 
 /// The links whose title bar pill is on.
 pub fn title_bar(app: &SolveApp) -> impl Iterator<Item = &'static Link> + '_ {
-    LINKS.iter().filter(|l| (l.shown)(&app.preferences))
+    // Modified by Triya Solid: none when the product drops them
+    shown().iter().filter(|l| (l.shown)(&app.preferences))
 }
 
 /// The title bar's pills, left to right; `wide` gives the named ones their name.

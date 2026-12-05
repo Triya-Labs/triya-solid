@@ -4,8 +4,8 @@
 The workflow `.github/workflows/triya-cloudflare.yml` builds the web app on every push to `main`
 (and on demand from the Actions tab) and deploys it to Cloudflare Workers:
 
-- `https://triya-solid.openengtools.com/` — landing page
-- `https://triya-solid.openengtools.com/app/` — the app (`?vessel=a` opens vessel A)
+- `https://triya-solid.openengtools.com/` — the app itself (`?sample=vessel-a&regenerate` opens
+  and builds a sample). The old `/app/` address redirects there (`triya/apps/triya-web/_redirects`).
 
 It is the web app's only deploy: the GitHub Pages workflow was retired on 5 Dec 2026. The same
 workflow builds and tests the site (no deploy) on pull requests that touch the web shell, the
@@ -73,11 +73,14 @@ Python) keeps the build just deployed and the 3 newest others, and deletes older
 objects; anything else in the bucket is left alone. It refuses to delete anything when the current
 build is not in the listing, and a failure is a warning, never a failed deploy.
 
-## The landing page
+## The site root is the app
 
-`triya/apps/triya-web/landing/index.html` becomes the site root (`/`), with the app under
-`/app/`. It is one self-contained HTML file (no script, no web fonts, relative links) with links
-straight into the samples (`app/?sample=<id>&regenerate`).
+Since the beta (UX item U1, Dec 2026) the site root serves the app itself: one click less on every
+visit. What the old landing page said comes once, as the app's first-visit welcome card
+(`triya_ui::welcome`: what Triya does, start from a template, an exchanger or a sample, the
+tutorials, Install app, the geometry-only note). Search engines and link previews read the
+description, Open Graph tags and the `<noscript>` text in `index.html`. `/app/…` redirects to `/…`
+with a 301 (`_redirects`, Cloudflare's static-asset redirects), for links written before.
 
 ## Why there is a Worker
 
@@ -99,11 +102,11 @@ the small JavaScript loader it generates is build output, like Trunk's, and is n
 
 ```sh
 cd triya/apps/triya-web && trunk build --release && cd -
-mkdir -p site/app && cp -r dist/triya-web/. site/app/
-for w in site/app/*.wasm; do brotli -q 11 -o "$w.br" "$w" && rm "$w"; done
+mkdir -p site && cp -r dist/triya-web/. site/ && cp triya/apps/triya-web/_redirects site/
+for w in site/*.wasm; do brotli -q 11 -o "$w.br" "$w" && rm "$w"; done
 cd triya/cloudflare
-for f in ../../site/app/*.br; do npx wrangler@4 r2 object put "triya-solid-wasm/$(basename "$f")" --file "$f" --local; done
-rm ../../site/app/*.br && npx wrangler@4 dev
+for f in ../../site/*.br; do npx wrangler@4 r2 object put "triya-solid-wasm/$(basename "$f")" --file "$f" --local; done
+rm ../../site/*.br && npx wrangler@4 dev
 ```
 
 Checked 2026-10-22 (v0.22, gzip in the static files): through `wrangler dev`, the `.wasm` arrives

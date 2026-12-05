@@ -696,6 +696,14 @@ impl VesselPanel {
         }
     }
 
+    /// Show the VESSEL workspace with the gallery open on `mode` (the welcome card's starts).
+    pub fn open_gallery(&mut self, app: &mut SolveApp, mode: gallery::Mode) {
+        app.ui.tab = triya_vessel::commands::TAB.into();
+        app.home.open = false;
+        self.gallery.open = true;
+        self.gallery.mode = mode;
+    }
+
     /// Keep the vessel in the design's metadata, so a plain `.json` save takes it.
     pub fn keep_in_metadata(&mut self, app: &mut SolveApp) {
         if self.run(app, Action { id: "vessel.storage", params: json!({"to": "metadata"}) }).is_some() {

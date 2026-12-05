@@ -10,14 +10,14 @@ Model a vessel or a TEMA exchanger from a few numbers, edit it like any parametr
 get the general-arrangement drawing set, weights and material take-off from the same model.
 Free and open source. No install, no login, works offline.
 
-[![Open Triya Solid](https://img.shields.io/badge/Open-Triya%20Solid-b4532a?style=for-the-badge)](https://triya-solid.openengtools.com/app/)
+[![Open Triya Solid](https://img.shields.io/badge/Open-Triya%20Solid-b4532a?style=for-the-badge)](https://triya-solid.openengtools.com/)
 
 [![Triya CI](https://github.com/Triya-Labs/triya-solid/actions/workflows/triya-ci.yml/badge.svg?branch=main)](https://github.com/Triya-Labs/triya-solid/actions/workflows/triya-ci.yml)
 [![Licence: MIT OR Apache-2.0](https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-blue)](#licence-and-attribution)
 [![Latest release](https://img.shields.io/github/v/release/Triya-Labs/triya-solid?include_prereleases&label=release)](https://github.com/Triya-Labs/triya-solid/releases)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-dea584)](https://www.rust-lang.org/)
 
-[**Open the app**](https://triya-solid.openengtools.com/app/) ·
+[**Open the app**](https://triya-solid.openengtools.com/) ·
 [Website](https://triya-solid.openengtools.com/) ·
 [Tutorials](triya/docs/tutorials/README.md) ·
 [Limitations](triya/docs/limitations.md) ·
@@ -57,14 +57,14 @@ with ordinary sketches and features.
 
 ### In the browser
 
-Open **[triya-solid.openengtools.com/app](https://triya-solid.openengtools.com/app/)**. The first
+Open **[triya-solid.openengtools.com](https://triya-solid.openengtools.com/)**. The first
 start downloads about 45 MB; after that the app starts from your browser's copy and works offline.
 Use *Install* in the address bar to give it its own window.
 
 Try a sample straight away:
-[vertical vessel on a skirt](https://triya-solid.openengtools.com/app/?sample=vessel-a&regenerate),
-[horizontal drum on saddles](https://triya-solid.openengtools.com/app/?sample=vessel-b&regenerate),
-[AES exchanger](https://triya-solid.openengtools.com/app/?sample=hx-aes&regenerate).
+[vertical vessel on a skirt](https://triya-solid.openengtools.com/?sample=vessel-a&regenerate),
+[horizontal drum on saddles](https://triya-solid.openengtools.com/?sample=vessel-b&regenerate),
+[AES exchanger](https://triya-solid.openengtools.com/?sample=hx-aes&regenerate).
 Chrome, Edge and other browsers with WebGPU or WebGL2 are supported.
 
 ### Learn it

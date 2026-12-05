@@ -33,7 +33,10 @@ async function start() {
   browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   page.on('console', (m) => { if (/triya|panicked|error/i.test(m.text())) console.log('[page]', m.text()); });
-  await page.goto(where, { waitUntil: 'load', timeout: 300000 });
+  // No first-visit welcome card over the recording (triya_ui::welcome, beta UX U1).
+  const start = new URL(where);
+  start.searchParams.set('welcome', '0');
+  await page.goto(start.href, { waitUntil: 'load', timeout: 300000 });
   await page.waitForFunction(() => window.solidcraft && window.solidcraft.request, null, { timeout: 600000 });
   call = (method, params = {}) => page.evaluate(([m, p]) => window.solidcraft.request(m, p), [method, params]);
   await call('ui.set', { dark: false }).catch(() => {});
