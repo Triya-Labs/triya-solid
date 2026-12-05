@@ -102,12 +102,13 @@ tolerance you chose), say so in the PR and in the code comment.
 `TRIYA_HEAVY_RUNNER` overrides the label); `changes`, `seams` and `gate` run on GitHub's free
 `ubuntu-24.04` (owner's decision, 2026-12-05). No swap files or `CARGO_BUILD_JOBS` limits: those
 were for GitHub's 16 GB runners.
-- **Fast gate** (every pull request push and every push to main): `seams` (whitelist, seam
+- **Fast gate** (every pull request push; a push to main runs `seams` only): `seams` (whitelist, seam
   patches, brand-asset source check, SPDX, illustrative rows) and `triya-crates` (fmt, clippy,
   tests of Triya's crates, the example vessels through the CLI, layers, wasm check). The required
   check is **`Triya CI gate`**. A pull request that touches only documents (root and `triya/*.md`
   except `ATTRIBUTION.md`, `triya/docs`, `triya/adr`, `triya/prompts`, `triya/cloud`,
-  `screenshots`) skips `triya-crates`. Main's runs save the rust-cache that pull requests read.
+  `screenshots`) skips `triya-crates`. The weekly and manual runs on main save the rust-cache
+  that pull requests read.
 - **Full tier**: one `exits` job (phase 3, B, 4, E1, H.2 samples, E2 on one build), the round trip
   in unmodified upstream, the upstream gates, and the brand check of the built binaries. It blocks
   no merge and runs weekly (Sunday 20:30 UTC, skipped when main did not move that week), on a manual

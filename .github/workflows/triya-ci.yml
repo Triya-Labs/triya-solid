@@ -10,10 +10,12 @@
 # there to keep GitHub's 16 GB runners alive.
 #
 # Two tiers (triya/AGENTS.md §9):
-# - Fast gate, every pull request push and every push to main: `seams` and `triya-crates`
-#   (Triya's own crates: fmt, clippy, tests, examples, layers, wasm check). A pull request that
-#   touches only documents or screenshots skips `triya-crates` (`changes` decides). The one check
-#   to require on main is `Triya CI gate`. Main's runs save the caches pull requests start from.
+# - Fast gate, every pull request push: `seams` and `triya-crates` (Triya's own crates: fmt,
+#   clippy, tests, examples, layers, wasm check). A pull request that touches only documents or
+#   screenshots skips `triya-crates` (`changes` decides). The one check to require on main is
+#   `Triya CI gate`. A push to main runs `seams` only: the pull request was gated already
+#   (~$0.80 a merge saved, owner's choice 2026-12-05), and the weekly and manual runs on main
+#   run `triya-crates` and save the rust-cache pull requests start from.
 # - Full tier: the phase exits (one job, one build), the round trip in unmodified upstream and the
 #   upstream gates. They block no merge. They run weekly (Sunday 20:30 UTC, and only if main moved
 #   that week), on a manual run ("Run workflow" on any branch) and on pull requests labelled
@@ -61,6 +63,8 @@ jobs:
           rust=true; full=false
           case "$EVENT" in
             workflow_dispatch) full=true ;;
+            # The merged pull request passed the fast gate; the weekly run re-checks main.
+            push) rust=false ;;
             schedule)
               since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
               n=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=main&since=$since&per_page=1" --jq length)
