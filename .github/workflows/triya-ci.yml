@@ -79,9 +79,10 @@ jobs:
     env:
       # Three rustc at a time, as upstream-gates: compiling the test targets peaks above 15 GB.
       CARGO_BUILD_JOBS: '3'
-    # 120: since v0.53 a cold run's clippy + tests take ~55 min, and the CLI examples then rebuild
-    # with other features (the cache is only saved after a run that finished).
-    timeout-minutes: 120
+    # 150: since v0.53 a cold run's clippy + tests take ~55 min, the CLI examples then rebuild
+    # with other features (the cache is only saved after a run that finished), and the tests build
+    # two crates at a time.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -101,14 +102,19 @@ jobs:
           sudo swapoff -a || true
           sudo fallocate -l 16G /mnt/triya-swap && sudo chmod 600 /mnt/triya-swap
           sudo mkswap /mnt/triya-swap && sudo swapon /mnt/triya-swap
+          # Swap out idle compiler memory instead of dropping the page cache: near the limit the
+          # kernel otherwise evicts the running programs' own code and the machine stalls.
+          sudo sysctl -q vm.swappiness=100
           free -g
       - name: build the tests (Triya crates)
-        # Main builds these in about 23 minutes. Memory is printed every two minutes and the build
-        # stops at 50, so a build that swaps itself to a standstill fails with a log (PR #49 lost
-        # its runner five times here) instead of taking the runner with it.
+        # Two rustc at a time: at three, ui-egui (6 GB) and the links of the test binaries filled
+        # the 16 GB runner and it stalled for half an hour (PR #49, five lost runners). Memory is
+        # printed every two minutes and the build stops at 60, so a stall fails with a log.
+        env:
+          CARGO_BUILD_JOBS: '2'
         run: |
           ( while sleep 120; do free -m | sed -n 2,3p; ps -eo rss=,args= --sort=-rss | head -3 | cut -c1-150; done ) &
-          timeout --signal=INT 50m cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli --no-run
+          timeout --signal=INT 60m cargo test -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-cli --no-run
       - name: tests (Triya crates)
         # Each test process may use 14 GB and the step 40 minutes (main: 13 minutes; the largest
         # binary peaks near 8 GB): a test that runs away then fails with its name in the log
