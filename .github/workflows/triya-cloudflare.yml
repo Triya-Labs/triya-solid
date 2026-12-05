@@ -97,7 +97,11 @@ jobs:
           shared-key: triya-worker
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - working-directory: triya/cloudflare
+        # The dry run needs the assets directory (wrangler.toml: ../../site); the `site` job builds
+        # the real one, here the landing page stands in for it.
         run: |
+          mkdir -p ../../site/app
+          cp ../apps/triya-web/landing/index.html ../../site/index.html
           cargo clippy --release --target wasm32-unknown-unknown -- -D warnings
           python3 ../ci/prune-r2.py --self-test triya-cad-3d-wasm
           npx -y wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/worker"
