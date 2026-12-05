@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D drawings: a 2D sheet model of a vessel's GA (views of edges, dimensions, tables, a
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid drawings: a 2D sheet model of a vessel's GA (views of edges, dimensions, tables, a
 //! title block, revisions) and the [`Plotter`] trait it is drawn through. `triya-ga` composes the
 //! GA as an upstream drawing from this model (Plan-2 F1), and upstream writes it out; the egui
 //! preview in `triya-ui` plots it too. No UI toolkit here: this crate stays buildable for wasm32.

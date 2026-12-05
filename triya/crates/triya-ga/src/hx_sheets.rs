@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The exchanger's sheets drawn from its exact layout (Plan-2 F2.1, F2.2): the TEMA data table on
 //! the GA, the tubesheet layout, the baffles and support plates, and the bundle. They come from
 //! `triya-hx`'s layout engine and bundle (the same holes, plates and BOM the 3D bundle is built

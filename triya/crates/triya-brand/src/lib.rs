@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D: the product's name, identifiers and its attribution to upstream SolidCraft.
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid: the product's name, identifiers and its attribution to upstream SolidCraft.
 //!
 //! Lowest layer of the Triya overlay (no dependencies, L0 standalone in `cargo xtask layers`),
 //! so every other overlay crate and both apps name the product from one place.
@@ -10,21 +10,21 @@
 pub mod mark;
 
 /// The product name shown to people.
-pub const APP_NAME: &str = "Triya CAD 3D";
+pub const APP_NAME: &str = "Triya Solid";
 /// Reverse-DNS application id (desktop entries, the web manifest `id`, metadata keys).
 pub const APP_ID: &str = "in.openengtools.triya";
-/// The organisation that publishes Triya CAD 3D.
+/// The organisation that publishes Triya Solid.
 pub const ORG: &str = "Open Engineering Tools";
-/// Triya CAD 3D's own version (the `triya-vX.Y.Z` tag it is released as). The crates keep
+/// Triya Solid's own version (the `triya-vX.Y.Z` tag it is released as). The crates keep
 /// upstream's workspace version, which says which SolidCraft release is underneath.
 pub const VERSION: &str = "0.2.0";
 /// The product's home page (the GitHub Pages site for the beta; PROGRESS.md "Decisions").
-pub const HOMEPAGE: &str = "https://shubhs650.github.io/triya-cad-3d/";
+pub const HOMEPAGE: &str = "https://triya-solid.openengtools.com/";
 /// The product's source repository.
-pub const REPO: &str = "https://github.com/shubhs650/triya-cad-3d";
+pub const REPO: &str = "https://github.com/Triya-Labs/triya-solid";
 /// The name the MCP server reports in `serverInfo.name` (`triya-cli mcp`).
-pub const MCP_SERVER_NAME: &str = "triya-cad-3d";
-/// The upstream project Triya CAD 3D is a downstream fork of.
+pub const MCP_SERVER_NAME: &str = "triya-solid";
+/// The upstream project Triya Solid is a downstream fork of.
 pub const UPSTREAM_NAME: &str = "SolidCraft";
 /// The upstream release this overlay was built against.
 pub const UPSTREAM_VERSION: &str = "0.55.0";
@@ -58,7 +58,7 @@ mod tests {
     #[test]
     fn about_text_names_both_products_and_the_licence() {
         let t = about_text();
-        assert!(t.starts_with("Triya CAD 3D is based on SolidCraft v0.55.0"));
+        assert!(t.starts_with("Triya Solid is based on SolidCraft v0.55.0"));
         assert!(t.contains("© SolidCraft contributors, MIT OR Apache-2.0."));
         assert!(t.contains("Not affiliated with the SolidCraft project."));
         assert!(t.contains(UPSTREAM_SHA));

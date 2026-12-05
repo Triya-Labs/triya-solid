@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D standards library (L0 of the overlay: serde only, no geometry kernel).
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid standards library (L0 of the overlay: serde only, no geometry kernel).
 //!
 //! Typed rows for the tables a pressure-vessel modeller looks things up in (flanges, pipe
 //! schedules, head presets), a [`StandardRef`] naming the document a row comes from, and a

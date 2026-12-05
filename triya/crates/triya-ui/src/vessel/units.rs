@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Display units (Plan-2 T11): the vessel stores millimetres; the workspace shows and reads
 //! lengths in the vessel's `units.display` (mm or inch). Only what a person sees and types is
 //! converted, at the field: every command still gets millimetres.

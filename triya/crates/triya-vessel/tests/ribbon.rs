@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! PLAN T5.1: the ribbon's commands. Each `vessel.*` command sits on one of the VESSEL tab's
 //! panels; Add Element / Add Nozzle / Add Support work from the toolbar's `{}` with defaults
 //! taken from the stack and the presets; Export BOM writes CSV.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The vessel datasheet (Plan-2 G.3, `vessel.datasheet.export`, `vessel.datasheet.import`): the
 //! whole vessel document as a sheet a person reads and edits in a spreadsheet, and back.
 //!

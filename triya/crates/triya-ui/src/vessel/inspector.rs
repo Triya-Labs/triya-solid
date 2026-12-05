@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The inspector (Plan-2 C.1): only the fields that matter for what is selected. Values that
 //! come from a standards table carry a source badge (two-source, one source, derived,
 //! unverified, private); a diameter the element inherits shows grey until it is typed. Lengths

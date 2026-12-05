@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The orientation wheel (Plan-2 C.2): the shell seen down the axis at the end of the elevation
 //! strip, every attachment at its azimuth. Drag a marker round the wheel to turn it (5° steps,
 //! Shift 22.5°; Ctrl copies), click one to select it. A marker the live checks found in a clash

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The sheet's tables (`docs/drawing-model.md` §4): design data, nozzle schedule, bill of
 //! materials (from `vessel.bom`), notes and revisions. Every value is read from the vessel
 //! document, its resolved geometry or the BOM; nothing is typed into the drawing.

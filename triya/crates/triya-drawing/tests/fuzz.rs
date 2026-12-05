@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! T7.1: the vessel JSON fuzzed through the hostile harness. Each case mutates a reference vessel
 //! (random and degenerate values, wrong types, removed keys, duplicated or reordered array items)
 //! and sends it through everything that reads a vessel without the kernel: `vessel.new`,

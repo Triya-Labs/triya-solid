@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 F1 acceptance: the GA of vessels A, B and C is an upstream drawing that opens in the
 //! Drawing workspace and exports PDF and DXF through upstream; `vessel.ga.update` keeps the
 //! user's edits in one undo step. `TRIYA_GA_OUT=<dir>` also writes each GA's PDF and PNG there

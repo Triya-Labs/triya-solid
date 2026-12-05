@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! What Triya generated on a GA drawing, kept in the drawing's own properties under
 //! [`PROPERTY`] (upstream keeps other tools' property keys untouched), so `vessel.ga.update`
 //! knows which records are its own (Plan-2 F1.4):

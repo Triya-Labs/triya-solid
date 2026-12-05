@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The Weights page (Plan-2 G.1): `vessel.weights` case by case (empty, operating, test,
 //! lifting, an exchanger's bundle) with each case's centre of gravity, the contents and the
 //! insulation, plus the take-off and datasheet exports. Mass and geometry only: no code

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Triya CAD 3D on Cloudflare Workers: the web app at /app/ and a small landing page at /
+# Triya Solid on Cloudflare Workers: the web app at /app/ and a small landing page at /
 # (triya/docs/cloudflare.md). The one home of the web app: it builds the site, runs the
 # offline/update test and the brand check, and deploys. Needs the repository secrets
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID; without them it builds and tests the site, then
@@ -103,7 +103,7 @@ jobs:
           mkdir -p ../../site/app
           cp ../apps/triya-web/landing/index.html ../../site/index.html
           cargo clippy --release --target wasm32-unknown-unknown -- -D warnings
-          python3 ../ci/prune-r2.py --self-test triya-cad-3d-wasm
+          python3 ../ci/prune-r2.py --self-test triya-solid-wasm
           npx -y wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/worker"
 
   site:
@@ -152,7 +152,7 @@ jobs:
           mkdir -p site/app r2
           cp -r dist/triya-web/. site/app/
           cp triya/apps/triya-web/landing/index.html site/index.html 2>/dev/null || \
-            printf '<!doctype html><meta charset="utf-8"><title>Triya CAD 3D</title><p><a href="app/">Open Triya CAD 3D</a></p>' > site/index.html
+            printf '<!doctype html><meta charset="utf-8"><title>Triya Solid</title><p><a href="app/">Open Triya Solid</a></p>' > site/index.html
           for w in site/app/*.wasm; do
             brotli -q 11 -o "r2/$(basename "$w").br" "$w"
             echo "::notice title=wasm size::$(basename "$w"): $(stat -c %s "$w") B raw, $(stat -c %s "r2/$(basename "$w").br") B brotli"
@@ -166,9 +166,9 @@ jobs:
         if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         working-directory: triya/cloudflare
         run: |
-          npx -y wrangler@4 r2 bucket create triya-cad-3d-wasm 2>/dev/null || true
+          npx -y wrangler@4 r2 bucket create triya-solid-wasm 2>/dev/null || true
           for f in ../../r2/*.br; do
-            npx -y wrangler@4 r2 object put "triya-cad-3d-wasm/$(basename "$f")" --file "$f" --remote \
+            npx -y wrangler@4 r2 object put "triya-solid-wasm/$(basename "$f")" --file "$f" --remote \
               --content-type application/wasm --content-encoding br --cache-control "public, max-age=31536000, immutable"
           done
       - name: Deploy
@@ -185,7 +185,7 @@ jobs:
         # theirs, so a few stay (triya/ci/prune-r2.py).
         if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         continue-on-error: true
-        run: python3 triya/ci/prune-r2.py triya-cad-3d-wasm --keep 3 $(cd r2 && ls *.br)
+        run: python3 triya/ci/prune-r2.py triya-solid-wasm --keep 3 $(cd r2 && ls *.br)
       - name: No Cloudflare secrets
         if: env.DEPLOY == 'true' && (env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '')
         run: echo "::notice::Built and tested the site; add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy (triya/docs/cloudflare.md)."

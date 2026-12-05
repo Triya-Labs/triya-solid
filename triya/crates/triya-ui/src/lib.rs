@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D's hooks on the SolidCraft egui front end (L5, beside `solidcraft-ui-egui`).
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid's hooks on the SolidCraft egui front end (L5, beside `solidcraft-ui-egui`).
 //!
 //! Upstream's toolbar lists its tabs in `solidcraft_ui_egui::toolbar::TABS` and fills each tab's
 //! panels from `CommandSpec.tab`/`.panel` automatically (`toolbar_custom::panel_lists`), so the
@@ -27,7 +27,7 @@ pub mod vessel;
 pub use vessel::VesselPanel;
 
 /// The Help menu's About item.
-pub const ABOUT_LABEL: &str = "About Triya CAD 3D";
+pub const ABOUT_LABEL: &str = "About Triya Solid";
 
 /// Register the overlay's commands with the engine and name the product in upstream's app bar,
 /// start page and Help menu, with Triya's mark in the app bar (seams `toolbar::APP_NAME`, `BRAND_MARK`). Idempotent; `Err` names a clashing id.

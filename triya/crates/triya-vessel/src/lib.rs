@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D pressure-vessel add-on (L4 of the overlay, beside the engine).
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid pressure-vessel add-on (L4 of the overlay, beside the engine).
 //!
 //! A vessel is described by a [`model::VesselDoc`] (shell elements stacked along the axis, with
 //! attachments placed on them), resolved into axial stations by [`eval::resolve`], turned into a

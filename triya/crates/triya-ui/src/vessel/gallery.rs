@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The templates gallery and new-vessel wizard (Plan-2 C.4): the templates `vessel.template.list`
 //! names, each as a card with a true-shape thumbnail, then the four things a datasheet starts
 //! with (tag, title, diameter, tangent-to-tangent length). Create runs one

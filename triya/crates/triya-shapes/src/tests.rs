@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 use crate::profile::Seg;
 use crate::seam::{GirthSeam, distance_to_circle, nearest};
 use crate::solid::{Envelope, Solid, distance, envelope_distance, pairs_within, ring};

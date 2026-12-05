@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 [package]
 name = "triya-web"
-description = "Triya CAD 3D in the browser (eframe web runner, WebGPU with WebGL2 fallback); a copy of SolidCraft's apps/solidcraft-web with the Triya overlay"
+description = "Triya Solid in the browser (eframe web runner, WebGPU with WebGL2 fallback); a copy of SolidCraft's apps/solidcraft-web with the Triya overlay"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -20,7 +20,7 @@ path = "src/main.rs"
 path = "src/compute_protocol.rs"
 
 [features]
-# Modified for Triya CAD 3D: no usage statistics by default (they would go to SolidCraft's endpoint).
+# Modified for Triya Solid: no usage statistics by default (they would go to SolidCraft's endpoint).
 default = ["profile"]
 # Anonymous usage statistics (docs/privacy.md). A build without it has no counting, no notice,
 # no network code for them and no endpoint.

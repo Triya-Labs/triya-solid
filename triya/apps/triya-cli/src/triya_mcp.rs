@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! The MCP server's stdout, with Triya CAD 3D's name in the `initialize` answer.
+// Copyright (c) 2026 Triya Solid contributors
+//! The MCP server's stdout, with Triya Solid's name in the `initialize` answer.
 //!
 //! Upstream's `Server` writes `serverInfo: {name: "solidcraft", title: "SolidCraft"}` from a
 //! literal (`crates/mcp/src/server.rs`) and has no parameter for it, and since v0.53 the CLI

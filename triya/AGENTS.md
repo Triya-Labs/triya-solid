@@ -1,4 +1,4 @@
-# Triya CAD 3D — autonomous operation protocol
+# Triya Solid — autonomous operation protocol
 
 Upstream's `AGENTS.md` applies (coding conventions, lists many PRs add to, format rules). This
 file is about *how a session runs* in the Triya fork: one owner (Shubham), one hard deadline

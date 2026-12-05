@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "crates/kernel/services", "apps/*", "xtask", "triya/crates/*", "triya/apps/*"] # Modified by Triya CAD 3D: the overlay crates and apps
+members = ["crates/*", "crates/kernel/services", "apps/*", "xtask", "triya/crates/*", "triya/apps/*"] # Modified by Triya Solid: the overlay crates and apps
 # Third-party code kept with local fixes (vendor/), and the vendored SolidCore kernel (solidcore/);
 # neither is linted as ours. See CONTRIBUTING.md, "How the code is laid out".
 exclude = ["solidcore", "vendor"]
@@ -110,7 +110,7 @@ solidcore-cadir = { path = "solidcore/crates/solidcore-cadir" }
 solidcore-tess = { path = "solidcore/crates/solidcore-tess" }
 # test tooling: a dev-dependency only (xtask/src/layers.rs)
 solidcraft-testkit = { path = "crates/testkit" }
-# Modified by Triya CAD 3D: the overlay crates (triya/README.md)
+# Modified by Triya Solid: the overlay crates (triya/README.md)
 triya-brand = { path = "triya/crates/triya-brand" }
 triya-stdlib = { path = "triya/crates/triya-stdlib" }
 triya-vessel = { path = "triya/crates/triya-vessel" }

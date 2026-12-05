@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! The Triya CAD 3D mark for the egui shells, drawn in code by [`triya_brand::mark`].
+// Copyright (c) 2026 Triya Solid contributors
+//! The Triya Solid mark for the egui shells, drawn in code by [`triya_brand::mark`].
 //!
 //! The web app's PNG icons are exports of the same drawing ([`EXPORTS`]); the
 //! `icons_match_the_code_drawn_mark` test fails when they drift, and

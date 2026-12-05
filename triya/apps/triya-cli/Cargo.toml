@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 [package]
 name = "triya-cli"
-description = "Triya CAD 3D headless command line: upstream's solidcraft-cli with the vessel.* commands registered"
+description = "Triya Solid headless command line: upstream's solidcraft-cli with the vessel.* commands registered"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

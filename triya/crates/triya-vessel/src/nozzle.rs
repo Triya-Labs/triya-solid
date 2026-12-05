@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Nozzles: where each nozzle's axis is ([`frame`]), what its neck and pad are ([`resolve`]),
 //! and the solid it adds to its host, computed without the kernel ([`expected_change`]) so the
 //! kernel's result can be checked.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The vessel document: what the user describes, as JSON (`schema: "triya.vessel/1.0"`),
 //! field for field as `triya/docs/vessel-schema.md` lays it out.
 //!

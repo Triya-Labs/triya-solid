@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Triya CAD 3D on Cloudflare Workers (triya/docs/cloudflare.md). Deployed by .github/workflows/triya-cloudflare.yml.
-name = "triya-cad-3d"
+# Triya Solid on Cloudflare Workers (triya/docs/cloudflare.md). Deployed by .github/workflows/triya-cloudflare.yml.
+name = "triya-solid"
 main = "build/index.js"
 compatibility_date = "2026-10-01"
 
@@ -16,4 +16,4 @@ binding = "ASSETS"
 # The app's `.wasm` files as brotli (`<name>.wasm.br`), uploaded by the workflow before each deploy.
 [[r2_buckets]]
 binding = "WASM"
-bucket_name = "triya-cad-3d-wasm"
+bucket_name = "triya-solid-wasm"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Support and detail presets: rows keyed by attachment kind and `size_key`, each holding the
 //! attachment fields it sets (`docs/standards-library.md` §2–3).
 //!

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 // Copied from SolidCraft v0.53.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
 //! Install as an app (`solidcraft_ui_egui::install`). The browser offers it with a
 //! `beforeinstallprompt` event, which can come before this code runs: index.html keeps the event
@@ -11,7 +11,7 @@ use solidcraft_ui_egui::install::{InstallApp, Offer, is_safari, safari_steps};
 use wasm_bindgen::{JsCast as _, JsValue};
 
 /// Where index.html keeps the browser's offer.
-const OFFER: &str = "triyaInstall"; // Triya CAD 3D: matches index.html
+const OFFER: &str = "triyaInstall"; // Triya Solid: matches index.html
 
 /// The browser's offer, kept by index.html (None: none, or it was used).
 fn offer() -> Option<js_sys::Object> {

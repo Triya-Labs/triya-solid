@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 """The recipe vocabulary for Triya's icon masters: elements, palette roles, Tabler glyphs, badges.
 
 recipes.py and originals.py build every master from these; build_icons.py writes them out.

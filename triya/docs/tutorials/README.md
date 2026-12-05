@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
-# Triya CAD 3D tutorials
+# Triya Solid tutorials
 
 Four short tutorials, each 10 to 20 minutes, in the web app or the desktop app (they look the
 same). Screen recordings of each are attached to the `triya-v0.2.0` release on GitHub.

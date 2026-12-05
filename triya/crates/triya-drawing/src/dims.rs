@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Rule-based dimensions and notes (`docs/drawing-model.md` §3), driven from the resolved
 //! stations and attachments rather than detected on the geometry, each recording the vessel
 //! field(s) it shows (`Dimension::source`, e.g. `E2.length_mm`, `N1.axial.mm`).

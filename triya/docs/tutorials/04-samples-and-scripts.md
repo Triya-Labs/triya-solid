@@ -45,5 +45,5 @@ Run it with `triya-cli run script.json --out air-receiver.step`.
 
 ## AI agents (MCP)
 `triya-cli mcp` is an MCP server on standard input and output; it reports itself as
-`triya-cad-3d`. Point your agent at it and ask for a vessel in words: the agent sees the same
+`triya-solid`. Point your agent at it and ask for a vessel in words: the agent sees the same
 commands, with their schemas.

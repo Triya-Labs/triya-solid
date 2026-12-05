@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 [package]
 name = "triya-ga"
-description = "Triya CAD 3D general-arrangement drawings composed as upstream drawings (vessel.ga.*): views, dimensions, marks, tables and the OET title block through drawing.* commands"
+description = "Triya Solid general-arrangement drawings composed as upstream drawings (vessel.ga.*): views, dimensions, marks, tables and the OET title block through drawing.* commands"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

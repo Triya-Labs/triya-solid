@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
-# Triya CAD 3D — fail if any upstream file differs from the baseline unless it is listed in
+# Copyright (c) 2026 Triya Solid contributors
+# Triya Solid — fail if any upstream file differs from the baseline unless it is listed in
 # triya/patches/PATCHES.md (the seam whitelist) or is one of the root files the fork owns
 # outright (.gitattributes merge=ours set).
 #
@@ -36,8 +36,8 @@ while IFS= read -r f; do
   # Whitelisted files must carry the marker (Apache-2.0 §4(b) + greppable), except files whose
   # syntax has no comments (JSON catalogs) and generated files (Cargo.lock) — PATCHES.md records those.
   case "$f" in *.json|Cargo.lock) continue;; esac
-  if [ -f "$f" ] && ! grep -q "Modified by Triya CAD 3D" "$f"; then
-    echo "::error file=$f::whitelisted seam lacks the 'Modified by Triya CAD 3D' marker"
+  if [ -f "$f" ] && ! grep -q "Modified by Triya Solid" "$f"; then
+    echo "::error file=$f::whitelisted seam lacks the 'Modified by Triya Solid' marker"
     fail=1
   fi
 done <<<"$CHANGED"
@@ -54,7 +54,7 @@ fi
 if [ "$fail" -ne 0 ]; then
   echo
   echo "Seam whitelist check FAILED against $BASE. Either move the change into triya/ or add a"
-  echo "row to triya/patches/PATCHES.md and a 'Modified by Triya CAD 3D: <why>' marker."
+  echo "row to triya/patches/PATCHES.md and a 'Modified by Triya Solid: <why>' marker."
   exit 1
 fi
 echo "Seam whitelist check passed against $BASE ($(grep -c . <<<"$WHITELIST") whitelisted files)."

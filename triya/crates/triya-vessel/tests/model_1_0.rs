@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 B.1, B.2, B.3, B.5: the 1.0 model (marks, units, exchanger block, templates), the
 //! 0.1 upgrade, plugin-data storage with its metadata fallback, and the placing, arranging and
 //! checking commands. Nothing here regenerates: these commands are analytic and instant.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 G acceptance: weights and centres of gravity (G.1), the material take-off (G.2) and
 //! the datasheet and STEP per component (G.3).
 //!

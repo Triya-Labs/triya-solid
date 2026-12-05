@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 C.5, the usability run: reference vessel A modelled from a template in the Vessel
 //! workspace with at most 25 actions, every action a real pointer or keyboard event on the drawn
 //! workspace (found by the handles it publishes, as the control-channel script finds them).

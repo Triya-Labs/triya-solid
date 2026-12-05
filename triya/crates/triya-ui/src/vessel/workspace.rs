@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The workspace frame (Plan-2 C.1): where the docks go around the 3D view, the toolbar over
 //! it (templates, quick add, place tools, supports, units, regenerate status, x-ray, labels),
 //! and the right dock's page tabs.

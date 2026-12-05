@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Triya CAD 3D — fork-specific gates. Upstream's own workflows are disabled in this repository;
+# Triya Solid — fork-specific gates. Upstream's own workflows are disabled in this repository;
 # this one runs the overlay rules, Triya's crates and the upstream gates our seams can break.
 # The web app is built, tested and deployed by `Triya Cloudflare` (triya-cloudflare.yml).
 #

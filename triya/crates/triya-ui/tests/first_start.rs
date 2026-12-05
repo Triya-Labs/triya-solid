@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! A new install starts on Triya's warm light theme (Clay); preferences someone already saved,
 //! dark included, load unchanged.
 

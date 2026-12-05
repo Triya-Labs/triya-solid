@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! T4.5 acceptance: `vessel.bom` weighs every shell element and support part of the reference
 //! vessels from its measured body; each vessel's weight is within 2 % of the handbook's (heads:
 //! F&D 0.9286·D², Klöpper 0.99·D² + π·D·h₁, …; supports: closed forms), every item within 2 %

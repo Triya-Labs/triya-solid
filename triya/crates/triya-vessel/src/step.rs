@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! STEP per component (Plan-2 G.3, `vessel.export.step`): the vessel's bodies written as one
 //! STEP file a group through upstream's `file.export_step {path, bodies}`.
 //!

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 D1 acceptance: every new component builds and measures as its closed form.
 //! - D1.2: an ellipsoidal head of any ratio, a conical head, an eccentric cone (the stack after it
 //!   on the shifted axis), a bolted flat cover drilled like its body flange;

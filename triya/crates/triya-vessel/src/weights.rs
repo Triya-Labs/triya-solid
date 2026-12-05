@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Weights and centres of gravity (Plan-2 G.1, `vessel.weights`): mass and geometry only, no
 //! calculation of any code (owner decision 2026-12-01).
 //!

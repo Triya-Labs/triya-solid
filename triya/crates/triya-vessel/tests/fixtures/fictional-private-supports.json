@@ -1,5 +1,5 @@
 {
-  "source": "FICTIONAL test table written for Triya CAD 3D's tests: the organisation ACME and every value are invented; no company or national standard was used",
+  "source": "FICTIONAL test table written for Triya Solid's tests: the organisation ACME and every value are invented; no company or national standard was used",
   "standard": { "org": "ACME", "number": "FICT-001", "rev": "0" },
   "rows": [
     {

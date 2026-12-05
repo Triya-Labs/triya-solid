@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Supports and details (Phase 4): saddles, legs, bracket lugs, anchor chairs, rings, coils,
 //! lifting lugs and clips, each resolved into [`Part`]s: one body per plate, pipe or ring, with
 //! the commands that build it and its volume computed without the kernel.

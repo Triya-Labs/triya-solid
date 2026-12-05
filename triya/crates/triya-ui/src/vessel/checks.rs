@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The live checks page (Plan-2 C.4): `vessel.check` after every change (it reads no solid and
 //! takes milliseconds), listed as clashes, near misses, openings too close to a weld seam and
 //! attachments that cannot be placed. Click an entry to select what it names; the wheel and the

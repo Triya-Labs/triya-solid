@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The Vessel workspace (Plan-2 phase C): what the Triya app shells draw over SolveApp's
 //! viewport while the `VESSEL` tab is active. A native upstream workspace would need a new
 //! `ViewKind` (a format change) or about 20 seam lines (Plan-2 A.8, decision T5), so the

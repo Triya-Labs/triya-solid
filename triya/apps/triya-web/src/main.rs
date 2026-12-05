@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D in the browser: a copy of upstream's `apps/solidcraft-web` with the overlay's
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid in the browser: a copy of upstream's `apps/solidcraft-web` with the overlay's
 //! commands registered ([`triya_ui::register`]) and its Vessel panel drawn after the app
 //! ([`triya_ui::VesselPanel`]). Brand strings come from `triya_brand`.
 //!
@@ -546,7 +546,7 @@ mod web {
         drawing_fonts_asked: std::collections::HashSet<solidcraft_engine::sketch::fallback::WebFont>,
         drawing_fonts_done: DrawingFontsDone,
         space_mouse: SpaceMouse,
-        /// Triya CAD 3D: the Vessel panel (shown while the VESSEL tab is active).
+        /// Triya Solid: the Vessel panel (shown while the VESSEL tab is active).
         vessel: triya_ui::VesselPanel,
         about: triya_ui::about::About,
         wheel_gestures: solidcraft_ui_egui::WebWheelGestures,
@@ -1262,7 +1262,7 @@ mod web {
             let _ = ui_kit::Window::new(egui::Id::unique("sc_browser_recovery"), "restore", self.app.tr_label("Recover unsaved design?"))
                 .required()
                 .show_body(ctx, |ui| {
-                    ui.label(self.app.tr_label("Triya CAD 3D closed before these designs were saved. Their last autosave can be opened."));
+                    ui.label(self.app.tr_label("Triya Solid closed before these designs were saved. Their last autosave can be opened."));
                     ui.label(&name);
                     ui.horizontal(|ui| {
                         let restore = ui_kit::button(ui, self.app.tr_label("Recover"), ui_kit::Button::Normal);
@@ -1697,7 +1697,7 @@ mod web {
         let drawn = app.set_wgpu_split(rs, DEPTH_BITS, 0, requested);
         // The scene's counts (with its depth buffer), less those WebGL would draw at 1x.
         app.msaa_supported = solidcraft_ui_egui::gpu::scene_sample_choices(backend, supported);
-        log::info!("Triya CAD 3D graphics: {backend:?}, MSAA {drawn}x (saved {}x)", app.preferences.msaa);
+        log::info!("Triya Solid graphics: {backend:?}, MSAA {drawn}x (saved {}x)", app.preferences.msaa);
     }
 
     /// Fetch font bytes asynchronously through the browser.
@@ -1797,7 +1797,7 @@ mod web {
                             download_design: Some(Box::new(files::download)),
                             open_bytes: Some(Box::new(files::open_in_tab)),
                             easyprint_upload: Some(std::sync::Arc::new(crate::easyprint::upload)),
-                            // Triya CAD 3D: no problem reports to SolidCraft's ticket server (tickets_http stays None).
+                            // Triya Solid: no problem reports to SolidCraft's ticket server (tickets_http stays None).
                             browser_files: Some(Box::new(move || shown.panel.set(true))),
                             install_app: Some(crate::install::service(&cc.egui_ctx)),
                             #[cfg(feature = "usage-stats")]
@@ -1807,7 +1807,7 @@ mod web {
                         services.browser_safari = crate::install::safari();
                         // Thumbnails of saves and start-page cards.
                         solidcraft_ui_egui::gpu::install_cpu_picture_renderer();
-                        // Triya CAD 3D: the vessel.* commands, before the first session is made.
+                        // Triya Solid: the vessel.* commands, before the first session is made.
                         if let Err(e) = triya_ui::register() {
                             log::error!("{}: {e}", triya_brand::APP_NAME);
                         }
@@ -1852,7 +1852,7 @@ mod web {
                             app.session.doc_mut().name = "Sample Plate".into();
                             app.session.mark_saved();
                         }
-                        // Triya CAD 3D: `?vessel=a|b|c` opens a reference vessel (`&shell`: without attachments); with `&regenerate` it is
+                        // Triya Solid: `?vessel=a|b|c` opens a reference vessel (`&shell`: without attachments); with `&regenerate` it is
                         // built at once (`&join` joins the nozzles) and the time goes to the console
                         // and the status bar (PLAN T7.2's browser measurement).
                         let opened_vessel = open_reference_vessel(&mut app, &query());
@@ -1868,7 +1868,7 @@ mod web {
                         let mouse_buttons = crate::mouse_buttons::install(&window, &mouse_canvas, &cc.egui_ctx);
                         let pointer_stream = crate::pointer_stream::install(&window, &mouse_canvas, &cc.egui_ctx);
                         let wheel_samples = crate::wheel_samples::install(&window);
-                        let api = Api::install(sender, cc.egui_ctx.clone()).map_err(|e| format!("Triya CAD 3D browser API: {e:?}"))?;
+                        let api = Api::install(sender, cc.egui_ctx.clone()).map_err(|e| format!("Triya Solid browser API: {e:?}"))?;
                         let font_language = app.preferences.language.clone();
                         let linked = crate::linked::Download::start(launch.open.as_deref(), &cc.egui_ctx);
                         let full_url = window.location().href().ok().and_then(|value| url::Url::parse(&value).ok()).map(|url| launch.full_app_url(url));

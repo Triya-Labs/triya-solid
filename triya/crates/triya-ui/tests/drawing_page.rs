@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! PLAN T6.1 and T6.7: the Drawing page generates the GA sheet through `vessel.ga.generate`
 //! and paints it with epaint (views, tables, title block), says when the design changed under
 //! it, and its exports run `vessel.ga.export` (upstream's drawing.export since Plan-2 F1) with the

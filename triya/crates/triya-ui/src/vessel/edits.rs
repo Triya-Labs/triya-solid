@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! What each edit in the vessel panels sends: always a `vessel.*` command, and for a change to
 //! the document a `vessel.set {patch}` with RFC 6902 operations on JSON pointers into the stored
 //! document. Pure functions of the document, so a test can check that an edit in the panel is

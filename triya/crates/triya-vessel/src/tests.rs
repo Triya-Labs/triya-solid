@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Tests: the plan for a plain cylinder, the vessel commands under hostile parameters (no
 //! panic, as upstream's `hostile_params_never_panic`), and a real regeneration measured.
 

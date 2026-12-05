@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! A small Office Open XML spreadsheet writer (`.xlsx`) for the material take-off and the
 //! datasheet (Plan-2 G.2, G.3): text and numbers in plain cells, a bold header style, column
 //! widths from the content. Written from the published ECMA-376 part layout (a zip of the

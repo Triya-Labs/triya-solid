@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-// Copied from SolidCraft v0.55.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Brand strings in error messages and the file-type label changed to Triya CAD 3D.
+// Copyright (c) 2026 Triya Solid contributors
+// Copied from SolidCraft v0.55.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Brand strings in error messages and the file-type label changed to Triya Solid.
 //! Designs on the computer's own disk, through the File System Access API (Chrome, Edge, Opera):
 //! Save As and Open show the browser's file dialogs, and the chosen file's handle is kept (in
 //! memory, and in IndexedDB so Save still reaches the file after a reload) so Save writes back to
@@ -237,8 +237,8 @@ pub fn save_type(name: &str) -> (&'static str, &'static str, String) {
     let ext = std::path::Path::new(name).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
     match ext.as_deref() {
         Some("json") => ("Plain JSON design", "application/json", ".json".into()),
-        Some(e) if solidcraft_engine::io::is_design_ext(e) => ("Triya CAD 3D design", "application/octet-stream", format!(".{e}")),
-        _ => ("Triya CAD 3D design", "application/octet-stream", format!(".{}", solidcraft_engine::io::DESIGN_EXT)),
+        Some(e) if solidcraft_engine::io::is_design_ext(e) => ("Triya Solid design", "application/octet-stream", format!(".{e}")),
+        _ => ("Triya Solid design", "application/octet-stream", format!(".{}", solidcraft_engine::io::DESIGN_EXT)),
     }
 }
 

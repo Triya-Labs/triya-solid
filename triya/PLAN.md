@@ -1,4 +1,4 @@
-# Triya CAD 3D — development plan (beta window 17 Oct → 14 Nov 2026)
+# Triya Solid — development plan (beta window 17 Oct → 14 Nov 2026)
 
 Day 1 = Sat 17 Oct 2026. **Beta target: Sun 8 Nov (day 23).** Reduced-beta checkpoint: Sat 31 Oct
 (day 15). Hard end of window: Sat 14 Nov (day 29). One owner, Claude Code agents; one task = one
@@ -30,12 +30,12 @@ Exit: an installable PWA, built from our fork, with one vessel command working h
 | id | task | AT | est |
 |---|---|---|---|
 | T1.1 | `triya/apps/triya-web` finished: `index.html` (title, og, `data-bin`), `manifest.webmanifest` (name, short_name, id, theme), icons **drawn in code** (`triya-ui::icons`, rasterised at build time with ATTRIBUTION rows for any generated files), `sw.js` cache prefix `triya-`, `Trunk.toml` dist `dist/triya-web` | `cargo xtask web-offline-test --site dist/triya-web` green; Lighthouse "installable" | 5 h |
-| T1.2 | `triya-brand` wired in the Triya shells (no new seam): window title, About dialog drawn around `SolveApp::ui` with `about_text()` (upstream name, version, sha, licence, "not affiliated"), update checker `http_get = None`, MCP `serverInfo.name = "triya-cad-3d"` via `triya-cli` (seam only if the server constructor has no name parameter) | snapshot of About shows the sentence; `triya-cli mcp` handshake reports the name | 3 h |
+| T1.2 | `triya-brand` wired in the Triya shells (no new seam): window title, About dialog drawn around `SolveApp::ui` with `about_text()` (upstream name, version, sha, licence, "not affiliated"), update checker `http_get = None`, MCP `serverInfo.name = "triya-solid"` via `triya-cli` (seam only if the server constructor has no name parameter) | snapshot of About shows the sentence; `triya-cli mcp` handshake reports the name | 3 h |
 | T1.3 | Desktop shell `triya/apps/triya`: thin wrapper around `SolveApp` that registers commands and sets the title — **not** a copy of upstream's 2,700-line app (native crash/frame code stays upstream's); if a thin wrapper is impossible, document and skip for beta | `cargo run -p triya` opens with the Triya title | 3 h |
 | T1.4 | Root `README.md` (Triya), `NOTICE`, ATTRIBUTION rows for icons/screenshots, SPDX headers everywhere in `triya/` | `cargo xtask assets` green; `reuse lint` green if installed | 2 h |
 | T1.5 ∥ | Issue texts drafted for upstream (REPO-SETUP §9) in `triya/docs/upstream-proposals.md` | file exists; owner posts | 1 h |
 
-Exit (milestone **M1**): an installable "Triya CAD 3D" PWA that is upstream v0.14.0 under the hood.
+Exit (milestone **M1**): an installable "Triya Solid" PWA that is upstream v0.14.0 under the hood.
 
 ## Phase 2 — Vessel core (Fri 23 – Sun 25 Oct, days 7–9)
 

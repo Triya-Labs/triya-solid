@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The `vessel.ga.*` commands (Plan-2 F1, T4), registered next to `triya_vessel::COMMANDS`
 //! through the engine's extension slot. They sit on the `VESSEL` tab's INSPECT panel.
 //!

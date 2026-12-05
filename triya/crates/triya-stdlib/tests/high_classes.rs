@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! PLAN T3.2 acceptance: B16.5 Class 400–2500 and B16.47 Series A/B weld-neck and blind rows.
 //! Every row marked `two-source` records two different sources; the rest say why not.
 

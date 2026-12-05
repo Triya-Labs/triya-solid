@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Phase 4 exit: reference vessels B (saddles, trunnions) and C (legs, brackets, insulation
 //! ring, clip) regenerate whole, nozzles included, with every support and detail built, and
 //! their BOM weighs within 2 % of the handbook (vessel A's supports and BOM are checked in the

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! T4.1 acceptance: two saddles (web, ribs, base plate with anchor bolt holes, wear plate) under
 //! reference vessel B's shell. Each part's measured volume matches its closed form, the wear
 //! plate lies on the shell (no gap over 0.01 mm), the saddles sit where `axial` says, and one undo

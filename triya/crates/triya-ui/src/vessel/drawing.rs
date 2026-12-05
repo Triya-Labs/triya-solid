@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The Drawing page (PLAN T6.1, T6.7): the vessel's GA sheet painted with epaint, Generate
 //! (`vessel.ga.generate {size, sheet: true}`) and Export SVG / DXF / PDF (`vessel.ga.export
 //! {path}`; in the browser the save picker answers `/downloads/<name>`, which becomes a

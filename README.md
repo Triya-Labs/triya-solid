@@ -1,4 +1,4 @@
-# Triya CAD 3D
+# Triya Solid
 
 Parametric 3D CAD in the browser for pressure vessels and TEMA shell-and-tube heat exchangers:
 a vessel and exchanger modeller (shells, heads, cones, flanges, nozzles with ASME B16.5/B16.47
@@ -8,7 +8,7 @@ flanges, skirts, saddles, legs, lugs, internals, platforms; exchangers from a de
 cookies. Geometry only: Triya does no code calculation.
 
 > **Based on [SolidCraft](https://github.com/tangency-labs/solidcraft) v0.55.0**, © SolidCraft
-> contributors, MIT OR Apache-2.0. Triya CAD 3D is an independent project and is not affiliated
+> contributors, MIT OR Apache-2.0. Triya Solid is an independent project and is not affiliated
 > with or endorsed by the SolidCraft project. See [NOTICE](NOTICE).
 
 **Release:** 0.2.0 (Triya 2.0), [release notes](triya/docs/releases/v0.2.0.md),
@@ -64,7 +64,7 @@ cargo run --release -p triya                  # desktop app
 ```
 Headless: `cargo run -p triya-cli -- run triya/crates/triya-vessel/examples/vessel-a-shell.json --out vessel.step`
 (`triya-cli` is upstream's CLI with the `vessel.*` and `hx.*` commands registered). For AI
-agents: `cargo run -p triya-cli -- mcp` (MCP server on stdio, reports itself as `triya-cad-3d`).
+agents: `cargo run -p triya-cli -- mcp` (MCP server on stdio, reports itself as `triya-solid`).
 
 ## Repository layout
 Upstream SolidCraft lives in `crates/`, `apps/`, `xtask/`, … and is modified only at the small
@@ -102,7 +102,7 @@ used for Triya's branding. The screenshots in `triya/docs/img/` are of Triya its
 
 ## Licence and attribution
 MIT OR Apache-2.0, at your option — both for the upstream code and for Triya's additions.
-Triya CAD 3D is based on SolidCraft v0.55.0 (© SolidCraft contributors, MIT OR Apache-2.0); see
+Triya Solid is based on SolidCraft v0.55.0 (© SolidCraft contributors, MIT OR Apache-2.0); see
 [NOTICE](NOTICE). Every asset and data table has a row in [`ATTRIBUTION.md`](ATTRIBUTION.md)
 (source, licence, what was derived); third-party crate licences are in `THIRD-PARTY-LICENSES.txt`.
 No GPL/LGPL/AGPL code is used, and nothing comes from commercial CAD products. Data

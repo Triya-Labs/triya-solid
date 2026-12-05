@@ -1,6 +1,6 @@
-# Triya CAD 3D — instructions for agents (overlay rules)
+# Triya Solid — instructions for agents (overlay rules)
 
-You are working in **Triya CAD 3D**, a rebranded, open-source fork of SolidCraft maintained by
+You are working in **Triya Solid**, a rebranded, open-source fork of SolidCraft maintained by
 Open Engineering Tools (OET). Upstream's `CLAUDE.md` (the file that imported this one) stays in
 force: never crash, everything is a command, layering, thin UI, Rust only, no GPL/LGPL, no
 commercial-CAD data, assets in ATTRIBUTION.md, `cargo xtask ci` before every commit. This file
@@ -23,7 +23,7 @@ adds Triya's rules and **overrides** the upstream sections named in §9.
   (`crates/`, `apps/`, `xtask/`, `docs/`, `assets/`, `packaging/`, upstream workflows) are
   **read-only** except at the seams listed in `triya/patches/PATCHES.md`.
 - A seam is a one-line (or near one-line) change, marked in the file with
-  `Modified by Triya CAD 3D: <why>` in a comment (JSON files: recorded in PATCHES.md only), with
+  `Modified by Triya Solid: <why>` in a comment (JSON files: recorded in PATCHES.md only), with
   a row in PATCHES.md and a refreshed `triya/patches/0001-seams.patch`.
   `triya/ci/check-patch-whitelist.sh` fails CI otherwise.
 - If a task seems to need a bigger upstream edit, stop and write the alternative that keeps the
@@ -33,7 +33,7 @@ adds Triya's rules and **overrides** the upstream sections named in §9.
   `crates/kernel`. Triya reaches geometry **only through commands** (ADR-0003).
 
 ## 3. Product name and identifiers
-Display name **Triya CAD 3D**; organisation **Open Engineering Tools**; constants come from
+Display name **Triya Solid**; organisation **Open Engineering Tools**; constants come from
 `triya-brand` (`APP_NAME`, `APP_ID = "in.openengtools.triya"`, URLs, `about_text()`). Rename
 **only** what users see: window title, About, PWA manifest, icons, og tags, web `data-bin`,
 binary names under `triya/apps/`, data folders, MCP `serverInfo.name`.
@@ -99,12 +99,12 @@ extension slot is the one exception and is named for greppability).
   analytic-volume test; the GA has a parity test against the retired 0.1 goldens
   (`triya/crates/triya-ga/tests/ga.rs`, `tests/parity/`).
 - Add `// SPDX-License-Identifier: MIT OR Apache-2.0` and
-  `// Copyright (c) 2026 Triya CAD 3D contributors` to every new Rust file; every new data table
+  `// Copyright (c) 2026 Triya Solid contributors` to every new Rust file; every new data table
   gets an ATTRIBUTION.md row (source, licence, what was derived); every file with an asset
   extension (png/svg/…) anywhere in the tree needs an ATTRIBUTION row (`cargo xtask assets`).
 
 ## 8. Workflow for this fork
-- `origin` is `github.com/<you>/triya-cad-3d`; `upstream` is `tangency-labs/solidcraft`.
+- `origin` is `github.com/Triya-Labs/triya-solid`; `upstream` is `tangency-labs/solidcraft`.
   Work on branches named `triya/<phase>-<topic>`, open a PR, let `CI` + `Triya CI` run, then
   `gh pr merge --squash --delete-branch`. Never push to `main` directly; never force-push `main`.
 - Commit messages: `triya(<crate>): <what>` for overlay code, `seam: <file> — <why>` for the

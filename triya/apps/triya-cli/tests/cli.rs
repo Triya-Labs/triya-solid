@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The built `triya-cli` knows the vessel and drawing commands and exports the example cylinder as
 //! STEP and its GA drawing as PDF.
 
@@ -101,8 +101,8 @@ fn mcp_handshake_reports_triya_and_lists_the_vessel_commands() {
     let mut lines = text.lines();
     let init: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
     let info = &init["result"]["serverInfo"];
-    assert_eq!(info["name"], "triya-cad-3d", "{init}");
-    assert_eq!(info["title"], "Triya CAD 3D");
+    assert_eq!(info["name"], "triya-solid", "{init}");
+    assert_eq!(info["title"], "Triya Solid");
     assert_eq!(info["version"], triya_brand::VERSION);
     let commands = lines.next().unwrap();
     assert!(commands.contains("vessel.regenerate"), "{commands}");

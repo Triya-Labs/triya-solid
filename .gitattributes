@@ -27,7 +27,7 @@ solidcore/** linguist-vendored
 # platform.
 solidcore/crates/solidcore/tests/data/threads/** -text
 
-# Triya CAD 3D — merge policy for root files the fork owns outright.
+# Triya Solid — merge policy for root files the fork owns outright.
 # "merge=ours" keeps OUR version on every `git merge upstream/main` (needs
 # `git config merge.ours.driver true`, see REPO-SETUP.md §4). Everything else merges normally.
 README.md                               merge=ours

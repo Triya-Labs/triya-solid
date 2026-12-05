@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 E2.3: the Vessel panel's Bundle page shows an exchanger's tube layout (counts per pass,
 //! baffles, the level of detail) and paints every hole; its edits are `hx.bundle.set` and its
 //! level switch is `hx.lod`, the same commands a script sends.

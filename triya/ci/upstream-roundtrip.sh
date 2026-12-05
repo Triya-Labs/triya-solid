@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 #
 # T7.3 / ADR-0006: a design Triya saves opens in UNMODIFIED upstream SolidCraft with its geometry.
 # Builds Triya's CLI from this tree and upstream's `solidcraft-cli` from a clean worktree of the

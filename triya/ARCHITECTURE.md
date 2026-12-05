@@ -1,4 +1,4 @@
-# Triya CAD 3D — architecture
+# Triya Solid — architecture
 
 Triya = SolidCraft v0.22.0 (unchanged apart from the seams; base since 2026-10-25) + an **overlay** of Triya crates that
 reach the CAD only through its command layer. Exact upstream types, ids and anchors are in
@@ -33,7 +33,7 @@ imports `solidcraft-kernel` or `truck`; `triya-vessel` and `triya-drawing` impor
 egui; `triya-ui` is the only egui crate.
 
 ## 2. Seams (the only upstream edits) — source of truth: `patches/PATCHES.md`
-Thirteen rows over ten files at kickoff, each marked `Modified by Triya CAD 3D` where the
+Thirteen rows over ten files at kickoff, each marked `Modified by Triya Solid` where the
 syntax allows, enforced by `ci/check-patch-whitelist.sh`:
 1. root `Cargo.toml` — workspace `members` += `triya/crates/*`, `triya/apps/*`; five
    `[workspace.dependencies]` entries.
@@ -141,7 +141,7 @@ the beta vessel size within the DoD.
 
 ## 7. Agent/MCP surface
 `triya-cli mcp` = upstream MCP with Triya commands registered and `serverInfo.name =
-"triya-cad-3d"`; vessel and drawing commands appear in `list_commands` automatically because they
+"triya-solid"`; vessel and drawing commands appear in `list_commands` automatically because they
 are registered `CommandSpec`s. Typical agent flow: `execute vessel.new` → `execute vessel.set
 {doc}` → `execute vessel.regenerate` → `inspect_design`/`measure` → `execute vessel.ga.generate`
 → `export`.

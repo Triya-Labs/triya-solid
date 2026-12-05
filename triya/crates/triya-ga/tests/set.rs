@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 F2 acceptance: the whole drawing set of one vessel (A) and one exchanger (AES) is made
 //! by `vessel.ga.generate` as one upstream drawing, sheets numbered in order with a drawing list,
 //! and exported as one PDF, a page a sheet. The exchanger's sheets say what its layout says (tube

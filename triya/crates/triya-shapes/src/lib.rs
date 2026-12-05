@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D analytic geometry (L1 of the overlay): no engine, no kernel, no tables.
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid analytic geometry (L1 of the overlay): no engine, no kernel, no tables.
 //!
 //! What the vessel workspace needs to answer *instantly*, before any solid exists:
 //! - [`pick`]: where a ray (a mouse ray in the 3D view) first meets a vessel whose shell is a set

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The post hook (Plan-2 E1.4, E1.5, E2.4): the bundle's holes at outline and full level
 //! ([`crate::bundle::hole_calls`]), components and the bundle's slider ([`crate::assembly`]),
 //! then stacked units. Once the vessel engine has built the bottom unit,

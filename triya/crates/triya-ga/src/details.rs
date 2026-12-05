@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The setting plan and the detail sheets (Plan-2 F2.1, F2.3), drawn by upstream from the
 //! regenerated bodies, so what they show is the model:
 //!

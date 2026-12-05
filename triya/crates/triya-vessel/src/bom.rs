@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Bill of materials and weights (T4.5, `vessel.bom`).
 //!
 //! Every item's weight comes from the volume `inspect.measure` reports for its body, times the

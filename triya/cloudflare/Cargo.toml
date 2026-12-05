@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 # The Cloudflare Worker in front of the web app's static files (triya/docs/cloudflare.md).
 # Its own workspace: it builds only for Cloudflare (worker-build), not with `cargo xtask ci`.
 [package]

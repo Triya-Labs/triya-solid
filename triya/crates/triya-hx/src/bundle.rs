@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The tube bundle (Plan-2 E2): the tube layout, cross baffles and support plates, tie rods and
 //! spacers, sealing strips, impingement plates and dummy tubes, at three levels of detail, and the
 //! bundle's bill of materials.

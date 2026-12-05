@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Where a model point lands on an upstream view's paper.
 //!
 //! An upstream view is centred on its sheet at its place (`place.at`, paper mm from the sheet's

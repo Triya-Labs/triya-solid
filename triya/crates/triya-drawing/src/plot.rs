@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plotters (`docs/drawing-model.md` §6): a pen-style sink a sheet is drawn into, in sheet
 //! millimetres (y up). `triya-ga`'s paper strokes (the GA's sheet sketches) and the egui preview
 //! in `triya-ui` implement it (the 0.1 SVG, DXF and PDF writers were retired in Plan-2 F1.5), and

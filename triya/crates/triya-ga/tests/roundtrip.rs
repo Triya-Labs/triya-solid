@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! T7.3: a regenerated vessel with its GA survives save and open. The saved `.sc` holds native
 //! features only (sketches, revolves), the vessel's plugin files, two metadata entries and the GA as
 //! an upstream drawing (Plan-2 F1), so opening it needs no vessel command: the geometry, the vessel

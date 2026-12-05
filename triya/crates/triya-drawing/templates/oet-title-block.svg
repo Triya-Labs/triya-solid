@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="180mm" height="56mm" viewBox="0 0 180 56">
-  <!-- Triya CAD 3D: the Open Engineering Tools default title block (original work, MIT OR Apache-2.0).
+  <!-- Triya Solid: the Open Engineering Tools default title block (original work, MIT OR Apache-2.0).
        Units are sheet mm, y down from the block's top-left corner. Placeholders: {{org}} {{project}}
        {{title}} {{drawing_no}} {{rev}} {{size}} {{drawn_by}} {{checked_by}} {{date}} {{scale}} {{sheet}}. -->
   <rect x="0" y="0" width="180" height="56"/>

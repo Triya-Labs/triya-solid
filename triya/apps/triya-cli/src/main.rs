@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
-//! Triya CAD 3D headless command line: upstream's `solidcraft-cli` (every subcommand: `run`,
+// Copyright (c) 2026 Triya Solid contributors
+//! Triya Solid headless command line: upstream's `solidcraft-cli` (every subcommand: `run`,
 //! `eval`, `snapshot`, `commands`, `mcp`, …) with the overlay's `vessel.*` commands registered
-//! before the first `Session`, and the stdio MCP server reporting `serverInfo.name = "triya-cad-3d"`
+//! before the first `Session`, and the stdio MCP server reporting `serverInfo.name = "triya-solid"`
 //! ([`triya_mcp`]). Since SolidCraft v0.53 the CLI is a library (`solidcraft_cli::run`), so this
 //! binary calls it instead of compiling a copy of its source.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! PLAN-2 A.8 spike (decision T2): a vessel document kept in the design's plugin data
 //! (`Document.plugin_data["triya/model.json"]`) next to the metadata marker survives a container
 //! save and open by upstream's own reader and writer, byte for byte, with no Triya code involved.

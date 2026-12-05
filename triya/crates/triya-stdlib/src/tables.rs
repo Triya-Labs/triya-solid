@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! JSON tables and the set the modeller looks rows up in.
 //!
 //! Every table file is `{"source": …, "note"?, "standard"?: StandardRef, "rows": […]}`; every row

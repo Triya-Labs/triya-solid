@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 #
 # Makes upstream's ratchet checks judge only what Triya adds: points `origin/main` at the upstream
 # release Triya is based on. For CI checkouts; on a dev clone the next `git fetch` puts it back.

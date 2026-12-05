@@ -1,5 +1,5 @@
 {
- "source": "Triya CAD 3D support presets: proportional rules by vessel outside diameter, written for Triya (no standard, catalogue or company sheet copied)",
+ "source": "Triya Solid support presets: proportional rules by vessel outside diameter, written for Triya (no standard, catalogue or company sheet copied)",
  "note": "Lengths in mm. Keys OD<mm>: a vessel OD without a row takes the nearest smaller one. Starting points for modelling, not design: every value must be checked against the project's standard.",
  "rows": [
   {
@@ -28,7 +28,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -59,7 +59,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -90,7 +90,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -121,7 +121,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -152,7 +152,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -183,7 +183,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -214,7 +214,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -245,7 +245,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -276,7 +276,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -307,7 +307,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -338,7 +338,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -369,7 +369,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -400,7 +400,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -431,7 +431,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -462,7 +462,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -493,7 +493,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "For vessels of this outside diameter up to the next row. Width = rib length; base plate spans the horns of a 120\u00b0 saddle with its wear plate. Check against the project's standard before fabrication."
@@ -516,7 +516,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -539,7 +539,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -562,7 +562,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -585,7 +585,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -608,7 +608,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -631,7 +631,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -654,7 +654,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -677,7 +677,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -700,7 +700,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -723,7 +723,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -746,7 +746,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -769,7 +769,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -792,7 +792,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -815,7 +815,7 @@
     }
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Pipe legs for vessels of this outside diameter up to the next row; length is the project's."
@@ -832,7 +832,7 @@
     "hole_dia_mm": 40
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Plate lugs for vessels of this outside diameter up to the next row; not a rated lifting design \u2014 size lugs for the actual lift."
@@ -849,7 +849,7 @@
     "hole_dia_mm": 50
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Plate lugs for vessels of this outside diameter up to the next row; not a rated lifting design \u2014 size lugs for the actual lift."
@@ -866,7 +866,7 @@
     "hole_dia_mm": 50
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Plate lugs for vessels of this outside diameter up to the next row; not a rated lifting design \u2014 size lugs for the actual lift."
@@ -883,7 +883,7 @@
     "hole_dia_mm": 60
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Plate lugs for vessels of this outside diameter up to the next row; not a rated lifting design \u2014 size lugs for the actual lift."
@@ -900,7 +900,7 @@
     "hole_dia_mm": 60
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Plate lugs for vessels of this outside diameter up to the next row; not a rated lifting design \u2014 size lugs for the actual lift."
@@ -917,7 +917,7 @@
     "hole_dia_mm": 75
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Plate lugs for vessels of this outside diameter up to the next row; not a rated lifting design \u2014 size lugs for the actual lift."
@@ -934,7 +934,7 @@
     "hole_dia_mm": 75
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Plate lugs for vessels of this outside diameter up to the next row; not a rated lifting design \u2014 size lugs for the actual lift."
@@ -951,7 +951,7 @@
     "hole_dia_mm": 75
    },
    "source": [
-    "Triya CAD 3D proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
+    "Triya Solid proportional rule written for this table (docs/standards-library.md \u00a72); not taken from any standard, catalogue or company sheet"
    ],
    "verified": "derived",
    "note": "Plate lugs for vessels of this outside diameter up to the next row; not a rated lifting design \u2014 size lugs for the actual lift."

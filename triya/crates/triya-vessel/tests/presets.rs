@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! T4.4 acceptance: an attachment's `standard_ref` + `size_key` take the dimensions of a preset
 //! row. Importing a fictional private table (`vessel.import_tables`) changes the generated
 //! saddle; the shipped proportional presets (`OD<mm>`) fill a bare saddle; the repository's

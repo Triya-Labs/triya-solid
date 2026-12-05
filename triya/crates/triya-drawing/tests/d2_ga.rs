@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Plan-2 D2 exit: every new support, internal and outfit kind appears on the GA. The D2 fixtures
 //! (a column and a horizontal drum) are drawn: every attachment is marked in the elevation or the
 //! plan, the internals are dashed (hidden lines), and the positioned kinds are dimensioned from

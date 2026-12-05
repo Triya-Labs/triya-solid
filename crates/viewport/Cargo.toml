@@ -8,7 +8,7 @@ license.workspace = true
 [lints]
 workspace = true
 
-# Modified by Triya CAD 3D: `app_icon` draws the fork's own mark (src/lib.rs) instead of the brand-licensed one.
+# Modified by Triya Solid: `app_icon` draws the fork's own mark (src/lib.rs) instead of the brand-licensed one.
 [features]
 overlay-icons = []
 

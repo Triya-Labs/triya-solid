@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Profile pieces in the half-plane through the axis: `[r, z]` = distance from the axis, position
 //! along it. Revolved about the axis, each one is a cone or cylinder (a line), a sphere or torus
 //! (an arc) or a spheroid (a quarter ellipse).

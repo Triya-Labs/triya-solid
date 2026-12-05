@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! T4.3 acceptance: a stiffening ring (bar outside, angle inside), a hollow half-pipe limpet coil, three
 //! lifting lugs (longitudinal on a pad, circumferential, trunnion), an insulation support ring
 //! and four clips on one course. Every body's measured volume matches its closed form; the coil's

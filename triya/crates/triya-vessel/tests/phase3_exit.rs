@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Phase 3 exit: reference vessel A's six nozzles (radial with pad, hillside, tangential, tilted
 //! with inside projection, normal to the bottom head, manway parallel to the axis on the top
 //! head), each with its B16.5 flange, build on the regenerated shell; anything the kernel cannot

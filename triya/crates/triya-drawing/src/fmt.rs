@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Numbers as a drawing writes them: millimetres without a trailing `.0`, at most two decimals.
 
 /// `1600`, `12.5`, `0.25`; non-finite numbers as `-`.

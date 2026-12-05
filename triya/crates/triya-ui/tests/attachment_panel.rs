@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! PLAN T5.3 and T5.4: the attachment page and the plan-view widget. Picking a vessel body in the
 //! 3D view selects its element or attachment; adding a nozzle from the panel stores exactly what
 //! the same `vessel.attachment.add` from MCP stores; angles snap 22.5° on shells and 5° on heads;

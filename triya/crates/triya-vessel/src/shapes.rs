@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The vessel as `triya-shapes` sees it: the shell profiles for ray picks, girth seams, and the
 //! convex envelopes of attachments for clash and clearance checks. Analytic and instant: nothing
 //! here runs the engine.

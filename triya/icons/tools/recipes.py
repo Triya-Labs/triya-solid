@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 """Which drawing each icon id gets: RECIPES[family][id] is a function returning the master's
 elements (or vocab.U() to copy an MIT OR Apache-2.0 upstream master unchanged).
 

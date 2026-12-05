@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! PLAN T5.2: the stack editor. The panel shows the elements with their live stations, every
 //! edit is a `vessel.set` JSON-pointer patch (or another `vessel.*` command) run through
 //! `app.run`, a diameter change at the bottom propagates up the stack, and Regenerate runs off

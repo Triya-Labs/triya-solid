@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Copyright (c) 2026 Triya CAD 3D contributors
+# Copyright (c) 2026 Triya Solid contributors
 """Proves that no SolidCraft brand-licensed asset (LICENSE-BRAND) ships in a Triya build.
 
 usage:

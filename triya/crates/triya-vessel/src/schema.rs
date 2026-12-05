@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Input and output schemas of the Plan-2 commands (`vessel.place`, `move`, `copy`, `pattern`,
 //! `mirror`, `renumber`, `template.new`, `template.list`, `check`, `storage`): upstream's
 //! contract types (`solidcraft_engine::schema`, `docs/book/src/dev/schemas.md`). Each handler

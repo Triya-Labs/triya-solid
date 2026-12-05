@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! Drawing `triya-drawing`'s paper (its tables and the orientation diagram) onto an upstream
 //! drawing: [`PaperPlotter`] is a [`Plotter`] that collects pen strokes and texts, and
 //! [`Strokes::draw`] puts them in one sheet sketch (or a view's sketch) and the texts in notes.

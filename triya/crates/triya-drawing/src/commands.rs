@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! What the GA commands (`triya-ga`'s `vessel.ga.*`) share with this crate: the options a design
 //! keeps under [`SHEET_KEY`] and the analytic sheet ([`sheet`]) the GA drawing's layout, rules and
 //! tables come from (ADR-0004). Weights come from `vessel.bom`, run as a nested command the way

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! On the 3D view (Plan-2 C.3): the place tool's ghost, handles on the selected nozzle, mark
 //! labels, and x-ray. All of it is analytic: the ghost and the handles come from the same
 //! `triya_vessel::nozzle` geometry the generator builds from, projected with upstream's

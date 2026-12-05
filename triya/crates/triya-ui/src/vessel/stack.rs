@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copyright (c) 2026 Triya CAD 3D contributors
+// Copyright (c) 2026 Triya Solid contributors
 //! The stack editor (PLAN T5.2): the vessel's elements in stack order with their stations, add /
 //! insert / delete / move, the fields of the selected element, and the vessel-wide settings
 //! (orientation, datum, diameter basis). Only type, diameter, thickness and length are needed:
