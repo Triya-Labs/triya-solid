@@ -97,10 +97,12 @@ what to look at. No motivational text. If a result is uncertain (an unverified t
 tolerance you chose), say so in the PR and in the code comment.
 
 ## 9. CI tiers and keeping a branch current
-`Triya CI` (`.github/workflows/triya-ci.yml`) runs in two tiers. Rust jobs run on Blacksmith
-(`blacksmith-16vcpu-ubuntu-2404`, 64 GB, billed per minute; the repository variable
-`TRIYA_HEAVY_RUNNER` overrides the label); `changes`, `seams` and `gate` run on GitHub's free
-`ubuntu-24.04` (owner's decision, 2026-12-05). No swap files or `CARGO_BUILD_JOBS` limits: those
+`Triya CI` (`.github/workflows/triya-ci.yml`) runs in two tiers. Rust jobs run on Tuist's
+`tuist-large` profile (8 vCPU / 32 GB, billed per minute; owner's decision, 2026-12-11, replacing
+Blacksmith); the repository variable `TRIYA_HEAVY_RUNNER` overrides the label for every Rust job
+(`blacksmith-16vcpu-ubuntu-2404` switches back to Blacksmith); `changes`, `seams` and `gate` run
+on GitHub's free `ubuntu-24.04`. Each Rust job ends with its peak memory and disk
+(`triya/ci/runner-usage.sh`). No swap files or `CARGO_BUILD_JOBS` limits: those
 were for GitHub's 16 GB runners.
 - **Fast gate** (every pull request push; a push to main runs `seams` only): `seams` (whitelist, seam
   patches, brand-asset source check, SPDX, illustrative rows) and `triya-crates` (fmt, clippy,
@@ -123,7 +125,7 @@ were for GitHub's 16 GB runners.
   GitHub Pages is retired.
 - **A red weekly full tier** belongs to the threads whose PRs merged since the last green one:
   fix it before starting new work.
-- **Cost**: every Blacksmith minute is billed. Don't push to a pull request just to re-run CI,
+- **Cost**: every paid-runner minute is billed. Don't push to a pull request just to re-run CI,
   don't dispatch the full tier when the fast gate and local runs cover the change, and keep
   upstream's workflows disabled (each upstream merge may add new ones: check
   `.github/workflows/` in the merge and ask the owner to disable them).
