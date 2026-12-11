@@ -3,11 +3,14 @@
 # this one runs the overlay rules, Triya's crates and the upstream gates our seams can break.
 # The web app is built, tested and deployed by `Triya Cloudflare` (triya-cloudflare.yml).
 #
-# Runners (owner's decision, 2026-12-05): the Rust jobs run on Blacksmith's 16 vCPU / 64 GB
-# runners, billed per minute (the repository variable TRIYA_HEAVY_RUNNER, if set, picks another
-# runner label for all of them, e.g. blacksmith-8vcpu-ubuntu-2404); the light jobs (`changes`, `seams`, `gate`) on GitHub's standard
-# runners, free for this public repository. No swap files or compile-job limits: they were only
-# there to keep GitHub's 16 GB runners alive.
+# Runners (owner's decision, 2026-12-11, replacing Blacksmith from 2026-12-05): the Rust jobs run
+# on Tuist's `tuist-large` profile (8 vCPU / 32 GB, Ubuntu 24.04, billed per minute; profiles are
+# set in the Tuist dashboard). The repository variable TRIYA_HEAVY_RUNNER, if set, picks another
+# label for all of them: `blacksmith-16vcpu-ubuntu-2404` switches back to Blacksmith without a
+# commit. The light jobs (`changes`, `seams`, `gate`) run on GitHub's standard runners, free for
+# this public repository. No swap files or compile-job limits: they were only there to keep
+# GitHub's 16 GB runners alive. Each Rust job logs its peak memory and disk
+# (triya/ci/runner-usage.sh) so the runner size can be checked.
 #
 # Two tiers (triya/AGENTS.md §9):
 # - Fast gate, every pull request push: `seams` and `triya-crates` (Triya's own crates: fmt,
@@ -126,13 +129,14 @@ jobs:
     name: Triya crates (clippy + tests)
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
-    # The fast gate. Dependencies from crates.io come from rust-cache (Blacksmith serves the
-    # actions cache from its own store, unchanged actions), saved by main only so pull requests
-    # never evict main's copy.
-    timeout-minutes: 60
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'tuist-large' }}
+    # The fast gate. Dependencies from crates.io come from rust-cache (GitHub's actions cache),
+    # saved by main only so pull requests never evict main's copy.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Runner shape (cores, memory, disk) and usage log
+        run: bash triya/ci/runner-usage.sh start
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -179,6 +183,10 @@ jobs:
 
   # The one check to require on main: fails when a fast-gate job failed or was cancelled, passes
   # when `triya-crates` was skipped for a documents-only pull request.
+      - name: Runner usage (peak memory and disk)
+        if: always()
+        run: bash triya/ci/runner-usage.sh report
+
   gate:
     name: Triya CI gate
     needs: [changes, seams, triya-crates]
@@ -203,10 +211,12 @@ jobs:
     name: Phase exits (3, B, 4, E1, H.2 samples, E2)
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
-    timeout-minutes: 90
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'tuist-large' }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - name: Runner shape (cores, memory, disk) and usage log
+        run: bash triya/ci/runner-usage.sh start
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -236,16 +246,21 @@ jobs:
       - name: Phase E2 exit, AEL 1300-6000 at full detail, every tube, plate and tubesheet within 0.1 % of the layout's volumes
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo test -p triya-hx --lib -- --ignored --exact tests::bundle_full_detail_2000_tubes tests::a_bundle_of_over_1000_tubes_goes_into_its_component --nocapture --test-threads=1
+      - name: Runner usage (peak memory and disk)
+        if: always()
+        run: bash triya/ci/runner-usage.sh report
 
   upstream-roundtrip:
     name: Opens in unmodified upstream v0.55.0 (ADR-0006)
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'tuist-large' }}
     # Two debug builds: Triya's CLI and upstream's at the tag.
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Runner shape (cores, memory, disk) and usage log
+        run: bash triya/ci/runner-usage.sh start
       - name: Fetch upstream baseline tag
         run: |
           git remote add upstream https://github.com/tangency-labs/solidcraft.git || true
@@ -259,21 +274,26 @@ jobs:
       # vessel A's shell plus `vessel.ga.generate`). One run: each run builds upstream afresh.
       - name: a regenerated vessel with its GA, saved by Triya, opens in upstream's CLI with the same bodies
         run: bash triya/ci/upstream-roundtrip.sh triya/crates/triya-ga/examples/vessel-a-shell-ga.json
+      - name: Runner usage (peak memory and disk)
+        if: always()
+        run: bash triya/ci/runner-usage.sh report
 
   upstream-gates:
-    # Upstream's own CI is disabled in this repository (it would bill dozens of Blacksmith jobs per
+    # Upstream's own CI is disabled in this repository (it would bill dozens of paid-runner jobs per
     # push). This job runs the upstream gates our seams can break: the repository checks, workspace
     # clippy, and the tests of the crates the seams touch (ribbon, product name, command registry,
     # layers, web offline template).
     name: Upstream gates (repository checks, clippy, seam crates' tests)
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
-    timeout-minutes: 75
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'tuist-large' }}
+    timeout-minutes: 120
     env:
       SOLIDCRAFT_GPU: software
     steps:
       - uses: actions/checkout@v4
+      - name: Runner shape (cores, memory, disk) and usage log
+        run: bash triya/ci/runner-usage.sh start
       - uses: dtolnay/rust-toolchain@stable
         with: { components: 'clippy, rustfmt' }
       - uses: Swatinem/rust-cache@v2
@@ -309,3 +329,6 @@ jobs:
           cargo test --locked --profile ci -p solidcraft-ui-egui --lib -- --test-threads=4 \
             workspace:: i18n:: home:: help:: toolbar:: --skip render_workspace::
           cargo test --locked -p xtask
+      - name: Runner usage (peak memory and disk)
+        if: always()
+        run: bash triya/ci/runner-usage.sh report

@@ -112,7 +112,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.site == 'true'
     # wasm-bindgen needs more than 16 GB for the ~310 MB linked wasm since v0.53.
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'tuist-large' }}  # Tuist 8 vCPU / 32 GB (triya-ci.yml header)
     timeout-minutes: 60
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -121,6 +121,8 @@ jobs:
       DEPLOY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Runner shape (cores, memory, disk) and usage log
+        run: bash triya/ci/runner-usage.sh start
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: wasm32-unknown-unknown }
       - uses: Swatinem/rust-cache@v2
@@ -191,3 +193,6 @@ jobs:
       - name: No Cloudflare secrets
         if: env.DEPLOY == 'true' && (env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '')
         run: echo "::notice::Built and tested the site; add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy (triya/docs/cloudflare.md)."
+      - name: Runner usage (peak memory and disk)
+        if: always()
+        run: bash triya/ci/runner-usage.sh report
