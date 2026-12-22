@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
 # 2. An exchanger from its designation
 
-You make a TEMA AES exchanger, 600 shell ID with 4000 tubes, look at its bundle and pull it.
-About 15 minutes.
+You make a TEMA AES exchanger, 600 mm shell ID with tubes 4000 mm long, look at its bundle and pull
+it. About 15 minutes.
 
 ## Type the designation
 1. On the toolbar click **Exchanger…**. Type the designation `AES` and the size `600-4000`

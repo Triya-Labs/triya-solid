@@ -11,9 +11,11 @@ You make the drawing set for a vessel, export it, and take off weights and mater
    of materials, design data, notes, revisions and the title block) and the other sheets of the
    set: nozzle orientation, nozzle and support details, and for an exchanger the setting plan,
    tubesheet layout, baffles and support plates, and tube bundle.
-2. The set opens in the **Drawing** workspace as an ordinary drawing: move a dimension, add a
-   note, change the title block. After you change the vessel, click **Update** on the Drawing
-   page: the drawing follows and keeps your hand edits.
+   The page shows a preview; **Open large** enlarges it.
+2. To edit the set, click **Workspace ▾** at the top left and choose **Drawing**. It is an
+   ordinary drawing: move a dimension, add a note, change the title block. The same button brings
+   you back to **Design**. After you change the vessel, click **Update** on the Drawing page: the
+   drawing follows and keeps your hand edits.
 3. *Export* on the Drawing page writes **SVG**, **DXF** or **PDF** (one page a sheet). The
    Drawing workspace's own export also writes PNG.
 

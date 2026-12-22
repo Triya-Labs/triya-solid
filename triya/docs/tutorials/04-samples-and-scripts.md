@@ -19,8 +19,8 @@ it, draw it: a sample opens as an ordinary design (one undo step takes it away a
 | `filter-bolted-cover` | Basket filter with a bolted cover |
 | `hx-aes`, `hx-bem`, `hx-beu`, `hx-ael`, `hx-aep`, `hx-aet`, `hx-aew`, `hx-akt` | one TEMA exchanger of each common type |
 
-In the web app a link opens a sample: `…/app/?sample=hx-beu`. Add `&regenerate` to build it at
-once (`&join` joins the nozzles; `&shell` leaves the attachments out).
+In the web app a link opens a sample: `https://triya-solid.openengtools.com/?sample=hx-beu`. Add
+`&regenerate` to build it at once (`&join` joins the nozzles; `&shell` leaves the attachments out).
 
 ## Commands
 Everything in the workspace is a command, and every command can be run from a script, the

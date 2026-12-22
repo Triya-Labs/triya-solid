@@ -56,8 +56,12 @@ async function snap(label) {
   await page.screenshot({ timeout: 900000, path: path.join(dir, `${String(shot).padStart(2, '0')}-${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`) });
 }
 
+// Where a control is; a control the next frames still have to draw (a slow machine) is waited for.
 async function at(handle) {
-  const r = await call('ui.at', { handle });
+  let r;
+  for (let i = 0; ; i += 1) {
+    try { r = await call('ui.at', { handle }); break; } catch (e) { if (i >= 50) throw e; await sleep(200); }
+  }
   if (Array.isArray(r)) return { x: r[0], y: r[1] };
   if (r && typeof r.x === 'number') return r;
   if (r && Array.isArray(r.at)) return { x: r.at[0], y: r.at[1] };
@@ -132,6 +136,9 @@ const result = (r) => (r && r.result) || r;
   const outlineS = await idle();
   await snap(`outline regenerated in ${outlineS.toFixed(0)} s`);
   log.push(['AES 600-4000 at outline', outlineS]);
+  // A regeneration that stops with an error is idle too: the tubes must be there.
+  const tubes = (result(await exec('inspect.measure', {})).bodies || []).filter((b) => b.name.startsWith('Vessel TB')).length;
+  if (tubes < 10) throw new Error(`Detail: Outline built ${tubes} tube bodies`);
   const pull = result(await exec('hx.pull', { steps: 2 }));
   await snap('hx.pull');
   if (!pull || pull.clear !== true) throw new Error(`hx.pull: ${JSON.stringify(pull).slice(0, 300)}`);
@@ -146,13 +153,15 @@ const result = (r) => (r && r.result) || r;
   await snap(`vessel A regenerated in ${aS.toFixed(0)} s`);
   log.push(['sample vessel-a opened and regenerated (auto)', aS]);
   await click('triya:page:drawing', 'Drawing page');
-  const t0 = Date.now();
-  const ga = result(await exec('vessel.ga.generate', {}));
-  const gaS = (Date.now() - t0) / 1000;
-  log.push(['vessel A drawing set generated', gaS]);
-  await sleep(1500);
+  await press('triya:drawing:generate', 'Generate');
+  const gaS = await idle();
   await snap(`drawing set generated in ${gaS.toFixed(0)} s`);
-  if (!ga || !(ga.sheets || ga.drawing || ga.sheet)) console.log('ga reply', JSON.stringify(ga).slice(0, 300));
+  log.push(['vessel A drawing set generated', gaS]);
+  if (!JSON.stringify(result(await exec('drawing.list', {}))).includes('GA')) throw new Error('Generate made no drawing set');
+  await click('ribbon:workspace', 'Workspace menu');
+  await click('workspace:menu:drawing', 'the set in the Drawing workspace');
+  await click('ribbon:workspace', 'Workspace menu');
+  await click('workspace:menu:design', 'back to Design');
   await click('tab:VESSEL', 'back to the VESSEL tab');
   await click('triya:tables', 'Tables menu');
   await click('triya:tables:weights', 'Weights and CoG');
