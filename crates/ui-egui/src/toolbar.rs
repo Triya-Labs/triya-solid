@@ -864,10 +864,12 @@ pub(crate) fn file_rows(app: &SolveApp) -> Vec<crate::ui_kit::Item> {
             "file.menu.scene",
             tr!(app, "file_menu.scene"),
             "export",
-            vec![
-                row("export_glb", tr!(app, "file_menu.glb"), "", "export", shown),
-                row("export_usd", tr!(app, "file_menu.openusd"), "", "export", shown),
-            ],
+            // Modified by Triya Solid: the web app has no OpenUSD writer.
+            [("glb", "export_glb", tr!(app, "file_menu.glb")), ("usd", "export_usd", tr!(app, "file_menu.openusd"))]
+                .into_iter()
+                .filter(|(format, ..)| solidcraft_engine::io::formats::in_build(format))
+                .map(|(_, id, label)| row(id, label, "", "export", shown))
+                .collect(),
         ),
         sub(
             "file.menu.simulation",

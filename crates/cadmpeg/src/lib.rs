@@ -36,9 +36,11 @@ mod records;
 mod tests;
 mod usd_meshes;
 mod validation;
+mod without_codecs; // Modified by Triya Solid: Triya's web app is built without cadmpeg's codecs.
 
 #[doc(hidden)]
 pub mod staged;
+pub use without_codecs::CODECS;
 
 /// The size limit [`ImportOptions::new`] sets, and the size cadmpeg's decoding caps are scaled
 /// against: the default limit for STEP and the other CAD files read as an Import feature.
@@ -170,6 +172,9 @@ pub fn formats() -> &'static [FormatInfo] {
 /// The format `bytes` are, from their contents alone (no file name is consulted): `None` when
 /// they are none of [`Format`]'s, a STEP file included.
 pub fn detect(bytes: &[u8]) -> Option<Format> {
+    if !CODECS {
+        return None; // Modified by Triya Solid: a build without the codecs.
+    }
     solidcraft_kernel::guard("cadmpeg detect", || Ok(decode::contents_format(bytes))).ok().flatten()
 }
 
@@ -277,6 +282,9 @@ pub enum ExchangeError {
 /// where they say which format they are, and they must be `format`: a caller that has only a file
 /// name asks [`detect`] first. The file name's extension decides only when the contents do not say.
 pub fn import(bytes: &[u8], format: Format, options: &ImportOptions) -> Result<Imported, ExchangeError> {
+    if !CODECS {
+        return Err(without_codecs::unread(&options.name)); // Modified by Triya Solid: a build without the codecs.
+    }
     solidcraft_kernel::guard("cadmpeg import", || Ok(read(bytes, format, options))).unwrap_or_else(|e| Err(ExchangeError::Internal(e.to_string())))
 }
 
@@ -456,6 +464,9 @@ pub struct ExportNeeds {
 
 /// What [`export`] reads of a model for `format` with `options`.
 pub fn needs(format: Format, options: &ExportOptions) -> ExportNeeds {
+    if !CODECS {
+        return without_codecs::NEEDS; // Modified by Triya Solid: a build without the codecs.
+    }
     export_write::needs(export_write::Target::of(format), options)
 }
 
@@ -609,6 +620,9 @@ pub struct Exported {
 /// `model` as a file of `format`, called `options.name`. OpenUSD, Rhino and IGES are written;
 /// FreeCAD is refused ([`FREECAD_REFUSED`]).
 pub fn export(model: &ExportModel, format: Format, options: &ExportOptions) -> Result<Exported, ExchangeError> {
+    if !CODECS {
+        return Err(without_codecs::unwritten(&options.name)); // Modified by Triya Solid: a build without the codecs.
+    }
     solidcraft_kernel::guard("cadmpeg export", || Ok(export_write::write(model, export_write::Target::of(format), options)))
         .unwrap_or_else(|e| Err(ExchangeError::Internal(e.to_string())))
 }
