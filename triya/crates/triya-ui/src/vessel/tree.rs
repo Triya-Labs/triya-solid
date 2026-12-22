@@ -252,7 +252,7 @@ mod tests {
         let mut seen = Vec::new();
         for _ in 0..2 {
             seen.clear();
-            let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
                 ui.scope(|ui| {
                     ui.set_max_width(200.0);
                     for (text, reserve) in
@@ -262,6 +262,7 @@ mod tests {
                     }
                 });
             });
+            out.textures_delta.clear();
         }
         assert_eq!(seen.len(), 3);
         assert!(seen.iter().all(|(width, room)| *width <= room + 0.5), "{seen:?}");
