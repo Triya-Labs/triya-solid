@@ -868,7 +868,7 @@ index 75d9f513ff46493bddff18bf59b1553800cb54f9..9addffd8aa8559ca55bf23b88e344f3d
  }
 diff --git a/crates/cadmpeg/src/without_codecs.rs b/crates/cadmpeg/src/without_codecs.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..215978ae0fdd2d297c0463112cee673f01c3b121
+index 0000000000000000000000000000000000000000..f2dee839580564bceada5599ddbce44034a83275
 --- /dev/null
 +++ b/crates/cadmpeg/src/without_codecs.rs
 @@ -0,0 +1,55 @@
@@ -920,7 +920,7 @@ index 0000000000000000000000000000000000000000..215978ae0fdd2d297c0463112cee673f
 +
 +    #[test]
 +    fn a_file_left_out_says_what_to_do_instead() {
-+        assert!(CODECS, "every build but the web app's has the codecs");
++        const { assert!(CODECS, "every build but the web app's has the codecs") };
 +        assert!(unread("pump.FCStd").to_string().contains("save the part as STEP"));
 +        assert!(unread("pump.STP").to_string().contains("Import with cadmpeg"));
 +        assert!(unwritten("pump.usdz").to_string().contains("STEP or GLB"));

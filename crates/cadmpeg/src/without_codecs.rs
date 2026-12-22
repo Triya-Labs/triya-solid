@@ -46,7 +46,7 @@ mod tests {
 
     #[test]
     fn a_file_left_out_says_what_to_do_instead() {
-        assert!(CODECS, "every build but the web app's has the codecs");
+        const { assert!(CODECS, "every build but the web app's has the codecs") };
         assert!(unread("pump.FCStd").to_string().contains("save the part as STEP"));
         assert!(unread("pump.STP").to_string().contains("Import with cadmpeg"));
         assert!(unwritten("pump.usdz").to_string().contains("STEP or GLB"));
