@@ -83,7 +83,7 @@ later. No new file came under `LICENSE-BRAND`; four new icon ids got Triya's own
 
 ## Amendment 5, 2026-12-22 — v0.69.1 (beta base)
 The owner (Shubham, 2026-12-22) asked for one last base move before the beta on 1 January 2027: onto
-upstream v0.69.1 (`a8f497e`, 26,066 commits after v0.55.0), for its speed work and its weld and
+upstream v0.69.1 (`a8f497e`, 23,864 commits after v0.55.0), for its speed work and its weld and
 fillet improvements. Same procedure as amendment 4, with v0.55.0 as the merge base. The base for the
 seam whitelist, the patches and the round-trip job is now v0.69.1. Designs saved from now on are
 `solidcraft/98` and open in SolidCraft v0.69.1 and later. No further base move before the beta, unless

@@ -2,7 +2,7 @@
 
 ## v0.69.1 delta (base since 2026-12-22)
 
-Upstream `a8f497e` (21 Dec 2026), 26,066 commits after v0.55.0; design format 78 → 98. Merged with a
+Upstream `a8f497e` (21 Dec 2026), 23,864 commits after v0.55.0; design format 78 → 98. Merged with a
 merge commit against base v0.55.0 (7 text conflicts: `.gitattributes`, `NOTICE`, `README.md`,
 `ui-egui/documents.rs`, `help.rs`, `workspace.rs`, `xtask/layers.rs`).
 

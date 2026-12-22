@@ -51,3 +51,25 @@ fn a_plain_json_save_refuses_plugin_data() {
     s.doc_mut().plugin_data.insert(KEY.into(), b"{}".to_vec().into());
     assert!(write_design(&s.doc).is_err(), "upstream refuses plain JSON with plugin data: hence the metadata fallback");
 }
+
+/// `fixtures/saved-on-0.55.sc` is `examples/cylinder.json` saved by Triya's CLI on SolidCraft
+/// v0.55.0 (design format 78), the base before v0.69.1: the vessel is read, its features are
+/// recognised as its own (nothing is rebuilt or left behind) and a full rebuild gives the volume
+/// π·(510² − 500²)·2000.
+#[test]
+fn a_design_saved_on_v0_55_opens_with_its_vessel_and_rebuilds() {
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let mut s = Session::new(read_design(include_bytes!("fixtures/saved-on-0.55.sc")).unwrap());
+    let vessel = s.execute("vessel.inspect", &json!({})).unwrap();
+    assert_eq!(vessel["doc"]["elements"].as_array().map(Vec::len), Some(1));
+    let features = s.doc.features.len();
+    let same = s.execute("vessel.regenerate", &json!({})).unwrap();
+    assert_eq!((&same["rebuilt"], &same["kept"]), (&json!([]), &json!(["S1"])));
+
+    let full = s.execute("vessel.regenerate", &json!({"full": true})).unwrap();
+    assert_eq!(full["rebuilt"], json!(["S1"]));
+    assert_eq!(s.doc.features.len(), features, "the old features are replaced, not added to");
+    let volume = s.execute("inspect.measure", &json!({})).unwrap()["bodies"][0]["volume_mm3"].as_f64().unwrap();
+    let exact = std::f64::consts::PI * (510.0f64.powi(2) - 500.0f64.powi(2)) * 2000.0;
+    assert!((volume / exact - 1.0).abs() < 1e-3, "{volume} mm³, {exact} exactly");
+}
