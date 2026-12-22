@@ -5,6 +5,7 @@
 //! plan, the internals are dashed (hidden lines), and the positioned kinds are dimensioned from
 //! the datum.
 
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use triya_drawing::dims;
 use triya_drawing::model::{Edge, Layer, View};
 use triya_drawing::vessel_views::{self, VesselModel};

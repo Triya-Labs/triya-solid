@@ -16,6 +16,9 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+use solidcraft_engine_app as _; // installs the command families when the binary loads
+
 pub mod assembly;
 pub mod bundle;
 pub mod bundle_cmds;

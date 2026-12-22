@@ -8,6 +8,7 @@
 //! Centres of gravity and liquids are checked against closed forms on plain cylinders.
 #![allow(clippy::print_stderr)] // measurements go to the test log
 
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use std::f64::consts::PI;
 
 use serde_json::{Value, json};

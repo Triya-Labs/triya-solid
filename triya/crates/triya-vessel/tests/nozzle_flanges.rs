@@ -6,6 +6,7 @@
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use std::f64::consts::PI;
 use triya_stdlib::{FlangeKind, TableSet};
 

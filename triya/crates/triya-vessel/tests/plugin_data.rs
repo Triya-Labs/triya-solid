@@ -9,6 +9,7 @@
 use serde_json::json;
 use solidcraft_engine::Session;
 use solidcraft_engine::io::{read_design, write_design, write_design_container};
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 
 const KEY: &str = "triya/model.json";
 

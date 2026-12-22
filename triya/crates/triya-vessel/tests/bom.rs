@@ -10,6 +10,7 @@
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 
 fn reference(name: &str) -> Value {
     serde_json::from_str(match name {

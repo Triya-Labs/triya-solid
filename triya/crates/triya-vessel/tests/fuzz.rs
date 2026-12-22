@@ -16,6 +16,7 @@
 use serde_json::{Value, json};
 use solidcraft_engine::doc::metadata::Owner;
 use solidcraft_engine::{EngineError, Session};
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use triya_vessel::model::{MAX_ID_LEN, MAX_LENGTH_MM, VesselDoc};
 

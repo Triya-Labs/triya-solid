@@ -16,6 +16,7 @@
 
 use serde_json::{Map, Value, json};
 use solidcraft_engine::{EngineError, Session};
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use triya_drawing::ga::GaOptions;
 use triya_drawing::model::{Layer, LineStyle, P2};
