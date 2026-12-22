@@ -169,7 +169,12 @@ fn card(ui: &mut egui::Ui, c: &Card, picked: bool, units: super::units::Units, t
     }
     let title: String = if c.title.chars().count() > 24 { c.title.chars().take(23).chain(std::iter::once('…')).collect() } else { c.title.clone() };
     painter.text(rect.left_bottom() + vec2(8.0, -34.0), Align2::LEFT_TOP, title, FontId::proportional(11.5), t.text);
-    let sizes = format!("Ø{} × {} TL–TL", units.show(c.diameter_mm), units.show_with(c.length_mm));
+    // Most exchangers and the basket filter have no tangent-to-tangent length.
+    let sizes = if c.length_mm > 0.0 {
+        format!("Ø{} × {} TL–TL", units.show(c.diameter_mm), units.show_with(c.length_mm))
+    } else {
+        format!("Ø{}", units.show_with(c.diameter_mm))
+    };
     painter.text(rect.left_bottom() + vec2(8.0, -17.0), Align2::LEFT_TOP, sizes, FontId::proportional(10.0), t.text_dim);
     let hover = if c.description.is_empty() { c.title.clone() } else { format!("{}\n\n{}", c.title, c.description) };
     resp.on_hover_text(hover).clicked()

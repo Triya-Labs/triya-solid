@@ -734,6 +734,42 @@ fn the_bundle_stays_in_place_when_its_slider_solves() {
     assert!((pulled.0 - (before.0).0 + 100.0).abs() < 0.01, "pulled 100 mm: {pulled:?} from {:?}", before.0);
 }
 
+/// A change after the first regeneration: a nozzle turned, then another level of detail. The
+/// transfers into the components are made again and not left behind (they stayed in the history,
+/// split the exchanger's folder and stopped every later regeneration).
+#[test]
+fn an_exchanger_changes_after_its_first_regeneration() {
+    registered();
+    let mut s = Session::default();
+    run(&mut s, "hx.new", json!({"designation": "AES 300-1500"}));
+    let check = |s: &mut Session, what: &str| {
+        let r = run(s, "vessel.regenerate", json!({"join_nozzles": false}));
+        let warnings = r["warnings"].to_string();
+        assert!(!warnings.contains("after the build") && !warnings.contains("history folder"), "{what}: {warnings}");
+        let built: Vec<u64> = r["features"].as_array().unwrap().iter().filter_map(Value::as_u64).collect();
+        assert_eq!(s.doc.features.len(), built.len(), "{what}: a feature of no regeneration in the history");
+        assert_eq!(s.doc.timeline_groups.len(), 1, "{what}: one folder");
+        assert_eq!(s.doc.timeline_groups[0].features.len(), built.len(), "{what}: every feature in the folder");
+        assert!(s.doc.features.iter().all(|f| s.model.result(f.id).is_none_or(|x| x.error.is_none())), "{what}: a feature failed");
+        let doc = triya_vessel::commands::stored_doc(s).unwrap();
+        for role in Role::ALL {
+            assert!(s.doc.find_component(&component_name(&doc.id, role)).is_some(), "{what}: {role:?}");
+        }
+        let root = s.model.state().bodies.iter().filter(|b| s.doc.model_body_component(b) == 0).map(|b| b.name.clone()).collect::<Vec<_>>();
+        assert!(root.is_empty(), "{what}: outside the components: {root:?}");
+        assert_eq!(s.doc.assembly.joints.iter().filter(|j| j.name == joint_name(&doc.id)).count(), 1, "{what}: one slider");
+        built.len()
+    };
+    let first = check(&mut s, "first");
+    run(&mut s, "vessel.move", json!({"ids": "N1", "by": {"angle_deg": 10}}));
+    assert_eq!(check(&mut s, "nozzle turned"), first, "as many features as before");
+    run(&mut s, "hx.lod", json!({"level": "outline", "regenerate": false}));
+    assert!(check(&mut s, "outline") > first);
+    // A new vessel in its place leaves nothing of it behind.
+    run(&mut s, "hx.new", json!({"designation": "BEM 300-1500", "defaults": false, "replace": true}));
+    assert!(s.doc.features.is_empty() && s.model.state().bodies.is_empty(), "{} features left", s.doc.features.len());
+}
+
 /// Plan-2 G.1: an exchanger's weight cases agree with the handbook column within 2 %, the bundle
 /// has its own case, and the liquid splits into the tube side and the shell side, which add up to
 /// the test water.

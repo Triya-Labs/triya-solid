@@ -81,9 +81,14 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const actions = [];
 const shots = [];
 let shot = 0;
+let lostClicks = 0;
 
+// Where a control is; a control the next frames still have to draw (a slow machine) is waited for.
 async function at(handle) {
-  const r = await call('ui.at', { handle });
+  let r;
+  for (let i = 0; ; i += 1) {
+    try { r = await call('ui.at', { handle }); break; } catch (e) { if (i >= 50) throw e; await sleep(200); }
+  }
   if (Array.isArray(r)) return { x: r[0], y: r[1] };
   if (r && typeof r.x === 'number') return r;
   if (r && Array.isArray(r.at)) return { x: r.at[0], y: r.at[1] };
@@ -122,19 +127,31 @@ async function clickAt(p, label) {
 }
 
 async function typeIn(suffix, text, label) {
-  const names = await handles('triya:field:');
-  const name = names.find((n) => n.endsWith(suffix));
-  if (!name) throw new Error(`no field *${suffix} among ${names.join(', ')}`);
+  // The inspector may still show the element before this one: take the field once it can be clicked.
+  let name;
+  for (let i = 0; i < 100; i += 1) {
+    name = (await handles('triya:field:')).find((n) => n.endsWith(suffix));
+    if (name && (await call('ui.at', { handle: name }).then(() => true, () => false))) break;
+    name = undefined;
+    await sleep(200);
+  }
+  if (!name) throw new Error(`no field *${suffix} among ${(await handles('triya:field:')).join(', ')}`);
   await act(label, async () => {
-    const p = await at(name);
-    await call('ui.click', { x: p.x, y: p.y });
-    await frames(150);
-    // The field has the keyboard once it publishes `triya:typing:<key>`.
+    // The field has the keyboard once it publishes `triya:typing:<key>`. A click made just as a
+    // regeneration takes the page can get lost: like a person, click again when nothing happens
+    // (counted: a page that stays responsive needs none).
     const key = name.slice('triya:field:'.length);
-    // In the browser a regeneration runs on the window thread and draws no frames while it
-    // runs (a few seconds; a minute on a busy machine), so the wait is generous.
-    for (let i = 0; i < 1200 && !(await handles(`triya:typing:${key}`)).length; i += 1) await frames(100);
-    if (!(await handles(`triya:typing:${key}`)).length) throw new Error(`${label}: the field ${key} did not take the keyboard`);
+    const typing = async () => (await handles(`triya:typing:${key}`)).length > 0;
+    for (let tries = 0; ; tries += 1) {
+      const p = await at(name);
+      await call('ui.click', { x: p.x, y: p.y });
+      await frames(150);
+      for (let i = 0; i < 30 && !(await typing()); i += 1) await frames(100);
+      if (await typing()) break;
+      if (tries >= 5) throw new Error(`${label}: the field ${key} did not take the keyboard`);
+      lostClicks += 1;
+      console.log(`    the click on ${key} was lost: again`);
+    }
     await call('ui.key', { key: 'A', cmd: true });
     await call('ui.text', { text });
     await call('ui.key', { key: 'Enter' });
@@ -286,8 +303,8 @@ const angErr = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
   const lugs = atts.filter((a) => (a.kind === 'lifting_lug' || (a.kind && a.kind.type === 'lifting_lug'))).map((a) => a.angle_deg).sort((x, y) => x - y);
   const ok = stackOk && schedOk && JSON.stringify(lugs) === '[90,270]';
   console.log(`vessel A: stack ${stackOk ? 'ok' : `WRONG ${JSON.stringify(got)}`}, schedule ${schedOk ? 'ok' : 'WRONG'}, lugs ${JSON.stringify(lugs)}`);
-  fs.writeFileSync(path.join(outDir, 'result.json'), JSON.stringify({ ok, actions, shots, stack_regen_s: stackS, final_regen_s: finalS, inspect: doc }, null, 2));
-  console.log(`C.5 ${mode}: ${actions.length} actions`);
+  fs.writeFileSync(path.join(outDir, 'result.json'), JSON.stringify({ ok, actions, shots, lost_clicks: lostClicks, stack_regen_s: stackS, final_regen_s: finalS, inspect: doc }, null, 2));
+  console.log(`C.5 ${mode}: ${actions.length} actions, ${lostClicks} lost clicks, final regenerate ${finalS.toFixed(1)} s`);
   await close();
   if (actions.length > 25 || !ok) process.exit(1);
 })().catch(async (e) => {
