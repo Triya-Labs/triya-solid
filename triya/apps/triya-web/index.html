@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0
      Copyright (c) 2026 SolidCraft contributors; Copyright (c) 2026 Triya Solid contributors -->
 <!-- Triya Solid web shell: a copy of SolidCraft v0.69.1 apps/solidcraft-web/index.html (MIT OR Apache-2.0)
-     with the title, Open Graph tags, Trunk binary, manifest and icons changed for Triya. -->
+     with the title, Open Graph tags, Trunk binary, manifest, icons and loading screen changed for Triya. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -43,7 +43,7 @@
   <link data-trunk rel="copy-file" href="../../../assets/fonts/noto-sans-sc/OFL.txt" data-target-path="fonts/noto-sans-sc" />
   <link data-trunk rel="copy-file" href="../../../assets/fonts/noto-sans-tc/NotoSansTC-Regular.otf" data-target-path="fonts/noto-sans-tc" />
   <link data-trunk rel="copy-file" href="../../../assets/fonts/noto-sans-tc/OFL.txt" data-target-path="fonts/noto-sans-tc" />
-  <link data-trunk rel="css" href="../../../assets/styles/web/loading.css" />
+  <link data-trunk rel="css" href="loading.css" /><!-- Triya's copy of assets/styles/web/loading.css, in the Clay themes' colours -->
   <!-- Installable as an app (manifest.webmanifest); the icons are exports of the code-drawn Triya mark (icons/README.md). -->
   <meta name="theme-color" content="#e6dfd3"><!-- Triya: the Clay theme's app bar (the default theme) -->
   <meta name="color-scheme" content="light dark">
@@ -62,11 +62,13 @@
   <link data-trunk rel="copy-dir" href="icons" />
 </head>
 <body>
-  <canvas id="solidcraft_canvas"></canvas><!-- ids stay upstream's: loading.css styles them -->
+  <canvas id="solidcraft_canvas"></canvas><!-- ids stay upstream's: src/main.rs and xtask web-offline-test look them up -->
   <div id="solidcraft_loading">
-    <img src="icons/256x256/in.openengtools.triya.png" alt="Triya Solid" width="160" height="160">
+    <img src="icons/256x256/in.openengtools.triya.png" alt="" width="128" height="128">
+    <p id="triya_loading_name">Triya Solid</p>
     <div id="solidcraft_progress" role="progressbar" aria-label="Loading Triya Solid" aria-valuemin="0" aria-valuemax="100"><div></div></div>
-    <p id="solidcraft_progress_text" role="status">Loading&hellip;</p>
+    <p id="solidcraft_progress_text">Loading&hellip;</p>
+    <p id="triya_loading_note"></p>
   </div>
   <!-- The site root is the app (beta UX U1): what the landing page said, for browsers without
        script and for search engines; the app's first-visit welcome card says it to people. -->
@@ -86,14 +88,28 @@
       // browser's HTTP cache can't hold it. Only bytes with the SHA-256 that build.json lists go into
       // that build's cache; on any error the worker downloads them itself.
       const fetchFirst = window.fetch, keeping = [];
+      // Checking and storing a file this size stops the thread that does it for a second or more, so
+      // a worker of its own does it while the app starts; it gets the bytes without a copy.
+      const store = async ({ data: { body, address, file, name, sha256, headers } }) => {
+        try {
+          const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", body));
+          if (Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("") === sha256)
+            await (await caches.open(name)).put(address, new Response(body, { headers }));
+        } finally { postMessage(file); }
+      };
       const keepForWorker = async (response) => {
-        const base = new URL("./", location.href), file = response.url.slice(base.href.length);
+        const base = new URL("./", location.href), address = response.url, file = address.slice(base.href.length);
         const [build, body] = await Promise.all([fetchFirst("build.json", { cache: "no-store" }).then((r) => r.json()), response.arrayBuffer()]);
-        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", body));
-        const sha256 = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
-        if (!response.url.startsWith(base.href) || !build.files.some((f) => f.file === file && f.sha256 === sha256)) return;
-        const cache = await caches.open(`solidcraft-app ${base.pathname} ${build.version}`);
-        await cache.put(response.url, new Response(body, { headers: response.headers }));
+        const listed = address.startsWith(base.href) && build.files.find((f) => f.file === file);
+        if (!listed) return;
+        const code = URL.createObjectURL(new Blob([`onmessage = ${store}`], { type: "text/javascript" })), worker = new Worker(code);
+        const name = `solidcraft-app ${base.pathname} ${build.version}`;
+        await new Promise((done) => {
+          worker.onmessage = worker.onerror = done;
+          worker.postMessage({ body, address, file, name, sha256: listed.sha256, headers: [...response.headers] }, [body]);
+        });
+        worker.terminate();
+        URL.revokeObjectURL(code);
       };
       if (!navigator.serviceWorker.controller) {
         window.fetch = (...args) => {
@@ -115,22 +131,38 @@
   <script>
     // The loading screen's numbers: the bytes of the app's wasm as they arrive, counted from the
     // response the app itself compiles (src/main.rs removes the screen after the first frame). The
-    // size is build.json's: Content-Length is the compressed size when the server compresses, and
-    // the kept copy in the browser's storage keeps those headers. Without either, it shows MB only.
+    // bytes counted are unpacked ones, and so is build.json's size, so their ratio is how far the
+    // download is; the MB shown are that share of Content-Length, the compressed size the visitor
+    // downloads. A server that sends no length gets a percentage alone.
     // This script comes after the worker registration's, so its fetch sees the network's response.
     (() => {
       const bar = document.getElementById("solidcraft_progress"), text = document.getElementById("solidcraft_progress_text");
-      if (!bar || !text || typeof TransformStream !== "function") return;
-      const inner = window.fetch, mb = (n) => (n / 1e6).toFixed(1);
-      let size = 0, total = 0, done = false, drawn = false, failed = false;
-      const draw = () => {
+      const note = document.getElementById("triya_loading_note");
+      if (!bar || !text || !note || typeof TransformStream !== "function") return;
+      // A page the service worker answered reads the copy kept on this device: nothing is downloaded.
+      const kept = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
+      if (!kept && "serviceWorker" in navigator) note.textContent = "Downloaded once: next time it opens from this device, even offline.";
+      const inner = window.fetch, mb = (n) => Math.round(n / 1e6);
+      let size = 0, total = 0, wire = 0, since = 0, done = false, drawn = false, failed = false, said = 0;
+      // How long the rest takes at the speed so far; nothing in the first second or for the last few.
+      const left = (share, now) => {
+        const seconds = ((now - since) / 1000) * (1 / share - 1);
+        if (now - since < 1000 || seconds < 5) return "";
+        return seconds < 90 ? `, about ${Math.ceil(seconds / 5) * 5} s left` : `, about ${Math.round(seconds / 60)} min left`;
+      };
+      const draw = (now) => {
         drawn = false;
         if (!text.isConnected || failed) return;
-        const known = total > 0 && size <= total, percent = done ? 100 : known ? Math.floor((size / total) * 100) : 0;
-        bar.classList.toggle("unknown", !known && !done);
-        bar.firstElementChild.style.width = `${percent}%`;
-        bar.setAttribute("aria-valuenow", String(percent));
-        text.textContent = done ? "Starting\u2026" : known ? `Loading ${mb(size)} / ${mb(total)} MB (${percent}%)` : `Loading ${mb(size)} MB`;
+        const share = done ? 1 : total > 0 ? Math.min(size / total, 1) : 0, percent = Math.floor(share * 100);
+        bar.firstElementChild.style.transform = `translateX(${share * 100 - 100}%)`;
+        // The words change four times a second at most, so they can be read.
+        if (!done && now - said < 250) return show();
+        said = now;
+        if (done || share > 0) bar.setAttribute("aria-valuenow", String(percent));
+        text.textContent = done ? "Starting\u2026"
+          : kept || !(share > 0) ? "Loading\u2026"
+          : wire > 0 ? `Downloading ${mb(share * wire)} of ${mb(wire)} MB${left(share, now)}`
+          : `Downloading, ${percent}%${left(share, now)}`;
       };
       const show = () => { if (!drawn) { drawn = true; requestAnimationFrame(draw); } };
       window.fetch = (...args) => {
@@ -145,7 +177,11 @@
         return inner(...args).then((response) => {
           if (!response.ok || !response.body) return response;
           const length = Number(response.headers.get("Content-Length"));
-          if (!total && !response.headers.get("Content-Encoding") && length > 0) total = length;
+          if (length > 0) {
+            wire = length;
+            if (!total && !response.headers.get("Content-Encoding")) total = length;
+          }
+          since = performance.now();
           const count = new TransformStream({
             transform(chunk, controller) { size += chunk.byteLength; show(); controller.enqueue(chunk); },
             flush() { done = true; show(); },
@@ -163,8 +199,13 @@
         if (window.wasmBindings || !text.isConnected || failed) return;
         failed = true;
         bar.hidden = true;
+        text.setAttribute("role", "alert");
         const why = String(error && error.message ? error.message : error).replace(/\.+$/, "");
-        text.textContent = `Triya Solid failed to start: ${why}. Reload the page to try again.`;
+        text.textContent = `Triya Solid failed to start: ${why}.`;
+        const again = document.createElement("button");
+        again.textContent = "Try again";
+        again.onclick = () => location.reload();
+        note.replaceChildren(again);
       };
       addEventListener("error", (e) => fail(e.error || e.message));
       addEventListener("unhandledrejection", (e) => fail(e.reason));
