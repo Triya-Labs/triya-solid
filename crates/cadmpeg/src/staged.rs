@@ -30,6 +30,9 @@ fn decode(name: &str, ext: &str, bytes: &[u8], codecs: &[&str], max_bytes: u64) 
 /// shows only through its body are written invisible (cadmpeg's reader hides them), and the swept surfaces cadmpeg's FreeCAD
 /// reader keeps in their source form are restated as the sweeps the writer writes exactly.
 pub fn restate_as_step(name: &str, bytes: &[u8], max_bytes: u64) -> Result<(String, Vec<String>), String> {
+    if !crate::CODECS {
+        return Err(crate::without_codecs::unread(name).to_string()); // Modified by Triya Solid: a build without the codecs.
+    }
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     let (format, decoded) = decode(name, &ext, bytes, &["fcstd", "rhino"], max_bytes)?;
     let (mut ir, report, fidelity) = decoded.into_parts();
@@ -107,6 +110,9 @@ fn restate_swept_surfaces(ir: &mut CadIr) {
 /// files [`crate::import`] reads are, its colours kept, with what cadmpeg could not bring over.
 /// The caller normalises the header and names the program from it.
 pub fn step_records(name: &str, bytes: &[u8], system: &str, max_bytes: u64) -> Result<(solidcraft_kernel::ImportRecords, Vec<String>), String> {
+    if !crate::CODECS {
+        return Err(crate::without_codecs::unread(name).to_string()); // Modified by Triya Solid: a build without the codecs.
+    }
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     let (codec, decoded) = decode(name, &ext, bytes, &["step"], max_bytes)?;
     let (ir, report, _) = decoded.into_parts();
@@ -118,11 +124,17 @@ pub fn step_records(name: &str, bytes: &[u8], system: &str, max_bytes: u64) -> R
 /// `model` written as a STEP AP242 file by cadmpeg's STEP writer, as [`crate::export`] writes the
 /// other formats.
 pub fn export_step(model: &crate::ExportModel, options: &crate::ExportOptions) -> Result<crate::Exported, crate::ExchangeError> {
+    if !crate::CODECS {
+        return Err(crate::without_codecs::unwritten(&options.name)); // Modified by Triya Solid: a build without the codecs.
+    }
     solidcraft_kernel::guard("cadmpeg STEP export", || Ok(crate::export_write::write(model, crate::export_write::Target::Step, options)))
         .unwrap_or_else(|e| Err(crate::ExchangeError::Internal(e.to_string())))
 }
 
 /// What [`export_step`] reads of a model with `options`.
 pub fn step_needs(options: &crate::ExportOptions) -> crate::ExportNeeds {
+    if !crate::CODECS {
+        return crate::without_codecs::NEEDS; // Modified by Triya Solid: a build without the codecs.
+    }
     crate::export_write::needs(crate::export_write::Target::Step, options)
 }
