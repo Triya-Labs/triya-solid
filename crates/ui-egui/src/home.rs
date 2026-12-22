@@ -1251,6 +1251,7 @@ fn export_tiles(app: &SolveApp) -> start_page::Tiles<'_, FileAction> {
         .into_iter()
         // cadmpeg's Rhino writer needs a temporary file, which the browser has not.
         .filter(|(id, ..)| *id != "3dm" || !cfg!(target_arch = "wasm32"))
+        .filter(|(id, ..)| solidcraft_engine::io::formats::in_build(id)) // Modified by Triya Solid: the web app has no OpenUSD writer.
         .map(|(id, format, hint, chosen)| start_page::Tile {
             id: format!("home:export:{id}").into(),
             icon: start_page::Icon::Kit("export"),

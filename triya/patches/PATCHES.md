@@ -49,6 +49,15 @@ root, then `cargo update --workspace` (or let cargo regenerate the lock) instead
 | 36 | `crates/ui-egui/src/issue_report/form.rs` | the long-report branch's `url` | `super::issue_url()` instead of `super::ISSUE_URL` | same, for a report too long for the link |
 | 37 | `crates/ui-egui/src/update.rs` | first lines of `current_version` and `release_notes_url` | `PRODUCT.version` / `PRODUCT.release_notes` when set | the title bar's version pill and Help's version row said upstream's `v0.55.0` and opened SolidCraft's releases. Triya shells pass no `http_get`, so no update check ever compares Triya's version with SolidCraft's tags |
 | 38 | `xtask/src/app_geometry.rs` | `fn app_crates_in`, the crates the scan skips | `\|\| top == "triya"` beside `solidcore` and `vendor` | until v0.55 the check read six named upstream crates; v0.69 reads every workspace crate, and its ledger may only shrink, so 68 functions of Triya's sizing rules and 2D sheet layout (`hypot`, `atan2` on numbers and paper points) counted as new. The scope for Triya stays what it was: the overlay reaches solids through commands only (ADR-0003), and `cargo xtask layers` still fails on any solidcore use in it |
+| 39 | `crates/cadmpeg/Cargo.toml` | `[features]`, after `cadir` | `without-codecs = []` | UX item U3: cadmpeg's codecs (FreeCAD, Rhino, OpenUSD) and their neutral model were a large part of the web app's download. `triya-web` turns the feature on, for wasm32 only, so every native build and test keeps the codecs |
+| 40 | `crates/cadmpeg/src/without_codecs.rs` | new file | `pub const CODECS`, and what a build without the codecs answers (`unread`, `unwritten`, `NEEDS`) | the words name the way out: save the part as STEP, export STEP or GLB |
+| 41 | `crates/cadmpeg/src/lib.rs` | `mod without_codecs;`; first lines of `detect`, `import`, `needs`, `export` | `if !CODECS { return … }` | every way into a codec is closed at the crate's own API, so the linker finds nothing that reaches one. SolidCraft's own STEP and IGES readers and writers are not cadmpeg's and stay |
+| 42 | `crates/cadmpeg/src/staged.rs` | first lines of `restate_as_step`, `step_records`, `export_step`, `step_needs` | same | same |
+| 43 | `crates/io/src/formats.rs` | `importable`, `exportable`; after them | `.filter(\|f\| in_build(f.id))`; `pub fn in_build(id)`, `pub fn extension_in_build(ext)` | the pickers and Start › Import offer only what the build reads |
+| 44 | `crates/ui-egui/src/home.rs` | `fn export_tiles`, after the Rhino filter | `.filter(… in_build(id))` | no OpenUSD export tile in the web app (the file is also rows 18 and 34) |
+| 45 | `crates/ui-egui/src/toolbar.rs` | File menu, `file.menu.scene` | the two rows come from a list filtered by `in_build` | no OpenUSD row in the web app's Export menu (also rows 16 and 17) |
+| 46 | `crates/ui-egui/src/context_menu_browser.rs` | `"ui.export"`, `formats` | `.filter(… extension_in_build(f))` | same, for Export… on a body |
+| 47 | `crates/ui-egui/src/lib.rs` | `file.insert_mesh` picker | the extension list goes through `extension_in_build` | Insert Mesh offers no OpenUSD in the web app |
 
 ## Left out
 

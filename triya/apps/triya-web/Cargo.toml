@@ -60,6 +60,9 @@ url = "2"
 percent-encoding = "2"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+# Named only to leave cadmpeg's codecs (FreeCAD, Rhino, OpenUSD) out of the download. Here and not
+# above, so that no native build of the workspace loses them: features add up over the crates built.
+solidcraft-cadmpeg = { workspace = true, features = ["without-codecs"] }
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"

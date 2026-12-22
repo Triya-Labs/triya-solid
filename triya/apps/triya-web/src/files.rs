@@ -924,8 +924,9 @@ fn input_picker(files: &Rc<Files>, intent: Intent) {
     let Some(doc) = web_sys::window().and_then(|w| w.document()) else { return };
     let Ok(input) = doc.create_element("input").map(|e| e.unchecked_into::<web_sys::HtmlInputElement>()) else { return };
     input.set_type("file");
-    // Everything the browser build opens, from the format registry: cadmpeg is pure Rust, so
-    // FreeCAD and Rhino files are part of it, and so are the DXF and SVG drawings Open and Insert take.
+    // Everything the browser build opens, from the format registry, the DXF and SVG drawings Open and
+    // Insert take included. FreeCAD, Rhino and OpenUSD are not: this build has no cadmpeg codecs
+    // (Cargo.toml), and the registry leaves their files out.
     let extensions = solidcraft_engine::io::formats::open_extensions(true);
     input.set_accept(&disk::input_accept(&extensions, apple_touch()));
     // Attached (hidden) while it is open: some browsers ignore a click on a detached input.
