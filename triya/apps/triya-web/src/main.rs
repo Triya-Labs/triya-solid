@@ -48,6 +48,8 @@ mod space_mouse;
 #[cfg(all(target_arch = "wasm32", feature = "usage-stats"))]
 mod usage;
 #[cfg(target_arch = "wasm32")]
+mod vessel_worker;
+#[cfg(target_arch = "wasm32")]
 mod wheel_samples;
 
 /// The folder the page serves its fonts from: index.html copies each there, and a drawing's text
@@ -1747,7 +1749,7 @@ mod web {
             log::warn!("{msg}");
             app.set_status(msg, false);
             // `&moved`: then N1 moved 100 mm and regenerated again (Plan-2 C: the incremental
-            // regeneration's time in the browser, where it runs on the window thread).
+            // regeneration's time in the browser; this bench runs it on the window thread).
             if q.split(['?', '&']).any(|kv| kv == "moved") {
                 let started = solidcraft_ui_egui::now_ms();
                 let r = app
@@ -1964,10 +1966,6 @@ mod web {
                         services.browser_safari = crate::install::safari();
                         // Thumbnails of saves and start-page cards.
                         solidcraft_ui_egui::gpu::install_cpu_picture_renderer();
-                        // Triya Solid: the vessel.* commands, before the first session is made.
-                        if let Err(e) = triya_ui::register() {
-                            log::error!("{}: {e}", triya_brand::APP_NAME);
-                        }
                         let (sender, receiver) = std::sync::mpsc::channel();
                         let form_check_worker = Rc::new(crate::form_check_worker::FormCheckWorker::default());
                         let ahead_worker = Rc::new(crate::ahead_worker::AheadWorker::new(&cc.egui_ctx));
@@ -2064,7 +2062,11 @@ mod web {
                             drawing_fonts_asked: Default::default(),
                             drawing_fonts_done: Default::default(),
                             space_mouse: SpaceMouse::default(),
-                            vessel: triya_ui::VesselPanel::default(),
+                            vessel: {
+                                let mut vessel = triya_ui::VesselPanel::default();
+                                vessel.regen.set_background(Rc::new(crate::vessel_worker::VesselWorker::new(&cc.egui_ctx)));
+                                vessel
+                            },
                             about: triya_ui::about::About::default(),
                             prompts,
                             new_build: crate::new_build::start(&cc.egui_ctx),
@@ -2115,6 +2117,11 @@ fn main() {
     // Each design's work runs with its own "Certify geometry" (tests and the rig, which never
     // ask, always certify).
     solidcraft_engine::kernel::rigor::follow_designs();
+    // Triya Solid: the vessel.* commands, before the first session is made here or in a worker.
+    #[cfg(target_arch = "wasm32")]
+    if let Err(e) = triya_ui::register() {
+        solidcraft_engine::note!("{}: {e}", triya_brand::APP_NAME);
+    }
     // The same wasm runs the Forms compute worker (`compute-worker.js` starts it in a worker): there
     // it answers the page's checks, previews and transforms, with no window, UI or GPU.
     if compute_worker::start() {

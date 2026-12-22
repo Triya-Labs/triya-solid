@@ -136,8 +136,11 @@ panel can do, MCP can do with the same JSON — the UI is a convenience, the com
 designs and private table sets, service worker (upstream's `solidcraft-app` cache names, kept as identifiers per ADR-0006; PATH separates the sites) and SHA-verified
 updates (upstream's `xtask web-offline` hook via seam 5), manifest `id` distinct from upstream so
 both can be installed side by side; `index.html` keeps upstream's element ids because the shared
-`loading.css` styles them. Heavy regenerates block the UI thread: show a progress overlay, keep
-the beta vessel size within the DoD.
+`loading.css` styles them. Regenerations run in a dedicated worker with the same wasm
+(`vessel_worker.rs`, `triya_vessel::ahead`): the page sends the design as bytes, shows the stages
+the worker reports, makes the new bodies' pictures a few a frame and runs the command for real on
+the finished design, so undo, journal and reply are the ordinary ones. Drawing sets
+(`vessel.ga.*`) still run on the page.
 
 ## 7. Agent/MCP surface
 `triya-cli mcp` = upstream MCP with Triya commands registered and `serverInfo.name =

@@ -219,6 +219,9 @@ fn vessel_commands_never_panic_on_hostile_params() {
     ];
     let states: Vec<Box<dyn Fn(&mut Session)>> = states.into_iter().chain(plugin_states()).collect();
     let mut internal = Vec::new();
+    // With a window to leave it to, `vessel.regenerate.start` runs its own code only; without one it
+    // is `vessel.regenerate`, which has its turn below.
+    commands::window::attach();
     for spec in commands::COMMANDS {
         for v in &hostile {
             for k in keys {
@@ -383,7 +386,9 @@ fn registry_sees_the_vessel_commands_once() {
     let all = solidcraft_engine::command_specs();
     for spec in commands::COMMANDS {
         assert_eq!(all.iter().filter(|c| c.id == spec.id).count(), 1, "{}", spec.id);
-        assert_eq!(all.iter().find(|c| c.id == spec.id).map(|c| c.tab), Some(commands::TAB));
+        // `vessel.regenerate` is the scripts': the ribbon has `vessel.regenerate.start`.
+        let tab = if spec.id == "vessel.regenerate" { "" } else { commands::TAB };
+        assert_eq!(all.iter().find(|c| c.id == spec.id).map(|c| c.tab), Some(tab), "{}", spec.id);
     }
     assert_eq!(solidcraft_engine::find_command("vessel.new").map(|c| c.label), Some("New Vessel"));
 }

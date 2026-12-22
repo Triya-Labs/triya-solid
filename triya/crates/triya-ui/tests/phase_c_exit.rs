@@ -24,6 +24,7 @@ const VESSEL_A: &str = include_str!("../../triya-vessel/tests/reference/vessel-a
 /// The workspace in a headless window, driven by events.
 struct Run {
     app: Box<SolveApp>,
+    window: egui::Vec2,
     panel: VesselPanel,
     ctx: egui::Context,
     time: f64,
@@ -39,6 +40,7 @@ impl Run {
         solidcraft_ui_egui::fonts::setup_bundled_fonts(&ctx);
         let mut r = Run {
             app: Box::new(SolveApp::new(Session::default(), Services::default())),
+            window: vec2(1600.0, 1000.0),
             panel: VesselPanel::default(),
             ctx,
             time: 0.0,
@@ -53,7 +55,7 @@ impl Run {
     fn frame(&mut self, events: Vec<Event>) {
         self.time += 1.0 / 60.0;
         let mut raw = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1000.0))),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.window)),
             time: Some(self.time),
             events: [vec![Event::ModifiersChanged(self.modifiers)], events].concat(),
             ..Default::default()
@@ -408,4 +410,27 @@ fn an_automatic_regeneration_waits_while_a_field_is_typed_in() {
     });
     assert_eq!(length, Some(2500.0));
     assert!(!run.panel.regen.stale, "the regeneration ran once the field was left");
+}
+
+/// The docks keep to their places in a 1440 px wide window with everything open: the strip ends
+/// where the inspector starts, its drawing is under the heading and as wide as the strip (it was a
+/// narrow box beside the heading, and the strip ran over the inspector), and the toolbar wraps its
+/// groups instead of covering the view cube.
+#[test]
+fn the_docks_keep_to_their_places_at_1440() {
+    let mut run = Run::new();
+    run.panel.no_auto_regen = true;
+    run.window = vec2(1440.0, 900.0);
+    run.app.run("vessel.sample.open", serde_json::json!({"id": "vessel-a", "replace": true})).unwrap();
+    run.app.ui.tab = triya_vessel::commands::TAB.to_string();
+    run.frames(6);
+    let area = |name: &str| run.ctx.memory(|m| m.area_rect(egui::Id::unique(name))).unwrap_or_else(|| panic!("no area {name}"));
+    let (strip, inspector, toolbar) = (area("triya_strip"), area("triya_inspector"), area("triya_vessel_toolbar"));
+    assert!(strip.right() <= inspector.left(), "{strip:?} {inspector:?}");
+    let drawing = rect_of("triya:strip").unwrap();
+    let wheel = rect_of("triya:wheel").unwrap();
+    assert!(drawing.width() > 0.6 * strip.width() && drawing.top() > strip.top() + 20.0, "{drawing:?} in {strip:?}");
+    assert!(drawing.right() < wheel.left() && wheel.right() < strip.right() && drawing.bottom() < strip.bottom(), "{drawing:?} {wheel:?} {strip:?}");
+    assert!(toolbar.right() <= 1440.0 - 110.0 && toolbar.bottom() < inspector.top(), "{toolbar:?} {inspector:?}");
+    assert!(rect_of("triya:view").unwrap().top() >= toolbar.bottom());
 }
