@@ -277,6 +277,33 @@ MODEL.update({
     'render_update_shot': t('camera-cog', acc=(-1,)),
 })
 
+# ---- SolidCraft v0.69.1: stand-ins until each id gets its own recipe --------------------------
+# One plain Tabler glyph for every id upstream added since v0.55.0, so the tree builds. Give an id
+# a recipe above (or a drawing in originals.py) and drop it here; the list must be empty at release.
+STAND_INS_FLAT = (
+    'drag_assembly', 'drag_joint', 'drag_none', 'drag_subassembly', 'line_width_ideal',
+    'line_width_paper', 'review_mark', 'weld_contour_butt_blended', 'weld_contour_butt_concave',
+    'weld_contour_butt_convex', 'weld_contour_butt_flat', 'weld_contour_butt_none',
+    'weld_contour_edge_convex', 'weld_contour_edge_flat', 'weld_contour_edge_none',
+    'weld_contour_fillet_blended', 'weld_contour_fillet_concave', 'weld_contour_fillet_convex',
+    'weld_contour_fillet_flat', 'weld_contour_fillet_none', 'weld_contour_plug_concave',
+    'weld_contour_plug_convex', 'weld_contour_plug_flat', 'weld_contour_plug_none',
+    'weld_face_standard', 'weld_side_arrow', 'weld_side_both', 'weld_side_other',
+    'weld_symbol_bevel', 'weld_symbol_edge', 'weld_symbol_fillet', 'weld_symbol_flare_bevel',
+    'weld_symbol_flare_v', 'weld_symbol_hy', 'weld_symbol_j', 'weld_symbol_jj', 'weld_symbol_k',
+    'weld_symbol_plug', 'weld_symbol_seam', 'weld_symbol_spot', 'weld_symbol_square',
+    'weld_symbol_stud', 'weld_symbol_surfacing', 'weld_symbol_tack', 'weld_symbol_u',
+    'weld_symbol_uu', 'weld_symbol_v', 'weld_symbol_x', 'weld_symbol_y',
+)
+STAND_INS_MODEL = (
+    'drag_scope_assembly', 'drag_scope_joint', 'drag_scope_none', 'drag_scope_subassembly',
+    'drawing_centre_line', 'end_plate', 'extend_law', 'face_offset_curve', 'favorite_look',
+    'helix', 'jog', 'joint_folder', 'living_hinge', 'midsurface', 'overhang_analysis',
+    'tspline', 'tspline_merge', 'tspline_split', 'wedge',
+)
+FLAT.update({i: t('square-rounded') for i in STAND_INS_FLAT if i not in FLAT})
+MODEL.update({i: t('square-rounded') for i in STAND_INS_MODEL if i not in MODEL})
+
 # ---------------------------------------------------------------------------------------------
 
 def _ids(fam):

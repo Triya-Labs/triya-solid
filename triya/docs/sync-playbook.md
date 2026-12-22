@@ -1,7 +1,6 @@
 # Upstream sync playbook
 
-Policy: ADR-0002. Base: v0.22.0 since 2026-10-25 (the owner lifted the freeze early to move off
-v0.14.0; see §3). Releases are merged by tag on request until `triya-v0.1.0-beta`; then daily.
+Policy: ADR-0002. Base: v0.69.1 since 2026-12-22 (v0.55.0, v0.53.0, v0.25.1, v0.22.0 before it). Releases are merged by tag on request until `triya-v0.1.0-beta`; then daily.
 
 ## 1. Manual merge (what the bot does, by hand)
 ```bash
@@ -27,6 +26,12 @@ git checkout -B <branch> main && git read-tree -u --reset <tree>  # conflict mar
 # resolve, git add -A, then:
 git commit-tree "$(git write-tree)" -p main -p v0.55.0 -m "Merge SolidCraft v0.55.0" | xargs git reset --soft
 ```
+v0.69.1 (2026-12-22) went the same way with `--merge-base=v0.55.0`: 7 text conflicts.
+
+**Drop the workflows upstream added** before the first push (`git diff --diff-filter=A --name-only
+<old tag> <new tag> -- .github/workflows`): a workflow file on main is an enabled workflow, and
+upstream's nightly ones bill paid runners. List them under "Left out" in `patches/PATCHES.md`;
+`check-patch-whitelist.sh` keeps them out.
 Then `cargo update -w`, `bash triya/ci/refresh-seam-patches.sh <tag>`, bump the tag in
 `triya-ci.yml` and the `triya/ci/*.sh` defaults, and add recipes for new icon ids (below).
 
@@ -88,6 +93,10 @@ git merge-file triya/apps/triya-web/<f> base theirs`, then fix brand strings and
 `triya_web`/`triya-web` (v0.53.0: `build.rs`, `compute-worker.js`, `channel-storage.txt`,
 `src/{channel,compute_protocol,compute_worker,form_check_worker,keep,mouse_buttons,usage,wheel_samples}.rs`).
 Files Triya leaves out on purpose: `src/tickets.rs` (SolidCraft's support service).
+v0.69.1 added `src/{ahead_worker,mesh_loader,mesh_wire,pen_detection}.rs`,
+`src/pen_detection/browser.rs` and a build script that stamps the commit: `build_stamp.rs` is a copy
+of `apps/solidcraft-cli/build_stamp.rs` whose repository root is three folders up. The loading screen
+in `index.html` names a logo file: keep Triya's icon there, upstream's is under `LICENSE-BRAND`.
 
 v0.25.1 → v0.53.0 (2026-12-01) was one merge of the tag, not tag by tag: ~19,100 commits but
 only 10 text conflicts, because the overlay touches so few upstream lines.

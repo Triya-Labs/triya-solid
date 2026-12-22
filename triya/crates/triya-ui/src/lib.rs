@@ -34,6 +34,7 @@ pub const ABOUT_LABEL: &str = "About Triya Solid";
 /// Register the overlay's commands with the engine and name the product in upstream's app bar,
 /// start page and Help menu, with Triya's mark in the app bar (seams `toolbar::APP_NAME`, `BRAND_MARK`). Idempotent; `Err` names a clashing id.
 pub fn register() -> Result<(), String> {
+    solidcraft_engine_app::install();
     // Already set (a second call) is fine: the value is the same.
     let _ = solidcraft_ui_egui::toolbar::APP_NAME.set((triya_brand::APP_NAME, ABOUT_LABEL));
     let _ = solidcraft_ui_egui::toolbar::BRAND_MARK.set(icons::paint_app_bar_mark);

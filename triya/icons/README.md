@@ -8,7 +8,7 @@ which does not allow distributing them outside SolidCraft, so Triya never compil
 
 ## How the swap works
 
-- `svg/{model,flat,workspace}` hold one master per icon id upstream's look draws (549 today).
+- `svg/{model,flat,workspace}` hold one master per icon id upstream's look draws (621 today).
   `small/` (upstream's optional 16 px variants) is empty: every icon draws from its main master.
 - `solidcraft-look` built with the `overlay-icons` feature compiles these instead of upstream's
   (seam in `crates/look/build.rs`, `triya/patches/PATCHES.md`); `solidcraft-viewport` with the same

@@ -22,3 +22,8 @@ triya-hx = { path = "../triya-hx" }
 triya-shapes = { path = "../triya-shapes" }
 # Commands only: the drawing.* commands compose the GA (ADR-0003; no kernel).
 solidcraft-engine = { workspace = true }
+
+[dev-dependencies]
+# Every command family installed when a test binary loads, and the kernel: the workspace
+# dependencies leave SolidCraft's defaults off (v0.69), so a crate tested alone has none otherwise.
+solidcraft-engine-app = { workspace = true, features = ["test-support", "solidcore"] }

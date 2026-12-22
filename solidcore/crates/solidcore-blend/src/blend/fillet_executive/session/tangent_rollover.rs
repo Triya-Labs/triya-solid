@@ -34,7 +34,7 @@
 //! most `RAIL_PIECES` of them for each face, each halved at most `RAIL_DEPTH` times; the fold
 //! bound's boxes likewise, at most `FOLD_BOXES`, each halved at most `FOLD_DEPTH` times).
 
-use super::ball_regular::ball_section_at;
+use super::ball_regular::{ball_section_at, set_ball_radius};
 use super::{FilletObject, FilletSession, SessionObjects, SolverObject};
 use crate::blend::edge_support::{
     edge_support, EdgeSupport, FanParameter, CURVE_TOL, LINE_SAMPLES,
@@ -51,6 +51,7 @@ use crate::curve::curve::Curve;
 use crate::error::blend::BlendFailure;
 use crate::error::{EntityRef, Failure, Result, SolidError, SM_ERR, SM_ERR_NULL_POINTER};
 use crate::geom::extent2d::Extent2d;
+use crate::geom::tol::ANG_TOL_RAD;
 use crate::intersect::point_class::{PointClassType, PointClassification};
 use crate::intersect::surface_intersector::p1::{SrfIndex, TsectPnt};
 use crate::kernel::Kernel;
@@ -166,15 +167,15 @@ const SAMPLES: u32 = 16;
 
 /// What a solver rolls over with: its filleted edge, the face of each rail's edge use, each
 /// rail's signed offset and the tangency tolerance.
-struct Inputs {
-    edge: EdgeId,
-    faces: [FaceId; 2],
-    offsets: [f64; 2],
-    tangency: f64,
+pub(super) struct Inputs {
+    pub(super) edge: EdgeId,
+    pub(super) faces: [FaceId; 2],
+    pub(super) offsets: [f64; 2],
+    pub(super) tangency: f64,
     /// A chamfer's linear section: it rolls over a smooth far edge only, never onto a sharp
     /// one, where a concave chamfer keeps the cliff edge and ends flush with the wall continued
     /// (docs/generic-blend.md §3.4).
-    chamfer: bool,
+    pub(super) chamfer: bool,
 }
 
 impl FilletSession<'_> {
@@ -209,6 +210,7 @@ impl FilletSession<'_> {
             })
             .collect();
         let ends = self.rounds_ends(&ids)?;
+        self.objects.rolled_ends_unbuilt.clear();
         // each round's closed-form decision, made once on the faces as they are before any
         // round rolls (rolling changes a solver's offset surfaces, not the body): the round's
         // own where it is lone or apart, and for the others' apart test, where a decision
@@ -282,11 +284,11 @@ impl FilletSession<'_> {
             } else {
                 None
             };
-            // a lone round main leaves unrolled (its closed form rolls no side, or a straight
+            // a round main leaves unrolled (its closed form rolls no side, or a straight
             // edge it does not decide) goes to its sections only by a sharp far edge
-            let sharp = lone
+            let sharp = !self.executive.classify_only
                 && !inputs.chamfer
-                && !self.executive.classify_only
+                && (lone || apart != Apart::No)
                 && match &closed {
                     Some(r) => r.iter().all(Option::is_none),
                     None => !edge_is_curved(k, &*self.objects.target, inputs.edge)?,
@@ -335,6 +337,16 @@ impl FilletSession<'_> {
                     None => &mut *self.objects.target,
                 };
                 // where the closed form decided, it rolls onto an edge only
+                // (T-4583) a round of several whose rail lies past its face all along, over a
+                // smooth edge onto a face that no face at an open end of its edge meets: noted
+                // with the largest radius whose rail does not
+                if !lone && !onto_edge_only {
+                    if let Some(limit) =
+                        rolled_end_unbuilt(k, on, solver, inputs, i, ends.as_deref())?
+                    {
+                        self.objects.rolled_ends_unbuilt.push((id, limit));
+                    }
+                }
                 rails_wholly_past(k, on, solver, inputs, onto_edge_only)?
             };
             for (rail, rollover) in rollovers.into_iter().enumerate() {
@@ -462,7 +474,7 @@ impl FilletSession<'_> {
 
     /// The edge, faces, offsets and tangency of solver `id` when it is a constant round of
     /// circular section, or a chamfer's linear one, with an edge use on each side, else `None`.
-    fn rollover_inputs(&self, id: FilletSolverId) -> Result<Option<Inputs>> {
+    pub(super) fn rollover_inputs(&self, id: FilletSolverId) -> Result<Option<Inputs>> {
         let object = self.objects.solver(id)?;
         let base = object.base();
         // a chamfer is the linear section between the feet of the same point, a fixed offset
@@ -539,7 +551,7 @@ impl FilletSession<'_> {
                     SM_ERR,
                 )
             })?;
-            let (surface, fan, rolled) =
+            let (surface, fan, rolled, _) =
                 onto_edge_roll(k, &*self.objects.target, &inputs, rail, rollover)?.ok_or_else(
                     || {
                         defect(
@@ -836,6 +848,166 @@ fn probe<T>(result: Result<T>) -> Result<Option<T>> {
     }
 }
 
+/// Not upstream (T-4583): whether a rail of a round of several lies past its face all along
+/// the round's edge ([`sides_wholly_off`]), beyond a smooth far edge of that face, while it would
+/// end at an open end of the round's edge (a vertex no other round's edge has, `ends` being each
+/// round's edge's vertices and `i` this round's) where no face but the round's own two meets any
+/// face beyond such an edge (shares an edge with it; a face beyond at the vertex itself counts as
+/// met). A convex round only. Rolled onto the face beyond, or not, the round then has no face to
+/// end on there: the faces that cut its end off do not reach the face its rail lies over (it
+/// would have to roll on that face and back onto the face it rolled off past the vertex, which
+/// is not built yet). Then the largest radius of the ball at which that rail does not lie past
+/// its face all along the edge (by bisection on the ball's radius, [`LIMIT_BISECTIONS`] steps of
+/// [`sides_wholly_off`]); `None` otherwise. The solver is as before after.
+///
+/// # Errors
+/// Those of the topology queries; [`SolidError::Unported`] and a cancellation from the probes;
+/// those of setting the ball's radius.
+fn rolled_end_unbuilt(
+    k: &Kernel,
+    target: &mut Brep,
+    solver: &mut SolverObject,
+    inputs: &Inputs,
+    i: usize,
+    ends: Option<&[Vec<VertexId>]>,
+) -> Result<Option<f64>> {
+    let Some(ends) = ends else {
+        return Ok(None);
+    };
+    if inputs.chamfer {
+        return Ok(None);
+    }
+    let own = inputs.offsets.iter().fold(0.0_f64, |m, d| m.max(d.abs()));
+    if own.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+        return Ok(None);
+    }
+    let mut open_ends: Vec<(VertexId, Vec<FaceId>, Vec<FaceId>)> = Vec::new();
+    for v in edge::vertices(target, inputs.edge, None)?
+        .into_iter()
+        .flatten()
+    {
+        let shared = ends
+            .iter()
+            .enumerate()
+            .any(|(j, others)| j != i && others.contains(&v));
+        if shared {
+            continue;
+        }
+        let at_v = crate::topology::vertex::faces(target, v)?;
+        let end_faces: Vec<FaceId> = at_v
+            .iter()
+            .copied()
+            .filter(|f| !inputs.faces.contains(f))
+            .collect();
+        if !end_faces.is_empty() {
+            open_ends.push((v, at_v, end_faces));
+        }
+    }
+    if open_ends.is_empty() {
+        return Ok(None);
+    }
+    // the sides whose face has a smooth far edge onto a face that no end face meets, found from
+    // the topology before any section is solved
+    let mut sides_unbuilt = [false; 2];
+    for (rail, &face) in inputs.faces.iter().enumerate() {
+        let mut beyond: Vec<FaceId> = Vec::new();
+        for e in face_p4::edges(target, face, None, false, None)? {
+            if e == inputs.edge {
+                continue;
+            }
+            let Some((true, _)) = probe(test_manifold_tangent_rollover(
+                k,
+                target,
+                e,
+                inputs.tangency,
+            ))?
+            else {
+                continue;
+            };
+            beyond.extend(
+                edge::faces(target, e, None)?
+                    .into_iter()
+                    .filter(|&f| f != face),
+            );
+        }
+        if beyond.is_empty() {
+            continue;
+        }
+        for (_, at_v, end_faces) in &open_ends {
+            if beyond.iter().any(|f| at_v.contains(f)) {
+                continue;
+            }
+            let mut meets = false;
+            for &f in end_faces {
+                for e in face_p4::edges(target, f, None, false, None)? {
+                    if edge::faces(target, e, None)?
+                        .iter()
+                        .any(|g| beyond.contains(g))
+                    {
+                        meets = true;
+                    }
+                }
+            }
+            if !meets {
+                if let Some(side) = sides_unbuilt.get_mut(rail) {
+                    *side = true;
+                }
+            }
+        }
+    }
+    if !sides_unbuilt.contains(&true) {
+        return Ok(None);
+    }
+    // a convex round only: a concave one whose contact runs off over a sharp cliff is the cliff
+    // overflow's (its test builds edge uses' UV trims: asked on a copy)
+    let mut copy = target.clone_standing_for_self()?;
+    if !edge_bounds_material(&copy, inputs.edge)? || is_concave_edge(k, &mut copy, inputs.edge)? {
+        return Ok(None);
+    }
+    // a side so placed whose rail lies past its face all along the edge
+    let saved = solver.base().clone();
+    let off = probe(sides_wholly_off(k, target, solver, inputs, false));
+    *solver.base_mut() = saved.clone();
+    let Some(Some(sides)) = off? else {
+        return Ok(None);
+    };
+    let unbuilt = (0..2).find(|&rail| {
+        sides_unbuilt.get(rail) == Some(&true) && sides.wholly_off.get(rail) == Some(&true)
+    });
+    let Some(rail) = unbuilt else {
+        return Ok(None);
+    };
+    let mut lo = 0.0_f64;
+    let mut hi = own;
+    for _ in 0..LIMIT_BISECTIONS {
+        let mid = 0.5 * (lo + hi);
+        if !set_ball_radius(solver, mid)? {
+            break;
+        }
+        let trial = Inputs {
+            edge: inputs.edge,
+            faces: inputs.faces,
+            offsets: inputs.offsets.map(|d| d * (mid / own)),
+            tangency: inputs.tangency,
+            chamfer: inputs.chamfer,
+        };
+        let off = probe(sides_wholly_off(k, target, solver, &trial, false));
+        *solver.base_mut() = saved.clone();
+        let rolls = matches!(off?, Some(Some(ref s)) if s.wholly_off.get(rail) == Some(&true));
+        if rolls {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    set_ball_radius(solver, own)?;
+    *solver.base_mut() = saved;
+    Ok(Some(lo))
+}
+
+/// The bisection steps of [`rolled_end_unbuilt`] on the ball's radius.
+const LIMIT_BISECTIONS: usize = 40;
+
 /// The faces `solver`'s ball rolls onto across a smooth far edge of the face on each side, the
 /// whole length of its edge, or `None` on a side where it touches its own face.
 ///
@@ -916,6 +1088,9 @@ struct Sides {
     candidates: [Vec<Rollover>; 2],
     /// Whether each side's contact lies off its face at every section.
     wholly_off: [bool; 2],
+    /// Whether only rolls onto an edge were looked for: a lone round the closed form leaves
+    /// unrolled, with a sharp far edge ([`sharp_far_edge`]).
+    onto_edge_only: bool,
     /// Whether each side may roll onto a sharp far edge, so its contact is read past its
     /// base's domain ([`is_ball_at`]).
     onto: [bool; 2],
@@ -1074,6 +1249,14 @@ fn sides_wholly_off(
         .each_ref()
         .map(|found| found.iter().any(|r| r.onto_edge));
     let over_smooth = candidates.iter().flatten().any(|r| !r.onto_edge);
+    if onto_edge_only && k.fixes.fillet_trace_reaches_rails {
+        let on: &mut Brep = if over_smooth {
+            &mut *target
+        } else {
+            copy_of(&mut copy, target)?
+        };
+        super::trace_reach::extend_trace_to_its_rails(k, on, solver)?;
+    }
     // the ball's own sections, solved one at a time while a side with candidates may still
     // have its contact off its face at every one
     let mut wholly_off = candidates.each_ref().map(|found| !found.is_empty());
@@ -1127,6 +1310,7 @@ fn sides_wholly_off(
         ts,
         candidates,
         wholly_off,
+        onto_edge_only,
         onto,
     }))
 }
@@ -1169,7 +1353,7 @@ fn onto_edge_roll(
     inputs: &Inputs,
     rail: usize,
     rollover: Rollover,
-) -> Result<Option<(Surface, FanParameter, Rollover)>> {
+) -> Result<Option<(Surface, FanParameter, Rollover, bool)>> {
     let Some(support) = edge_pipe_support(k, target, inputs, rail, rollover)? else {
         return Ok(None);
     };
@@ -1177,6 +1361,7 @@ fn onto_edge_roll(
         return Ok(None);
     };
     let opposite_normals = support.offset * offset < 0.0;
+    let swept = support.swept();
     Ok(Some((
         support.surface,
         support.fan,
@@ -1184,6 +1369,7 @@ fn onto_edge_roll(
             opposite_normals,
             ..rollover
         },
+        swept,
     )))
 }
 
@@ -1205,6 +1391,35 @@ fn void_faceuse(target: &Brep, face: FaceId) -> Result<Option<FaceuseId>> {
         }
     }
     Ok(None)
+}
+
+/// The outward unit normal of `face` at the point of its surface nearest `point`, on the side of
+/// its void region; `None` where the face has no surface, the drop fails or no use of it faces
+/// a void.
+///
+/// # Errors
+/// Those of the drop, the topology queries and the normal's evaluation.
+fn outward_normal_near(
+    k: &Kernel,
+    target: &Brep,
+    face: FaceId,
+    point: Point3,
+) -> Result<Option<Vec3>> {
+    let Some(surface) = crate::topology::face::p2::surface(target, face)? else {
+        return Ok(None);
+    };
+    let domain = surface.natural_uv_domain_with_nurb(k)?;
+    let dropped =
+        surface.drop_point::<NoObject>(k, point, &domain, &DropPointOptions::default())?;
+    if !dropped.success {
+        return Ok(None);
+    }
+    let Some(away) = void_faceuse(target, face)? else {
+        return Ok(None);
+    };
+    Ok(Some(
+        face_normal_at_uv(k, target, face, dropped.result_uv, away)?.value,
+    ))
 }
 
 /// The pipe about `rollover.edge` as `rail`'s support: its fan runs from the faces' outward
@@ -1229,25 +1444,47 @@ fn edge_pipe_support(
     };
     let mut normals = [Vec3::UNDEF; 2];
     for (normal, face) in normals.iter_mut().zip([rolled_off, rollover.face]) {
-        let Some(surface) = crate::topology::face::p2::surface(target, face)? else {
+        let Some(n) = outward_normal_near(k, target, face, middle)? else {
             return Ok(None);
         };
-        let domain = surface.natural_uv_domain_with_nurb(k)?;
-        let dropped =
-            surface.drop_point::<NoObject>(k, middle, &domain, &DropPointOptions::default())?;
-        if !dropped.success {
-            return Ok(None);
-        }
-        let Some(away) = void_faceuse(target, face)? else {
-            return Ok(None);
-        };
-        *normal = face_normal_at_uv(k, target, face, dropped.result_uv, away)?.value;
+        *normal = n;
     }
-    let Some(support) = edge_support(k, &curve, ivl, normals, at, offset.abs())? else {
+    // a pipe swept about a curve that is neither a line nor a circle is asked to lie within a
+    // hundredth of the body's tolerance of the exact one ([`PIPE_FIT`])
+    let fit = target.tolerance() * PIPE_FIT;
+    let Some(support) = edge_support(k, &curve, ivl, normals, at, offset.abs(), fit)? else {
         return Ok(None);
     };
+    // a swept pipe is not clipped where it folds, as a torus is: the tube of the ball's radius
+    // over the faces' outward fan is proved regular all along the edge, or it is no support.
+    // The proof runs on a standing copy, as the trial that first builds this support does, so
+    // the trial and the roll it decides take the same answer.
+    if support.swept() {
+        let mut copy = target.clone_standing_for_self()?;
+        let Some(eu) = crate::topology::edgeuse::p1::primary_edgeuse(&copy, rollover.edge)? else {
+            return Ok(None);
+        };
+        let regular = probe(crate::query::tangent_edge::tube_regularity(
+            k,
+            &mut copy,
+            eu,
+            offset.abs(),
+            true,
+        ))?;
+        if regular != Some(crate::query::tangent_edge::TubeRegularity::Regular) {
+            return Ok(None);
+        }
+    }
     Ok(Some(support))
 }
+
+/// The share of the body's tolerance the sweep is asked to keep a pipe about a sharp edge's
+/// curve within the exact pipe ([`edge_support`]): a hundredth, so the rail traced on it is
+/// left nearly all of the bound [`rail_on_edge`] checks it on the edge by (the solver's fit and
+/// twice the edge's zone, each at least the body's tolerance). It is the sweep's asked fit, not
+/// a proved one: the rail is checked on the edge after the trace, and each section's ball in
+/// the faces' own fan ([`carried_rolled`]).
+const PIPE_FIT: f64 = 0.01;
 
 /// Whether the direction `to` lies in the fan between the unit normals `n0` and `n1`, each
 /// at least `tol` radians from it.
@@ -1276,15 +1513,16 @@ fn carried_rolled(
     sides: &Sides,
     rollovers: [Option<Rollover>; 2],
 ) -> Result<bool> {
-    // each rolled side's fan surface and its v range, for an edge the ball rolls onto
-    let mut fans: [Option<(Surface, FanParameter, f64, f64)>; 2] = [None, None];
+    // each rolled side's fan, for an edge the ball rolls onto
+    let mut fans: [Option<RolledFan>; 2] = [None, None];
     let mut rollovers = rollovers;
     for (rail, rollover) in rollovers.iter_mut().enumerate() {
         let Some(rollover) = rollover else {
             continue;
         };
         if rollover.onto_edge {
-            let Some((surface, axis, rolled)) = onto_edge_roll(k, target, inputs, rail, *rollover)?
+            let Some((surface, axis, rolled, swept)) =
+                onto_edge_roll(k, target, inputs, rail, *rollover)?
             else {
                 return Ok(false);
             };
@@ -1296,7 +1534,7 @@ fn carried_rolled(
                 FanParameter::V => (domain.min().y, domain.max().y),
             };
             if let Some(slot) = fans.get_mut(rail) {
-                *slot = Some((surface, axis, lo, hi));
+                *slot = Some((surface, axis, lo, hi, swept));
             }
             continue;
         }
@@ -1327,6 +1565,19 @@ fn carried_rolled(
         return Ok(false);
     };
     let tolerance = target.tolerance();
+    // How far inside the fan the ball must lie (#24374). For a round the closed form leaves
+    // unrolled, one side rolled onto a sharp edge and the other on its own face, that side's
+    // contact lies off its face at every section: the ball rolls on the edge at any direction
+    // of the fan. The tangency tolerance (10 degrees by default) as the margin only refused a
+    // ball a few degrees past the face (the L wall's 6.4 degrees, the lobes' 1.0 at r 6.1),
+    // which nothing else builds; there it is the kernel's angle tolerance (`SM_ANG_TOL_RAD`,
+    // 0.5 degrees), as the solver's angle tests take. A ball rolled onto two edges at once keeps
+    // the tangency tolerance, as before.
+    let fan_margin = if sides.onto_edge_only && rollovers.iter().flatten().count() == 1 {
+        inputs.tangency.min(ANG_TOL_RAD)
+    } else {
+        inputs.tangency
+    };
     for section in &rolled {
         for (rail, rollover) in rollovers.iter().enumerate() {
             let Some(rollover) = rollover else {
@@ -1335,14 +1586,34 @@ fn carried_rolled(
             let uv = section.uv_pos(side_of(rail));
             if rollover.onto_edge {
                 // the ball lies in the fan: its direction from the contact is between the
-                // fan's end normals, each at least the tangency tolerance from it
-                let Some((fan_surface, axis, lo, hi)) = fans.get(rail).and_then(Option::as_ref)
+                // fan's end normals, each at least `fan_margin` from it
+                let Some((fan_surface, axis, lo, hi, swept)) =
+                    fans.get(rail).and_then(Option::as_ref)
                 else {
                     return Ok(false);
                 };
                 // the fan's end directions: the support's normals at the ends of its fan
-                // parameter, at this section's other parameter
-                let (mut at_lo, mut at_hi) = (uv, uv);
+                // parameter, at this section's other parameter. Evaluate the underlying pipe
+                // clamped to its domain so an infinitesimal solver overshoot past an end
+                // (when setup_offset_extension extends along the spine) does not fall onto
+                // OffsetSurface's zero-derivative fallback.
+                let pipe = match fan_surface.kind() {
+                    SurfaceKind::OffsetSurface(o) => o.base_surface(),
+                    _ => fan_surface,
+                };
+                let pipe_dom = pipe.natural_uv_domain_with_nurb(k)?;
+                let clamp_coord = |v: f64, lo_v: f64, hi_v: f64| {
+                    if lo_v <= hi_v {
+                        v.min(hi_v).max(lo_v)
+                    } else {
+                        v
+                    }
+                };
+                let clamped = Point2::new(
+                    clamp_coord(uv.x, pipe_dom.min.x, pipe_dom.max.x),
+                    clamp_coord(uv.y, pipe_dom.min.y, pipe_dom.max.y),
+                );
+                let (mut at_lo, mut at_hi) = (clamped, clamped);
                 match axis {
                     FanParameter::U => {
                         at_lo.x = *lo;
@@ -1353,15 +1624,32 @@ fn carried_rolled(
                         at_hi.y = *hi;
                     }
                 }
-                let n0 = fan_surface.evaluate_normal(k, at_lo, KnotSide::Left, KnotSide::Left)?;
-                let n1 = fan_surface.evaluate_normal(k, at_hi, KnotSide::Left, KnotSide::Left)?;
                 let Some(slot) = solver.base().surface(rail)? else {
                     return Ok(false);
                 };
                 let contact = slot.surface.surface.base_point_extending_for_call(k, uv)?;
+                // a swept pipe's fan is the faces' at the edge's middle carried along it, so
+                // the ball is held to the faces' own normals at its contact instead; a torus's
+                // or a cylinder's fan is the faces' all along
+                let (n0, n1) = if *swept {
+                    let n0 = match inputs.faces.get(rail) {
+                        Some(&rolled_off) => outward_normal_near(k, target, rolled_off, contact)?,
+                        None => None,
+                    };
+                    let n1 = outward_normal_near(k, target, rollover.face, contact)?;
+                    let (Some(n0), Some(n1)) = (n0, n1) else {
+                        return Ok(false);
+                    };
+                    (n0, n1)
+                } else {
+                    (
+                        pipe.evaluate_normal(k, at_lo, KnotSide::Left, KnotSide::Left)?,
+                        pipe.evaluate_normal(k, at_hi, KnotSide::Left, KnotSide::Left)?,
+                    )
+                };
                 let centre =
                     crate::blend::fillet_solver::p2::eval_offset(k, solver.base_mut(), rail, uv)?;
-                if !in_fan(centre - contact, n0, n1, inputs.tangency)? {
+                if !in_fan(centre - contact, n0, n1, fan_margin)? {
                     return Ok(false);
                 }
                 continue;
@@ -1394,6 +1682,11 @@ fn carried_rolled(
     }
     Ok(true)
 }
+
+/// A side rolled onto an edge, as [`carried_rolled`] tests its balls: the edge's support, the
+/// parameter that runs over its fan and that parameter's range, and whether the support is
+/// swept about a curve that is neither a line nor a circle ([`EdgeSupport::swept`]).
+type RolledFan = (Surface, FanParameter, f64, f64, bool);
 
 /// The most boxes [`nurb_offset_unfolded`] encloses for one face.
 const FOLD_BOXES: usize = 131_072;

@@ -37,9 +37,9 @@ pub const MCP_SERVER_NAME: &str = "triya-solid";
 /// The upstream project Triya Solid is a downstream fork of.
 pub const UPSTREAM_NAME: &str = "SolidCraft";
 /// The upstream release this overlay was built against.
-pub const UPSTREAM_VERSION: &str = "0.55.0";
-/// The upstream commit (`v0.55.0`) this overlay was built against.
-pub const UPSTREAM_SHA: &str = "021f715";
+pub const UPSTREAM_VERSION: &str = "0.69.1";
+/// The upstream commit (`v0.69.1`) this overlay was built against.
+pub const UPSTREAM_SHA: &str = "a8f497e";
 /// The upstream project's repository.
 pub const UPSTREAM_REPO: &str = "https://github.com/tangency-labs/solidcraft";
 /// The licence both the upstream code and the overlay carry.
@@ -68,7 +68,7 @@ mod tests {
     #[test]
     fn about_text_names_both_products_and_the_licence() {
         let t = about_text();
-        assert!(t.starts_with("Triya Solid is based on SolidCraft v0.55.0"));
+        assert!(t.starts_with("Triya Solid is based on SolidCraft v0.69.1"));
         assert!(t.contains("© SolidCraft contributors, MIT OR Apache-2.0."));
         assert!(t.contains("Not affiliated with the SolidCraft project."));
         assert!(t.contains(UPSTREAM_SHA));

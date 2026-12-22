@@ -158,7 +158,7 @@ and [`triya/AGENTS.md`](triya/AGENTS.md); decisions are recorded as ADRs in
 Triya Solid is licensed under **MIT OR Apache-2.0**, at your option, both for the upstream code
 and for Triya's additions.
 
-Triya Solid is based on [SolidCraft](https://github.com/tangency-labs/solidcraft) v0.55.0 (© SolidCraft
+Triya Solid is based on [SolidCraft](https://github.com/tangency-labs/solidcraft) v0.69.1 (© SolidCraft
 contributors, MIT OR Apache-2.0). It is an independent project of
 [Open Engineering Tools](https://openengtools.com) and is not affiliated with or endorsed by the
 SolidCraft project; see [NOTICE](NOTICE). SolidCraft's logo and interface icons are under the

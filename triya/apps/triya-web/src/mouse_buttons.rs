@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-// Copied from SolidCraft v0.55.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
+// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
 //! Mouse buttons as the browser holds them, not as eframe's per-button events report them.
 //!
 //! eframe 0.37's web runner turns each `pointerdown` and `pointerup` into one egui button event

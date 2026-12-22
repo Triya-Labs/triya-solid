@@ -53,7 +53,7 @@ impl About {
             triya_brand::UPSTREAM_NAME,
             triya_brand::UPSTREAM_VERSION,
             triya_brand::UPSTREAM_SHA,
-            solidcraft_ui_egui::help::COMMIT,
+            solidcraft_ui_egui::help::commit(),
             solidcraft_ui_egui::help::diagnostics(app)
         )
     }
@@ -78,7 +78,7 @@ impl About {
                 ui.add(egui::Image::new(&mark).fit_to_exact_size(vec2(56.0, 56.0)));
                 ui.vertical(|ui| {
                     ui.label(RichText::new(triya_brand::APP_NAME).size(22.0).strong());
-                    ui.label(format!("Version {} · build {}", triya_brand::VERSION, solidcraft_ui_egui::help::COMMIT));
+                    ui.label(format!("Version {} · build {}", triya_brand::VERSION, solidcraft_ui_egui::help::commit()));
                     ui.label(RichText::new(format!("{} · {}", triya_brand::ORG, triya_brand::LICENSE)).color(t.text_dim));
                 });
             });

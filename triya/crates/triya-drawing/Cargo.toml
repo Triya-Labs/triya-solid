@@ -21,3 +21,8 @@ triya-stdlib = { workspace = true }
 triya-brand = { workspace = true }
 # The design's vessel, tables and BOM through the session; points via `solidcraft_engine::kernel::api`.
 solidcraft-engine = { workspace = true }
+
+[dev-dependencies]
+# Every command family installed when a test binary loads, and the kernel: the workspace
+# dependencies leave SolidCraft's defaults off (v0.69), so a crate tested alone has none otherwise.
+solidcraft-engine-app = { workspace = true, features = ["test-support", "solidcore"] }

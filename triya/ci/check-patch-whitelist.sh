@@ -5,10 +5,10 @@
 # triya/patches/PATCHES.md (the seam whitelist) or is one of the root files the fork owns
 # outright (.gitattributes merge=ours set).
 #
-# Usage: triya/ci/check-patch-whitelist.sh <baseline-ref>     e.g. v0.55.0 or upstream/main
+# Usage: triya/ci/check-patch-whitelist.sh <baseline-ref>     e.g. v0.69.1 or upstream/main
 set -euo pipefail
 
-BASE="${1:-v0.55.0}"
+BASE="${1:-v0.69.1}"
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
@@ -19,6 +19,11 @@ OWNED_EXCLUDES=(
   ':!.gitattributes' ':!NOTICE' ':!README.md' ':!REPO-SETUP.md' ':!CLOUD-SETUP.md'
 )
 
+# Upstream workflows left out of this repository (triya/patches/PATCHES.md "Left out"): a merge must
+# not bring them back, since a workflow that exists on main is enabled and most of these run nightly
+# on paid runners.
+LEFT_OUT="$(grep -E '^\| *left out *\|' triya/patches/PATCHES.md | sed -nE 's/^\| *left out *\| *`([^`]+)`.*/\1/p' | sort -u || true)"
+
 # Row format in PATCHES.md: | # | `path` | anchor | change | reason |   (path = first backticked cell)
 WHITELIST="$(grep -E '^\| *[0-9]+ *\|' triya/patches/PATCHES.md | sed -nE 's/^\| *[0-9]+ *\| *`([^`]+)`.*/\1/p' | sort -u || true)"
 
@@ -28,6 +33,12 @@ fail=0
 while IFS= read -r f; do
   [ -z "$f" ] && continue
   [ "$f" = "CLAUDE.md" ] && continue   # checked separately below
+  if grep -qxF "$f" <<<"$LEFT_OUT"; then
+    [ -e "$f" ] || continue
+    echo "::error file=$f::PATCHES.md lists this upstream file as left out, but it is in the tree"
+    fail=1
+    continue
+  fi
   if ! grep -qxF "$f" <<<"$WHITELIST"; then
     echo "::error file=$f::upstream file modified but not whitelisted in triya/patches/PATCHES.md"
     fail=1

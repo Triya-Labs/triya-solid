@@ -92,7 +92,7 @@ pub struct PartRecord {
 pub struct Generated {
     pub features: Vec<u64>,
     /// The timeline folder (`Vessel <id>`) the features sit in.
-    pub group: Option<u64>,
+    pub group: Option<solidcraft_engine::doc::ids::ObjectId>,
     /// By part id (an element's or attachment's id). Empty for a beta regeneration: everything
     /// it built counts as one unknown part, rebuilt in full.
     pub parts: BTreeMap<String, PartRecord>,
@@ -123,7 +123,7 @@ impl Generated {
             v.and_then(Value::as_array).map(|a| a.iter().take(crate::emit::MAX_STEPS).filter_map(Value::as_u64).collect()).unwrap_or_default()
         };
         let features = ids(g.and_then(|g| g.get("features")));
-        let group = g.and_then(|g| g.get("group")).and_then(Value::as_u64);
+        let group = g.and_then(|g| g.get("group")).and_then(solidcraft_engine::doc::ids::ObjectId::from_json);
         let mut parts = BTreeMap::new();
         if let Some(map) = g.and_then(|g| g.get("parts")).and_then(Value::as_object) {
             for (k, v) in map.iter().take(MAX_PARTS) {

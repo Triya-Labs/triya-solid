@@ -17,8 +17,23 @@ name = "triya"
 path = "src/main.rs"
 test = false
 
+# The workspace dependencies leave SolidCraft's defaults off (v0.69): each app turns on the kernel
+# and what it ships, as upstream's desktop app does. No `usage-stats`: they go to SolidCraft.
+[features]
+default = ["profile", "mesh-convert", "cadir", "solidcore"]
+# solidcore, the geometry kernel; without it the app has none.
+solidcore = ["solidcraft-engine/solidcore", "solidcraft-engine-app/solidcore", "solidcraft-ui-egui/solidcore"]
+# The profiler (diagnostics.profile); it records nothing until asked.
+profile = ["solidcraft-engine/profile"]
+# Convert Mesh's Standard method and its Repair option.
+mesh-convert = ["solidcraft-engine/mesh-convert"]
+# FreeCAD, Rhino, OpenUSD and IGES bodies as exact shapes.
+cadir = ["solidcraft-engine/cadir"]
+
 [dependencies]
 solidcraft-engine = { workspace = true }
+# The command families upstream keeps in crates of their own (`install`, before the first lookup).
+solidcraft-engine-app = { workspace = true }
 solidcraft-ui-egui = { workspace = true }
 # The control channel server (`apps/solidcraft/src/control_server.rs`, compiled unchanged via `#[path]`).
 solidcraft-control = { workspace = true }

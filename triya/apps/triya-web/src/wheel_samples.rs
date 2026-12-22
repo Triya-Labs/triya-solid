@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-// Copied from SolidCraft v0.53.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
+// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
 //! What the browser says about each `wheel` event, for the one-time question to make a
 //! smooth-scrolling mouse wheel zoom (`solidcraft_ui_egui::wheel_hint`). eframe turns a wheel event
 //! into points and drops `deltaMode`'s legacy sibling `wheelDeltaY`, the modifiers' exact state
