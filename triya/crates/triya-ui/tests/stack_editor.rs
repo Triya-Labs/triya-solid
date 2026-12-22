@@ -324,6 +324,30 @@ fn a_worker_stops_for_an_undo_and_the_window_stands_in_for_a_lost_one() {
     assert!(!app.session.model.state().bodies.is_empty());
 }
 
+/// The vessel edited while the worker builds by a command run from elsewhere (the ribbon, the
+/// command search): kept like the workspace's own edit, and owed its solid. Another part of the
+/// design changed: the worker's job ends.
+#[test]
+fn a_worker_goes_on_when_the_ribbon_edits_the_vessel_and_stops_for_another_change() {
+    let _one = one_at_a_time();
+    let (mut app, mut panel, host, ctx) = beside();
+    panel.regen.start(&mut app, true, false, false);
+    assert!(panel.regen.poll(&mut app, &ctx).is_none());
+    app.run("vessel.move", json!({"ids": "N1", "by": {"axial_mm": 100.0}})).unwrap();
+    assert!(panel.regen.poll(&mut app, &ctx).is_none() && panel.regen.stale, "still building, and owed");
+    host.open.set(true);
+    assert_eq!(rebuilt(finish(&mut panel, &mut app, &ctx)), ["E1", "N1"]);
+    assert_eq!((n1_at(&app), host.stopped.get()), (600.0, 0));
+    panel.regen.start(&mut app, true, false, true);
+    assert_eq!(rebuilt(finish(&mut panel, &mut app, &ctx)), ["E1", "N1"]);
+
+    host.open.set(false);
+    panel.regen.start(&mut app, true, true, false);
+    app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
+    assert!(matches!(panel.regen.poll(&mut app, &ctx), Some(triya_ui::vessel::regen::Finished::Stopped)));
+    assert_eq!(host.stopped.get(), 1);
+}
+
 /// The ribbon's Regenerate Vessel leaves the work to the window; without one (a script) it builds
 /// before it returns, as `vessel.regenerate` always does.
 #[test]

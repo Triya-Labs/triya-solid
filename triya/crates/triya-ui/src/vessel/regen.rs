@@ -12,10 +12,10 @@
 //! Browser: wasm has no threads, so the command runs in the web app's own worker
 //! ([`Background`], `triya_vessel::ahead`): the page sends the design as bytes, goes on drawing,
 //! and takes the finished design in when it comes back. The worker can't be interrupted without
-//! losing what it has built, so a change the workspace makes meanwhile does not stop it: the
-//! result is taken in under the edited vessel, and the next regeneration builds the edited parts
-//! only. Any other change to the design (an undo, a sketch) ends the worker's job. Only when no
-//! worker can be had does the command run on the window thread, one frame after the bar is drawn.
+//! losing what it has built, so a change to the vessel meanwhile does not stop it: the result is
+//! taken in under the edited vessel, and the next regeneration builds the edited parts only. Any
+//! other change to the design (an undo, a sketch) ends the worker's job. Only when no worker can be
+//! had does the command run on the window thread, one frame after the bar is drawn.
 //!
 //! An automatic regeneration that follows the workspace's own edit directly is folded into that
 //! edit's undo step, so one Ctrl+Z takes back the change and its solid together.
@@ -37,16 +37,21 @@ type Outcome = Result<(solidcraft_engine::Session, Value), String>;
 pub const SETTLE_MS: f64 = 350.0;
 /// The same where the regeneration holds the window (a browser without the worker).
 pub const SETTLE_HERE_MS: f64 = 1200.0;
-/// Longest a frame spends making the new bodies' pictures before the finished design is taken in
-/// (ms); one body that takes longer still gets its frame.
-const WARM_MS: f64 = 12.0;
+/// A frame spends as long making the new bodies' pictures, before the finished design is taken in,
+/// as the window needs to draw one, within these (ms): on a fast computer the view stays smooth,
+/// on a slow one the pictures don't wait for dozens of slow frames. One body that takes longer
+/// still gets its frame.
+const WARM_MS: std::ops::RangeInclusive<f64> = 12.0..=100.0;
+/// How often the window draws while the worker builds, for the elapsed time (ms). What the worker
+/// sends wakes it at once; drawing without a pause would take the processor from the worker.
+const WAIT_MS: u64 = 500;
 
 /// A worker beside the window that runs vessel commands (`triya_vessel::ahead::Worker`), for a
 /// shell without threads: the web app's.
 pub trait Background {
     /// Take a request (`triya_vessel::ahead::request`); false when no worker can be had.
     fn start(&self, request: Vec<u8>) -> bool;
-    /// What became of it, once.
+    /// What became of it, once. The host asks for a repaint when there is something to poll.
     fn poll(&self) -> Option<Answer>;
     /// End the running job and forget the worker (its next request starts a new one).
     fn stop(&self);
@@ -82,6 +87,8 @@ struct Away {
     params: Value,
     /// What came back, while its pictures are made.
     done: Option<Computed>,
+    /// When the last frame that made pictures ended (ms).
+    warmed_at: Option<f64>,
     /// When the app first refused to take it in (ms).
     refused_at: Option<f64>,
 }
@@ -200,7 +207,16 @@ impl Regen {
             }
         };
         let taken = host.start(request);
-        taken.then(|| Away { host, session: s.uid, base: s.doc.clone(), revision: s.revision, params: params.clone(), done: None, refused_at: None })
+        taken.then(|| Away {
+            host,
+            session: s.uid,
+            base: s.doc.clone(),
+            revision: s.revision,
+            params: params.clone(),
+            done: None,
+            warmed_at: None,
+            refused_at: None,
+        })
     }
 
     /// Seconds since the regeneration started.
@@ -210,11 +226,12 @@ impl Regen {
 
     /// Call once a frame: takes in a finished regeneration.
     pub fn poll(&mut self, app: &mut SolveApp, ctx: &egui::Context) -> Option<Finished> {
-        if self.stale {
+        if self.stale && !self.busy() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
         let running = self.running.take()?;
-        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        let wait = if matches!(running, Running::Away(_)) { WAIT_MS } else { 100 };
+        ctx.request_repaint_after(std::time::Duration::from_millis(wait));
         let finished = match running {
             #[cfg(not(target_arch = "wasm32"))]
             Running::Thread(job) => self.poll_thread(app, job),
@@ -259,10 +276,15 @@ impl Regen {
         let same_tab = app.session.uid == away.session;
         if !same_tab || app.session.revision != away.revision {
             away.revision = app.session.revision;
-            // The workspace's own edit is brought in with the result; after any other change the
-            // result is another design's.
-            let own = self.stale && self.changed_rev == Some(app.session.revision) && ahead::same_but_for_vessel(&away.base, &app.session.doc);
-            if !same_tab || (!own && *away.base != *app.session.doc) {
+            // An edit of the vessel (the workspace's, or a command's from the ribbon) is brought in
+            // with the result; after an undo or any other change the result is another design's.
+            let changed = !same_tab || *away.base != *app.session.doc;
+            let own = self.stale && self.changed_rev == Some(app.session.revision);
+            let kept = same_tab && (own || app.session.redo.is_empty()) && ahead::same_but_for_vessel(&away.base, &app.session.doc);
+            if changed && kept && !own {
+                self.model_changed(app);
+            }
+            if changed && !kept {
                 self.known = None;
                 if away.done.is_none() {
                     away.host.stop();
@@ -291,11 +313,15 @@ impl Regen {
             return None;
         };
         let frame = solidcraft_ui_egui::now_ms();
+        let budget = away.warmed_at.map_or(0.0, |ended| frame - ended).clamp(*WARM_MS.start(), *WARM_MS.end());
         let quality = solidcraft_engine::doc::display_quality::current();
         let mut more = true;
-        while more && solidcraft_ui_egui::now_ms() - frame < WARM_MS {
+        while more && solidcraft_ui_egui::now_ms() - frame < budget {
             more = done.warm(quality);
         }
+        away.warmed_at = Some(solidcraft_ui_egui::now_ms());
+        let (made, all) = done.warmed();
+        triya_vessel::commands::progress::show(made, all, "display");
         // Taking the design in redraws everything: not in the middle of a drag, an orbit or a sketch.
         if more || app.session.active_sketch.is_some() || ctx.input(|i| i.pointer.any_down()) {
             ctx.request_repaint();
@@ -399,7 +425,9 @@ impl Regen {
         } else {
             format!("Regenerating… {:.0} s", self.elapsed_s())
         };
-        ui.add(egui::ProgressBar::new(fraction).text(text).desired_width(220.0).animate(true));
+        // (An animated bar draws the window without a pause: see `WAIT_MS`.)
+        let animate = !matches!(self.running, Some(Running::Away(_)));
+        ui.add(egui::ProgressBar::new(fraction).text(text).desired_width(220.0).animate(animate));
     }
 }
 

@@ -205,15 +205,19 @@ pub fn same_but_for_vessel(a: &Document, b: &Document) -> bool {
 }
 
 impl Computed {
-    /// Make the display plan and mesh of the next body that lacks them; false when every body has
-    /// them. One body a call, so a page can spread them over frames: made in the first frame that
-    /// shows the design instead, they hold that frame for all of them together.
+    /// Make what the view draws the next body from (its display plan, mesh and box); false when
+    /// every body has it. One body a call, so a page can spread them over frames: made in the first
+    /// frame that shows the design instead, they hold that frame for all of them together.
     pub fn warm(&mut self, quality: DisplayQuality) -> bool {
         let state = self.model.state();
         let Some(body) = state.bodies.get(self.warmed) else { return false };
         self.warmed += 1;
+        // The plan first: at Normal quality the mesh takes it.
         body.warm_plan_in_place(quality);
         let _ = body.mesh_in_place();
+        let _ = body.mesh_bounds();
+        let _ = body.gpu_plan_at(quality);
+        let _ = body.plan_mesh_in_place_at(quality);
         true
     }
 
