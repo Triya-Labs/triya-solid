@@ -1475,6 +1475,19 @@ index 6add87593c7e7f9bddee13443247368f41ace3ef..345175ed8d43b99ab76214bb7dc30706
      // a stake weld crosses its path's corners the way sheet metal routes them
      &["feature-sheet-metal", "feature-weld"],
      // a command family builds on the engine; engine-app installs every family
+diff --git a/xtask/src/mesh_decisions.rs b/xtask/src/mesh_decisions.rs
+index cffc480f05eec5fe690baf2c12f06aae6eec79df..d48d81d8afbcb74183d09af2a36ef955cfedb623 100644
+--- a/xtask/src/mesh_decisions.rs
++++ b/xtask/src/mesh_decisions.rs
+@@ -48,6 +48,8 @@ pub const SKIPPED_MODULES: &[(&str, &str)] = &[
+     ("crates/engine/src/cmd/render.rs", "rendered pictures"),
+     ("crates/engine/src/cmd/silhouette.rs", "a picture's view-aligned silhouette of the display meshes"),
+     ("crates/engine/src/cmd/surface_analysis.rs", "view analyses: zebra, draft and curvature shading of the display mesh"),
++    // Modified by Triya Solid: the overlay's display-only weld beads (triya/adr/0009).
++    ("crates/engine/src/cmd/triya_extra/beads.rs", "weld beads drawn beside the model: display bodies in no model state"),
+     ("crates/engine/src/cosmetic_threads.rs", "cosmetic thread hatching drawn on the displayed triangles"),
+     ("crates/engine/src/drawing_view_lines.rs", "a drawing's view lines and their counts, from display meshes"),
+     (
 diff --git a/xtask/src/web_offline.rs b/xtask/src/web_offline.rs
 index 730cb63bf9d625a2f69e55b436ec5a6d7457845b..5e79da28bb695c262f075b23b991834120857d76 100644
 --- a/xtask/src/web_offline.rs
