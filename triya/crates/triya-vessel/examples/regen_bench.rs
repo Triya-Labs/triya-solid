@@ -3,7 +3,7 @@
 //! T7.2: time `vessel.regenerate` for a vessel JSON file, natively or as WebAssembly.
 //!
 //! ```text
-//! cargo run --release -p triya-vessel --example regen_bench -- <vessel.json> [--shell-only] [--no NOZZLE,…] [--no-join]
+//! cargo run --release -p triya-vessel --example regen_bench -- <vessel.json> [--shell-only] [--no NOZZLE,…] [--no-join] [--ahead]
 //! # The same code in V8's WebAssembly engine (Chrome's), with Node's WASI:
 //! cargo build --release -p triya-vessel --example regen_bench --target wasm32-wasip1
 //! # then run regen_bench.wasm under Node's `node:wasi` (preview1, `.` preopened), same arguments
@@ -12,6 +12,7 @@
 //! Prints one JSON line: the times of `vessel.new`, the plan (`vessel.inspect`) and the
 //! regeneration, and what each nozzle became. `--shell-only` drops every attachment; `--no`
 //! drops the named ones; `--no-join` builds nozzles as separate bodies (`join_nozzles: false`);
+//! `--ahead` runs it as the web app does (`triya_vessel::ahead`) and times each side's share;
 //! `--steps-out FILE` writes the steps the regeneration ran, and `--replay FILE` runs such steps one
 //! by one, naming each on stderr (to find the step that stops a WebAssembly run).
 #![allow(clippy::print_stderr)] // progress and measurements go to the test log
@@ -61,6 +62,9 @@ fn run() -> Result<(), String> {
     let t1 = Instant::now();
     let inspect = s.execute("vessel.inspect", &json!({})).map_err(|e| e.to_string())?;
     let t_plan = t1.elapsed().as_secs_f64();
+    if args.iter().any(|a| a == "--ahead") {
+        return ahead(&mut s, &json!({"join_nozzles": !args.iter().any(|a| a == "--no-join")}));
+    }
     let t2 = Instant::now();
     let r = s.execute("vessel.regenerate", &json!({"join_nozzles": !args.iter().any(|a| a == "--no-join")})).map_err(|e| e.to_string())?;
     let t_regen = t2.elapsed().as_secs_f64();
@@ -83,6 +87,52 @@ fn run() -> Result<(), String> {
         "warnings": r["warnings"].as_array().map_or(0, Vec::len),
     });
     println!("{out}");
+    Ok(())
+}
+
+/// The vessel built by a worker beside the page, then with its first nozzle moved: the seconds
+/// each step takes, and on which side.
+fn ahead(s: &mut Session, params: &Value) -> Result<(), String> {
+    use triya_vessel::ahead;
+    let mut worker = ahead::Worker::default();
+    let nozzle = triya_vessel::storage::load(s).map_err(|e| e.to_string())?.doc.attachments.first().map(|a| a.id.clone());
+    for moved in [false, true] {
+        if moved {
+            let Some(id) = &nozzle else { break };
+            s.execute("vessel.move", &json!({"ids": id, "by": {"axial_mm": 100.0}})).map_err(|e| e.to_string())?;
+        }
+        let mut clock = Instant::now();
+        let mut lap = || std::mem::replace(&mut clock, Instant::now()).elapsed().as_secs_f64();
+        let request = ahead::request(s, "vessel.regenerate", params, false).map_err(|e| e.to_string())?;
+        let t_request = lap();
+        let with_model = ahead::request(s, "vessel.regenerate", params, true).map_err(|e| e.to_string())?;
+        let t_with_model = lap();
+        let reply = worker.answer(&request).map_err(|e| e.to_string())?;
+        let t_worker = lap();
+        let mut done = ahead::read(&reply).map_err(|e| e.to_string())?;
+        let t_read = lap();
+        let mut warm = Vec::new();
+        while done.warm(Default::default()) {
+            warm.push(lap());
+        }
+        done.offer(s, "vessel.regenerate", params);
+        let r = s.execute("vessel.regenerate", params).map_err(|e| e.to_string());
+        ahead::withdraw(s);
+        let r = r?;
+        let t_accept = lap();
+        let out = json!({
+            "moved": moved,
+            "request": {"s": t_request, "bytes": request.len(), "with_model_s": t_with_model, "with_model_bytes": with_model.len()},
+            "worker_s": t_worker,
+            "reply_bytes": reply.len(),
+            "read_s": t_read,
+            "warm": {"bodies": warm.len(), "sum_s": warm.iter().sum::<f64>(), "max_s": warm.iter().copied().fold(0.0, f64::max)},
+            "accept_s": t_accept,
+            "recomputed": s.model.last_recomputed,
+            "rebuilt": r["rebuilt"].as_array().map_or(0, Vec::len),
+        });
+        println!("{out}");
+    }
     Ok(())
 }
 

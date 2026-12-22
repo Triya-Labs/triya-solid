@@ -21,6 +21,7 @@
 #[cfg(test)]
 use solidcraft_engine_app as _; // installs the command families when the binary loads
 
+pub mod ahead;
 pub mod bom;
 pub mod commands;
 pub mod datasheet;
