@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: MIT OR Apache-2.0
+   Copyright (c) 2026 SolidCraft contributors; Copyright (c) 2026 Triya Solid contributors */
+/* Triya Solid's loading screen (index.html): SolidCraft v0.69.1 assets/styles/web/loading.css with
+   the colours of Triya's default theme, Clay, and of Clay Dark, the product's name, a line for the
+   first visit, and movement while the app starts. The page's own script cannot run then, so what
+   moves is a `transform` alone: the browser goes on drawing that without the page. */
+:root { color-scheme: dark; --load-bg: #221e1a; --load-name: #ece6d9; --load-text: #c3bdb5; --load-note: #9d9484; --load-track: #403930; --load-fill: #e8845e; --load-sheen: #ffffff66; }
+:root[data-tone="light"] { color-scheme: light; --load-bg: #f4eee3; --load-name: #2a251f; --load-text: #423e36; --load-note: #675e50; --load-track: #dcd3c2; --load-fill: #bf5634; --load-sheen: #ffffff80; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--load-bg); }
+#solidcraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#solidcraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; color: var(--load-text); font: 14px system-ui, sans-serif; background: var(--load-bg); z-index: 10; transition: opacity 300ms ease; }
+#solidcraft_loading.done { opacity: 0; pointer-events: none; }
+#solidcraft_loading img { width: min(28vmin, 128px); height: auto; }
+#solidcraft_loading p { margin: 0; min-height: 1.4em; line-height: 1.4; font-variant-numeric: tabular-nums; text-align: center; max-width: min(90vw, 420px); }
+#solidcraft_loading #triya_loading_name { font-size: 22px; font-weight: 600; color: var(--load-name); }
+#solidcraft_loading #triya_loading_note { font-size: 13px; color: var(--load-note); }
+#solidcraft_loading button { font: inherit; padding: 8px 20px; border: 0; border-radius: 6px; color: var(--load-bg); background: var(--load-fill); cursor: pointer; }
+#solidcraft_progress { width: min(70vw, 320px); height: 6px; border-radius: 3px; background: var(--load-track); overflow: hidden; }
+#solidcraft_progress > div { position: relative; width: 100%; height: 100%; border-radius: 3px; background: var(--load-fill); transform: translateX(-100%); }
+#solidcraft_progress > div::after { content: ""; position: absolute; inset: 0; width: 40%; transform: translateX(-100%); will-change: transform;
+  background: linear-gradient(90deg, transparent, var(--load-sheen), transparent); animation: triya-loading-sheen 1.6s linear infinite; }
+@keyframes triya-loading-sheen { to { transform: translateX(250%); } }
+#solidcraft_progress[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #solidcraft_progress > div::after { animation-duration: 6s; } }

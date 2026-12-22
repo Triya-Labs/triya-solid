@@ -4097,7 +4097,9 @@ impl SolveApp {
             // Like Insert SVG it asks the host for its own kind of file (on the web a file dialog,
             // not the window that also opens and downloads designs), so the file comes straight
             // back here and nothing has to remember which command asked.
-            self.pick_open_many_for(&["3mf", "stl", "obj", "ply", "glb", "gltf", "usd", "usda", "usdc", "usdz"], |app, paths| {
+            let mut kinds = vec!["3mf", "stl", "obj", "ply", "glb", "gltf", "usd", "usda", "usdc", "usdz"];
+            kinds.retain(|ext| solidcraft_engine::io::formats::extension_in_build(ext)); // Modified by Triya Solid: the web app reads no OpenUSD.
+            self.pick_open_many_for(&kinds, |app, paths| {
                 mesh_units::insert_chosen(app, paths);
             });
             return;

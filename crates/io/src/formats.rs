@@ -542,12 +542,24 @@ pub fn import_for_path(path: &str) -> Option<&'static FormatSpec> {
 
 /// The importing rows, without the cadmpeg ones when `native` is false.
 pub fn importable(native: bool) -> impl Iterator<Item = &'static FormatSpec> {
-    FORMATS.iter().filter(move |f| f.import.as_ref().is_some_and(|i| native || !i.native_only))
+    FORMATS.iter().filter(|f| in_build(f.id)).filter(move |f| f.import.as_ref().is_some_and(|i| native || !i.native_only))
 }
 
 /// The exporting rows.
 pub fn exportable() -> impl Iterator<Item = &'static FormatSpec> {
-    FORMATS.iter().filter(|f| f.export.is_some())
+    FORMATS.iter().filter(|f| in_build(f.id)).filter(|f| f.export.is_some())
+}
+
+/// Whether this build reads and writes the format `id`: not the formats cadmpeg's codecs do, in a
+/// build without them. Modified by Triya Solid: Triya's web app leaves the codecs out of its
+/// download, so no picker or menu offers those formats there.
+pub fn in_build(id: &str) -> bool {
+    solidcraft_cadmpeg::CODECS || !matches!(id, "fcstd" | "3dm" | "usd")
+}
+
+/// [`in_build`] for the format of the extension `ext` (lower case, no dot).
+pub fn extension_in_build(ext: &str) -> bool {
+    FORMATS.iter().find(|f| f.extensions.contains(&ext)).is_none_or(|f| in_build(f.id))
 }
 
 /// Every extension `doc.open` reads (designs, CAD files, boards, meshes, scans and sketch

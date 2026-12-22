@@ -95,8 +95,12 @@ git merge-file triya/apps/triya-web/<f> base theirs`, then fix brand strings and
 Files Triya leaves out on purpose: `src/tickets.rs` (SolidCraft's support service).
 v0.69.1 added `src/{ahead_worker,mesh_loader,mesh_wire,pen_detection}.rs`,
 `src/pen_detection/browser.rs` and a build script that stamps the commit: `build_stamp.rs` is a copy
-of `apps/solidcraft-cli/build_stamp.rs` whose repository root is three folders up. The loading screen
-in `index.html` names a logo file: keep Triya's icon there, upstream's is under `LICENSE-BRAND`.
+of `apps/solidcraft-cli/build_stamp.rs` whose repository root is three folders up.
+The loading screen is Triya's own since Dec 2026 (UX item U2): the elements in `index.html`, the
+script that counts the download, and `loading.css`, a copy of `assets/styles/web/loading.css` in the
+Clay themes' colours. Merge upstream's changes to both by hand and keep the ids `solidcraft_loading`,
+`solidcraft_progress` and `solidcraft_progress_text` (`src/main.rs` and `xtask web-offline-test` look
+the first one up). Upstream's logo file is under `LICENSE-BRAND`: never link it.
 
 v0.25.1 → v0.53.0 (2026-12-01) was one merge of the tag, not tag by tag: ~19,100 commits but
 only 10 text conflicts, because the overlay touches so few upstream lines.

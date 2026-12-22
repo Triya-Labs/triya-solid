@@ -1,8 +1,8 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index e7d52661156bcce031de802225bd79842bee786c..f36517a2bbb3993064b2d973dd3b475ef868252e 100644
+index e7d52661156bcce031de802225bd79842bee786c..a1855f1ccead6721ef7d26daa09e6f66ce707e69 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -8273,6 +8273,181 @@ dependencies = [
+@@ -8273,6 +8273,182 @@ dependencies = [
   "petgraph",
  ]
  
@@ -165,6 +165,7 @@ index e7d52661156bcce031de802225bd79842bee786c..f36517a2bbb3993064b2d973dd3b475e
 + "serde",
 + "serde_json",
 + "sha2 0.10.9",
++ "solidcraft-cadmpeg",
 + "solidcraft-control",
 + "solidcraft-engine",
 + "solidcraft-engine-app",
