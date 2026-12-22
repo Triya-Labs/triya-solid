@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Triya Solid on Cloudflare Workers: the web app at the site root, /app/ redirecting there
 # (triya/docs/cloudflare.md). The one home of the web app: it builds the site, runs the
-# offline/update test and the brand check, and deploys. The deploy needs the repository secrets
-# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+# offline/update test and the brand check, deploys, and checks the live site. The deploy needs the
+# repository secret CLOUDFLARE_API_TOKEN (the account is found from the domain; `Cloudflare setup
+# check` says in seconds what is missing).
 #
-# - Push to main (app code changed): build, test, deploy; nothing is built while the secrets are
+# - Push to main (app code changed): build, test, deploy; nothing is built while the secret is
 #   missing. A newer push cancels a deploy still running: only the newest main is deployed.
-# - Manual run: build and test, and from main deploy if the secrets are set.
+# - Manual run: build and test, and from main deploy if the secret is set.
 # - Pull request that is ready for review: builds and tests the site (no deploy) when it touches the
 #   web shell, the offline test or the icons, or is labelled `full-ci`. Ready or draft, checks the
 #   Worker when it touches triya/cloudflare. Otherwise only the `changes` job runs (seconds, on a
@@ -66,13 +67,13 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
           DRAFT: ${{ github.event.pull_request.draft }}
-          HAVE_SECRETS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAVE_SECRETS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
           FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
           site=true; worker=false
           if [ "$EVENT" = push ] && [ "$HAVE_SECRETS" != true ]; then
             site=false
-            echo "::notice::Nothing built: add the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy main (triya/docs/cloudflare.md)."
+            echo "::notice::Nothing built: add the secret CLOUDFLARE_API_TOKEN to deploy main (triya/docs/cloudflare.md)."
           fi
           if [ "$EVENT" = pull_request ]; then
             files=""
@@ -83,7 +84,7 @@ jobs:
             done
             site=$FULL_LABEL
             if grep -qE '^(triya/apps/triya-web/|apps/solidcraft-web/|triya/icons/|xtask/src/web_offline|\.github/workflows/triya-cloudflare\.yml$)' <<<"$files"; then site=true; fi
-            if grep -qE '^(triya/cloudflare/|triya/ci/prune-r2\.py$|triya/apps/triya-web/_redirects$|\.github/workflows/triya-cloudflare\.yml$)' <<<"$files"; then worker=true; fi
+            if grep -qE '^(triya/cloudflare/|triya/ci/(prune-r2|check-site)\.py$|triya/apps/triya-web/_(redirects|headers)$|\.github/workflows/triya-cloudflare\.yml$)' <<<"$files"; then worker=true; fi
             if [ "$DRAFT" = true ] && [ "$site" = true ]; then
               site=false
               echo "::notice::draft: the site is built when the pull request is marked ready for review"
@@ -94,7 +95,7 @@ jobs:
           echo "worker=$worker" >> "$GITHUB_OUTPUT"
 
   worker:
-    name: Worker (clippy, R2 pruning self-test, dry-run deploy)
+    name: Worker (clippy, R2 pruning self-test, a stand-in site served and checked)
     needs: changes
     if: needs.changes.outputs.worker == 'true'
     runs-on: ubuntu-24.04
@@ -108,16 +109,27 @@ jobs:
           workspaces: triya/cloudflare
           shared-key: triya-worker
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - working-directory: triya/cloudflare
-        # The dry run needs the assets directory (wrangler.toml: ../../site); the `site` job builds
-        # the real one, here a stub page and the redirects stand in for it.
+      - name: Clippy, R2 pruning self-test
+        working-directory: triya/cloudflare
         run: |
-          mkdir -p ../../site
-          printf '<!doctype html><meta charset="utf-8"><title>Triya Solid</title>' > ../../site/index.html
-          cp ../apps/triya-web/_redirects ../../site/_redirects
           cargo clippy --release --target wasm32-unknown-unknown -- -D warnings
           python3 ../ci/prune-r2.py --self-test triya-solid-wasm
+      - name: Serve a stand-in site through the Worker and check it (triya/ci/check-site.py)
+        # The `site` job builds the real site; a few small files laid out the same way stand in for
+        # it. Local Cloudflare: Wrangler's own server and a local R2 bucket, no account.
+        env: { WRANGLER_SEND_METRICS: 'false' }
+        run: |
+          sudo apt-get install -y --no-install-recommends brotli >/dev/null
+          python3 triya/ci/check-site.py --make-stub site r2
+          cp triya/apps/triya-web/_redirects triya/apps/triya-web/_headers site/
+          cd triya/cloudflare
           npx -y wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/worker"
+          for f in ../../r2/*.br; do
+            npx -y wrangler@4 r2 object put "triya-solid-wasm/$(basename "$f")" --file "$f" --local
+          done
+          npx -y wrangler@4 dev --port 8787 > "$RUNNER_TEMP/wrangler.log" 2>&1 &
+          cd ../..
+          python3 triya/ci/check-site.py http://localhost:8787/ --build site/build.json --wait 180 || { cat "$RUNNER_TEMP/wrangler.log"; exit 1; }
 
   site:
     name: Web app (build, offline test, brand check, deploy from main)
@@ -129,11 +141,16 @@ jobs:
     timeout-minutes: 60
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       # Only main deploys; a manual run on another branch builds and tests.
       DEPLOY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Is Cloudflare ready? (triya/ci/cloudflare-preflight.py)
+        # Before the build, so a missing permission costs seconds. Also finds the account, for the
+        # steps below.
+        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != ''
+        env: { CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' }
+        run: python3 triya/ci/cloudflare-preflight.py
       - name: Start sampling memory and disk
         run: bash triya/ci/runner-usage.sh start
       - uses: dtolnay/rust-toolchain@stable
@@ -169,7 +186,7 @@ jobs:
           # landing page; links to the old /app/ address redirect to the root (_redirects).
           mkdir -p site r2
           cp -r dist/triya-web/. site/
-          cp triya/apps/triya-web/_redirects site/_redirects
+          cp triya/apps/triya-web/_redirects triya/apps/triya-web/_headers site/
           for w in site/*.wasm; do
             brotli -q 11 -o "r2/$(basename "$w").br" "$w"
             echo "::notice title=wasm size::$(basename "$w"): $(stat -c %s "$w") B raw, $(stat -c %s "r2/$(basename "$w").br") B brotli"
@@ -180,7 +197,7 @@ jobs:
           ls -l site r2
       - name: Upload the wasm to R2
         # Before the Worker: the new index.html must never name a wasm that isn't there yet.
-        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != ''
         working-directory: triya/cloudflare
         run: |
           npx -y wrangler@4 r2 bucket create triya-solid-wasm 2>/dev/null || true
@@ -189,23 +206,28 @@ jobs:
               --content-type application/wasm --content-encoding br --cache-control "public, max-age=31536000, immutable"
           done
       - name: Deploy
-        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != ''
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: triya/cloudflare
           wranglerVersion: "4"
           command: deploy
+      - name: Check the live site (triya/ci/check-site.py)
+        # Every file the offline copy needs, byte for byte, from the public address. The first
+        # deploy waits for the address and its certificate.
+        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != ''
+        run: python3 triya/ci/check-site.py https://triya-solid.openengtools.com/ --build dist/triya-web/build.json --wait 900
       - name: Delete old builds from R2 (keeps this one and the 3 newest others)
         # After the deploy, and never failing it: pages still open on an older build may ask for
         # theirs, so a few stay (triya/ci/prune-r2.py).
-        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != ''
         continue-on-error: true
         run: python3 triya/ci/prune-r2.py triya-solid-wasm --keep 3 $(cd r2 && ls *.br)
       - name: No Cloudflare secrets
-        if: env.DEPLOY == 'true' && (env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '')
-        run: echo "::notice::Built and tested the site; add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy (triya/docs/cloudflare.md)."
+        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::notice::Built and tested the site; add the secret CLOUDFLARE_API_TOKEN to deploy (triya/docs/cloudflare.md)."
       - name: Peak memory and disk
         if: always()
         run: bash triya/ci/runner-usage.sh report

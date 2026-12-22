@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Triya Solid: is Cloudflare ready for a deploy? Takes seconds on a free runner and deploys nothing.
+# Run it by hand (Actions, Cloudflare setup check, Run workflow) after adding or changing the
+# secret CLOUDFLARE_API_TOKEN: the run's summary lists what is ready and what is still to do
+# (triya/docs/cloudflare.md, "One-time setup"). Pull requests run it when they change the check.
+name: Cloudflare setup check
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/triya-cloudflare-setup.yml'
+      - 'triya/ci/cloudflare-preflight.py'
+      - 'triya/cloudflare/wrangler.toml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Cloudflare setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: triya/ci
+      - run: python3 triya/ci/cloudflare-preflight.py --self-test
+      - name: Check the token, the domain, R2 and the site's address
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 triya/ci/cloudflare-preflight.py ${{ github.event_name == 'workflow_dispatch' && '--need-secrets' || '' }}

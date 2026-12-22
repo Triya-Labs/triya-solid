@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Cloudflare static-asset headers (triya/docs/cloudflare.md); the deploy workflow copies this file
+# to the site's root. The offline copy keeps the page only when its bytes are exactly the build's
+# (sw.js, SHA-256), and Cloudflare's zone features (Web Analytics, email obfuscation) rewrite HTML
+# unless the page says no-transform.
+/
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

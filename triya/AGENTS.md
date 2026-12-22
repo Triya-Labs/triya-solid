@@ -124,7 +124,7 @@ its compile jobs (`CARGO_BUILD_JOBS`); the way back to the 64 GB machine is the 
   The weekly run on main is switched off until the beta is out (`schedule` in `triya-ci.yml`).
 - **Web app**: `Triya Cloudflare` (`triya-cloudflare.yml`) builds the site, runs the offline test
   and the brand check, and deploys from main (a newer push cancels an older deploy). A push to main
-  builds nothing while the Cloudflare secrets are missing; a manual run always builds. Ready pull
+  builds nothing while the Cloudflare secret is missing (`Cloudflare setup check` says what is); a manual run always builds. Ready pull
   requests build it only when they touch the web shell, the offline test or the icons, or carry
   `full-ci`. GitHub Pages is retired.
 - **A red full tier on main** belongs to the threads whose PRs merged since the last green one:
