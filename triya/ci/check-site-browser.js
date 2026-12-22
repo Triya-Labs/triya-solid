@@ -6,7 +6,8 @@
 //
 //   node triya/ci/check-site-browser.js <url> <folder for screenshots>
 //
-// 1. a first visit: the app starts, with the welcome card a new visitor gets;
+// 1. a first visit: the loading screen counts the download up to the start, and the app
+//    starts, with the welcome card a new visitor gets;
 // 2. the browser would offer to install it (manifest, icons, https or localhost);
 // 3. the offline copy is whole;
 // 4. offline, the app starts again from that copy;
@@ -56,10 +57,28 @@ async function open(page, url, label) {
   const panics = [];
   page.on('console', (m) => { if (/panicked/i.test(m.text())) panics.push(m.text()); });
   page.on('pageerror', (e) => panics.push(String(e)));
+  // Every text the loading screen shows, with its time (triya/apps/triya-web/index.html).
+  await page.addInitScript(() => {
+    window.triyaLoadingTexts = [];
+    new MutationObserver(() => {
+      const el = document.getElementById('solidcraft_progress_text'), texts = window.triyaLoadingTexts;
+      const text = el ? el.textContent : 'gone';
+      if (texts.length ? texts[texts.length - 1][1] !== text : el) texts.push([performance.now(), text]);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
 
   try {
     const first = await open(page, base.href, '1-first-visit');
     say(first.reply.status() === 200, 'First visit', `the app started in ${first.took} (title "${await page.title()}")`);
+
+    const texts = await page.evaluate(() => window.triyaLoadingTexts);
+    // Megabytes, or a percentage when the server sends no Content-Length: `wrangler dev` packs the
+    // file again as gzip for a browser and sends none.
+    const counted = texts.map(([, t]) => /^Downloading(?:,)? (\d+)(?: of \d+ MB|%)/.exec(t)).filter(Boolean).map((m) => Number(m[1]));
+    const starting = texts.find(([, t]) => t.startsWith('Starting')), gone = texts.find(([, t]) => t === 'gone');
+    const grows = counted.length > 2 && counted.every((mb, i) => i === 0 || mb >= counted[i - 1]);
+    const when = (entry) => (entry ? `${(entry[0] / 1000).toFixed(1)} s` : 'never');
+    say(grows && Boolean(starting) && Boolean(gone), 'Loading screen', `${counted.length} counts, the last "${(texts.filter(([, t]) => t.startsWith('Downloading')).pop() || [0, 'none'])[1]}"; downloaded at ${when(starting)}, app shown at ${when(gone)}`);
 
     const cdp = await context.newCDPSession(page);
     const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');

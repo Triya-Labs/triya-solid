@@ -62,7 +62,7 @@ with ordinary sketches and features.
 ### In the browser
 
 Open **[triya-solid.openengtools.com](https://triya-solid.openengtools.com/)**. The first
-start downloads about 60 MB; after that the app starts from your browser's copy and works offline.
+start downloads about 54 MB; after that the app starts from your browser's copy and works offline.
 Use *Install* in the address bar to give it its own window.
 
 Try a sample straight away:

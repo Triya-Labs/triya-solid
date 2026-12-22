@@ -22,7 +22,7 @@ pub const WHATS_NEW: &[&str] = &[
 /// What a new user is likely to run into, one short line each.
 pub const KNOWN_LIMITS: &[&str] = &[
     "The browser tab is busy while a vessel regenerates: a few seconds for a small one, about 20 seconds for a large one with joined nozzles.",
-    "The first visit downloads about 60 MB. Later visits start from the copy in your browser, also offline.",
+    "The first visit downloads about 54 MB. Later visits start from the copy in your browser, also offline.",
     "In Firefox and Safari a saved design stays in the browser: use Download design in the File menu to keep a file.",
     "Welds are drawn on the sheets, not in 3D.",
     "Some flange and fitting rows come from one public source and are marked so. Check them against the standard.",

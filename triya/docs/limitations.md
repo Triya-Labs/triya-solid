@@ -37,8 +37,9 @@ the browser.
   pause of 1.2 s, so clicks made during it wait, and one made just as it starts can be lost: click
   again. The desktop app regenerates in the background with a progress bar. Untick *Join nozzles* for a
   quicker look.
-- **The first visit downloads 60.5 MB** (the app, compressed; 273 MB unpacked). Later visits start from
-  the browser's copy, also offline, in about 6 s.
+- **The first visit downloads 54.2 MB** (the app, compressed; 242 MB unpacked), about 12 s on a
+  50 Mbit/s line until the app shows. Later visits start from the browser's copy, also offline, in
+  about 6 s.
 
 ## Geometry
 - **Curved fillets**: knuckles and crowns are exact profile arcs; welds are drawn on the sheet,
@@ -65,6 +66,9 @@ the browser.
   Download design* gives you a file.
 - The vessel model rides in the design's plugin data; a plain-JSON save needs
   `vessel.storage {"to": "metadata"}` first (at most 4 chunks, about 240 KiB).
+- The browser does not open FreeCAD (`.FCStd`), Rhino (`.3dm`) or OpenUSD (`.usd*`) files, nor write
+  OpenUSD; the desktop app, the command line and MCP do. STEP, IGES, STL, OBJ, 3MF, PLY, GLB, DXF and
+  SVG work in both. Save such a part as STEP to bring it to the browser.
 - Private tables are at most 60 KiB a design. Datasheet import reads CSV, tab-separated text
   and JSON, not XLSX (export writes XLSX).
 - UI strings are English only.
