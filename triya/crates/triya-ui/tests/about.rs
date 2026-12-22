@@ -22,7 +22,7 @@ fn collect(shape: &egui::Shape, text: &mut String) {
     match shape {
         egui::Shape::Text(t) => {
             text.push_str(t.galley.text());
-            text.push('\n');
+            text.push_str(if t.galley.elided { " [cut off]\n" } else { "\n" });
         }
         egui::Shape::Vec(v) => v.iter().for_each(|s| collect(s, text)),
         _ => {}
@@ -52,6 +52,46 @@ fn help_about_opens_the_triya_window_with_the_attribution_sentence() {
     assert!(flat.contains("Not affiliated with the SolidCraft project."), "{flat}");
     assert!(flat.contains(&triya_brand::about_text().split_whitespace().collect::<Vec<_>>().join(" ")), "{flat}");
     assert!(!flat.contains("About SolidCraft"), "{flat}");
+    assert!(!flat.contains("[cut off]"), "the attribution is read whole: {flat}");
+    // The beta label, its two lists (folded) and the feedback link (0.69 plan, U5).
+    for want in ["Triya Solid Beta Version", "What's new", "Known limits", "Send feedback", "geometry only"] {
+        assert!(flat.contains(want), "{want} in {flat}");
+    }
+}
+
+/// The two lists open from the published handles and link to the whole text.
+#[test]
+fn the_beta_lists_unfold_with_a_link_to_the_whole_text() {
+    use egui::{Event, PointerButton};
+    use triya_ui::beta;
+    let ctx = egui::Context::default();
+    solidcraft_ui_egui::fonts::setup_bundled_fonts(&ctx);
+    let mut text = String::new();
+    let mut frame = |events: Vec<Event>| {
+        let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 1000.0)));
+        let mut out = ctx.run_ui(egui::RawInput { screen_rect, events, ..Default::default() }, |ui| beta::notes(ui, "test"));
+        out.textures_delta.clear();
+        text.clear();
+        out.shapes.iter().for_each(|c| collect(&c.shape, &mut text));
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    for (handle, lines, more) in [("known_limits", beta::KNOWN_LIMITS, "All limits, with numbers"), ("whats_new", beta::WHATS_NEW, "Release notes")] {
+        let folded = frame(Vec::new());
+        assert!(!folded.contains(lines[0]), "{handle} starts folded: {folded}");
+        let at = solidcraft_ui_egui::scenario::rect_of(&format!("triya:test:{handle}")).expect("a handle").center();
+        frame(vec![Event::PointerMoved(at)]);
+        for pressed in [true, false] {
+            frame(vec![Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Default::default() }]);
+        }
+        // The fold opens over a few frames.
+        let mut open = String::new();
+        for _ in 0..60 {
+            open = frame(Vec::new());
+        }
+        for want in lines.iter().copied().chain([more]) {
+            assert!(open.contains(want), "{want} in {open}");
+        }
+    }
 }
 
 #[test]

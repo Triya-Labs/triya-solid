@@ -27,6 +27,10 @@ Free and open source. No install, no login, works offline.
 
 ![The Vessel workspace: component tree, 3D view, inspector, elevation strip and orientation wheel](triya/docs/img/phase-c-workspace.png)
 
+> **Triya Solid is in beta.** Read the [release notes](triya/docs/releases/v0.3.0-beta.md) and the
+> [known limits](triya/docs/limitations.md), check results before you rely on them, and
+> [tell us what breaks](https://github.com/Triya-Labs/triya-solid/issues/new).
+
 ## Why Triya Solid
 
 Drafting a pressure vessel or an exchanger in a general-purpose CAD tool means rebuilding the
@@ -58,7 +62,7 @@ with ordinary sketches and features.
 ### In the browser
 
 Open **[triya-solid.openengtools.com](https://triya-solid.openengtools.com/)**. The first
-start downloads about 45 MB; after that the app starts from your browser's copy and works offline.
+start downloads about 60 MB; after that the app starts from your browser's copy and works offline.
 Use *Install* in the address bar to give it its own window.
 
 Try a sample straight away:
@@ -111,7 +115,7 @@ the standard before use. No proprietary standard tables are shipped: import your
 
 Known limits, with numbers, are in [`triya/docs/limitations.md`](triya/docs/limitations.md). In
 short: the browser tab is busy while a vessel regenerates (a large vessel with joined nozzles
-takes tens of seconds), welds are drawn on the sheet rather than modelled, a nozzle whose boolean
+takes about 20 seconds), welds are drawn on the sheet rather than modelled, a nozzle whose boolean
 fails is kept as a separate flagged body, and the interface is in English.
 
 ## FAQ

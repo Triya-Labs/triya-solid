@@ -13,11 +13,16 @@ same). Screen recordings of each are attached to the
 | 4 | [Samples, scripts and AI agents](04-samples-and-scripts.md) | the sample library, links that open a sample, the command line, MCP |
 
 Before you start: open the app at
-[triya-solid.openengtools.com/app](https://triya-solid.openengtools.com/app/), and on
-the ribbon click the **VESSEL** tab. Everything in these tutorials happens in the Vessel
-workspace that appears: the component tree on the left, the 3D view in the middle, the inspector
-on the right, the elevation strip along the bottom and the toolbar on top. Press `?` for the
-keyboard map.
+[triya-solid.openengtools.com](https://triya-solid.openengtools.com/). On a first visit the welcome
+card offers a template, an exchanger or a sample; each opens the Vessel workspace for you. For these
+tutorials choose *Start with an empty design* and click the **Vessel** tab on the ribbon.
+
+Everything here happens in the Vessel workspace: the component tree on the left, the 3D view in the
+middle, the inspector on the right, the elevation strip along the bottom and the toolbar on top.
+Press `?` for the keyboard map.
+
+Triya Solid is a beta. Its [known limits](../limitations.md) are written down, and *Help ▸ About* has
+a feedback link.
 
 Triya models geometry only. It does no code calculation (thickness, MAWP, reinforcement, wind,
 seismic): the "derived defaults" it fills in are typical proportions, not a code check.

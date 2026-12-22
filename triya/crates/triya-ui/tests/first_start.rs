@@ -99,9 +99,20 @@ fn the_welcome_card_starts_the_vessel_workspace_and_stays_closed() {
     for _ in 0..3 {
         frame(&mut a, &mut panel, &mut prompts, Vec::new(), &mut text);
     }
-    for want in [triya_ui::welcome::WELCOME_TITLE, "Open a sample", "A heat exchanger", "geometry only"] {
+    // Beta label (0.69 plan, U5): the card says it is a beta, with what's new, known limits and feedback.
+    for want in [
+        triya_ui::welcome::WELCOME_TITLE,
+        "Open a sample",
+        "A heat exchanger",
+        "geometry only",
+        "\nBeta\n",
+        "What's new",
+        "Known limits",
+        "Send feedback",
+    ] {
         assert!(text.contains(want), "{want} in\n{text}");
     }
+    assert!(!text.contains(triya_ui::beta::KNOWN_LIMITS[0]), "the lists start folded");
     assert!(!text.contains("Install app"), "no install offer here");
     let at = solidcraft_ui_egui::scenario::rect_of("triya:welcome:sample").expect("Open a sample drawn").center();
     let at = pos2(at.x, at.y);
