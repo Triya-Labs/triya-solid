@@ -139,8 +139,16 @@ fn the_datum_selector_keeps_nozzles_in_place() {
     assert_eq!(n1, Some(275.0));
 }
 
+/// Held by every test here that regenerates: the progress the window shows is the process's, so
+/// two regenerations at once would read each other's.
+fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    static REGENERATING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    REGENERATING.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 #[test]
 fn regenerate_runs_off_the_window_thread() {
+    let _one = one_at_a_time();
     let mut app = app_with(&json!({"schema": "triya.vessel/0.1", "id": "D1", "elements": [{"id": "E1", "kind": "cylinder", "diameter_mm": 1000, "thickness_mm": 10, "length_mm": 2000}]}).to_string());
     let undo = app.session.undo.len();
     let ctx = egui::Context::default();
@@ -269,6 +277,7 @@ fn n1_at(app: &SolveApp) -> f64 {
 /// next regeneration builds only the edited parts, and one undo takes the edit back with its solid.
 #[test]
 fn a_worker_regenerates_beside_the_window_and_keeps_edits_made_meanwhile() {
+    let _one = one_at_a_time();
     let (mut app, mut panel, host, ctx) = beside();
     move_n1(&mut panel, &mut app, 100.0);
     panel.regen.start(&mut app, true, false, true);
@@ -298,6 +307,7 @@ fn a_worker_regenerates_beside_the_window_and_keeps_edits_made_meanwhile() {
 /// that dies leaves the regeneration to the window.
 #[test]
 fn a_worker_stops_for_an_undo_and_the_window_stands_in_for_a_lost_one() {
+    let _one = one_at_a_time();
     let (mut app, mut panel, host, ctx) = beside();
     move_n1(&mut panel, &mut app, 100.0);
     panel.regen.start(&mut app, true, false, true);
@@ -318,6 +328,7 @@ fn a_worker_stops_for_an_undo_and_the_window_stands_in_for_a_lost_one() {
 /// before it returns, as `vessel.regenerate` always does.
 #[test]
 fn the_ribbons_regenerate_is_left_to_the_window() {
+    let _one = one_at_a_time();
     let (mut app, mut panel, host, ctx) = beside();
     host.open.set(true);
     // The window says it is there each frame, on whatever tab.
