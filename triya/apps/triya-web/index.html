@@ -141,7 +141,7 @@
       if (!bar || !text || !note || typeof TransformStream !== "function") return;
       // A page the service worker answered reads the copy kept on this device: nothing is downloaded.
       const kept = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
-      if (!kept && "serviceWorker" in navigator) note.textContent = "Downloaded once: next time it opens from this device, even offline.";
+      if (!kept && "serviceWorker" in navigator) note.textContent = "Next time it opens from this device, even offline.";
       const inner = window.fetch, mb = (n) => Math.round(n / 1e6);
       let size = 0, total = 0, wire = 0, since = 0, done = false, drawn = false, failed = false, said = 0;
       // How long the rest takes at the speed so far; nothing in the first second or for the last few.
