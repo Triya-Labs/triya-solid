@@ -48,8 +48,10 @@ async function open(page, url, label) {
 (async () => {
   const { chromium } = require('playwright');
   const proxy = base.protocol === 'https:' && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
-  const browser = await chromium.launch({ proxy, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const browser = await chromium.launch({ proxy, args: ['--force-device-scale-factor=2', '--window-size=1440,900', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  // The real display scale, not Playwright's: an emulated one leaves the canvas at 1x and draws the
+  // app twice too big.
+  const context = await browser.newContext({ viewport: null });
   const page = await context.newPage();
   const panics = [];
   page.on('console', (m) => { if (/panicked/i.test(m.text())) panics.push(m.text()); });
@@ -83,13 +85,16 @@ async function open(page, url, label) {
     const sample = new URL(base.href);
     sample.searchParams.set('welcome', '0');
     await open(page, sample.href, '3-online-again');
+    await call(page, 'ui.key', { key: 'Escape' }); // from the start page to the design
     const at = Date.now();
     await call(page, 'engine.execute', { command: 'vessel.sample.open', params: { id: 'vessel-a', replace: true, shell: true } });
-    await call(page, 'engine.execute', { command: 'vessel.regenerate', params: {} });
+    const made = await call(page, 'engine.execute', { command: 'vessel.regenerate', params: {} });
+    const took = seconds(at);
     await call(page, 'engine.execute', { command: 'view.fit', params: {} }).catch(() => {});
-    await page.waitForTimeout(2000);
+    await page.waitForTimeout(3000);
     await page.screenshot({ path: path.join(outDir, '4-sample.png'), timeout: STARTS_MS });
-    say(true, 'Sample vessel', `the shell of vessel A regenerated in ${seconds(at)}`);
+    const parts = ((made && made.result) || made || {}).rebuilt || [];
+    say(parts.length === 7, 'Sample vessel', `${parts.length} of the 7 shell parts of vessel A regenerated in ${took}`);
     say(panics.length === 0, 'Errors on the page', panics.length ? panics.slice(0, 3).join(' | ') : 'none');
   } catch (e) {
     say(false, 'Stopped', String(e).split('\n')[0]);

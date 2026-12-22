@@ -200,7 +200,9 @@ jobs:
         if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != ''
         working-directory: triya/cloudflare
         run: |
-          npx -y wrangler@4 r2 bucket create triya-solid-wasm 2>/dev/null || true
+          # Asia-Pacific, near the first users: a bucket's place is chosen once, when it is made, and
+          # without a hint it would be near this runner.
+          npx -y wrangler@4 r2 bucket create triya-solid-wasm --location apac 2>/dev/null || true
           for f in ../../r2/*.br; do
             npx -y wrangler@4 r2 object put "triya-solid-wasm/$(basename "$f")" --file "$f" --remote \
               --content-type application/wasm --content-encoding br --cache-control "public, max-age=31536000, immutable"

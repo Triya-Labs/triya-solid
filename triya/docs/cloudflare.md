@@ -25,7 +25,7 @@ has the links and a token page with the permissions filled in. In short:
 1. **R2.** In the Cloudflare account that holds openengtools.com: Storage & databases → R2 →
    *Purchase R2* / *Enable R2*. The checkout asks for a payment method even though the free
    allowance (10 GB-month, 1 M class A, 10 M class B operations) covers Triya. The workflow creates
-   the bucket `triya-solid-wasm` itself.
+   the bucket `triya-solid-wasm` itself, in Asia-Pacific (a bucket cannot be moved later).
 2. **API token.** Account · Workers Scripts · Edit, Account · Workers R2 Storage · Edit, Account ·
    Account Settings · Read, Zone · Workers Routes · Edit, Zone · Zone · Read; account resources: the
    account that holds the domain; zone resources: *All zones* (or openengtools.com). No IP filter
