@@ -12,59 +12,90 @@ workflow builds and tests the site (no deploy) on pull requests that are ready f
 the web shell, the offline test or the icons, or carry the `full-ci` label, and checks the Worker on
 pull requests that touch `triya/cloudflare/`. A newer push to `main` cancels a deploy still running.
 
-The Worker is also reachable at `https://triya-solid.<your-subdomain>.workers.dev/`. The custom
-domain is set in `triya/cloudflare/wrangler.toml` (`routes`, `custom_domain = true`): the first
-deploy creates its DNS record and certificate, because openengtools.com is on Cloudflare's
-nameservers.
+The custom domain is set in `triya/cloudflare/wrangler.toml` (`routes`, `custom_domain = true`):
+the first deploy creates its DNS record and certificate, because openengtools.com is on
+Cloudflare's nameservers. It is the only address (`workers_dev = false`): an installed app and the
+designs saved in the browser belong to the address they came from, so a second one would split them.
 
 ## One-time setup (owner)
 
-A step-by-step version, written for someone new to Cloudflare,
-is the guide [Deploy Triya Solid to Cloudflare](https://claude.ai/artifact/C3pyuSiWdnYozg652nePzQ).
-In short:
+The guide [Deploy Triya Solid to Cloudflare](https://claude.ai/artifact/C3pyuSiWdnYozg652nePzQ)
+has the links and a token page with the permissions filled in. In short:
 
-1. **Account and subdomain.** Create a Cloudflare account (the free plan is enough). Open
-   Compute (Workers) → Workers & Pages and pick the account's **workers.dev subdomain** (or
-   *Change* next to *Your subdomain*). The first deploy from CI fails without one: Wrangler would
-   ask for it interactively.
-2. **R2.** Storage & databases → R2 → *Purchase R2* / *Enable R2*. The checkout asks for a payment
-   method even though the free allowance (10 GB-month, 1 M class A, 10 M class B operations)
-   covers Triya. The workflow creates the bucket `triya-solid-wasm` itself.
-3. **API token.** My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers**.
-   It must include Account · Workers Scripts · Edit, Account · Workers R2 Storage · Edit,
-   Account · Account Settings · Read, User · Memberships · Read and User · User Details · Read
-   (add any that is missing). For the custom domain add **Zone · Workers Routes · Edit** and
-   **Zone · DNS · Edit**. Account resources: your account; zone resources: *All zones* (or at least
-   openengtools.com). No IP filter (GitHub's runners change address).
-4. **Account ID.** Workers & Pages → *Account details* → copy *Account ID* (or Ctrl + K →
-   "Copy account ID").
-5. **Secrets.** GitHub → repository Settings → Secrets and variables → Actions → New repository
-   secret: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-6. **Deploy.** Actions → Triya Cloudflare → Run workflow (main). About 40 minutes; the steps
-   *Upload the wasm to R2* and *Deploy* must be green (skipped means the secrets were not seen).
-   The Deploy step's log ends with the address. Every later push to `main` that touches the app
-   deploys again.
+1. **R2.** In the Cloudflare account that holds openengtools.com: Storage & databases → R2 →
+   *Purchase R2* / *Enable R2*. The checkout asks for a payment method even though the free
+   allowance (10 GB-month, 1 M class A, 10 M class B operations) covers Triya. The workflow creates
+   the bucket `triya-solid-wasm` itself, in Asia-Pacific (a bucket cannot be moved later).
+2. **API token.** Account · Workers Scripts · Edit, Account · Workers R2 Storage · Edit, Account ·
+   Account Settings · Read, Zone · Workers Routes · Edit, Zone · Zone · Read; account resources: the
+   account that holds the domain; zone resources: *All zones* (or openengtools.com). No IP filter
+   (GitHub's runners change address). The template *Edit Cloudflare Workers* works too.
+3. **Secret.** GitHub → repository Settings → Secrets and variables → Actions → New repository
+   secret: `CLOUDFLARE_API_TOKEN`. That is the only one: the workflow finds the account from the
+   domain. (`CLOUDFLARE_ACCOUNT_ID` is read if it exists, and must then be that account.)
+4. **Check.** Actions → *Cloudflare setup check* → Run workflow. In seconds, and without deploying,
+   it says what is ready and what is still to do (`triya/ci/cloudflare-preflight.py`; read-only
+   requests; the token and the account ID are never printed, this repository's logs are public).
+5. **Deploy.** Actions → *Triya Cloudflare* → Run workflow (main), about half an hour. Every later
+   push to `main` that touches the app deploys by itself.
 
-Custom domain: `triya-solid.openengtools.com` comes from `wrangler.toml`, so there is nothing to
-click. If the Deploy step fails on it (a token without the two Zone permissions, or a DNS record
-of that name that already exists), fix the token or delete the old record and re-run. To move the
-site to another name, change `routes` in `wrangler.toml` and `triya-brand::HOMEPAGE`; the app
-itself uses relative URLs, so the build does not change. Check the custom domain under Workers &
-Pages → triya-solid → Settings → Domains & Routes.
+Without the secret a push to `main` builds nothing; a manual run still builds and tests the site and
+skips the deploy.
 
-Without the two secrets a push to `main` builds nothing; a manual run still builds and tests the site
-and skips the deploy.
+To move the site to another name, change `routes` in `wrangler.toml`, `triya-brand::HOMEPAGE` and
+the defaults in `cloudflare-preflight.py` and the workflow's live check; the app itself uses
+relative URLs, so the build does not change.
+
+## What a deploy checks
+
+| When | Check | Script |
+| --- | --- | --- |
+| before the build | token, permissions, R2, the domain and its address | `triya/ci/cloudflare-preflight.py` |
+| after the build | offline copy and updates in Chrome; no brand-licensed file | `cargo xtask web-offline-test`, `triya/ci/check-brand-assets.py` |
+| after the deploy | the live site serves this build, byte for byte, the wasm as brotli, the manifest, the old `/app/` links | `triya/ci/check-site.py` |
+| by hand, for a launch | first visit, install, offline start and a sample in Chrome | `triya/ci/check-site-browser.js` |
+
+The live check compares every file `build.json` lists with its SHA-256, because `sw.js` keeps the
+app for offline use only when all of them match. Cloudflare features that rewrite HTML (Web
+Analytics' automatic script, email obfuscation) would break that silently; `_headers`
+(`triya/apps/triya-web/_headers`) marks the page `no-transform`, which turns them off for it.
 
 ### When a deploy fails
 
 | Log says | Cause | Fix |
 | --- | --- | --- |
-| `Authentication error [code: 10000]` | token wrong or a permission missing | new token from the template (step 3), replace the secret |
-| `Please enable R2 through the Cloudflare Dashboard` (10042) | R2 not enabled | step 2, re-run |
-| `register a workers.dev subdomain` | no subdomain yet | step 1, re-run |
-| `Could not route to /accounts/…` | wrong account ID | step 4, replace the secret |
-| `A DNS record managed by Workers already exists` or a custom-domain error | old record of that name, or token lacks Zone · DNS / Workers Routes | delete the record in DNS, or add the permissions (step 3), re-run |
+| `Cloudflare: …` in the first minute | the setup check found something missing; the message says what | do what it says, re-run |
+| `Authentication error [code: 10000]` | the token lacks a permission | new token (step 2), replace the secret |
+| `Please enable R2 through the Cloudflare Dashboard` (10042) | R2 not enabled | step 1, re-run |
+| `Live site: … does not serve the build` | the deploy went through but the address does not answer yet, or still answers with an older build | wait a few minutes, then re-run the failed job; if it stays, look at Workers & Pages → triya-solid → Settings → Domains & Routes |
+| `changed on the way` | a Cloudflare feature rewrites a file | turn that feature off for the domain; offline use is broken until then |
 | Offline/update test: `the worker retires` timed out | known timing flake (~1 run in 8) | re-run failed jobs |
+
+In CI Wrangler replaces a DNS record of the same name without asking; the setup check warns when
+there is one.
+
+## Launch day
+
+1. Merge the release candidate; the push to `main` deploys it. Wait for *Triya Cloudflare* to be
+   green, the live check included.
+2. From any machine with Playwright and Chromium:
+   `node triya/ci/check-site-browser.js https://triya-solid.openengtools.com/ /tmp/live`, and look
+   at the screenshots.
+3. On one real desktop (Chrome or Edge) and one phone: open the site, install it, switch the network
+   off, open it again.
+4. Only then create the tag (owner's go) and announce. Do not merge app changes to `main` between
+   the check and the announcement: every one deploys.
+
+## Undo a deploy
+
+- **At once:** Cloudflare → Workers & Pages → triya-solid → Deployments → the last good version →
+  ⋯ → Rollback (or `npx wrangler@4 rollback` in `triya/cloudflare`). It brings back that version's
+  files and Worker; its wasm is still in R2 for the three deploys before the current one (below).
+  Visitors get the older build at their next launch, exactly like an update.
+- **For good:** revert the change on `main`; the push deploys the reverted build. Until then the
+  next push to `main` would bring the bad change back.
+- **Switch the site off:** Workers & Pages → triya-solid → Settings → Domains & Routes → remove the
+  domain. Installed copies keep working offline.
 
 ## Old builds in R2
 
@@ -103,12 +134,18 @@ the small JavaScript loader it generates is build output, like Trunk's, and is n
 
 ```sh
 cd triya/apps/triya-web && trunk build --release && cd -
-mkdir -p site && cp -r dist/triya-web/. site/ && cp triya/apps/triya-web/_redirects site/
+mkdir -p site && cp -r dist/triya-web/. site/ && cp triya/apps/triya-web/{_redirects,_headers} site/
 for w in site/*.wasm; do brotli -q 11 -o "$w.br" "$w" && rm "$w"; done
 cd triya/cloudflare
 for f in ../../site/*.br; do npx wrangler@4 r2 object put "triya-solid-wasm/$(basename "$f")" --file "$f" --local; done
 rm ../../site/*.br && npx wrangler@4 dev
+# in another terminal, from the repository's root:
+python3 triya/ci/check-site.py http://localhost:8787/ --build dist/triya-web/build.json
+node triya/ci/check-site-browser.js http://localhost:8787/ /tmp/local-site
 ```
+
+For the Worker alone, `python3 triya/ci/check-site.py --make-stub site r2` writes a tiny stand-in
+for the build (pull requests that touch the Worker run it that way).
 
 Checked 2026-10-22 (v0.22, gzip in the static files): through `wrangler dev`, the `.wasm` arrives
 as 14.5 MB gzip, unpacks to the exact 43.3 MB build, and vessel A's shell regenerates in Chrome in
