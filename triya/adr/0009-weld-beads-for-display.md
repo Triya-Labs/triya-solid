@@ -33,5 +33,5 @@ user has to keep. Worth another look when upstream's bead goes all the way round
 
 ## Consequences
 - Four small seams and one new engine file to carry over at an upstream merge (`PATCHES.md` rows
-  39 to 42).
+  48 to 51).
 - Inside welds, flange-to-neck welds, supports, and nozzles kept as separate bodies have no bead.

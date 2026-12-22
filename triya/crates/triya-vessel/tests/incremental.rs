@@ -134,6 +134,35 @@ fn moving_a_nozzle_rebuilds_its_host_and_the_nozzles_on_it() {
     eprintln!("small vessel: full {t_full:.2} s, nothing changed {t_none:.3} s, head nozzle moved {t_head:.2} s, shell nozzle moved {t_shell:.2} s");
 }
 
+/// A feature of the user's own after the vessel does not stop the next change: what is rebuilt
+/// goes into the vessel's folder, ahead of the user's (a folder is one run of features, so the
+/// folder was refused, and the whole regeneration with it).
+#[test]
+fn a_feature_of_the_users_after_the_vessel_does_not_stop_a_change() {
+    registered();
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": small()})).unwrap();
+    let (r, _) = regenerate(&mut s, json!({}));
+    let folder = r["group"].clone();
+    let sketch = s.execute("sketch.create", &json!({"plane": "XY", "name": "Mine"})).unwrap()["sketch"].clone();
+    s.execute("sketch.rectangle.two_point", &json!({"p0": [3000, 0], "p1": [3100, 100], "sketch": sketch})).unwrap();
+    s.execute("sketch.finish", &json!({})).unwrap();
+    let mine = s.execute("solid.extrude", &json!({"sketch": sketch, "distance": 50, "body_name": "My box"})).unwrap()["feature"].as_u64();
+    let count = s.doc.features.len();
+    for by in [json!({"angle_deg": 90}), json!({"angle_deg": 45})] {
+        s.execute("vessel.move", &json!({"ids": "N3", "by": by})).unwrap();
+        let (r, _) = regenerate(&mut s, json!({}));
+        assert!(!r["warnings"].to_string().contains("history folder"), "{}", r["warnings"]);
+        assert_eq!(r["group"], folder, "the same folder");
+        assert_eq!(s.doc.timeline_groups.len(), 1);
+        let built = r["features"].as_array().unwrap().len();
+        assert_eq!(s.doc.timeline_groups[0].features.len(), built, "every feature of the vessel is in its folder");
+        assert_eq!(s.doc.features.last().map(|f| f.id), mine, "the user's box stays last");
+        assert_eq!(s.doc.features.len(), count);
+        assert!(s.model.state().body("My box").is_some());
+    }
+}
+
 #[test]
 fn a_cancelled_regeneration_leaves_the_design_as_it_was() {
     registered();

@@ -99,7 +99,7 @@ there is one.
 
 ## Old builds in R2
 
-Each deploy uploads one `<name>-<hash>.wasm.br` of about 45 MB. After the deploy the step
+Each deploy uploads one `<name>-<hash>.wasm.br` of about 54 MB. After the deploy the step
 *Delete old builds from R2* (`triya/ci/prune-r2.py`, Cloudflare's REST API, standard-library
 Python) keeps the build just deployed and the 3 newest others, and deletes older `.wasm.br`
 objects; anything else in the bucket is left alone. It refuses to delete anything when the current
@@ -117,7 +117,7 @@ with a 301 (`_redirects`, Cloudflare's static-asset redirects), for links writte
 ## Why there is a Worker
 
 Cloudflare refuses any static file over 25 MiB, and since SolidCraft v0.53 the app's WebAssembly
-is ~181 MiB (43 MiB as brotli, 63 MiB as gzip). The workflow uploads it to the R2 bucket
+is far larger (about 240 MB, 54 MB as brotli, on v0.69.1). The workflow uploads it to the R2 bucket
 `triya-solid-wasm` as `<name>.wasm.br` and leaves it out of the static files. Every other file is
 served by Cloudflare directly; a request for `<name>.wasm` matches no file and reaches the Worker
 (`triya/cloudflare/src/lib.rs`), which returns the brotli bytes from R2 unchanged with

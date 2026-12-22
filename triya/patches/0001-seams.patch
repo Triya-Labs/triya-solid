@@ -755,6 +755,178 @@ index 2e10ef37f01f70a6b2563acb2b157c3ad4f68347..1b2b7f71d9983c4b6345f995c61abbe4
    "ui.heading_weldments": "焊件",
    "ui.height": "高度",
    "ui.help": "帮助",
+diff --git a/crates/cadmpeg/Cargo.toml b/crates/cadmpeg/Cargo.toml
+index 537c7ea1c79a231375aa368fc06ef81d64ade76b..a74dd4e3853d86e1e1ed5d5001c8046487228ee7 100644
+--- a/crates/cadmpeg/Cargo.toml
++++ b/crates/cadmpeg/Cargo.toml
+@@ -18,6 +18,8 @@ solidcore = ["solidcraft-kernel/solidcore"]
+ # the meshes it shows them with, or are refused with why, and exports write meshes. The workspace
+ # dependency leaves it off; solidcraft-io's `cadir` turns it on, and the app roots turn that on.
+ cadir = ["dep:solidcore-cadir"]
++# Modified by Triya Solid: the web app's build leaves cadmpeg's codecs out of its download (src/without_codecs.rs).
++without-codecs = []
+ 
+ [dependencies]
+ # det: the transcendental functions, the same bits on every platform (#13866).
+diff --git a/crates/cadmpeg/src/lib.rs b/crates/cadmpeg/src/lib.rs
+index fbb7a57645139ce0120ddb7c6dea957b7201dabe..3ff5da97290ffb74866d9d62972b2840181db0d0 100644
+--- a/crates/cadmpeg/src/lib.rs
++++ b/crates/cadmpeg/src/lib.rs
+@@ -36,9 +36,11 @@ mod records;
+ mod tests;
+ mod usd_meshes;
+ mod validation;
++mod without_codecs; // Modified by Triya Solid: Triya's web app is built without cadmpeg's codecs.
+ 
+ #[doc(hidden)]
+ pub mod staged;
++pub use without_codecs::CODECS;
+ 
+ /// The size limit [`ImportOptions::new`] sets, and the size cadmpeg's decoding caps are scaled
+ /// against: the default limit for STEP and the other CAD files read as an Import feature.
+@@ -170,6 +172,9 @@ pub fn formats() -> &'static [FormatInfo] {
+ /// The format `bytes` are, from their contents alone (no file name is consulted): `None` when
+ /// they are none of [`Format`]'s, a STEP file included.
+ pub fn detect(bytes: &[u8]) -> Option<Format> {
++    if !CODECS {
++        return None; // Modified by Triya Solid: a build without the codecs.
++    }
+     solidcraft_kernel::guard("cadmpeg detect", || Ok(decode::contents_format(bytes))).ok().flatten()
+ }
+ 
+@@ -277,6 +282,9 @@ pub enum ExchangeError {
+ /// where they say which format they are, and they must be `format`: a caller that has only a file
+ /// name asks [`detect`] first. The file name's extension decides only when the contents do not say.
+ pub fn import(bytes: &[u8], format: Format, options: &ImportOptions) -> Result<Imported, ExchangeError> {
++    if !CODECS {
++        return Err(without_codecs::unread(&options.name)); // Modified by Triya Solid: a build without the codecs.
++    }
+     solidcraft_kernel::guard("cadmpeg import", || Ok(read(bytes, format, options))).unwrap_or_else(|e| Err(ExchangeError::Internal(e.to_string())))
+ }
+ 
+@@ -456,6 +464,9 @@ pub struct ExportNeeds {
+ 
+ /// What [`export`] reads of a model for `format` with `options`.
+ pub fn needs(format: Format, options: &ExportOptions) -> ExportNeeds {
++    if !CODECS {
++        return without_codecs::NEEDS; // Modified by Triya Solid: a build without the codecs.
++    }
+     export_write::needs(export_write::Target::of(format), options)
+ }
+ 
+@@ -609,6 +620,9 @@ pub struct Exported {
+ /// `model` as a file of `format`, called `options.name`. OpenUSD, Rhino and IGES are written;
+ /// FreeCAD is refused ([`FREECAD_REFUSED`]).
+ pub fn export(model: &ExportModel, format: Format, options: &ExportOptions) -> Result<Exported, ExchangeError> {
++    if !CODECS {
++        return Err(without_codecs::unwritten(&options.name)); // Modified by Triya Solid: a build without the codecs.
++    }
+     solidcraft_kernel::guard("cadmpeg export", || Ok(export_write::write(model, export_write::Target::of(format), options)))
+         .unwrap_or_else(|e| Err(ExchangeError::Internal(e.to_string())))
+ }
+diff --git a/crates/cadmpeg/src/staged.rs b/crates/cadmpeg/src/staged.rs
+index 75d9f513ff46493bddff18bf59b1553800cb54f9..9addffd8aa8559ca55bf23b88e344f3d044935ac 100644
+--- a/crates/cadmpeg/src/staged.rs
++++ b/crates/cadmpeg/src/staged.rs
+@@ -30,6 +30,9 @@ fn decode(name: &str, ext: &str, bytes: &[u8], codecs: &[&str], max_bytes: u64)
+ /// shows only through its body are written invisible (cadmpeg's reader hides them), and the swept surfaces cadmpeg's FreeCAD
+ /// reader keeps in their source form are restated as the sweeps the writer writes exactly.
+ pub fn restate_as_step(name: &str, bytes: &[u8], max_bytes: u64) -> Result<(String, Vec<String>), String> {
++    if !crate::CODECS {
++        return Err(crate::without_codecs::unread(name).to_string()); // Modified by Triya Solid: a build without the codecs.
++    }
+     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+     let (format, decoded) = decode(name, &ext, bytes, &["fcstd", "rhino"], max_bytes)?;
+     let (mut ir, report, fidelity) = decoded.into_parts();
+@@ -107,6 +110,9 @@ fn restate_swept_surfaces(ir: &mut CadIr) {
+ /// files [`crate::import`] reads are, its colours kept, with what cadmpeg could not bring over.
+ /// The caller normalises the header and names the program from it.
+ pub fn step_records(name: &str, bytes: &[u8], system: &str, max_bytes: u64) -> Result<(solidcraft_kernel::ImportRecords, Vec<String>), String> {
++    if !crate::CODECS {
++        return Err(crate::without_codecs::unread(name).to_string()); // Modified by Triya Solid: a build without the codecs.
++    }
+     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+     let (codec, decoded) = decode(name, &ext, bytes, &["step"], max_bytes)?;
+     let (ir, report, _) = decoded.into_parts();
+@@ -118,11 +124,17 @@ pub fn step_records(name: &str, bytes: &[u8], system: &str, max_bytes: u64) -> R
+ /// `model` written as a STEP AP242 file by cadmpeg's STEP writer, as [`crate::export`] writes the
+ /// other formats.
+ pub fn export_step(model: &crate::ExportModel, options: &crate::ExportOptions) -> Result<crate::Exported, crate::ExchangeError> {
++    if !crate::CODECS {
++        return Err(crate::without_codecs::unwritten(&options.name)); // Modified by Triya Solid: a build without the codecs.
++    }
+     solidcraft_kernel::guard("cadmpeg STEP export", || Ok(crate::export_write::write(model, crate::export_write::Target::Step, options)))
+         .unwrap_or_else(|e| Err(crate::ExchangeError::Internal(e.to_string())))
+ }
+ 
+ /// What [`export_step`] reads of a model with `options`.
+ pub fn step_needs(options: &crate::ExportOptions) -> crate::ExportNeeds {
++    if !crate::CODECS {
++        return crate::without_codecs::NEEDS; // Modified by Triya Solid: a build without the codecs.
++    }
+     crate::export_write::needs(crate::export_write::Target::Step, options)
+ }
+diff --git a/crates/cadmpeg/src/without_codecs.rs b/crates/cadmpeg/src/without_codecs.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f2dee839580564bceada5599ddbce44034a83275
+--- /dev/null
++++ b/crates/cadmpeg/src/without_codecs.rs
+@@ -0,0 +1,55 @@
++// SPDX-License-Identifier: MIT OR Apache-2.0
++// Copyright (c) 2026 Triya Solid contributors
++//! Modified by Triya Solid: the build without cadmpeg's codecs (feature `without-codecs`), Triya's
++//! web app. The codecs and the neutral model they share are a large part of the browser's download,
++//! and read and write formats a vessel designer seldom has: FreeCAD, Rhino and OpenUSD. Every entry
++//! of this crate asks [`CODECS`] first, so without them nothing reaches a codec and the linker leaves
++//! them all out. STEP and IGES are untouched: SolidCraft reads and writes those itself, and cadmpeg
++//! is only the alternative a preference or `writer: cadmpeg` asks for.
++
++use crate::{ExchangeError, ExportNeeds, Meshes};
++
++/// Whether this build holds cadmpeg's codecs. Without them `crates/io` offers none of the formats
++/// that need them.
++pub const CODECS: bool = !cfg!(feature = "without-codecs");
++
++/// What an export reads of a model when nothing will be written.
++pub(crate) const NEEDS: ExportNeeds = ExportNeeds { products: false, meshes: Meshes::OnRequest };
++
++/// Whether `name` is a file SolidCraft's own readers and writers take too.
++fn own_too(name: &str) -> bool {
++    let ext = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or_default();
++    ["step", "stp", "igs", "iges"].iter().any(|own| ext.eq_ignore_ascii_case(own))
++}
++
++/// Why the file `name` is not read, with what to do instead.
++pub(crate) fn unread(name: &str) -> ExchangeError {
++    ExchangeError::Unreadable(if own_too(name) {
++        format!("{name}: the cadmpeg reader is in the desktop app only; turn off \"Import with cadmpeg\" in Preferences and open the file again")
++    } else {
++        format!("{name}: FreeCAD, Rhino and OpenUSD files open in the desktop app only; save the part as STEP and open that here")
++    })
++}
++
++/// Why the file `name` is not written, with what to do instead.
++pub(crate) fn unwritten(name: &str) -> ExchangeError {
++    ExchangeError::Unwritable(if own_too(name) {
++        format!("{name}: the cadmpeg writer is in the desktop app only; export with SolidCraft's own writer")
++    } else {
++        format!("{name}: OpenUSD and Rhino files are written by the desktop app only; export STEP or GLB here")
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_file_left_out_says_what_to_do_instead() {
++        const { assert!(CODECS, "every build but the web app's has the codecs") };
++        assert!(unread("pump.FCStd").to_string().contains("save the part as STEP"));
++        assert!(unread("pump.STP").to_string().contains("Import with cadmpeg"));
++        assert!(unwritten("pump.usdz").to_string().contains("STEP or GLB"));
++        assert!(unwritten("pump.igs").to_string().contains("own writer"));
++    }
++}
 diff --git a/crates/engine/src/cmd/mod.rs b/crates/engine/src/cmd/mod.rs
 index 5564db28426e8705da54ff437508bb4713858de3..08828ca07cfbabdcadb3d0526c5940cee7076849 100644
 --- a/crates/engine/src/cmd/mod.rs
@@ -1032,6 +1204,37 @@ index b032c5757fabb72dae4cce5ebc34b6403037c347..373c83d929810ba9060e8caa02d48893
      }
  
      /// Whether beads are being built off the window thread ([`Session::with_weld_beads_soon`]).
+diff --git a/crates/io/src/formats.rs b/crates/io/src/formats.rs
+index 42bb8c6ed2dc0fc65818681f3ac7491e3ee1e667..088bb8c0885df9d9b897d0268e983443dbb44720 100644
+--- a/crates/io/src/formats.rs
++++ b/crates/io/src/formats.rs
+@@ -542,12 +542,24 @@ pub fn import_for_path(path: &str) -> Option<&'static FormatSpec> {
+ 
+ /// The importing rows, without the cadmpeg ones when `native` is false.
+ pub fn importable(native: bool) -> impl Iterator<Item = &'static FormatSpec> {
+-    FORMATS.iter().filter(move |f| f.import.as_ref().is_some_and(|i| native || !i.native_only))
++    FORMATS.iter().filter(|f| in_build(f.id)).filter(move |f| f.import.as_ref().is_some_and(|i| native || !i.native_only))
+ }
+ 
+ /// The exporting rows.
+ pub fn exportable() -> impl Iterator<Item = &'static FormatSpec> {
+-    FORMATS.iter().filter(|f| f.export.is_some())
++    FORMATS.iter().filter(|f| in_build(f.id)).filter(|f| f.export.is_some())
++}
++
++/// Whether this build reads and writes the format `id`: not the formats cadmpeg's codecs do, in a
++/// build without them. Modified by Triya Solid: Triya's web app leaves the codecs out of its
++/// download, so no picker or menu offers those formats there.
++pub fn in_build(id: &str) -> bool {
++    solidcraft_cadmpeg::CODECS || !matches!(id, "fcstd" | "3dm" | "usd")
++}
++
++/// [`in_build`] for the format of the extension `ext` (lower case, no dot).
++pub fn extension_in_build(ext: &str) -> bool {
++    FORMATS.iter().find(|f| f.extensions.contains(&ext)).is_none_or(|f| in_build(f.id))
+ }
+ 
+ /// Every extension `doc.open` reads (designs, CAD files, boards, meshes, scans and sketch
 diff --git a/crates/look/Cargo.toml b/crates/look/Cargo.toml
 index 6e659ae25c35082732a2cf7521b62c8acc9ce1a7..d94ad31616e0430ae569725a758bb8eb8416be4b 100644
 --- a/crates/look/Cargo.toml
@@ -1067,6 +1270,18 @@ index 93bc8f6a41dd39150bd543e1caa23d7db2528933..45b39103f549e987134d8ec9a86b6679
      for fam in ["model", "small", "flat", "workspace"] {
          let dir = svg_dir.join(fam);
          let mut files: Vec<_> =
+diff --git a/crates/ui-egui/src/context_menu_browser.rs b/crates/ui-egui/src/context_menu_browser.rs
+index f64760b2dd48a774c19400f5d353f072425e42d7..575655ba6b505d259113711e6862cb0af79c043f 100644
+--- a/crates/ui-egui/src/context_menu_browser.rs
++++ b/crates/ui-egui/src/context_menu_browser.rs
+@@ -182,6 +182,7 @@ pub(crate) fn run(app: &mut SolveApp, item: &Item, p: &Value, bodies: &[String],
+             let formats: Vec<&str> = ["step", "stp", "igs", "stl", "3mf", "obj", "glb", "usd", "usda", "usdc", "usdz", "3dm"]
+                 .into_iter()
+                 .filter(|f| *f != "3dm" || !cfg!(target_arch = "wasm32"))
++                .filter(|f| solidcraft_engine::io::formats::extension_in_build(f)) // Modified by Triya Solid: the web app has no OpenUSD writer.
+                 .collect();
+             let bodies = bodies.to_vec();
+             app.pick_save(&format!("{name}.step"), &formats, move |app, path| {
 diff --git a/crates/ui-egui/src/documents.rs b/crates/ui-egui/src/documents.rs
 index f534ae4c3324dca4412d1c62661a408aae0ab609..39b836228eb03d10d2b1354ca1094748469a3ea2 100644
 --- a/crates/ui-egui/src/documents.rs
@@ -1131,7 +1346,7 @@ index 50d6d9cca8edbb76575d803dd243f91de7813656..c14621e7431889ee0d5cd3b12fcbeb70
          if !plugins.is_empty() {
              items.push(Item::sep());
 diff --git a/crates/ui-egui/src/home.rs b/crates/ui-egui/src/home.rs
-index 4783ba47b60e2657cba1f6bccd987d5360c270fe..224404be08fc8c167c5ace9c948eeed11709ece4 100644
+index 4783ba47b60e2657cba1f6bccd987d5360c270fe..89e277f51a939abcf4f1a20c40ee75e52cf8367c 100644
 --- a/crates/ui-egui/src/home.rs
 +++ b/crates/ui-egui/src/home.rs
 @@ -974,7 +974,7 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
@@ -1153,6 +1368,14 @@ index 4783ba47b60e2657cba1f6bccd987d5360c270fe..224404be08fc8c167c5ace9c948eeed1
          rail.push(start_page::RailItem::Entry(start_page::RailEntry {
              id: format!("home:{}", link.id).into(),
              label: solidcraft_ui_text::tr_by_id(link.label).into(),
+@@ -1250,6 +1251,7 @@ fn export_tiles(app: &SolveApp) -> start_page::Tiles<'_, FileAction> {
+         .into_iter()
+         // cadmpeg's Rhino writer needs a temporary file, which the browser has not.
+         .filter(|(id, ..)| *id != "3dm" || !cfg!(target_arch = "wasm32"))
++        .filter(|(id, ..)| solidcraft_engine::io::formats::in_build(id)) // Modified by Triya Solid: the web app has no OpenUSD writer.
+         .map(|(id, format, hint, chosen)| start_page::Tile {
+             id: format!("home:export:{id}").into(),
+             icon: start_page::Icon::Kit("export"),
 diff --git a/crates/ui-egui/src/issue_report.rs b/crates/ui-egui/src/issue_report.rs
 index fae0efa81bbaf6b21794fb0fb04ac04e3e1e077c..de182384055ce5522f6cf8c374bb2379ac7a1ed6 100644
 --- a/crates/ui-egui/src/issue_report.rs
@@ -1192,6 +1415,21 @@ index b81066380dbcea4e4cd6532e564e368e86f91df0..586e0345a69ba03a16072323ac827fca
          ctx.copy_text(body);
          ctx.open_url(egui::OpenUrl::new_tab(url));
      } else {
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 844585eb7f49dbc0f9d3baae3c17b41e3e7096f7..0c4415b1fa3efc79a30a94a77e3b43b91f261f2b 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -4097,7 +4097,9 @@ impl SolveApp {
+             // Like Insert SVG it asks the host for its own kind of file (on the web a file dialog,
+             // not the window that also opens and downloads designs), so the file comes straight
+             // back here and nothing has to remember which command asked.
+-            self.pick_open_many_for(&["3mf", "stl", "obj", "ply", "glb", "gltf", "usd", "usda", "usdc", "usdz"], |app, paths| {
++            let mut kinds = vec!["3mf", "stl", "obj", "ply", "glb", "gltf", "usd", "usda", "usdc", "usdz"];
++            kinds.retain(|ext| solidcraft_engine::io::formats::extension_in_build(ext)); // Modified by Triya Solid: the web app reads no OpenUSD.
++            self.pick_open_many_for(&kinds, |app, paths| {
+                 mesh_units::insert_chosen(app, paths);
+             });
+             return;
 diff --git a/crates/ui-egui/src/links.rs b/crates/ui-egui/src/links.rs
 index fd5f46026b777696699ec3940a23565a8558989a..e801d65e0e90ec6b9b7c86c1d28bd3439c4569c7 100644
 --- a/crates/ui-egui/src/links.rs
@@ -1250,7 +1488,7 @@ index 5d8b6246c12fe947b79c467b1397ee2ee02192cd..1dffd033f04a8b7f60cd00edbb73c96d
              let bar = egui::Rect::from_center_size(c, vec2(240.0, 4.0));
              painter.rect_filled(bar, 2.0, t.border);
 diff --git a/crates/ui-egui/src/toolbar.rs b/crates/ui-egui/src/toolbar.rs
-index d27e1245fb148fbf316fe546fe2949ec7d20a13f..fa31a1c60c07245828453f6a322c5e1d70c048ab 100644
+index d27e1245fb148fbf316fe546fe2949ec7d20a13f..01b4d430a6ee5bd3161cd32b439f0b83d8b6bc71 100644
 --- a/crates/ui-egui/src/toolbar.rs
 +++ b/crates/ui-egui/src/toolbar.rs
 @@ -15,6 +15,15 @@ use crate::{SolveApp, app_bar};
@@ -1280,7 +1518,24 @@ index d27e1245fb148fbf316fe546fe2949ec7d20a13f..fa31a1c60c07245828453f6a322c5e1d
                  leading: crate::parts_library::available(app).then_some(vec2(app_bar::ITEM_HEIGHT, app_bar::ITEM_HEIGHT)),
                  home: app_bar::BarButton { id: "home", icon: "home", tip: tr!(app, "ui.start_page"), enabled: idle, narrow: false, wide_only: false },
                  file: tr!(app, "ui.file"),
-@@ -8645,7 +8654,7 @@ mod ribbon_label_tests {
+@@ -855,10 +864,12 @@ pub(crate) fn file_rows(app: &SolveApp) -> Vec<crate::ui_kit::Item> {
+             "file.menu.scene",
+             tr!(app, "file_menu.scene"),
+             "export",
+-            vec![
+-                row("export_glb", tr!(app, "file_menu.glb"), "", "export", shown),
+-                row("export_usd", tr!(app, "file_menu.openusd"), "", "export", shown),
+-            ],
++            // Modified by Triya Solid: the web app has no OpenUSD writer.
++            [("glb", "export_glb", tr!(app, "file_menu.glb")), ("usd", "export_usd", tr!(app, "file_menu.openusd"))]
++                .into_iter()
++                .filter(|(format, ..)| solidcraft_engine::io::formats::in_build(format))
++                .map(|(_, id, label)| row(id, label, "", "export", shown))
++                .collect(),
+         ),
+         sub(
+             "file.menu.simulation",
+@@ -8645,7 +8656,7 @@ mod ribbon_label_tests {
          }
          let mut h = crate::scenario::Harness::new();
          h.app.home.open = false;

@@ -304,11 +304,11 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
         });
         p.drawing.size = Some(size);
         let label = if p.drawing.sheet.is_some() { "Update" } else { "Generate" };
-        if ui
+        let make = ui
             .button(label)
-            .on_hover_text("vessel.ga.generate: the GA drawing from the vessel, kept up to date with your edits (opens in the Drawing workspace)")
-            .clicked()
-        {
+            .on_hover_text("vessel.ga.generate: the GA drawing from the vessel, kept up to date with your edits (edit it in the Drawing workspace)");
+        super::workspace::publish("drawing:generate", make.rect);
+        if make.clicked() {
             DrawingPage::generate(p, app);
         }
         if ui.add_enabled(p.drawing.sheet.is_some(), egui::Button::new("Open large")).clicked() {
