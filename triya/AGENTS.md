@@ -98,37 +98,43 @@ tolerance you chose), say so in the PR and in the code comment.
 
 ## 9. CI tiers and keeping a branch current
 `Triya CI` (`.github/workflows/triya-ci.yml`) runs in two tiers. Rust jobs run on Blacksmith
-(`blacksmith-16vcpu-ubuntu-2404`, 64 GB, billed per minute; the repository variable
-`TRIYA_HEAVY_RUNNER` overrides the label); `changes`, `seams` and `gate` run on GitHub's free
-`ubuntu-24.04` (owner's decision, 2026-12-05). No swap files or `CARGO_BUILD_JOBS` limits: those
-were for GitHub's 16 GB runners.
-- **Fast gate** (every pull request push; a push to main runs `seams` only): `seams` (whitelist, seam
+(`blacksmith-8vcpu-ubuntu-2404`, 32 GB, billed per minute; owner's decision, 2026-12-22);
+`changes`, `seams` and `gate` run on GitHub's free `ubuntu-24.04`. Each Rust job ends with a notice
+of its peak memory and disk (`triya/ci/runner-usage.sh`). If a job runs out of memory, first limit
+its compile jobs (`CARGO_BUILD_JOBS`); the way back to the 64 GB machine is the repository variable
+`TRIYA_HEAVY_RUNNER` = `blacksmith-16vcpu-ubuntu-2404`, which needs no commit.
+- **Drafts** run the free jobs only. Open a pull request as a draft, work with local runs, and mark
+  it ready once: that starts the fast gate. Every later push runs it again, so push when done.
+- **Fast gate** (ready pull requests; a push to main runs `seams` only): `seams` (whitelist, seam
   patches, brand-asset source check, SPDX, illustrative rows) and `triya-crates` (fmt, clippy,
   tests of Triya's crates, the example vessels through the CLI, layers, wasm check). The required
-  check is **`Triya CI gate`**. A pull request that touches only documents (root and `triya/*.md`
-  except `ATTRIBUTION.md`, `triya/docs`, `triya/adr`, `triya/prompts`, `triya/cloud`,
-  `screenshots`) skips `triya-crates`. The weekly and manual runs on main save the rust-cache
-  that pull requests read.
+  check is **`Triya CI gate`**; a draft does not report it. A pull request that touches only
+  documents (root and `triya/*.md` except `ATTRIBUTION.md`, `triya/docs`, `triya/adr`,
+  `triya/prompts`, `triya/cloud`, `screenshots`) skips `triya-crates`. Manual runs on main save the
+  rust-cache that pull requests read.
 - **Full tier**: one `exits` job (phase 3, B, 4, E1, H.2 samples, E2 on one build), the round trip
   in unmodified upstream, the upstream gates, and the brand check of the built binaries. It blocks
-  no merge and runs weekly (Sunday 20:30 UTC, skipped when main did not move that week), on a manual
-  run, and on pull requests labelled `full-ci`. Before merging, run locally what the fast gate
-  does not cover and your change touches (a phase exit test, `triya/ci/upstream-roundtrip.sh`), or
-  add `full-ci` (an upstream merge, a seam change, a change to the CLI or the web shell, a change
-  to a phase exit's test) and then push, or run the workflow on the branch ("Run workflow", or
-  `gh api -X POST repos/<owner>/<repo>/actions/workflows/triya-ci.yml/dispatches -f ref=<branch>`).
+  no merge and runs on ready pull requests labelled `full-ci` and on a manual run. Use it for an
+  upstream merge, the release candidate, and a change to a seam, the CLI, the web shell or a phase
+  exit's test: add the label while the pull request is still a draft, then mark it ready (one run
+  covers both tiers). Otherwise run locally what the fast gate does not cover and your change
+  touches (a phase exit test, `triya/ci/upstream-roundtrip.sh`). A manual run on any branch, also a
+  draft's: "Run workflow", or
+  `gh api -X POST repos/<owner>/<repo>/actions/workflows/triya-ci.yml/dispatches -f ref=<branch>`.
+  The weekly run on main is switched off until the beta is out (`schedule` in `triya-ci.yml`).
 - **Web app**: `Triya Cloudflare` (`triya-cloudflare.yml`) builds the site, runs the offline test
-  and the brand check, and deploys from main (a newer push cancels an older deploy). Pull requests
-  build it only when they touch the web shell, the offline test or the icons, or carry `full-ci`.
-  GitHub Pages is retired.
-- **A red weekly full tier** belongs to the threads whose PRs merged since the last green one:
+  and the brand check, and deploys from main (a newer push cancels an older deploy). A push to main
+  builds nothing while the Cloudflare secrets are missing; a manual run always builds. Ready pull
+  requests build it only when they touch the web shell, the offline test or the icons, or carry
+  `full-ci`. GitHub Pages is retired.
+- **A red full tier on main** belongs to the threads whose PRs merged since the last green one:
   fix it before starting new work.
 - **Cost**: every Blacksmith minute is billed. Don't push to a pull request just to re-run CI,
   don't dispatch the full tier when the fast gate and local runs cover the change, and keep
-  upstream's workflows disabled (each upstream merge may add new ones: check
-  `.github/workflows/` in the merge and ask the owner to disable them).
+  upstream's workflows disabled (each upstream merge may add new ones, some of them nightly on
+  Blacksmith: check `.github/workflows/` in the merge and leave new ones out).
 
 **Merge `main` into a branch only when there is a real reason**: GitHub reports a conflict, the PR
 needs code that landed on main, or the owner asks. A merged PR's arrival on main is not a reason;
 each merge of main restarts CI. The fast gate tests the PR merged with main as it was at the push,
-and the weekly full tier checks the combination after the squash merge.
+and the next full tier run on main checks the combination after the squash merge.
