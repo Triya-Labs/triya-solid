@@ -11,6 +11,7 @@ use crate::model::{
     Table, View, angle_pt, bounds,
 };
 use crate::{DrawingError, Result, hatch, template};
+use cad_geom::det::DetMath as _;
 
 /// Horizontal alignment of a text about its anchor (along the text's direction).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -172,8 +173,8 @@ pub fn plot_dimension(plotter: &mut dyn Plotter, dim: &Dimension, map: &dyn Fn(P
                 arrow(plotter, a2, along);
                 arrow(plotter, b2, along.mul(-1.0));
             }
-            let ang = upright(along.y.atan2(along.x));
-            let up = P2::new(-ang.sin(), ang.cos());
+            let ang = upright(along.y.det_atan2(along.x));
+            let up = P2::new(-ang.det_sin(), ang.det_cos());
             let at = text_at.unwrap_or_else(|| a2.add(b2).mul(0.5).add(up.mul(1.0)));
             plotter.set_layer(Layer::Text);
             plotter.text(at, TEXT_H, ang, Align::Center, &dim.text);
@@ -206,15 +207,15 @@ pub fn plot_dimension(plotter: &mut dyn Plotter, dim: &Dimension, map: &dyn Fn(P
                 sweep += std::f64::consts::TAU;
             }
             if r * sweep > 2.5 * ARROW_L {
-                arrow(plotter, angle_pt(v, r, a), P2::new(a.sin(), -a.cos()));
-                arrow(plotter, angle_pt(v, r, b), P2::new(-b.sin(), b.cos()));
+                arrow(plotter, angle_pt(v, r, a), P2::new(a.det_sin(), -a.det_cos()));
+                arrow(plotter, angle_pt(v, r, b), P2::new(-b.det_sin(), b.det_cos()));
             }
             let m = a + sweep / 2.0;
             let at = text_at.unwrap_or_else(|| angle_pt(v, r + TEXT_H * 0.8, m));
             plotter.set_layer(Layer::Text);
-            let align = if m.cos() > 0.3 {
+            let align = if m.det_cos() > 0.3 {
                 Align::Left
-            } else if m.cos() < -0.3 {
+            } else if m.det_cos() < -0.3 {
                 Align::Right
             } else {
                 Align::Center
@@ -271,7 +272,7 @@ pub fn plot_label(plotter: &mut dyn Plotter, label: &Label, map: &dyn Fn(P2) -> 
         LabelStyle::Balloon => plotter.circle(at, hw),
     }
     let ang = finite_angle(label.angle)?;
-    let base = at.add(P2::new(ang.sin(), -ang.cos()).mul(h * 0.35));
+    let base = at.add(P2::new(ang.det_sin(), -ang.det_cos()).mul(h * 0.35));
     plotter.text(base, h, ang, Align::Center, &label.text);
     Ok(())
 }

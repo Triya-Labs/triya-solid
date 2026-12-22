@@ -21,6 +21,7 @@
 //! View coordinates are model millimetres in the view's (right, up) frame; the GA layout scales
 //! and places them ([`crate::ga`]).
 
+use cad_geom::det::DetMath as _;
 use triya_stdlib::TableSet;
 use triya_vessel::emit::{Seg, profile};
 use triya_vessel::eval::{Resolved, Station};
@@ -187,7 +188,7 @@ fn seg_edge(seg: &Seg, map: &dyn Fn([f64; 2]) -> P2) -> Edge {
         Seg::Arc { c, a, b } => {
             let (c, a, b) = (map(c), map(a), map(b));
             let r = a.dist(c);
-            let (ta, tb) = ((a.y - c.y).atan2(a.x - c.x), (b.y - c.y).atan2(b.x - c.x));
+            let (ta, tb) = ((a.y - c.y).det_atan2(a.x - c.x), (b.y - c.y).det_atan2(b.x - c.x));
             let sweep = (tb - ta).rem_euclid(std::f64::consts::TAU);
             // Profile arcs are under 180°: the short way round.
             if sweep <= std::f64::consts::PI {
@@ -200,7 +201,7 @@ fn seg_edge(seg: &Seg, map: &dyn Fn([f64; 2]) -> P2) -> Edge {
             let (a, b, apex) = (map(a), map(b), map(apex));
             let c = a.add(b).sub(apex);
             let (va, vb) = (a.sub(c), b.sub(c));
-            let rotation = va.y.atan2(va.x);
+            let rotation = va.y.det_atan2(va.x);
             let ccw = va.x * vb.y - va.y * vb.x > 0.0;
             let (start, end) = if ccw { (0.0, std::f64::consts::FRAC_PI_2) } else { (-std::f64::consts::FRAC_PI_2, 0.0) };
             Edge::Ellipse { center: c, rx: va.len(), ry: vb.len(), rotation, start, end }
@@ -218,9 +219,9 @@ fn seg_mid(seg: &Seg) -> [f64; 2] {
     match *seg {
         Seg::Line(a, b) => [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0],
         Seg::Arc { c, a, b } => {
-            let r = (a[0] - c[0]).hypot(a[1] - c[1]);
+            let r = (a[0] - c[0]).det_hypot(a[1] - c[1]);
             let (mx, my) = ((a[0] + b[0]) / 2.0 - c[0], (a[1] + b[1]) / 2.0 - c[1]);
-            let n = mx.hypot(my).max(1e-12);
+            let n = mx.det_hypot(my).max(1e-12);
             [c[0] + mx / n * r, c[1] + my / n * r]
         }
         Seg::QuarterEllipse { a, b, apex } => {
@@ -240,7 +241,7 @@ pub fn sample_profile(segs: &[Seg]) -> Vec<[f64; 2]> {
     let mut last: Option<[f64; 2]> = None;
     for s in segs {
         let (a, b) = seg_ends(s);
-        let near = |p: [f64; 2], q: [f64; 2]| (p[0] - q[0]).hypot(p[1] - q[1]) < 1e-6;
+        let near = |p: [f64; 2], q: [f64; 2]| (p[0] - q[0]).det_hypot(p[1] - q[1]) < 1e-6;
         let mut pts: Vec<[f64; 2]> = seg_edge(s, &|p| P2::new(p[0], p[1])).sample(24).iter().map(|p| [p.x, p.y]).collect();
         // Start where the previous segment ended (or at the segment's own start).
         let start = match last {
@@ -716,7 +717,7 @@ mod tests {
         let p = sample_profile(&segs);
         assert_eq!(p.first(), Some(&[0.0, 0.0]));
         for w in p.windows(2) {
-            assert!((w[0][0] - w[1][0]).hypot(w[0][1] - w[1][1]) < 20.0 + 1e-9, "{w:?}");
+            assert!((w[0][0] - w[1][0]).det_hypot(w[0][1] - w[1][1]) < 20.0 + 1e-9, "{w:?}");
         }
         // The arc is sampled from its start (10, 0) to (20, 10).
         let i = p.iter().position(|q| *q == [10.0, 0.0]).unwrap();

@@ -19,6 +19,7 @@
 //! Everything runs inside the one command, so it is one undo step; what it made is kept in the
 //! drawing's [`Registry`], so an update replaces only what Triya made and nobody touched.
 
+use cad_geom::det::DetMath as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
@@ -673,7 +674,7 @@ fn section_view(s: &mut Session, run: &mut Run, sheet: &str, size: &str, av: &Vi
     run.reg.views.insert("cut".into(), parent.clone());
     let pf = ViewFrame::read(s, &parent)?;
     let d = [dot(u, pf.x), dot(u, pf.y)];
-    let len = d[0].hypot(d[1]);
+    let len = d[0].det_hypot(d[1]);
     if len < 1e-6 {
         run.warn("the section's azimuth is end-on in its cut view: no section".into());
         return Ok(None);
@@ -730,7 +731,7 @@ fn number_in(text: &str, value: f64) -> Option<(usize, usize, usize)> {
             let t = &text[start..i];
             let decimals = t.split_once('.').map_or(0, |(_, f)| f.len());
             if let Ok(x) = t.parse::<f64>() {
-                let tol = 0.5 * 10f64.powi(-(decimals as i32)) + 1e-6;
+                let tol = 0.5 * 10f64.det_powi(-(decimals as i32)) + 1e-6;
                 if (x - value.abs()).abs() <= tol.max(1e-4 * value.abs()) {
                     return Some((start, i, decimals));
                 }

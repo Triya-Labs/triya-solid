@@ -6,6 +6,7 @@
 //! takes everything away.
 #![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
 use solidcraft_engine_app as _; // installs the command families when the binary loads
@@ -42,16 +43,16 @@ fn two_saddles_with_wear_plates_match_their_closed_forms() {
     // Shell: 1200 ID, 10 thk → outside radius 610; wear plate 10 → contact radius 620.
     let (ro, rc) = (610.0_f64, 620.0_f64);
     let half = 60.0_f64.to_radians();
-    let h = rc * half.sin();
+    let h = rc * half.det_sin();
     let z_under = -ro - 800.0;
     let zb = z_under + 16.0;
     // Web: the region from the base plate's top to the contact arc between the horns.
-    let web_area = -2.0 * h * zb - (h * (rc * rc - h * h).sqrt() + rc * rc * (h / rc).asin());
+    let web_area = -2.0 * h * zb - (h * (rc * rc - h * h).sqrt() + rc * rc * (h / rc).det_asin());
     // Ribs: four, 10 thk, horn to horn, each in two halves of (200 − 12) / 2 along the axis.
     let rib_ys: Vec<f64> = (0..4).map(|i| -(h - 5.0) + f64::from(i) * 2.0 * (h - 5.0) / 3.0).collect();
-    let rib_total: f64 = rib_ys.iter().map(|y| (-(rc * rc - (y.abs() - 5.0).powi(2)).sqrt() - zb) * 94.0 * 10.0 * 2.0).sum();
+    let rib_total: f64 = rib_ys.iter().map(|y| (-(rc * rc - (y.abs() - 5.0).det_powi(2)).sqrt() - zb) * 94.0 * 10.0 * 2.0).sum();
     let base = 1100.0 * 200.0 * 16.0 - 2.0 * PI * 15.0 * 15.0 * 16.0; // two 24 bolts in 30 holes
-    let wear = 132.0_f64.to_radians() / 2.0 * (620.0_f64.powi(2) - 610.0_f64.powi(2)) * 300.0;
+    let wear = 132.0_f64.to_radians() / 2.0 * (620.0_f64.det_powi(2) - 610.0_f64.det_powi(2)) * 300.0;
 
     let vol = |name: &str| solidcraft_engine::kernel::measure(&body(&s, name)).unwrap().volume;
     for id in ["S1", "S2"] {

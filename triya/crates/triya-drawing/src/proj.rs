@@ -5,6 +5,7 @@
 //! and an optional occluder (the vessel's shell, seen from the side) splits edges into visible
 //! and hidden runs.
 
+use cad_geom::det::DetMath as _;
 use triya_vessel::nozzle::{V3, add, cross, dot, mul, norm, sub};
 
 use crate::model::{Edge, Layer, P2, StyledEdge, View};
@@ -61,7 +62,7 @@ fn circle_pts(c: V3, n: V3, r: f64, e1: V3, a0: f64, sweep: f64, segs: u32) -> V
     (0..=segs)
         .map(|i| {
             let t = a0 + sweep * f64::from(i) / f64::from(segs);
-            add(c, add(mul(e1, r * t.cos()), mul(e2, r * t.sin())))
+            add(c, add(mul(e1, r * t.det_cos()), mul(e2, r * t.det_sin())))
         })
         .collect()
 }
@@ -169,7 +170,7 @@ impl<'a> Wire<'a> {
             if k.abs() < 1e-9 {
                 Edge::Line { a: c2.sub(m2.mul(r)), b: c2.add(m2.mul(r)) }
             } else {
-                Edge::Ellipse { center: c2, rx: r, ry: r * k.abs(), rotation: m2.y.atan2(m2.x), start: 0.0, end: std::f64::consts::TAU }
+                Edge::Ellipse { center: c2, rx: r, ry: r * k.abs(), rotation: m2.y.det_atan2(m2.x), start: 0.0, end: std::f64::consts::TAU }
             }
         };
         self.push(edge, all_hidden, layer);

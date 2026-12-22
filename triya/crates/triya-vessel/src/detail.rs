@@ -41,6 +41,7 @@
 //! sits inside over the outlet: two crossing plates (`width` × `height`, the second in halves)
 //! or a round plate on four bars, from the deepest point of the inside surface under it.
 
+use cad_geom::det::DetMath as _;
 use serde_json::json;
 use std::f64::consts::PI;
 use triya_stdlib::{FlangeKind, TableSet};
@@ -129,10 +130,10 @@ fn nut(body: &str, d: f64, from: V3, dir: V3) -> Part {
     let (e1, _) = perpendiculars(dir);
     let y = cross(dir, e1);
     let rc = af / 3f64.sqrt();
-    let hex: Vec<[f64; 2]> = (0..6).map(|k| f64::from(k) * PI / 3.0).map(|a| [rc * a.cos(), rc * a.sin()]).collect();
+    let hex: Vec<[f64; 2]> = (0..6).map(|k| f64::from(k) * PI / 3.0).map(|a| [rc * a.det_cos(), rc * a.det_sin()]).collect();
     let mut segs = polygon(&hex);
     let r = d / 2.0;
-    let pts: Vec<[f64; 2]> = (0..3).map(|k| f64::from(k) * 2.0 * PI / 3.0).map(|a| [r * a.cos(), r * a.sin()]).collect();
+    let pts: Vec<[f64; 2]> = (0..3).map(|k| f64::from(k) * 2.0 * PI / 3.0).map(|a| [r * a.det_cos(), r * a.det_sin()]).collect();
     for k in 0..3 {
         if let (Some(a), Some(b)) = (pts.get(k), pts.get((k + 1) % 3)) {
             segs.push(Seg::Arc { c: [0.0, 0.0], a: *a, b: *b });
@@ -216,7 +217,7 @@ fn nozzle_gasket(a: &Attachment, g: &NozzleGeom, spec: &GasketSpec, tables: &Tab
 fn gasket_segs(gk: &GasketGeom, s0: f64) -> Vec<Seg> {
     if let Some((p, w, h)) = gk.ring {
         // The hexagonal envelope: widest (w) at the face, its sides at 23° toward both flat ends.
-        let c = (h / 2.0) * crate::nozzle::GROOVE_SIDE_DEG.to_radians().tan();
+        let c = (h / 2.0) * crate::nozzle::GROOVE_SIDE_DEG.to_radians().det_tan();
         let (r, top, bot) = (p / 2.0, s0 + h / 2.0, s0 - h / 2.0);
         let half = w / 2.0;
         let flat = (half - c).max(0.2 * half);
@@ -244,7 +245,7 @@ fn gasket_segs(gk: &GasketGeom, s0: f64) -> Vec<Seg> {
 #[allow(clippy::too_many_arguments)]
 pub fn bolting(id: &str, origin: V3, dir: V3, x: V3, z: V3, circle: f64, n: u32, d: f64, back: f64, far: f64, nuts: bool, parts: &mut Vec<Part>) {
     let a = PI / f64::from(n.max(1));
-    let at = |s: f64| add(add(origin, mul(dir, s)), add(mul(x, circle / 2.0 * a.cos()), mul(z, circle / 2.0 * a.sin())));
+    let at = |s: f64| add(add(origin, mul(dir, s)), add(mul(x, circle / 2.0 * a.det_cos()), mul(z, circle / 2.0 * a.det_sin())));
     let (_, h) = nut_size(d);
     let prot = stud_protrusion(d);
     let (s0, s1) = if nuts { (back - h - prot, far + h + prot) } else { (back - prot, far + prot) };
@@ -301,7 +302,7 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
         let z = cross(g.frame.dir, x);
         let n = f.bolt_count.max(1);
         let ang = PI / f64::from(n);
-        let first = add(g.frame.at(s0), add(mul(x, f.bolt_circle / 2.0 * ang.cos()), mul(z, f.bolt_circle / 2.0 * ang.sin())));
+        let first = add(g.frame.at(s0), add(mul(x, f.bolt_circle / 2.0 * ang.det_cos()), mul(z, f.bolt_circle / 2.0 * ang.det_sin())));
         hole(&mut p, "bolt hole", first, g.frame.dir, thk, f.bolt_hole);
         if n > 1 {
             p.calls.push(CommandCall {

@@ -30,6 +30,14 @@ merge commit against base v0.55.0 (7 text conflicts: `.gitattributes`, `NOTICE`,
   `triya` through `#[path]`) needs `solidcraft-engine-app`.
 - **Layers**: a new chain `engine → engine-cam → engine-app`; Triya's crates sit beside the engine.
 - **Weld beads** (`weld.create`) are drawn, not solids: they are in no mass, parts list or STEP.
+- **Maths**: `clippy.toml` refuses `f64::sin`, `powi`, `hypot` and the other functions of the platform's
+  C library, whose last bits differ between the browser and the desktop. Triya's crates call
+  `cad_geom::det` (one of solidcore's open maths crates) through `use cad_geom::det::DetMath as _;`:
+  `x.det_sin()`. `f64::sqrt`, `abs`, `round` and the like stay.
+- **Drawing dimensions**: `drawing.dimension.add` and `.inspect` on a view with centre lines draw the
+  whole view to lay the dimension out clear of them; `triya-ga` dimensions a view before it adds its own.
+- **Free memory**: `inspect.clearance` refuses under 256 MiB of available memory; in a container with a
+  memory limit the page cache counts as used, so `hx.pull` can fail there for no real reason.
 - **Icons**: 68 new ids (weld symbols, contours and sides, drag scopes, T-splines, …).
 - **Workflows**: five new ones left out (`patches/PATCHES.md` "Left out").
 

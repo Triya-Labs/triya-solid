@@ -14,6 +14,7 @@
 //! water (placeholder until hydrotest data is modelled); operating = `design_data` when given,
 //! else empty (the document has no contents).
 
+use cad_geom::det::DetMath as _;
 use std::f64::consts::PI;
 
 use serde_json::{Value, json};
@@ -84,7 +85,7 @@ pub fn handbook_volume(e: &Element, st: &Station) -> Option<(f64, &'static str)>
         }
         (ElementKind::Cone { .. }, _) => {
             let (d1, d2) = (2.0 * st.r_from + t, 2.0 * st.r_to + t);
-            let slant = st.length().hypot((d1 - d2) / 2.0);
+            let slant = st.length().det_hypot((d1 - d2) / 2.0);
             Some((PI * (d1 + d2) / 2.0 * slant * t, "π·(D₁+D₂)/2·s·t"))
         }
         (ElementKind::FlatCover { .. }, _) => {
@@ -117,9 +118,9 @@ fn torispherical_area(r: f64, l: f64, k: f64) -> Option<f64> {
     if !(s.is_finite() && (0.0..=1.0).contains(&s)) {
         return None;
     }
-    let phi = s.asin();
-    let cap = 2.0 * PI * l * l * (1.0 - phi.cos());
-    let knuckle = 2.0 * PI * k * ((r - k) * (PI / 2.0 - phi) + k * phi.cos());
+    let phi = s.det_asin();
+    let cap = 2.0 * PI * l * l * (1.0 - phi.det_cos());
+    let knuckle = 2.0 * PI * k * ((r - k) * (PI / 2.0 - phi) + k * phi.det_cos());
     Some(cap + knuckle)
 }
 
@@ -133,10 +134,10 @@ fn ellipsoid_cap_area(a: f64, b: f64) -> Option<f64> {
     }
     if b < a {
         let e = (1.0 - b * b / (a * a)).sqrt();
-        Some(PI * a * a + PI * b * b / e * ((1.0 + e) / (1.0 - e)).ln() / 2.0)
+        Some(PI * a * a + PI * b * b / e * ((1.0 + e) / (1.0 - e)).det_ln() / 2.0)
     } else {
         let e = (1.0 - a * a / (b * b)).sqrt();
-        Some(PI * a * a + PI * a * b / e * e.asin())
+        Some(PI * a * a + PI * a * b / e * e.det_asin())
     }
 }
 
@@ -186,7 +187,7 @@ pub fn flange_volume(f: &NozzleFlangeGeom, neck_id: f64) -> f64 {
         0.0
     };
     let groove = f.groove.map_or(0.0, |(p, depth, width)| {
-        let bottom = (width - 2.0 * depth * crate::nozzle::GROOVE_SIDE_DEG.to_radians().tan()).max(0.2 * width);
+        let bottom = (width - 2.0 * depth * crate::nozzle::GROOVE_SIDE_DEG.to_radians().det_tan()).max(0.2 * width);
         PI * p * (width + bottom) / 2.0 * depth
     });
     (ring + rf + hub - groove).max(0.0)
@@ -382,7 +383,7 @@ mod tests {
             rf_d: 584.2,
             ..wn
         };
-        let v = PI / 4.0 * (700.0_f64.powi(2) - 20.0 * 31.8_f64.powi(2)) * 41.3 + PI / 4.0 * 584.2_f64.powi(2) * 2.0;
+        let v = PI / 4.0 * (700.0_f64.det_powi(2) - 20.0 * 31.8_f64.det_powi(2)) * 41.3 + PI / 4.0 * 584.2_f64.det_powi(2) * 2.0;
         assert!((flange_volume(&blind, 488.9) - v).abs() < 1.0);
     }
 

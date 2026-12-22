@@ -6,6 +6,7 @@
 //! A plain JSON save of such a design is refused by upstream (it can't carry plugin data), which
 //! Phase B designs around it with `vessel.storage {to: "metadata"}`.
 
+use cad_geom::det::DetMath as _;
 use serde_json::json;
 use solidcraft_engine::Session;
 use solidcraft_engine::io::{read_design, write_design, write_design_container};
@@ -70,6 +71,6 @@ fn a_design_saved_on_v0_55_opens_with_its_vessel_and_rebuilds() {
     assert_eq!(full["rebuilt"], json!(["S1"]));
     assert_eq!(s.doc.features.len(), features, "the old features are replaced, not added to");
     let volume = s.execute("inspect.measure", &json!({})).unwrap()["bodies"][0]["volume_mm3"].as_f64().unwrap();
-    let exact = std::f64::consts::PI * (510.0f64.powi(2) - 500.0f64.powi(2)) * 2000.0;
+    let exact = std::f64::consts::PI * (510.0f64.det_powi(2) - 500.0f64.det_powi(2)) * 2000.0;
     assert!((volume / exact - 1.0).abs() < 1e-3, "{volume} mm³, {exact} exactly");
 }

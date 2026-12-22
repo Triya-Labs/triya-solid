@@ -4,6 +4,7 @@
 //! against the revolved section less the bolt holes, the bolt count from the row; a manway
 //! carries its davit as a reference.
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
 use solidcraft_engine_app as _; // installs the command families when the binary loads
@@ -86,7 +87,7 @@ fn check(kind: &str, fk: FlangeKind, class: u32, facing: &str) {
     assert_eq!(n["built"], json!("joined"), "{n} {}", r["warnings"]);
     let (pts, row) = section(fk, &class.to_string(), facing != "ff");
     assert_eq!(n["bolt_count"].as_u64(), Some(u64::from(row.bolt_count)), "bolt count from the row");
-    let holes = f64::from(row.bolt_count) * PI * (row.bolt_hole.unwrap() / 2.0).powi(2) * row.thickness;
+    let holes = f64::from(row.bolt_count) * PI * (row.bolt_hole.unwrap() / 2.0).det_powi(2) * row.thickness;
     let expected = revolved(&pts) - holes;
     let v = volume(&s, "Vessel N1 flange");
     assert!(((v - expected) / expected).abs() < 1e-3, "{kind} {class} {facing}: {v:.0} vs {expected:.0}");

@@ -23,6 +23,7 @@
 //! `triya/docs/exchanger-model.md`); [`crate::parts`] finds the stations by them, so they are
 //! kept when the exchanger changes (`hx.set` composes again).
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 
 use crate::designation::{Front, Rear, Shell};
@@ -146,7 +147,7 @@ fn plate(id: &str, d: f64, t: f64, bolted: bool, what: &str) -> Value {
 /// radii) at a half-apex angle of 75°: the straight line tangent to both knuckles.
 pub fn flue_length(h: f64, k: f64) -> f64 {
     let a = 75f64.to_radians();
-    ((h - 2.0 * k) * a.cos() + 2.0 * k) / a.sin()
+    ((h - 2.0 * k) * a.det_cos() + 2.0 * k) / a.det_sin()
 }
 
 /// The knuckle radius of a flanged-and-flued joint of height `h` and wall `t`.

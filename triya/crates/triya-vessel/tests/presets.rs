@@ -5,6 +5,7 @@
 //! saddle; the shipped proportional presets (`OD<mm>`) fill a bare saddle; the repository's
 //! tables carry no EIL (or other company) values.
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
 use solidcraft_engine_app as _; // installs the command families when the binary loads
@@ -38,7 +39,7 @@ fn a_private_table_changes_the_generated_saddle() {
     let w = r["warnings"].as_array().unwrap();
     assert!(w.iter().any(|w| w.as_str().unwrap_or("").contains("no preset `FS-1` for ACME FICT-001:0")), "{w:?}");
     let before = vol(&s, "Vessel S1 base plate");
-    let hole = |d: f64, t: f64| 2.0 * std::f64::consts::PI * (d / 2.0).powi(2) * t;
+    let hole = |d: f64, t: f64| 2.0 * std::f64::consts::PI * (d / 2.0).det_powi(2) * t;
     assert!((before / (1100.0 * 200.0 * 16.0 - hole(24.0 + 6.0, 16.0)) - 1.0).abs() < 1e-4, "{before}");
     // Import the fictional table: the same regenerate builds the table's saddle.
     let table: Value = serde_json::from_str(PRIVATE).unwrap();

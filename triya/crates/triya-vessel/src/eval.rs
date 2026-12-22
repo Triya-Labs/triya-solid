@@ -34,6 +34,7 @@
 //! the bottom TL at `plant_elevation_mm`. Without a bottom head, the TL datums are the start of
 //! the first envelope element.
 
+use cad_geom::det::DetMath as _;
 use triya_stdlib::TableSet;
 
 use crate::model::{Datum, DiameterBasis, Element, ElementKind, HeadOrientation, HeadPresetId, Orientation, Rating, VesselDoc};
@@ -164,19 +165,19 @@ impl ConeFit {
     fn new(r_l: f64, r_s: f64, k_l: f64, k_s: f64, len: f64) -> Option<ConeFit> {
         let a = r_l - r_s - k_l - k_s;
         let k = k_l + k_s;
-        let rho = a.hypot(len);
+        let rho = a.det_hypot(len);
         if !(rho > 0.0) || k > rho {
             return None;
         }
-        let alpha = (-k / rho).acos() - len.atan2(a);
+        let alpha = (-k / rho).det_acos() - len.det_atan2(a);
         let fit = ConeFit { r_l, r_s, k_l, k_s, len, alpha };
-        let (u1, u2) = (k_l * alpha.sin(), len - k_s * alpha.sin());
+        let (u1, u2) = (k_l * alpha.det_sin(), len - k_s * alpha.det_sin());
         (alpha.is_finite() && (0.0..std::f64::consts::FRAC_PI_2 - 1e-6).contains(&alpha) && u1 <= u2 + 1e-9).then_some(fit)
     }
 
     /// Inside radius at `u` from the large end.
     fn radius(&self, u: f64) -> f64 {
-        let (s, c) = self.alpha.sin_cos();
+        let (s, c) = self.alpha.det_sin_cos();
         if u <= self.k_l * s {
             (self.r_l - self.k_l) + (self.k_l * self.k_l - u * u).max(0.0).sqrt()
         } else if u >= self.len - self.k_s * s {
@@ -216,7 +217,7 @@ impl Station {
     pub fn cone_surface(&self, rho: f64, z: f64, off: f64) -> Option<f64> {
         let (fit, large_first) = self.cone()?;
         let u = if large_first { z - self.z_from } else { self.z_to - z };
-        let (sa, ca) = fit.alpha.sin_cos();
+        let (sa, ca) = fit.alpha.det_sin_cos();
         if u < 0.0 {
             return Some(rho - (fit.r_l + off));
         }
@@ -229,10 +230,10 @@ impl Station {
         let ks = [fit.r_s + fit.k_s, fit.len];
         let dot = |p: [f64; 2], q: [f64; 2]| p[0] * q[0] + p[1] * q[1];
         if fit.k_l > 0.0 && dot([rho - kl[0], u - kl[1]], along) < 0.0 {
-            return Some((rho - kl[0]).hypot(u - kl[1]) - (fit.k_l + off));
+            return Some((rho - kl[0]).det_hypot(u - kl[1]) - (fit.k_l + off));
         }
         if fit.k_s > 0.0 && dot([rho - ks[0], u - ks[1]], along) > 0.0 {
-            return Some((fit.k_s - off) - (rho - ks[0]).hypot(u - ks[1]));
+            return Some((fit.k_s - off) - (rho - ks[0]).det_hypot(u - ks[1]));
         }
         let c_in = (fit.r_l - fit.k_l) * ca + fit.k_l;
         Some(rho * ca + u * sa - (c_in + off))
@@ -657,8 +658,8 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
         }
         let flared = (rb - ri).abs() > 1e-6;
         // The wall across the axis: t over the cosine of the slope.
-        let slope = ((rb - ri) / height_mm).atan();
-        let tw = t / slope.cos();
+        let slope = ((rb - ri) / height_mm).det_atan();
+        let tw = t / slope.det_cos();
         let r_ring = rb + (ri - rb) * base_ring.thickness_mm / height_mm;
         if !(base_ring.id_mm / 2.0 <= r_ring && base_ring.od_mm / 2.0 >= r_ring + tw && base_ring.thickness_mm < *height_mm) {
             return Err(invalid(

@@ -239,6 +239,8 @@
 - 2026-12-22 — v0.69.1, `cargo xtask app-geometry`: upstream's check went from six named crates to every workspace crate. `triya/` stays outside it (seam row 38), as before: the overlay's sizing rules and sheet layout are plain numbers, and `cargo xtask layers` still refuses any solidcore use in them.
 - 2026-12-22 — v0.69.1, workflows: a merge now leaves out upstream's new workflow files (PATCHES.md "Left out", checked by `check-patch-whitelist.sh`), because a workflow file on main is an enabled workflow and three of the new ones run nightly on paid runners.
 - 2026-12-22 — v0.69.1, `vessel.ga.update`: adding or inspecting a dimension on a view with centre lines draws that whole view (upstream lays the dimension out clear of them), three times a dimension in an update. Triya's untouched centre lines come off before the view is dimensioned and go back after; a dimension's record is read from the drawing instead of `drawing.dimension.inspect`; a view that keeps the user's own centre lines is drawn once first.
+- 2026-12-22 — v0.69.1, maths: Triya's crates call `cad_geom::det` instead of the platform's `sin`, `powi`, `hypot`… (upstream's new clippy rule). A vessel's numbers now have the same bits in the browser and on the desktop, so a design opened on the other one is not rebuilt for a last-digit difference.
+- 2026-12-22 — Vessel tree: a row longer than the dock ends in an ellipsis with the whole text in its tooltip; it used to widen the dock over the toolbar's first buttons. The dock is 280 points wide (was 260, and in practice 280 with vessel A).
 
 ## Owner decisions
 | opened | question | status | answer |
@@ -349,6 +351,8 @@ Re-run on SolidCraft v0.53.0 / solidcore (Plan-2 A.5, 1 Dec 2026, release, `exam
 | H.1 Triya web wasm (release, `wasm-opt -Oz`) | 191,962,094 B (183 MiB) raw; gzip -9 66.6 MB; brotli -q 11 43.4 MB (what R2 serves) | 4 Dec | local trunk build 83 min cold (web-release 40 min, wasm-bindgen + wasm-opt the rest), 35 min warm |
 | H.1 browser (headless Chromium, SwiftShader, release build from a local server, 4 vCPU) | control ready 9.2–12.4 s after load; vessel-a sample shell 1.1–2.3 s, separate 39–43 s, joined 54–65 s, N1 moved (joined) 9.5 s; hx-aes separate 28–32 s, joined 36 s; `vessel.ga.generate` vessel-a 11.2 s, hx-aes 37.2 s | 4 Dec | the vessel-a sample has the hollow limpet coil (Phase C's 25 s joined was before it); `cargo xtask web-offline-test --site dist/triya-web` passed (16 cases) |
 | H.2 samples regenerate, native test profile (`samples_regenerate`) | all 18 join every nozzle; vessels 1.2–29.3 s (19–101 bodies), exchangers 9.1–23.3 s (122–347 bodies); 255 s for all | 4 Dec | full tier job "Phase E1 exit … and the samples" |
+| **v0.69.1 against v0.55.0**, same 4 vCPU container, `triya-cli run` (dev profile), first full regenerate | vessel A **8.1 s** (30.6 s), C 2.3 s (4.3 s), `hx-aes` **7.8 s** (19.1 s); `vessel.ga.generate` A 6.2 s (7.3 s), C 1.4 s (2.2 s), `hx-aes` 26.0 s (29.2 s) | 22 Dec | AEL 1300-6000 with 2,508 tubes: 597 s beside two builds (1,121 s in CI on 0.55) |
+| A 0.55 design (vessel C with its drawing set) opened on v0.69.1 | 24 bodies with the same volumes; `vessel.regenerate` rebuilds nothing (0.01 s), `full` 1.8 s, `vessel.ga.update` 2.2 s | 22 Dec | `triya-vessel/tests/plugin_data.rs` keeps a small one |
 
 ## Log (append-only)
 - 2026-10-17 — Deep research completed; decision taken.

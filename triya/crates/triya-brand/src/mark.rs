@@ -46,9 +46,12 @@ impl Shape {
                 // Inside the rectangle; outside a corner's quarter circle only in that corner's square.
                 let cx = x.clamp(x0 + r, x1 - r);
                 let cy = y.clamp(y0 + r, y1 - r);
-                (x - cx).powi(2) + (y - cy).powi(2) <= r * r
+                (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r
             }
-            Shape::Ellipse { cx, cy, rx, ry } => ((x - cx) / rx).powi(2) + ((y - cy) / ry).powi(2) <= 1.0,
+            Shape::Ellipse { cx, cy, rx, ry } => {
+                let (u, v) = ((x - cx) / rx, (y - cy) / ry);
+                u * u + v * v <= 1.0
+            }
         }
     }
 

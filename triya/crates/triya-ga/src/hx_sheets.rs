@@ -14,6 +14,7 @@
 //! Only entered values, the derived defaults the exchanger reports and counts of the layout are
 //! written: nothing is calculated (owner decision, 2026-12-01).
 
+use cad_geom::det::DetMath as _;
 use std::f64::consts::{FRAC_PI_4, PI, TAU};
 
 use triya_drawing::fmt::{deg, mm, num};
@@ -143,7 +144,7 @@ fn hole_symbol(v: &mut View, c: P2, r: f64, kind: HoleKind) {
         HoleKind::Tube => v.edges.push(circle(c, r, Layer::Visible)),
         HoleKind::Plug => {
             v.edges.push(circle(c, r, Layer::Visible));
-            let k = r * FRAC_PI_4.cos();
+            let k = r * FRAC_PI_4.det_cos();
             v.edges.push(line(P2::new(c.x - k, c.y - k), P2::new(c.x + k, c.y + k), Layer::Visible));
             v.edges.push(line(P2::new(c.x - k, c.y + k), P2::new(c.x + k, c.y - k), Layer::Visible));
         }
@@ -201,7 +202,7 @@ pub fn tubesheet_view(x: &HxSet, scale: f64) -> View {
     }
     // Diameters: shell and OTL, at 135° and 225°.
     let dia = |radius: f64, a: f64, text: String| Dimension {
-        kind: DimKind::Diameter { center: P2::default(), radius, text_at: P2::new(a.cos(), a.sin()).mul(rs + 12.0 / scale) },
+        kind: DimKind::Diameter { center: P2::default(), radius, text_at: P2::new(a.det_cos(), a.det_sin()).mul(rs + 12.0 / scale) },
         text,
         source: String::new(),
         text_at: None,
@@ -214,7 +215,7 @@ pub fn tubesheet_view(x: &HxSet, scale: f64) -> View {
         .iter()
         .filter_map(|h| {
             let next = tubes.iter().find(|o| o.row == h.row && ((o.u - h.u) - b.layout.hole_pitch).abs() < 1e-6)?;
-            Some((h.u.hypot(h.v), *h, *next))
+            Some((h.u.det_hypot(h.v), *h, *next))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0));
     if let Some((_, a, c)) = near {
@@ -286,8 +287,8 @@ fn seg_edge(s: &Seg) -> Edge {
     match *s {
         Seg::Line(a, b) => Edge::Line { a: P2::new(a[0], a[1]), b: P2::new(b[0], b[1]) },
         Seg::Arc { c, a, b } => {
-            let (t0, t1) = ((a[1] - c[1]).atan2(a[0] - c[0]), (b[1] - c[1]).atan2(b[0] - c[0]));
-            let radius = (a[0] - c[0]).hypot(a[1] - c[1]);
+            let (t0, t1) = ((a[1] - c[1]).det_atan2(a[0] - c[0]), (b[1] - c[1]).det_atan2(b[0] - c[0]));
+            let radius = (a[0] - c[0]).det_hypot(a[1] - c[1]);
             let mut sweep = t1 - t0;
             while sweep < 0.0 {
                 sweep += TAU;
@@ -300,7 +301,10 @@ fn seg_edge(s: &Seg) -> Edge {
             let pts = (0..=16)
                 .map(|i| {
                     let t = f64::from(i) / 16.0 * PI / 2.0;
-                    P2::new(c[0] + (a[0] - c[0]) * t.cos() + (b[0] - c[0]) * t.sin(), c[1] + (a[1] - c[1]) * t.cos() + (b[1] - c[1]) * t.sin())
+                    P2::new(
+                        c[0] + (a[0] - c[0]) * t.det_cos() + (b[0] - c[0]) * t.det_sin(),
+                        c[1] + (a[1] - c[1]) * t.det_cos() + (b[1] - c[1]) * t.det_sin(),
+                    )
                 })
                 .collect();
             Edge::Polyline { points: pts, closed: false }
@@ -318,7 +322,7 @@ fn clipped_circle(cuts: &[HalfPlane], c: P2, r: f64) -> Vec<Vec<P2>> {
     let pts: Vec<(P2, bool)> = (0..=n)
         .map(|i| {
             let t = TAU * f64::from(i) / f64::from(n);
-            let p = P2::new(c.x + r * t.cos(), c.y + r * t.sin());
+            let p = P2::new(c.x + r * t.det_cos(), c.y + r * t.det_sin());
             (p, inside(cuts, p, 0.0))
         })
         .collect();
@@ -401,7 +405,7 @@ pub fn plate_view(x: &HxSet, marks: &[String], plate: usize, piece: usize, scale
     }
     let rb = b.baffle_od / 2.0;
     v.dimensions.push(Dimension {
-        kind: DimKind::Diameter { center: P2::default(), radius: rb, text_at: P2::new(-1.0, -1.0).mul(rb * FRAC_PI_4.cos() + 10.0 / scale) },
+        kind: DimKind::Diameter { center: P2::default(), radius: rb, text_at: P2::new(-1.0, -1.0).mul(rb * FRAC_PI_4.det_cos() + 10.0 / scale) },
         text: format!("OD {}", num(b.baffle_od)),
         source: "baffles.clearance_mm".into(),
         text_at: None,
@@ -581,7 +585,7 @@ pub fn bundle_view(m: &VesselModel, x: &HxSet, scale: f64) -> View {
         }
     }
     for i in &b.impingement {
-        let s = i.azimuth_deg.to_radians().cos();
+        let s = i.azimuth_deg.to_radians().det_cos();
         if s.abs() > 0.5 {
             let (y0, y1) = (s.signum() * (i.outer - i.thk), s.signum() * i.outer);
             rect(&mut v, i.z - i.side / 2.0, i.z + i.side / 2.0, y0.min(y1), y0.max(y1), Layer::Visible);

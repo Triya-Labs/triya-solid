@@ -7,6 +7,7 @@
 //! the widget and the model cannot disagree. Clicking the ring turns the selected attachment to
 //! that angle (snapped); the 0° reference and the sense are vessel settings.
 
+use cad_geom::det::DetMath as _;
 use egui::{Color32, Pos2, Sense, Stroke, Vec2, vec2};
 use serde_json::json;
 use solidcraft_theme::Tokens;
@@ -28,12 +29,12 @@ pub fn screen_dir(g: &Global, d: [f64; 3]) -> Vec2 {
 
 /// The azimuth (degrees, [0, 360)) whose direction is nearest the screen direction `v`.
 pub fn angle_at(g: &Global, v: Vec2) -> f64 {
-    let want = v.y.atan2(v.x);
+    let want = v.y.det_atan2(v.x);
     let mut best = (f32::INFINITY, 0.0);
     for i in 0..720 {
         let a = i as f64 * 0.5;
         let s = screen_dir(g, azimuth(g, a));
-        let mut diff = (s.y.atan2(s.x) - want).abs();
+        let mut diff = (s.y.det_atan2(s.x) - want).abs();
         if diff > std::f32::consts::PI {
             diff = 2.0 * std::f32::consts::PI - diff;
         }

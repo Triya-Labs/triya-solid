@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Triya Solid contributors
 //! Nozzle frames and the reference volume, without the kernel (T3.3).
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use triya_stdlib::TableSet;
 
@@ -84,7 +85,7 @@ fn cylinder_frames_meet_the_shell_where_the_geometry_says() {
     // Hillside: offset along the tangent (+X × … at 90° is −Y? t = axis × u = Z × X = +Y).
     let f = n[1].frame;
     assert!(near(f.origin, [0.0, 300.0, 1500.0]), "{:?}", f.origin);
-    assert!(close(f.s_outer, (ro * ro - 300.0f64.powi(2)).sqrt(), 1e-6));
+    assert!(close(f.s_outer, (ro * ro - 300.0f64.det_powi(2)).sqrt(), 1e-6));
     assert!(close(n[1].s_face, f.s_outer + 200.0, 1e-9));
     // Tangential: the neck's outside flush with the inside surface.
     let e = ri - 60.3 / 2.0;
@@ -94,10 +95,10 @@ fn cylinder_frames_meet_the_shell_where_the_geometry_says() {
     // Tilted 15° up: through the outside surface at the elevation.
     let f = n[3].frame;
     let c = 15f64.to_radians();
-    assert!(near(f.dir, [c.cos(), 0.0, c.sin()]));
-    assert!(close(f.s_outer, ro / c.cos(), 1e-6), "{} vs {}", f.s_outer, ro / c.cos());
+    assert!(near(f.dir, [c.det_cos(), 0.0, c.det_sin()]));
+    assert!(close(f.s_outer, ro / c.det_cos(), 1e-6), "{} vs {}", f.s_outer, ro / c.det_cos());
     assert!(near(f.at(f.s_outer), [ro, 0.0, 1500.0]));
-    assert!(close(f.s_inner, ri / c.cos(), 1e-6));
+    assert!(close(f.s_inner, ri / c.det_cos(), 1e-6));
 }
 
 #[test]
@@ -122,11 +123,11 @@ fn head_frames_meet_the_head_where_the_geometry_says() {
     let f = n[0].frame;
     let p = f.at(0.0);
     assert!(near(p, [-400.0, 0.0, p[2]]), "270° is −X: {p:?}");
-    let w = b * (1.0 - (400.0 / a).powi(2)).sqrt();
+    let w = b * (1.0 - (400.0 / a).det_powi(2)).sqrt();
     assert!(close(p[2], -w, 1e-6), "{} vs {}", p[2], -w);
     // The ellipse's outward normal (ρ/a², w/b²), pointing down and out.
     let (nr, nz) = (400.0 / (a * a), w / (b * b));
-    let k = nr.hypot(nz);
+    let k = nr.det_hypot(nz);
     assert!(norm(sub(f.dir, [-nr / k, 0.0, -nz / k])) < 1e-5, "{:?}", f.dir);
     // The inside surface along the normal: about one wall in (a normal offset is exactly t only
     // for a true offset surface; Triya's outside ellipse is R + t, D/4 + t).
@@ -134,16 +135,16 @@ fn head_frames_meet_the_head_where_the_geometry_says() {
     // Parallel to the axis on the bottom head: straight down at 300 from the axis.
     let f = n[2].frame;
     assert!(near(f.dir, [0.0, 0.0, -1.0]) && near(f.origin, [0.0, 300.0, 0.0]));
-    assert!(close(f.s_outer, b * (1.0 - (300.0 / a).powi(2)).sqrt(), 1e-6));
-    assert!(close(f.s_inner, 400.0 * (1.0 - (300.0f64 / 800.0).powi(2)).sqrt(), 1e-6));
+    assert!(close(f.s_outer, b * (1.0 - (300.0 / a).det_powi(2)).sqrt(), 1e-6));
+    assert!(close(f.s_inner, 400.0 * (1.0 - (300.0f64 / 800.0).det_powi(2)).sqrt(), 1e-6));
     // F&D top head: crown L = 1600, knuckle r = 96; at 400 from the axis we are on the crown.
     let top = r.station("H1").unwrap();
     let tl = top.tl.unwrap();
     let f = n[1].frame;
     assert!(near(f.dir, [0.0, 0.0, 1.0]) && near(f.origin, [0.0, -400.0, tl]), "{f:?}");
-    let c = ((1600.0f64 - 96.0).powi(2) - (800.0f64 - 96.0).powi(2)).sqrt();
-    assert!(close(f.s_inner, (1600.0f64.powi(2) - 400.0f64.powi(2)).sqrt() - c, 1e-6), "{}", f.s_inner);
-    assert!(close(f.s_outer, (1612.0f64.powi(2) - 400.0f64.powi(2)).sqrt() - c, 1e-6));
+    let c = ((1600.0f64 - 96.0).det_powi(2) - (800.0f64 - 96.0).det_powi(2)).sqrt();
+    assert!(close(f.s_inner, (1600.0f64.det_powi(2) - 400.0f64.det_powi(2)).sqrt() - c, 1e-6), "{}", f.s_inner);
+    assert!(close(f.s_outer, (1612.0f64.det_powi(2) - 400.0f64.det_powi(2)).sqrt() - c, 1e-6));
     assert!(close(n[1].s_face, 900.0, 1e-9), "cl on a head is from its tangent line");
 }
 

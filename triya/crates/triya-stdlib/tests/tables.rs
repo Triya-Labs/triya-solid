@@ -20,8 +20,8 @@ fn nps_value(nps: &str) -> f64 {
 }
 
 /// At most `places` decimals (a re-keyed millimetre value, not a converted inch value).
-fn decimals_at_most(x: f64, places: i32) -> bool {
-    let k = 10f64.powi(places);
+fn decimals_at_most(x: f64, places: u32) -> bool {
+    let k = f64::from(10u32.pow(places));
     ((x * k).round() - x * k).abs() < 1e-6
 }
 

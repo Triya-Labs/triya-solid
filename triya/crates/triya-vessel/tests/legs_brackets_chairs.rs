@@ -6,6 +6,7 @@
 //! as many copies as its `count`.
 #![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
 use solidcraft_engine_app as _; // installs the command families when the binary loads
@@ -58,7 +59,7 @@ fn vessel_c_stands_on_four_pipe_legs_and_carries_two_brackets() {
         close(
             &format!("leg {n}"),
             vol(&s, &format!("Vessel LG1 leg {n}")),
-            PI / 4.0 * (114.3_f64.powi(2) - (114.3 - 2.0 * 6.02_f64).powi(2)) * 1200.0,
+            PI / 4.0 * (114.3_f64.det_powi(2) - (114.3 - 2.0 * 6.02_f64).det_powi(2)) * 1200.0,
         );
         close(&format!("leg {n} base"), vol(&s, &format!("Vessel LG1 leg {n} base plate")), 200.0 * 200.0 * 16.0);
     }

@@ -10,6 +10,7 @@
 //! both, which upstream refuses as ambiguous; [`Edges`] therefore names each corner by one
 //! body's own edges, found through `model.edges`.
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
 use triya_vessel::nozzle::{V3, dot, mul, norm, sub};
@@ -164,7 +165,7 @@ impl Finder {
     pub fn end_at(&self, view: &ViewFrame, p: [f64; 2], tol: f64, bodies: &[String]) -> Option<End> {
         let near = |q: V3| {
             let a = view.plane(q);
-            (a[0] - p[0]).hypot(a[1] - p[1]) <= tol
+            (a[0] - p[0]).det_hypot(a[1] - p[1]) <= tol
         };
         let depth = |q: V3| dot(q, view.dir);
         let mut found: Vec<(bool, f64, End)> = self
@@ -209,7 +210,7 @@ impl Finder {
 pub fn edge_near<'a>(edges: &'a Edges, view: &ViewFrame, p: [f64; 2], bodies: &[&str]) -> Option<&'a BodyEdge> {
     let dist = |q: V3| {
         let a = view.plane(q);
-        (a[0] - p[0]).hypot(a[1] - p[1])
+        (a[0] - p[0]).det_hypot(a[1] - p[1])
     };
     edges
         .edges

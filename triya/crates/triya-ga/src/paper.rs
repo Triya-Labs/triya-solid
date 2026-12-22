@@ -7,6 +7,7 @@
 //! A sheet sketch draws every curve with one pen and no dashes, so centre and hidden lines are
 //! cut into dashes here; hatching is left out (upstream's section views hatch themselves).
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::{EngineError, Session};
 use triya_drawing::model::{Layer, LineStyle, P2};
@@ -94,7 +95,7 @@ fn arc_points(c: P2, r: f64, a: f64, b: f64) -> Vec<P2> {
         sweep += std::f64::consts::TAU;
     }
     let n = ((r * sweep / 2.0).ceil() as usize).clamp(8, 720);
-    (0..=n).map(|i| a + sweep * i as f64 / n as f64).map(|t| P2::new(c.x + r * t.cos(), c.y + r * t.sin())).collect()
+    (0..=n).map(|i| a + sweep * i as f64 / n as f64).map(|t| P2::new(c.x + r * t.det_cos(), c.y + r * t.det_sin())).collect()
 }
 
 /// Collects a plot as [`Strokes`].
@@ -185,10 +186,10 @@ impl Plotter for PaperPlotter {
         // `height` is the font's size, as the 0.1 writers set it: its capitals are CAP of it.
         // From the baseline to the middle of the capitals, across the text's direction.
         let cap = height * self.cap_of_height;
-        let up = P2::new(-angle.sin(), angle.cos());
+        let up = P2::new(-angle.det_sin(), angle.det_cos());
         // Notes don't turn: text written up or down the paper (a vertical dimension's) is set level,
         // ending at its baseline point on the side the text stood, so it clears the line it labels.
-        if angle.sin().abs() > 0.7 {
+        if angle.det_sin().abs() > 0.7 {
             let align = if up.x < 0.0 { Align::Right } else { Align::Left };
             self.out.texts.push(Text { at, cap, align, text: text.to_string() });
             return;
@@ -300,7 +301,7 @@ impl Strokes {
             crate::call(s, "sketch.line", json!({"points": pts, "closed": closed, "infer": false, "connect": false}))?;
         }
         for (c, r, a, b) in &self.arcs {
-            let p = |t: f64| P2::new(c.x + r * t.cos(), c.y + r * t.sin());
+            let p = |t: f64| P2::new(c.x + r * t.det_cos(), c.y + r * t.det_sin());
             let mut sweep = (b - a).to_degrees();
             while sweep <= 0.0 {
                 sweep += 360.0;

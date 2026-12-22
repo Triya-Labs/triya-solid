@@ -22,6 +22,7 @@
 //! - ladder (vertical vessels): two side rails `width_mm` apart (centres), `standoff_mm` off the
 //!   shell, from `axial` up `height_mm`, rungs every `rung_spacing_mm`, brackets to the shell.
 
+use cad_geom::det::DetMath as _;
 use std::f64::consts::PI;
 
 use serde_json::json;
@@ -149,8 +150,8 @@ pub fn skirt_hole_volume(doc: &VesselDoc, st: &Station) -> f64 {
 /// `∫ 2√(r²−y²)·(√(ro²−y²) − √(ri²−y²)) dy` over `−r … r`, with `y = r sin θ` (Simpson).
 pub fn hole_through_wall(r: f64, ri: f64, ro: f64) -> f64 {
     let f = |th: f64| {
-        let y = r * th.sin();
-        2.0 * r * r * th.cos().powi(2) * ((ro * ro - y * y).max(0.0).sqrt() - (ri * ri - y * y).max(0.0).sqrt())
+        let y = r * th.det_sin();
+        2.0 * r * r * th.det_cos().det_powi(2) * ((ro * ro - y * y).max(0.0).sqrt() - (ri * ri - y * y).max(0.0).sqrt())
     };
     let n = 256;
     let h = PI / f64::from(n);
@@ -245,7 +246,7 @@ fn outside_over_stack(r: &Resolved, z0: f64, z1: f64) -> Option<f64> {
 fn circle(c: [f64; 2], r: f64) -> Vec<Seg> {
     let p = |k: u32| {
         let t = f64::from(k) * PI / 2.0;
-        [c[0] + r * t.cos(), c[1] + r * t.sin()]
+        [c[0] + r * t.det_cos(), c[1] + r * t.det_sin()]
     };
     (0..4).map(|k| Seg::Arc { c, a: p(k), b: p(k + 1) }).collect()
 }
@@ -268,7 +269,7 @@ pub(crate) fn outfit(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Stati
             if !(tau > bt / 2.0 && tau < 0.5 * ro) {
                 return Err(invalid(a, "the plate is too narrow for its brackets or too wide for the shell"));
             }
-            let x0 = (ro * ro - (tau - bt / 2.0).powi(2)).sqrt();
+            let x0 = (ro * ro - (tau - bt / 2.0).det_powi(2)).sqrt();
             let xp = ro + s;
             if !(xp > x0 + 1.0) {
                 return Err(invalid(a, "the standoff leaves no room for the brackets"));
@@ -497,7 +498,7 @@ pub(crate) fn outfit(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Stati
             let mut row = 1;
             while zb + hb <= z1 && row <= 24 {
                 let rs = outside_over_stack(r, zb, zb + hb).unwrap_or(ro);
-                let x0 = (rs * rs - (tau - rl.thk_mm / 2.0).powi(2)).max(0.0).sqrt();
+                let x0 = (rs * rs - (tau - rl.thk_mm / 2.0).det_powi(2)).max(0.0).sqrt();
                 if inner > x0 + 1.0 {
                     for (side, off) in [('a', tau), ('b', -tau)] {
                         g.parts.push(radial_plate(

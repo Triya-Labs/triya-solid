@@ -8319,6 +8319,7 @@ dependencies = [
 name = "triya-drawing"
 version = "0.69.1"
 dependencies = [
+ "cad-geom",
  "serde",
  "serde_json",
  "solidcraft-engine",
@@ -8333,6 +8334,7 @@ dependencies = [
 name = "triya-ga"
 version = "0.69.1"
 dependencies = [
+ "cad-geom",
  "serde",
  "serde_json",
  "solidcraft-engine",
@@ -8347,6 +8349,7 @@ dependencies = [
 name = "triya-hx"
 version = "0.69.1"
 dependencies = [
+ "cad-geom",
  "schemars",
  "serde",
  "serde_json",
@@ -8360,6 +8363,9 @@ dependencies = [
 [[package]]
 name = "triya-shapes"
 version = "0.69.1"
+dependencies = [
+ "cad-geom",
+]
 
 [[package]]
 name = "triya-stdlib"
@@ -8375,6 +8381,7 @@ dependencies = [
 name = "triya-ui"
 version = "0.69.1"
 dependencies = [
+ "cad-geom",
  "egui",
  "png",
  "serde_json",
@@ -8398,6 +8405,7 @@ dependencies = [
 name = "triya-vessel"
 version = "0.69.1"
 dependencies = [
+ "cad-geom",
  "schemars",
  "serde",
  "serde_json",

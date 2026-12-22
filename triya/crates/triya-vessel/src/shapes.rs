@@ -4,6 +4,7 @@
 //! convex envelopes of attachments for clash and clearance checks. Analytic and instant: nothing
 //! here runs the engine.
 
+use cad_geom::det::DetMath as _;
 use triya_shapes::seam::GirthSeam;
 use triya_shapes::solid::{Envelope, Solid, ring};
 use triya_shapes::{Revolved, Seg};
@@ -37,7 +38,7 @@ pub fn revolved(r: &Resolved) -> Vec<Revolved> {
 /// The azimuth (degrees, in the vessel's angle convention, 0 … 360) of the radial direction `u`.
 pub fn angle_deg(g: &Global, u: V3) -> f64 {
     let (e0, e90) = (azimuth(g, 0.0), azimuth(g, 90.0));
-    let a = dot(u, e90).atan2(dot(u, e0)).to_degrees();
+    let a = dot(u, e90).det_atan2(dot(u, e0)).to_degrees();
     let a = if a < 0.0 { a + 360.0 } else { a };
     // Round-off below a micro-degree is noise; 360 reads as 0.
     let a = (a * 1e6).round() / 1e6;
@@ -264,7 +265,7 @@ pub fn part_bounds(p: &support::Part) -> Vec<Solid> {
             "sketch.conic" => pts.extend(["start", "end", "apex"].iter().filter_map(|k| p2(q.get(*k)?))),
             "sketch.arc.center_point" => {
                 if let (Some(c), Some(a)) = (q.get("center").and_then(p2), q.get("start").and_then(p2)) {
-                    let r = (a[0] - c[0]).hypot(a[1] - c[1]);
+                    let r = (a[0] - c[0]).det_hypot(a[1] - c[1]);
                     pts.extend([[c[0] - r, c[1] - r], [c[0] + r, c[1] + r]]);
                 }
             }
@@ -317,13 +318,13 @@ fn sector(o: V3, axis: V3, radial: V3, r0: f64, r1: f64, z0: f64, z1: f64, angle
     let n = (angle / 5.0).ceil().clamp(8.0, 72.0);
     let step = angle.to_radians() / n;
     let half = step / 2.0;
-    let inner = r0 * half.cos();
+    let inner = r0 * half.det_cos();
     (0..n as u32)
         .filter_map(|i| {
             let th = -angle.to_radians() / 2.0 + step * (f64::from(i) + 0.5);
-            let u = nozzle::add(nozzle::mul(radial, th.cos()), nozzle::mul(t, th.sin()));
+            let u = nozzle::add(nozzle::mul(radial, th.det_cos()), nozzle::mul(t, th.det_sin()));
             let c = nozzle::add(o, nozzle::add(nozzle::mul(u, (inner + r1) / 2.0), nozzle::mul(axis, (z0 + z1) / 2.0)));
-            Solid::oriented_box(c, u, axis, [(r1 - inner) / 2.0, (z1 - z0).abs() / 2.0, r1 * half.tan()])
+            Solid::oriented_box(c, u, axis, [(r1 - inner) / 2.0, (z1 - z0).abs() / 2.0, r1 * half.det_tan()])
         })
         .collect()
 }
@@ -373,10 +374,10 @@ pub fn envelopes(doc: &VesselDoc, r: &Resolved, nozzles: &[NozzleGeom], tables: 
             AttachmentKind::Saddle { width_mm, height_mm, contact_angle_deg, base_plate, .. }
                 if doc.global.orientation == Orientation::Horizontal =>
             {
-                let top = -ro * (contact_angle_deg.to_radians() / 2.0).cos();
+                let top = -ro * (contact_angle_deg.to_radians() / 2.0).det_cos();
                 let bottom = -ro - height_mm;
                 let half_axial = width_mm.max(base_plate.wid_mm) / 2.0;
-                let half_lateral = base_plate.len_mm.max(2.0 * ro * (contact_angle_deg.to_radians() / 2.0).sin()) / 2.0;
+                let half_lateral = base_plate.len_mm.max(2.0 * ro * (contact_angle_deg.to_radians() / 2.0).det_sin()) / 2.0;
                 Solid::oriented_box(
                     [z, 0.0, 0.5 * (top + bottom)],
                     [1.0, 0.0, 0.0],

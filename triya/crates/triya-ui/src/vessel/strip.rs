@@ -7,6 +7,7 @@
 //! (right-click it for another kind). Drags snap to 10 mm (Shift: 50 mm) and preview at once;
 //! the release is one `vessel.*` command.
 
+use cad_geom::det::DetMath as _;
 use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use serde_json::json;
 use solidcraft_theme::Tokens;
@@ -34,9 +35,9 @@ pub fn sample(s: &Seg) -> Vec<[f64; 2]> {
         Seg::Line(a, b) => vec![a, b],
         Seg::Arc { c, a, b } => {
             let (ra, rb) = ([a[0] - c[0], a[1] - c[1]], [b[0] - c[0], b[1] - c[1]]);
-            let r = ra[0].hypot(ra[1]);
-            let a0 = ra[1].atan2(ra[0]);
-            let mut sweep = rb[1].atan2(rb[0]) - a0;
+            let r = ra[0].det_hypot(ra[1]);
+            let a0 = ra[1].det_atan2(ra[0]);
+            let mut sweep = rb[1].det_atan2(rb[0]) - a0;
             // The short way round (the arcs are under 180°).
             while sweep > std::f64::consts::PI {
                 sweep -= std::f64::consts::TAU;
@@ -44,14 +45,14 @@ pub fn sample(s: &Seg) -> Vec<[f64; 2]> {
             while sweep < -std::f64::consts::PI {
                 sweep += std::f64::consts::TAU;
             }
-            (0..=16).map(|i| a0 + sweep * i as f64 / 16.0).map(|t| [c[0] + r * t.cos(), c[1] + r * t.sin()]).collect()
+            (0..=16).map(|i| a0 + sweep * i as f64 / 16.0).map(|t| [c[0] + r * t.det_cos(), c[1] + r * t.det_sin()]).collect()
         }
         Seg::QuarterEllipse { a, b, apex } => {
             let c = [a[0] + b[0] - apex[0], a[1] + b[1] - apex[1]];
             let (u, v) = ([a[0] - c[0], a[1] - c[1]], [b[0] - c[0], b[1] - c[1]]);
             (0..=16)
                 .map(|i| i as f64 / 16.0 * std::f64::consts::FRAC_PI_2)
-                .map(|t| [c[0] + u[0] * t.cos() + v[0] * t.sin(), c[1] + u[1] * t.cos() + v[1] * t.sin()])
+                .map(|t| [c[0] + u[0] * t.det_cos() + v[0] * t.det_sin(), c[1] + u[1] * t.det_cos() + v[1] * t.det_sin()])
                 .collect()
         }
         #[allow(unreachable_patterns)]
@@ -102,7 +103,7 @@ fn length_of(doc: &VesselDoc, id: &str) -> Option<f64> {
 
 /// Which side of the strip an attachment at `angle` is drawn on: +1 up (0°…180°), −1 down.
 fn side(angle: f64) -> f64 {
-    if angle.to_radians().sin() >= -1e-9 { 1.0 } else { -1.0 }
+    if angle.to_radians().det_sin() >= -1e-9 { 1.0 } else { -1.0 }
 }
 
 pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {

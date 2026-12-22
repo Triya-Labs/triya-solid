@@ -8,6 +8,7 @@
 //! Centres of gravity and liquids are checked against closed forms on plain cylinders.
 #![allow(clippy::print_stderr)] // measurements go to the test log
 
+use cad_geom::det::DetMath as _;
 use solidcraft_engine_app as _; // installs the command families when the binary loads
 use std::f64::consts::PI;
 
@@ -97,7 +98,7 @@ fn a_cylinder_balances_at_its_middle_and_holds_what_its_levels_say() {
     let w = s.execute("vessel.weights", &json!({"items": true})).unwrap();
     let e = case(&w, "empty");
     // The shell: π/4·(1020² − 1000²)·2000 × 7850.
-    let shell = PI / 4.0 * (1020.0f64.powi(2) - 1000.0f64.powi(2)) * 2000.0 * 1e-9 * 7850.0;
+    let shell = PI / 4.0 * (1020.0f64.det_powi(2) - 1000.0f64.det_powi(2)) * 2000.0 * 1e-9 * 7850.0;
     assert!((num(&e["weight_kg"]) - shell).abs() / shell < 1e-3, "{e}");
     let c = e["cog_mm"].as_array().unwrap();
     assert!(num(&c[0]).abs() < 0.5 && num(&c[1]).abs() < 0.5 && (num(&c[2]) - 1000.0).abs() < 0.5, "{e}");

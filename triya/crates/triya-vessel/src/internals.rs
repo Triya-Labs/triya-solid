@@ -21,6 +21,7 @@
 //! - distributor: a pipe header along the diameter through `angle_deg` at `axial`, its ends
 //!   capped, holes along its underside.
 
+use cad_geom::det::DetMath as _;
 use std::f64::consts::PI;
 
 use serde_json::json;
@@ -41,11 +42,11 @@ pub const MAX_TRAYS: u32 = 200;
 /// 90°, so each runs the short way round as `emit` draws it.
 pub fn disc_segment(rr: f64, s: f64, toward: bool) -> Vec<Seg> {
     let w = (rr * rr - s * s).max(0.0).sqrt();
-    let th = w.atan2(s);
+    let th = w.det_atan2(s);
     // From one end of the chord round the kept side to the other.
     let (t0, sweep) = if toward { (-th, 2.0 * th) } else { (th, 2.0 * PI - 2.0 * th) };
     let n = (sweep / (PI / 2.0)).ceil().max(1.0);
-    let at = |t: f64| [rr * t.cos(), rr * t.sin()];
+    let at = |t: f64| [rr * t.det_cos(), rr * t.det_sin()];
     let mut segs: Vec<Seg> =
         (0..n as u32).map(|i| Seg::Arc { c: [0.0, 0.0], a: at(t0 + sweep * f64::from(i) / n), b: at(t0 + sweep * f64::from(i + 1) / n) }).collect();
     segs.push(Seg::Line(at(t0 + sweep), at(t0)));
@@ -55,7 +56,7 @@ pub fn disc_segment(rr: f64, s: f64, toward: bool) -> Vec<Seg> {
 /// The area of the segment of a disc of radius `rr` beyond the chord at `s` from the centre.
 pub fn segment_area(rr: f64, s: f64) -> f64 {
     let s = s.clamp(-rr, rr);
-    rr * rr * (s / rr).acos() - s * (rr * rr - s * s).sqrt()
+    rr * rr * (s / rr).det_acos() - s * (rr * rr - s * s).sqrt()
 }
 
 /// The internal `a` in its host cylinder.
@@ -86,7 +87,7 @@ pub(crate) fn resolve(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &
                     if !(d.chord_mm + d.width_mm < ri && d.thk_mm < ri) {
                         return Err(invalid(a, "the downcomer's chord and bars do not fit in the vessel"));
                     }
-                    let phi = (d.chord_mm / ri).acos().to_degrees();
+                    let phi = (d.chord_mm / ri).det_acos().to_degrees();
                     vec![(a.angle_deg - phi, 'a'), (a.angle_deg + phi, 'b')]
                 }
                 None => Vec::new(),
@@ -104,7 +105,7 @@ pub(crate) fn resolve(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &
                 ));
                 if let Some(d) = downcomer {
                     // The bar's outer edge on the shell's inside, both faces clear of it.
-                    let rf = (ri * ri - (d.thk_mm / 2.0).powi(2)).sqrt();
+                    let rf = (ri * ri - (d.thk_mm / 2.0).det_powi(2)).sqrt();
                     let (z0, z1) = (zt - th - d.height_mm, zt - th);
                     for (deg, side) in &bars {
                         let (bax, bu, bt) = frame_at(doc, *deg);
@@ -202,7 +203,7 @@ pub(crate) fn resolve(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &
         }
         AttachmentKind::ImpingementPlate { width_mm: w, length_mm: l, thk_mm: th, gap_mm, bar_thk_mm } => {
             let back = ri - gap_mm;
-            if !(back - th > 0.0 && back.hypot(w / 2.0) < ri) {
+            if !(back - th > 0.0 && back.det_hypot(w / 2.0) < ri) {
                 return Err(invalid(a, "the plate's corners reach the shell: make it narrower or move it further in"));
             }
             if !on(z - l / 2.0, z + l / 2.0) {
@@ -224,7 +225,7 @@ pub(crate) fn resolve(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &
                 return Err(invalid(a, "the bars are wider than the plate"));
             }
             // Each bar from the plate's back to the shell's inside at its outer face.
-            let shell = (ri * ri - (tau + bt / 2.0).powi(2)).max(0.0).sqrt();
+            let shell = (ri * ri - (tau + bt / 2.0).det_powi(2)).max(0.0).sqrt();
             if !(shell > back + 1.0) {
                 return Err(invalid(a, "no room for the bars between the plate and the shell"));
             }
@@ -250,7 +251,7 @@ pub(crate) fn resolve(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &
             let (od, wall) = (row.od, row.wall);
             let len = length_mm.unwrap_or(2.0 * ri - 100.0);
             let tc = if *capped { wall.max(6.0) } else { 0.0 };
-            if !(len > 0.0 && (len / 2.0 + tc).hypot(od / 2.0) < ri) {
+            if !(len > 0.0 && (len / 2.0 + tc).det_hypot(od / 2.0) < ri) {
                 return Err(invalid(a, "the header does not fit across the vessel"));
             }
             if !on(z - od / 2.0, z + od / 2.0) {
