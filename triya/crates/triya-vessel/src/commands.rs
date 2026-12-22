@@ -879,21 +879,8 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
     // still there (the user may have renamed or moved it), else a new one.
     let new_built: Vec<u64> = features.iter().copied().filter(|id| s.doc.feature(*id).is_some()).collect();
     let all_built: Vec<u64> = all.iter().copied().filter(|id| s.doc.feature(*id).is_some()).collect();
-    let new_group = |s: &mut Session, built: &[u64]| -> solidcraft_engine::Result<Option<solidcraft_engine::doc::ids::ObjectId>> {
-        let r = sub(s, &CommandCall { id: "timeline.group".into(), params: json!({"name": group_name(&doc), "features": built}) })?;
-        Ok(r.get("group").and_then(solidcraft_engine::doc::ids::ObjectId::from_json))
-    };
     let kept_group = previous.group.filter(|g| s.doc.timeline_groups.iter().any(|x| x.id == *g));
-    let group = match kept_group {
-        _ if new_built.is_empty() => kept_group,
-        Some(g) => {
-            // Refused when the folder would stop being one run (the user put a feature of their
-            // own after it): the vessel's features get a folder of their own.
-            let moved = sub(s, &CommandCall { id: "timeline.move_to_group".into(), params: json!({"features": new_built, "group": g}) });
-            if moved.is_ok() { Some(g) } else { new_group(s, &all_built)? }
-        }
-        None => new_group(s, &all_built)?,
-    };
+    let group = into_folder(s, &doc, kept_group, &new_built, &all_built, &mut warnings);
     // Every dimension as a user parameter (created or updated when it changed; nothing drives
     // from them yet).
     progress::set(stages - 1, stages, "parameters");
@@ -921,6 +908,54 @@ fn volume(s: &mut Session, body: &str) -> solidcraft_engine::Result<f64> {
     r.get("total").and_then(|t| t.get("volume_mm3")).and_then(Value::as_f64).ok_or_else(|| EngineError::Other(format!("cannot measure `{body}`")))
 }
 
+/// The features the step `cmd` made, from its reply. A transfer into a component makes one per
+/// body and lists them; missed here, they would stay behind at the next regeneration.
+fn made(cmd: &str, reply: &Value) -> Vec<u64> {
+    match cmd {
+        "sketch.finish" => Vec::new(),
+        "component.move_bodies" => reply.get("features").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64).collect(),
+        _ => ["sketch", "feature"].iter().filter_map(|key| reply.get(*key).and_then(Value::as_u64)).collect(),
+    }
+}
+
+/// Put the features `new` that a regeneration made into the vessel's timeline folder: the previous
+/// one (`kept`) when it is still there (the user may have renamed or moved it), else a new one
+/// holding `all` the vessel's features. A folder is one run of features, and the user may have
+/// added features of their own after the vessel: the new ones then move up to the folder's end,
+/// ahead of the user's. A folder is only how the history reads, so a refusal is a warning and the
+/// vessel is still built.
+fn into_folder(
+    s: &mut Session,
+    doc: &VesselDoc,
+    kept: Option<solidcraft_engine::doc::ids::ObjectId>,
+    new: &[u64],
+    all: &[u64],
+    warnings: &mut Vec<String>,
+) -> Option<solidcraft_engine::doc::ids::ObjectId> {
+    let first_new = s.doc.features.iter().position(|f| new.contains(&f.id));
+    let Some(first_new) = first_new else { return kept };
+    let in_folder: Vec<u64> = s.doc.timeline_groups.iter().filter(|g| Some(g.id) == kept).flat_map(|g| g.features.iter().copied()).collect();
+    let end = s.doc.features.iter().rposition(|f| !new.contains(&f.id) && (all.contains(&f.id) || in_folder.contains(&f.id)));
+    if let Some(end) = end.filter(|end| end + 1 < first_new)
+        && let Some(after) = s.doc.features.get(end).map(|f| f.id)
+    {
+        // Refused when it would break one of the user's features: then the folder is refused too.
+        let _ = sub(s, &CommandCall { id: "timeline.reorder_many".into(), params: json!({"features": new, "after": after}) });
+    }
+    if let Some(g) = kept
+        && sub(s, &CommandCall { id: "timeline.move_to_group".into(), params: json!({"features": new, "group": g}) }).is_ok()
+    {
+        return Some(g);
+    }
+    match sub(s, &CommandCall { id: "timeline.group".into(), params: json!({"name": group_name(doc), "features": all}) }) {
+        Ok(r) => r.get("group").and_then(solidcraft_engine::doc::ids::ObjectId::from_json),
+        Err(e) => {
+            warnings.push(format!("the rebuilt features stay outside the history folder `{}`: {e}", group_name(doc)));
+            kept
+        }
+    }
+}
+
 /// Run `calls` on `s`, collecting the features they make and their steps.
 fn run_calls(s: &mut Session, calls: &[CommandCall], features: &mut Vec<u64>, steps: &mut Vec<Value>) -> solidcraft_engine::Result<()> {
     let mut replies: Vec<Value> = Vec::with_capacity(calls.len());
@@ -930,11 +965,8 @@ fn run_calls(s: &mut Session, calls: &[CommandCall], features: &mut Vec<u64>, st
         let reply = sub(s, &CommandCall { id: call.id.clone(), params: params.clone() })
             .map_err(|e| EngineError::Other(format!("vessel step `{}`: {e}", call.id)))?;
         let ms = started.elapsed().as_secs_f64() * 1e3;
-        for key in ["sketch", "feature"] {
-            if let Some(id) = reply.get(key).and_then(Value::as_u64)
-                && call.id != "sketch.finish"
-                && !features.contains(&id)
-            {
+        for id in made(&call.id, &reply) {
+            if !features.contains(&id) {
                 features.push(id);
             }
         }
