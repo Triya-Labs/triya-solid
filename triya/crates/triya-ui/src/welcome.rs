@@ -302,7 +302,7 @@ pub fn skips_welcome(launch: &str) -> bool {
     url_keys(launch).any(|(k, v)| matches!(k.as_str(), "open" | "embed" | "sample" | "vessel") || (k == "welcome" && v == "0"))
 }
 
-fn url_keys(query: &str) -> impl Iterator<Item = (String, String)> + '_ {
+pub(crate) fn url_keys(query: &str) -> impl Iterator<Item = (String, String)> + '_ {
     query.trim_start_matches('?').split('&').filter(|kv| !kv.is_empty()).map(|kv| {
         let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
         (k.to_owned(), v.to_owned())

@@ -11,8 +11,8 @@
 const SCENARIOS = {
   start: { query: 'welcome=0' },
   'vessel-a-shell': { query: 'sample=vessel-a&shell&regenerate' },
-  'vessel-a-separate': { query: 'sample=vessel-a&regenerate&moved', drawing: true },
-  'vessel-a-joined': { query: 'sample=vessel-a&regenerate&join&moved' },
+  'vessel-a-separate': { query: 'sample=vessel-a&regenerate', moved: true, drawing: true },
+  'vessel-a-joined': { query: 'sample=vessel-a&regenerate&join', moved: true },
   'hx-aes-separate': { query: 'sample=hx-aes&regenerate', drawing: true },
   'hx-aes-joined': { query: 'sample=hx-aes&regenerate&join' },
 };
@@ -27,29 +27,38 @@ const LIMIT_MS = 600000;
 let failed = 0;
 const say = (name, what) => console.log(`${name}: ${what}`);
 
-async function measure(browser, name, { query, drawing }) {
+async function measure(browser, name, { query, moved, drawing }) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-  // `?sample=…&regenerate` logs what each regeneration took ("triya bench: …").
-  const want = (query.includes('regenerate') ? 1 : 0) + (query.includes('moved') ? 1 : 0);
-  const lines = [];
-  page.on('console', (m) => {
-    const at = m.text().indexOf('triya bench: ');
-    const line = m.text().slice(at + 13);
-    // The console shows a warning twice.
-    if (at >= 0 && !lines.includes(line)) lines.push(line);
-  });
   const url = new URL(where);
   url.search = query;
   const from = Date.now();
   await page.goto(url.href, { waitUntil: 'load', timeout: LIMIT_MS });
   await page.waitForFunction(() => window.solidcraft && window.solidcraft.request, null, { timeout: LIMIT_MS });
+  const call = (method, params = {}) => page.evaluate(([m, p]) => window.solidcraft.request(m, p), [method, params]);
+  await call('ui.inspect');
   say(name, `ready ${((Date.now() - from) / 1000).toFixed(1)} s after the address was opened`);
-  while (lines.length < want && Date.now() - from < LIMIT_MS) await new Promise((ok) => setTimeout(ok, 250));
-  lines.forEach((l) => say(name, l));
-  if (lines.length < want || lines.some((l) => /failed/.test(l))) failed += 1;
+
+  // The app's own words, which a person reads in the status bar and on the toolbar:
+  // "Regenerated in 19.8 s · 19 parts rebuilt · 5 warnings".
+  const status = async () => { const r = await call('ui.inspect'); return ((r.result || r).status || {}).text || ''; };
+  const regenerated = async (label, before) => {
+    for (const t0 = Date.now(); Date.now() - t0 < LIMIT_MS; await new Promise((ok) => setTimeout(ok, 250))) {
+      const text = await status();
+      if (text.startsWith('Regenerated in ') && text !== before) return say(name, `${label}${text}`);
+    }
+    failed += 1;
+    return say(name, `${label}not regenerated: ${await status()}`);
+  };
+  if (query.includes('regenerate')) await regenerated('', '');
+  if (moved) {
+    const before = await status();
+    await call('engine.execute', { command: 'vessel.move', params: { ids: 'N1', by: { axial_mm: 100 } } });
+    await call('engine.execute', { command: 'vessel.regenerate.start', params: {} });
+    await regenerated('N1 moved: ', before);
+  }
   if (drawing) {
     const t0 = Date.now();
-    const r = await page.evaluate(() => window.solidcraft.request('engine.execute', { command: 'vessel.ga.generate', params: {} }).then(() => 'ok', String));
+    const r = await call('engine.execute', { command: 'vessel.ga.generate', params: {} }).then(() => 'ok', String);
     say(name, r === 'ok' ? `drawing set generated in ${((Date.now() - t0) / 1000).toFixed(1)} s` : `drawing set failed: ${r}`);
     if (r !== 'ok') failed += 1;
   }
