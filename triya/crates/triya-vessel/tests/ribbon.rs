@@ -27,13 +27,15 @@ fn find<'a>(doc: &'a Value, list: &str, id: &str) -> &'a Value {
 
 #[test]
 fn every_vessel_command_is_on_a_vessel_panel() {
-    for spec in triya_vessel::COMMANDS {
+    // (`vessel.regenerate` builds before it returns, for scripts: the ribbon's button is
+    // `vessel.regenerate.start`, which leaves it to the window.)
+    for spec in triya_vessel::COMMANDS.iter().filter(|c| c.id != "vessel.regenerate") {
         assert_eq!(spec.tab, TAB, "{}", spec.id);
         assert!(PANELS.contains(&spec.panel), "{} is on panel {}", spec.id, spec.panel);
     }
     // The ribbon's six groups of the plan: new vessel, elements, attachments, supports,
     // regenerate, export BOM — each a command.
-    for id in ["vessel.new", "vessel.element.add", "vessel.attachment.add", "vessel.support.add", "vessel.regenerate", "vessel.bom.export"] {
+    for id in ["vessel.new", "vessel.element.add", "vessel.attachment.add", "vessel.support.add", "vessel.regenerate.start", "vessel.bom.export"] {
         assert!(triya_vessel::COMMANDS.iter().any(|c| c.id == id), "{id}");
     }
 }

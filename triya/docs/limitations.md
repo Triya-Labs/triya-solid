@@ -33,10 +33,13 @@ and `hx-aes` in 7.8 s in a development build on the same kind of machine (22 Dec
 full-detail bundle of 2,508 tubes (AEL 1300-6000) takes about 10 minutes there and is not advised in
 the browser.
 
-- **The browser tab is busy while a vessel regenerates.** The work runs on the page's own thread after a
-  pause of 1.2 s, so clicks made during it wait, and one made just as it starts can be lost: click
-  again. The desktop app regenerates in the background with a progress bar. Untick *Join nozzles* for a
-  quicker look.
+- **A vessel regenerates in the background**, in the browser too: orbit the model and edit the vessel
+  meanwhile. Vessel edits are kept and built next. An undo, a change to something else in the design
+  or a switch to another design stops the regeneration: click *Regenerate* when you are done. The
+  page still stands still for about 2 s when a large model first appears and for up to 0.7 s when a
+  result is taken in.
+- **A drawing set is made on the page's own thread**: the browser tab stands still for the times in the
+  table.
 - **The first visit downloads 54.2 MB** (the app, compressed; 242 MB unpacked), about 12 s on a
   50 Mbit/s line until the app shows. Later visits start from the browser's copy, also offline, in
   about 6 s.

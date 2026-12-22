@@ -21,7 +21,8 @@ pub const WHATS_NEW: &[&str] = &[
 ];
 /// What a new user is likely to run into, one short line each.
 pub const KNOWN_LIMITS: &[&str] = &[
-    "The browser tab is busy while a vessel regenerates: a few seconds for a small one, about 20 seconds for a large one with joined nozzles.",
+    "In the browser a large vessel with joined nozzles takes about 20 seconds to regenerate. You can go on working meanwhile.",
+    "A drawing set holds the browser tab while it is made: about 12 seconds for a vessel, 40 for an exchanger.",
     "The first visit downloads about 54 MB. Later visits start from the copy in your browser, also offline.",
     "In Firefox and Safari a saved design stays in the browser: use Download design in the File menu to keep a file.",
     "Welds are drawn on the sheets, not in 3D.",

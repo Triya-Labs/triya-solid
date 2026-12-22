@@ -625,6 +625,11 @@ impl VesselPanel {
     }
 
     fn take_regen(&mut self, app: &mut SolveApp, ctx: &egui::Context) {
+        // The ribbon's Regenerate Vessel leaves it to this window.
+        triya_vessel::commands::window::attach();
+        if let Some(full) = triya_vessel::commands::window::take() {
+            self.regenerate(app, full);
+        }
         if !self.no_auto_regen && self.doc.is_some() && self.regen.due(app, ctx) {
             self.regen.start(app, self.join_nozzles.unwrap_or(true), false, true);
         }
@@ -647,6 +652,7 @@ impl VesselPanel {
                     self.error = None;
                 }
                 regen::Finished::Failed(e) => self.error = Some(e),
+                regen::Finished::Stopped => self.note = Some("The design changed, so the regeneration was stopped.".into()),
             }
         }
     }

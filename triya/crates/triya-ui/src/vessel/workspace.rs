@@ -27,6 +27,10 @@ use super::edits::{self, Action};
 use super::{Focus, Page, VesselPanel, checks, gallery, keys, strip, tree, view3d, wheel};
 
 const GAP: f32 = 8.0;
+/// What upstream's view cube takes of the viewport's top right corner.
+const VIEW_CUBE: f32 = 120.0;
+/// The toolbar's area.
+const TOOLBAR: &str = "triya_vessel_toolbar";
 
 /// The ribbon card's height: upstream's `toolbar::ribbon_height` is crate-private, so this mirrors
 /// it from the public constants (the icon-only group is 62 px).
@@ -48,8 +52,9 @@ pub struct Docks {
 }
 
 impl Docks {
-    /// The docks for viewport `vp`, the first free line `top` (below the ribbon card).
-    pub fn layout(vp: Rect, top: f32, p: &VesselPanel) -> Docks {
+    /// The docks for viewport `vp`, the first free line `top` (below the ribbon card) and the
+    /// height the toolbar takes there.
+    pub fn layout(vp: Rect, top: f32, toolbar_h: f32, p: &VesselPanel) -> Docks {
         let narrow = vp.width() < 1200.0;
         let (lw, rw) = if narrow { (230.0, 320.0) } else { (280.0, 410.0) };
         let tree = (!p.hide_tree).then(|| Rect::from_min_max(pos2(vp.left() + GAP, top), pos2(vp.left() + GAP + lw, vp.bottom() - GAP)));
@@ -57,13 +62,14 @@ impl Docks {
         let inspector =
             (!p.hide_inspector).then(|| Rect::from_min_max(pos2(vp.right() - GAP - rw, top + 112.0), pos2(vp.right() - GAP, vp.bottom() - GAP)));
         let left = tree.map_or(vp.left() + GAP, |r| r.right() + GAP);
-        let right = inspector.map_or(vp.right() - 120.0, |r| r.left() - GAP);
+        let right = inspector.map_or(vp.right() - VIEW_CUBE, |r| r.left() - GAP);
         // Above upstream's navigation bar (bottom centre).
         let strip_h = if vp.height() < 760.0 { 160.0 } else { 196.0 };
         let strip_bottom = vp.bottom() - 58.0;
         let strip = (!p.hide_strip && right - left > 360.0)
             .then(|| Rect::from_min_max(pos2(left, (strip_bottom - strip_h).max(top + 200.0)), pos2(right, strip_bottom)));
-        let toolbar = Rect::from_min_max(pos2(left, top), pos2(right.max(left + 200.0), top + 70.0));
+        // As far as upstream's view cube: the inspector starts below it.
+        let toolbar = Rect::from_min_max(pos2(left, top), pos2((vp.right() - VIEW_CUBE).max(left + 200.0), top + toolbar_h));
         let view = Rect::from_min_max(pos2(left, toolbar.bottom()), pos2(right.max(left + 1.0), strip.map_or(vp.bottom(), |s| s.top())));
         Docks { tree, inspector, strip, toolbar, view }
     }
@@ -110,7 +116,9 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
     let container = Container::new(ctx, Surface::Panel);
     // In the floating layout the ribbon card lies over the viewport's top; start below it.
     let top = if container.floating() { vp.top() + 2.0 * container.gap() + ribbon_height(app) } else { vp.top() + GAP };
-    let docks = Docks::layout(vp, top, p);
+    // As tall as it was last frame: its groups take a second and a third row where they must.
+    let toolbar_h = ctx.memory(|m| m.area_rect(egui::Id::unique(TOOLBAR))).map_or(70.0, |r| r.height());
+    let docks = Docks::layout(vp, top, toolbar_h, p);
     keys::handle(p, app, ctx);
     publish("view", docks.view);
     p.view_rect = Some(docks.view);
@@ -134,11 +142,15 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
     if let Some(r) = docks.strip {
         dock(ctx, &container, "triya_strip", r, |ui| {
             ui.horizontal_top(|ui| {
-                let wheel_w = (r.height() - 16.0).min(220.0);
-                let strip_w = (ui.available_width() - wheel_w - 8.0).max(120.0);
-                ui.allocate_ui(vec2(strip_w, r.height() - 16.0), |ui| strip::show(p, app, ui));
+                let height = r.height() - 16.0;
+                let wheel_w = height.min(220.0);
+                // The separator takes its own width and a gap on either side.
+                let strip_w = (ui.available_width() - wheel_w - 6.0 - 2.0 * ui.spacing().item_spacing.x).max(120.0);
+                // Each lays its contents out downwards, not along this row.
+                let down = egui::Layout::top_down(egui::Align::Min);
+                ui.allocate_ui_with_layout(vec2(strip_w, height), down, |ui| strip::show(p, app, ui));
                 ui.separator();
-                ui.allocate_ui(vec2(wheel_w, r.height() - 16.0), |ui| wheel::show(p, app, ui));
+                ui.allocate_ui_with_layout(vec2(wheel_w, height), down, |ui| wheel::show(p, app, ui));
             });
         });
     }
@@ -151,7 +163,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
 fn toolbar(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context, container: &Container, at: Rect) {
     let t = Tokens::get();
     let frame = container.frame(ctx, t.panel, solidcraft_ui_egui::frame::Side::Left).inner_margin(egui::Margin::symmetric(8, 4));
-    container.area(egui::Id::unique("triya_vessel_toolbar")).fixed_pos(at.min).constrain(false).show(ctx, |ui| {
+    container.area(egui::Id::unique(TOOLBAR)).fixed_pos(at.min).constrain(false).show(ctx, |ui| {
         frame.show(ui, |ui| {
             ui.set_max_width(at.width() - 16.0);
             // A button that no longer fits moves to the next row whole (never one letter a line).
@@ -202,8 +214,10 @@ fn toolbar(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context, contain
 fn whole(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::Ui)) {
     let id = egui::Id::unique(("triya_toolbar_group", name));
     let need = ui.ctx().data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0);
-    let row_start = ui.available_width() >= ui.max_rect().width() - 1.0;
-    if need > ui.available_width() && !row_start {
+    // (`available_width` is the whole row's in a wrapping layout.)
+    let left = ui.available_size_before_wrap().x;
+    let row_start = left >= ui.max_rect().width() - 1.0;
+    if need > left && !row_start {
         ui.end_row();
     }
     let r = ui.horizontal(|ui| {
@@ -507,13 +521,13 @@ mod tests {
     fn docks_leave_the_view_in_the_middle() {
         let p = VesselPanel::default();
         let vp = Rect::from_min_size(pos2(0.0, 160.0), vec2(1600.0, 790.0));
-        let d = Docks::layout(vp, 168.0, &p);
+        let d = Docks::layout(vp, 168.0, 70.0, &p);
         let (tree, insp, strip) = (d.tree.unwrap(), d.inspector.unwrap(), d.strip.unwrap());
         assert!(tree.right() < strip.left() && strip.right() < insp.left(), "{tree:?} {strip:?} {insp:?}");
         assert!(d.view.width() > 700.0 && d.view.height() > 300.0, "{:?}", d.view);
         assert!(strip.bottom() < vp.bottom() - 40.0, "clear of the navigation bar");
         let p = VesselPanel { hide_tree: true, hide_inspector: true, hide_strip: true, ..VesselPanel::default() };
-        let d = Docks::layout(vp, 168.0, &p);
+        let d = Docks::layout(vp, 168.0, 70.0, &p);
         assert!(d.tree.is_none() && d.inspector.is_none() && d.strip.is_none());
     }
 }

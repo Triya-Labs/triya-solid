@@ -114,8 +114,8 @@ tables carry per-row provenance and a verification level; verify against the cur
 the standard before use. No proprietary standard tables are shipped: import your own.
 
 Known limits, with numbers, are in [`triya/docs/limitations.md`](triya/docs/limitations.md). In
-short: the browser tab is busy while a vessel regenerates (a large vessel with joined nozzles
-takes about 20 seconds), welds are drawn on the sheet rather than modelled, a nozzle whose boolean
+short: a large vessel with joined nozzles takes about 20 seconds to regenerate in the browser (in the
+background), a drawing set holds the tab for 12 to 40 seconds, welds are drawn on the sheet rather than modelled, a nozzle whose boolean
 fails is kept as a separate flagged body, and the interface is in English.
 
 ## FAQ

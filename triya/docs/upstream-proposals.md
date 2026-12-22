@@ -132,6 +132,11 @@ not affiliated.)
 
 ## 5. Hand an evaluated model back from the compute worker
 
+**Not to be posted: v0.69.1 has what it asks for.** A design container with its saved model
+(`io::write_design_container_with_cache`) carries an evaluated design between two instances of the
+app, `Model::adopt_whole` reads it back without evaluating, and `Model::prime` lets the page's own run
+of the command take the results. `triya-vessel/src/ahead.rs` is built on these.
+
 **Title:** Let a web app run a long command in the compute worker and take its evaluated result back
 
 In the browser, `vessel.regenerate` (our command that builds a pressure vessel from many features

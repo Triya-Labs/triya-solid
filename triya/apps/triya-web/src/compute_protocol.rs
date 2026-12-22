@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
+// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Modified by Triya Solid: vessel regenerations (Vessel, Vesseled, Stage, Refused).
 //! Private wire for the browser Form CAD worker.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -28,7 +28,18 @@ pub enum Kind {
     /// History commands to evaluate ahead of the page ([`solidcraft_engine::browser_ahead`]).
     Ahead,
     Aheaded,
+    /// Triya Solid: a vessel command to run beside the page ([`triya_vessel::ahead`]).
+    Vessel,
+    Vesseled,
+    /// How far the running vessel command has got ([`stage`]).
+    Stage,
+    /// The vessel command failed, with its message.
+    Refused,
 }
+/// Longest message of a failed vessel command (it is cut to this).
+pub const MAX_REFUSAL: usize = 64 * 1024;
+/// Longest label of a stage.
+pub const MAX_STAGE: usize = 1024;
 impl Kind {
     fn byte(self) -> u8 {
         match self {
@@ -44,6 +55,10 @@ impl Kind {
             Self::Meshed => 9,
             Self::Ahead => 10,
             Self::Aheaded => 11,
+            Self::Vessel => 12,
+            Self::Vesseled => 13,
+            Self::Stage => 14,
+            Self::Refused => 15,
         }
     }
 
@@ -53,6 +68,10 @@ impl Kind {
             Self::Mesh | Self::Meshed => mesh_wire::LIMIT,
             Self::Ahead => solidcraft_engine::browser_ahead::MAX_REQUEST,
             Self::Aheaded => solidcraft_engine::browser_ahead::MAX_REPLY,
+            Self::Vessel => triya_vessel::ahead::MAX_REQUEST,
+            Self::Vesseled => triya_vessel::ahead::MAX_REPLY,
+            Self::Stage => 8 + MAX_STAGE,
+            Self::Refused => MAX_REFUSAL,
             Self::Check | Self::Checked => BrowserCheck::MAX_PAYLOAD,
             Self::Transform => BrowserTransform::MAX_REQUEST,
             Self::Transformed => BrowserTransform::MAX_REPLY,
@@ -95,12 +114,39 @@ pub fn read(bytes: &[u8]) -> Result<(Kind, u64, &[u8]), &'static str> {
         (Some(9), 1.., false) => Kind::Meshed,
         (Some(10), 1.., false) => Kind::Ahead,
         (Some(11), 1.., false) => Kind::Aheaded,
+        (Some(12), 1.., false) => Kind::Vessel,
+        (Some(13), 1.., false) => Kind::Vesseled,
+        (Some(14), 1.., false) => Kind::Stage,
+        (Some(15), 1.., false) => Kind::Refused,
         _ => return Err("invalid Form CAD worker frame"),
     };
     if payload.len() > kind.max_payload() {
         return Err("Form CAD worker payload exceeds its transfer limit");
     }
     Ok((kind, id, payload))
+}
+
+/// `text` cut to at most `limit` bytes, between two characters.
+pub fn cut(text: &str, limit: usize) -> &str {
+    text.get(..text.floor_char_boundary(limit)).unwrap_or_default()
+}
+
+/// A [`Kind::Stage`] payload: stages done, stages in all, what is being built.
+pub fn stage(done: usize, total: usize, label: &str) -> Vec<u8> {
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes();
+    [count(done).as_slice(), count(total).as_slice(), cut(label, MAX_STAGE).as_bytes()].concat()
+}
+
+pub fn read_stage(payload: &[u8]) -> Result<(usize, usize, &str), &'static str> {
+    const BAD: &str = "invalid vessel worker stage";
+    let (done, rest) = payload.split_first_chunk::<4>().ok_or(BAD)?;
+    let (total, label) = rest.split_first_chunk::<4>().ok_or(BAD)?;
+    Ok((u32::from_le_bytes(*done) as usize, u32::from_le_bytes(*total) as usize, std::str::from_utf8(label).map_err(|_| BAD)?))
+}
+
+/// Whether a received frame is a stage: one nobody has read yet gives way to what comes after it.
+pub fn is_stage(bytes: &[u8]) -> bool {
+    matches!(read(bytes), Ok((Kind::Stage, _, _)))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -112,7 +158,8 @@ pub fn frame_bytes(value: wasm_bindgen::JsValue) -> Result<Vec<u8>, &'static str
         .max(BrowserTransform::MAX_REPLY)
         .max(BrowserCheck::MAX_PAYLOAD)
         .max(mesh_wire::LIMIT)
-        .max(solidcraft_engine::browser_ahead::MAX_REPLY);
+        .max(solidcraft_engine::browser_ahead::MAX_REPLY)
+        .max(triya_vessel::ahead::MAX_REPLY);
     if bytes.length() as usize > HEADER + maximum {
         return Err("Form CAD worker frame exceeds its transfer limit");
     }
@@ -150,6 +197,23 @@ mod tests {
             oversized.resize(HEADER + limit + 1, 0);
             assert!(read(&oversized).is_err());
         }
+    }
+    #[test]
+    fn vessel_stages_and_refusals_are_bounded() {
+        let long = "é".repeat(MAX_STAGE);
+        let bytes = frame(Kind::Stage, 3, &stage(2, 7, &long)).unwrap();
+        assert!(is_stage(&bytes));
+        let (_, _, payload) = read(&bytes).unwrap();
+        let (done, total, label) = read_stage(payload).unwrap();
+        assert_eq!((done, total, label.len()), (2, 7, MAX_STAGE));
+        assert_eq!(read_stage(&stage(0, 0, "")), Ok((0, 0, "")));
+        for bad in [&b""[..], &[0; 7], &[0, 0, 0, 0, 0, 0, 0, 0, 0xff]] {
+            assert!(read_stage(bad).is_err());
+        }
+        assert_eq!(cut("aé", 2), "a");
+        assert!(!is_stage(&frame(Kind::Refused, 3, b"why").unwrap()));
+        assert!(frame(Kind::Refused, 3, &vec![b'x'; MAX_REFUSAL + 1]).is_err());
+        assert!(read(&frame(Kind::Vessel, 0, b"no job").unwrap()).is_err());
     }
     #[test]
     fn mesh_batches_preserve_reference_buffers_and_reject_stale_or_truncated_data() {
