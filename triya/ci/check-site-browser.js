@@ -6,7 +6,7 @@
 //
 //   node triya/ci/check-site-browser.js <url> <folder for screenshots>
 //
-// 1. a first visit: the loading screen counts the download in MB up to the start, and the app
+// 1. a first visit: the loading screen counts the download up to the start, and the app
 //    starts, with the welcome card a new visitor gets;
 // 2. the browser would offer to install it (manifest, icons, https or localhost);
 // 3. the offline copy is whole;
@@ -72,7 +72,9 @@ async function open(page, url, label) {
     say(first.reply.status() === 200, 'First visit', `the app started in ${first.took} (title "${await page.title()}")`);
 
     const texts = await page.evaluate(() => window.triyaLoadingTexts);
-    const counted = texts.map(([, t]) => /^Downloading (\d+) of (\d+) MB/.exec(t)).filter(Boolean).map((m) => Number(m[1]));
+    // Megabytes, or a percentage when the server sends no Content-Length: `wrangler dev` packs the
+    // file again as gzip for a browser and sends none.
+    const counted = texts.map(([, t]) => /^Downloading(?:,)? (\d+)(?: of \d+ MB|%)/.exec(t)).filter(Boolean).map((m) => Number(m[1]));
     const starting = texts.find(([, t]) => t.startsWith('Starting')), gone = texts.find(([, t]) => t === 'gone');
     const grows = counted.length > 2 && counted.every((mb, i) => i === 0 || mb >= counted[i - 1]);
     const when = (entry) => (entry ? `${(entry[0] / 1000).toFixed(1)} s` : 'never');
