@@ -122,7 +122,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
         }
         // Heads make the overall length fractional; the nearest millimetre is enough here.
         ui.label(RichText::new(format!("overall {}", units.show_with((r.z_max - r.z_min).round()))).color(t.text_dim));
-        ui.label(RichText::new("drag seams and nozzles · + inserts a course").color(t.text_dim).size(10.0));
+        ui.add(egui::Label::new(RichText::new("drag seams and nozzles · + inserts a course").color(t.text_dim).size(10.0)).truncate());
     });
     let size = ui.available_size().max(vec2(120.0, 60.0));
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());

@@ -8441,6 +8441,7 @@ dependencies = [
  "solidcraft-viewport-gpu",
  "triya-brand",
  "triya-ui",
+ "triya-vessel",
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",

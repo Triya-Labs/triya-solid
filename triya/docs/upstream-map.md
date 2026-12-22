@@ -24,7 +24,9 @@ merge commit against base v0.55.0 (7 text conflicts: `.gitattributes`, `NOTICE`,
 - **Ribbon**: a new `ANNOTATE` tab sits between `INSPECT` and `MANAGE`; `VESSEL` stays last (seam 6).
 - **Web shell**: `src/ahead_worker.rs` evaluates undo, redo, history and parameter changes in a worker
   (`solidcraft_engine::browser_ahead`), `src/mesh_loader.rs` and `mesh_wire.rs` mesh reference bodies
-  there, `src/pen_detection*` finds pens over WebHID. The loading screen has a logo and a progress bar
+  there, `src/pen_detection*` finds pens over WebHID. Triya's `src/vessel_worker.rs` regenerates vessels
+  in a worker of its own through the same `compute_worker.rs` and `Port` (`triya_vessel::ahead`): an
+  upstream merge has to keep the message kinds 12 to 15 of `compute_protocol.rs` free of upstream's. The loading screen has a logo and a progress bar
   (`solidcraft_progress`); Triya's names its own icon.
 - **Desktop**: `apps/solidcraft` is a library (`solidcraft::run()`); `control_server.rs` (compiled into
   `triya` through `#[path]`) needs `solidcraft-engine-app`.

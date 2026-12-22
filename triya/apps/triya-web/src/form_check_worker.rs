@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Modified by Triya Solid: the app's files are triya-web*, its library is triya_web.
+// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Modified by Triya Solid: the app's files are triya-web*, its library is triya_web; an unread stage of a vessel regeneration gives way to the next message.
 //! One lazy dedicated Worker for the browser shell's Form checks and combined previews.
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -75,7 +75,8 @@ impl Port {
         let repaint = ctx.clone();
         let receive = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
             let mut slot = messages.borrow_mut();
-            *slot = Some(if slot.is_some() { Err("Form CAD worker sent excess replies") } else { frame_bytes(event.data()) });
+            let unread = slot.as_ref().is_some_and(|before| !before.as_ref().is_ok_and(|bytes| triya_web::is_stage(bytes)));
+            *slot = Some(if unread { Err("Form CAD worker sent excess replies") } else { frame_bytes(event.data()) });
             repaint.request_repaint();
         });
         let errors = inbox.clone();

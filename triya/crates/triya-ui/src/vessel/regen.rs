@@ -9,43 +9,98 @@
 //! (`triya_vessel::regen::cancel`) and its result is dropped; the next one starts after a short
 //! pause.
 //!
+//! Browser: wasm has no threads, so the command runs in the web app's own worker
+//! ([`Background`], `triya_vessel::ahead`): the page sends the design as bytes, goes on drawing,
+//! and takes the finished design in when it comes back. The worker can't be interrupted without
+//! losing what it has built, so a change the workspace makes meanwhile does not stop it: the
+//! result is taken in under the edited vessel, and the next regeneration builds the edited parts
+//! only. Any other change to the design (an undo, a sketch) ends the worker's job. Only when no
+//! worker can be had does the command run on the window thread, one frame after the bar is drawn.
+//!
 //! An automatic regeneration that follows the workspace's own edit directly is folded into that
 //! edit's undo step, so one Ctrl+Z takes back the change and its solid together.
-//!
-//! Browser: wasm has no threads, and upstream 0.53's compute worker can't hand evaluated bodies
-//! back to the page (no API transfers an evaluated model between sessions), so the command runs on
-//! the window thread, one frame after the bar is drawn, after a longer pause (the analytic strip,
-//! wheel and ghosts update at once meanwhile). See PROGRESS.md "Decisions" (Plan-2 C).
+
+use std::rc::Rc;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
+use solidcraft_engine::doc::Document;
 use solidcraft_ui_egui::SolveApp;
+use triya_vessel::ahead::{self, Computed};
+
+const REGENERATE: &str = "vessel.regenerate";
 
 #[cfg(not(target_arch = "wasm32"))]
 type Outcome = Result<(solidcraft_engine::Session, Value), String>;
 
 /// How long the model rests after a change before it regenerates by itself (ms).
-#[cfg(not(target_arch = "wasm32"))]
 pub const SETTLE_MS: f64 = 350.0;
-#[cfg(target_arch = "wasm32")]
-pub const SETTLE_MS: f64 = 1200.0;
+/// The same where the regeneration holds the window (a browser without the worker).
+pub const SETTLE_HERE_MS: f64 = 1200.0;
+/// Longest a frame spends making the new bodies' pictures before the finished design is taken in
+/// (ms); one body that takes longer still gets its frame.
+const WARM_MS: f64 = 12.0;
+
+/// A worker beside the window that runs vessel commands (`triya_vessel::ahead::Worker`), for a
+/// shell without threads: the web app's.
+pub trait Background {
+    /// Take a request (`triya_vessel::ahead::request`); false when no worker can be had.
+    fn start(&self, request: Vec<u8>) -> bool;
+    /// What became of it, once.
+    fn poll(&self) -> Option<Answer>;
+    /// End the running job and forget the worker (its next request starts a new one).
+    fn stop(&self);
+}
+
+/// How a [`Background`] job ended.
+pub enum Answer {
+    /// The reply, for `triya_vessel::ahead::read`.
+    Done(Vec<u8>),
+    /// The command failed, with its message.
+    Refused(String),
+    /// The worker stopped or sent something else: nothing is known about the command.
+    Lost(String),
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 struct Job {
+    /// The session (a design tab's) and its revision when the job started.
+    session: u64,
     revision: u64,
     rx: std::sync::mpsc::Receiver<Outcome>,
     thread: std::thread::ThreadId,
 }
 
+/// A regeneration in the shell's worker.
+struct Away {
+    host: Rc<dyn Background>,
+    /// The session (a design tab's) and the design it was sent, and the session's revision when
+    /// its design was last compared with that.
+    session: u64,
+    base: Arc<Document>,
+    revision: u64,
+    params: Value,
+    /// What came back, while its pictures are made.
+    done: Option<Computed>,
+    /// When the app first refused to take it in (ms).
+    refused_at: Option<f64>,
+}
+
+enum Running {
+    #[cfg(not(target_arch = "wasm32"))]
+    Thread(Job),
+    Away(Box<Away>),
+    /// On the window thread, in this many frames.
+    Here(u8, Value),
+}
+
 /// A regeneration in flight, and whether one is owed.
 #[derive(Default)]
 pub struct Regen {
-    #[cfg(not(target_arch = "wasm32"))]
-    job: Option<Job>,
-    /// Browser: frames left before the command runs.
-    #[cfg(target_arch = "wasm32")]
-    countdown: Option<u8>,
-    #[cfg(target_arch = "wasm32")]
-    params: Value,
+    running: Option<Running>,
+    host: Option<Rc<dyn Background>>,
+    /// The design as the worker's last result left it: the worker knows its model.
+    known: Option<Arc<Document>>,
     started: f64,
     /// Fold the result into the edit it follows.
     merge: bool,
@@ -64,23 +119,28 @@ pub struct Regen {
 pub enum Finished {
     Done(Value),
     Failed(String),
+    /// Ended because the design changed under it.
+    Stopped,
 }
 
 impl Regen {
-    /// A regeneration is running.
-    pub fn busy(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
-        return self.job.is_some();
-        #[cfg(target_arch = "wasm32")]
-        return self.countdown.is_some();
+    /// Run regenerations in `host` from now on, instead of on a thread or the window's.
+    pub fn set_background(&mut self, host: Rc<dyn Background>) {
+        self.host = Some(host);
     }
 
-    /// The window can't take edits now (the browser runs it on the window thread).
+    /// A regeneration is running.
+    pub fn busy(&self) -> bool {
+        self.running.is_some()
+    }
+
+    /// The window can't take edits now (a regeneration is about to run on the window thread).
     pub fn blocking(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
-        return false;
-        #[cfg(target_arch = "wasm32")]
-        return self.busy();
+        matches!(self.running, Some(Running::Here(..)))
+    }
+
+    fn settle_ms(&self) -> f64 {
+        if cfg!(target_arch = "wasm32") && self.host.is_none() { SETTLE_HERE_MS } else { SETTLE_MS }
     }
 
     /// The workspace changed the model: one is owed; a running one is out of date.
@@ -89,7 +149,7 @@ impl Regen {
         self.changed_at = solidcraft_ui_egui::now_ms();
         self.changed_rev = Some(app.session.revision);
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(j) = &self.job {
+        if let Some(Running::Thread(j)) = &self.running {
             triya_vessel::regen::cancel::request(j.thread);
         }
     }
@@ -97,7 +157,11 @@ impl Regen {
     /// An automatic one is due: owed, nothing running, the model has rested and the person is
     /// not in the middle of something (see [`held`]).
     pub fn due(&self, app: &SolveApp, ctx: &egui::Context) -> bool {
-        self.stale && !self.busy() && solidcraft_ui_egui::now_ms() - self.changed_at >= SETTLE_MS && app.session.active_sketch.is_none() && !held(ctx)
+        self.stale
+            && !self.busy()
+            && solidcraft_ui_egui::now_ms() - self.changed_at >= self.settle_ms()
+            && app.session.active_sketch.is_none()
+            && !held(ctx)
     }
 
     /// Start a regeneration (nothing when one is running); `join`: `join_nozzles`; `full`:
@@ -115,28 +179,28 @@ impl Regen {
         if full {
             params["full"] = json!(true);
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let mut scratch = app.session.scratch();
-            let (tx, rx) = std::sync::mpsc::channel();
-            let fallback = params.clone();
-            let spawned = std::thread::Builder::new().name("vessel-regenerate".into()).spawn(move || {
-                let r = scratch.execute("vessel.regenerate", &params).map(|v| (scratch, v)).map_err(|e| e.to_string());
-                let _ = tx.send(r);
-            });
-            match spawned {
-                Ok(h) => self.job = Some(Job { revision: app.session.revision, rx, thread: h.thread().id() }),
-                // No thread to be had: run it here.
-                Err(_) => {
-                    let _ = app.run("vessel.regenerate", fallback);
-                }
+        triya_vessel::commands::progress::show(0, 0, "");
+        self.running = Some(match self.send(app, &params) {
+            Some(away) => Running::Away(Box::new(away)),
+            None => run_beside(app, params),
+        });
+    }
+
+    /// Hand the regeneration to the shell's worker, when there is one that takes it.
+    fn send(&self, app: &SolveApp, params: &Value) -> Option<Away> {
+        let host = self.host.clone()?;
+        let s = &app.session;
+        // A worker that did not make this design is sent its model, or it would build all of it.
+        let known = self.known.as_ref().is_some_and(|k| Arc::ptr_eq(k, &s.doc) || ahead::same_but_for_vessel(k, &s.doc));
+        match ahead::request(s, REGENERATE, params, !known && !s.doc.features.is_empty()) {
+            Ok(request) if host.start(request) => {
+                Some(Away { host, session: s.uid, base: s.doc.clone(), revision: s.revision, params: params.clone(), done: None, refused_at: None })
             }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = app;
-            self.params = params;
-            self.countdown = Some(2);
+            Ok(_) => None,
+            Err(e) => {
+                solidcraft_engine::note!("{e}; the window regenerates itself");
+                None
+            }
         }
     }
 
@@ -150,75 +214,178 @@ impl Regen {
         if self.stale {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
-        if !self.busy() {
+        let running = self.running.take()?;
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        let finished = match running {
+            #[cfg(not(target_arch = "wasm32"))]
+            Running::Thread(job) => self.poll_thread(app, job),
+            Running::Away(away) => self.poll_away(app, ctx, away),
+            Running::Here(frames, params) => self.poll_here(app, ctx, frames, params),
+        };
+        if self.running.is_none() {
+            self.last_s = self.elapsed_s();
+        }
+        finished
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn poll_thread(&mut self, app: &mut SolveApp, job: Job) -> Option<Finished> {
+        let outcome = match job.rx.try_recv() {
+            Ok(o) => o,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                self.running = Some(Running::Thread(job));
+                return None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Err("the regeneration stopped unexpectedly".into()),
+        };
+        match outcome {
+            Ok((computed, reply)) if (app.session.uid, app.session.revision) == (job.session, job.revision) => {
+                let steps = app.session.undo.len();
+                match app.session.accept_computed(computed) {
+                    Ok(()) => {
+                        self.fold(app, steps);
+                        Some(Finished::Done(reply))
+                    }
+                    Err(e) => Some(Finished::Failed(format!("the regenerated vessel could not be installed: {e}"))),
+                }
+            }
+            // Changed meanwhile: the next one is already owed.
+            _ if self.stale => None,
+            Ok(_) => Some(Finished::Failed("the design changed while the vessel regenerated; Regenerate again".into())),
+            Err(e) => Some(Finished::Failed(e)),
+        }
+    }
+
+    fn poll_away(&mut self, app: &mut SolveApp, ctx: &egui::Context, mut away: Box<Away>) -> Option<Finished> {
+        let same_tab = app.session.uid == away.session;
+        if !same_tab || app.session.revision != away.revision {
+            away.revision = app.session.revision;
+            // The workspace's own edit is brought in with the result; after any other change the
+            // result is another design's.
+            let own = self.stale && self.changed_rev == Some(app.session.revision) && ahead::same_but_for_vessel(&away.base, &app.session.doc);
+            if !same_tab || (!own && *away.base != *app.session.doc) {
+                self.known = None;
+                if away.done.is_none() {
+                    away.host.stop();
+                }
+                return (!self.stale).then_some(Finished::Stopped);
+            }
+        }
+        let Some(done) = &mut away.done else {
+            match away.host.poll() {
+                None => {}
+                Some(Answer::Done(bytes)) => match ahead::read(&bytes) {
+                    // Its pictures from the next frame on: reading it took this one's time.
+                    Ok(done) => {
+                        away.done = Some(done);
+                        ctx.request_repaint();
+                    }
+                    Err(e) => return self.lost(&e.to_string(), away.params),
+                },
+                Some(Answer::Refused(e)) => {
+                    self.known = None;
+                    return (!self.stale).then_some(Finished::Failed(e));
+                }
+                Some(Answer::Lost(e)) => return self.lost(&e, away.params),
+            }
+            self.running = Some(Running::Away(away));
+            return None;
+        };
+        let frame = solidcraft_ui_egui::now_ms();
+        let quality = solidcraft_engine::doc::display_quality::current();
+        let mut more = true;
+        while more && solidcraft_ui_egui::now_ms() - frame < WARM_MS {
+            more = done.warm(quality);
+        }
+        // Taking the design in redraws everything: not in the middle of a drag, an orbit or a sketch.
+        if more || app.session.active_sketch.is_some() || ctx.input(|i| i.pointer.any_down()) {
+            ctx.request_repaint();
+            self.running = Some(Running::Away(away));
             return None;
         }
-        ctx.request_repaint_after(std::time::Duration::from_millis(100));
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let job = self.job.as_ref()?;
-            let outcome = match job.rx.try_recv() {
-                Ok(o) => o,
-                Err(std::sync::mpsc::TryRecvError::Empty) => return None,
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => Err("the regeneration stopped unexpectedly".into()),
-            };
-            let rev = job.revision;
-            self.job = None;
-            self.last_s = self.elapsed_s();
-            Some(match outcome {
-                Ok((computed, reply)) if app.session.revision == rev => {
-                    let steps = app.session.undo.len();
-                    match app.session.accept_computed(computed) {
-                        Ok(()) => {
-                            self.fold(app, steps);
-                            Finished::Done(reply)
-                        }
-                        Err(e) => Finished::Failed(format!("the regenerated vessel could not be installed: {e}")),
-                    }
-                }
-                // Changed meanwhile: the next one is already owed.
-                Ok(_) if self.stale => return None,
-                Ok(_) => Finished::Failed("the design changed while the vessel regenerated; Regenerate again".into()),
-                Err(_) if self.stale => return None,
-                Err(e) => Finished::Failed(e),
-            })
+        let edited = *away.base != *app.session.doc;
+        if edited {
+            if let Err(e) = done.rebase(&app.session) {
+                self.known = None;
+                return Some(Finished::Failed(format!("the finished vessel does not fit the edited one: {e}")));
+            }
+            // The step it joins is the newest edit's.
+            self.merge = self.auto;
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            match self.countdown {
-                // An automatic one waits while the person is mid-click or typing.
-                Some(0) if self.auto && held(ctx) => None,
-                Some(0) => {
-                    self.countdown = None;
-                    let steps = app.session.undo.len();
-                    let r = app.run("vessel.regenerate", self.params.clone());
-                    self.last_s = self.elapsed_s();
-                    Some(match r {
-                        Ok(v) => {
-                            self.fold(app, steps);
-                            Finished::Done(v)
-                        }
-                        Err(e) => Finished::Failed(e),
-                    })
+        let steps = app.session.undo.len();
+        done.offer(&mut app.session, REGENERATE, &away.params);
+        let r = app.run(REGENERATE, away.params.clone());
+        let run = ahead::withdraw(&mut app.session);
+        match r {
+            Ok(v) => {
+                let here = app.session.model.last_recomputed;
+                if here > 0 {
+                    solidcraft_engine::note!("the window evaluated {here} features of the finished vessel itself");
                 }
-                Some(n) => {
-                    self.countdown = Some(n - 1);
-                    None
+                self.known = Some(app.session.doc.clone());
+                let folded = self.fold(app, steps);
+                if edited {
+                    // The edit is still owed its solid, and that one joins the same step.
+                    self.changed_rev = folded.then_some(app.session.revision);
                 }
-                None => None,
+                Some(Finished::Done(v))
+            }
+            // The app runs no command now (it is saving a file): again shortly.
+            Err(_) if !run && self.waits(&mut away) => {
+                self.running = Some(Running::Away(away));
+                None
+            }
+            Err(e) => {
+                self.known = None;
+                Some(Finished::Failed(e))
             }
         }
     }
 
+    /// Whether to go on trying to take a finished vessel in, a minute at most.
+    fn waits(&self, away: &mut Away) -> bool {
+        let now = solidcraft_ui_egui::now_ms();
+        now - *away.refused_at.get_or_insert(now) < 60_000.0
+    }
+
+    /// The worker is gone, with nothing known about the command: the window runs it itself.
+    fn lost(&mut self, why: &str, params: Value) -> Option<Finished> {
+        solidcraft_engine::note!("vessel worker: {why}; the window regenerates itself");
+        self.known = None;
+        // Owed again anyway after an edit: the next one starts a new worker.
+        if !self.stale {
+            self.running = Some(Running::Here(2, params));
+        }
+        None
+    }
+
+    fn poll_here(&mut self, app: &mut SolveApp, ctx: &egui::Context, frames: u8, params: Value) -> Option<Finished> {
+        // The bar is drawn first; an automatic one waits while the person is mid-click or typing.
+        if frames > 0 || (self.auto && held(ctx)) {
+            self.running = Some(Running::Here(frames.saturating_sub(1), params));
+            return None;
+        }
+        let steps = app.session.undo.len();
+        Some(match app.run(REGENERATE, params) {
+            Ok(v) => {
+                self.fold(app, steps);
+                Finished::Done(v)
+            }
+            Err(e) => Finished::Failed(e),
+        })
+    }
+
     /// An automatic regeneration right after the workspace's edit becomes part of that edit's
     /// undo step: the step it added is dropped, so undoing the edit restores the design (and its
-    /// bodies) from before the edit.
-    fn fold(&mut self, app: &mut SolveApp, steps_before: usize) {
-        if self.merge && steps_before > 0 && app.session.undo.len() == steps_before + 1 {
+    /// bodies) from before the edit. Whether it did.
+    fn fold(&mut self, app: &mut SolveApp, steps_before: usize) -> bool {
+        let fold = self.merge && steps_before > 0 && app.session.undo.len() == steps_before + 1;
+        if fold {
             app.session.undo.pop();
         }
         self.merge = false;
         self.changed_rev = None;
+        fold
     }
 
     /// The progress bar (while busy).
@@ -238,10 +405,29 @@ impl Regen {
 }
 
 /// Whether an automatic regeneration should wait: a pointer button is held or a field has the
-/// keyboard. In the browser a regeneration runs on the window thread, and one that starts
-/// between a press and its release turns the click into a long press (a field clicked just
-/// after a quick add never got the keyboard); a field being typed in commits when it is left,
-/// which owes a new regeneration anyway.
+/// keyboard. One that runs on the window thread and starts between a press and its release turns
+/// the click into a long press (a field clicked just after a quick add never got the keyboard);
+/// a field being typed in commits when it is left, which owes a new regeneration anyway.
 pub fn held(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.pointer.any_down()) || ctx.text_edit_focused()
+}
+
+/// Run it without the shell's worker: on a thread of its own, or where there are none (or none to
+/// be had) on the window's, once the bar is drawn.
+fn run_beside(app: &SolveApp, params: Value) -> Running {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let mut scratch = app.session.scratch();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let given = params.clone();
+        let spawned = std::thread::Builder::new().name("vessel-regenerate".into()).spawn(move || {
+            let r = scratch.execute(REGENERATE, &given).map(|v| (scratch, v)).map_err(|e| e.to_string());
+            let _ = tx.send(r);
+        });
+        if let Ok(h) = spawned {
+            return Running::Thread(Job { session: app.session.uid, revision: app.session.revision, rx, thread: h.thread().id() });
+        }
+    }
+    let _ = app;
+    Running::Here(2, params)
 }

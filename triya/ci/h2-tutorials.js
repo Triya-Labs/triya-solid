@@ -78,8 +78,8 @@ async function act(label, f) {
 
 const click = (handle, label, extra = {}) => act(label, async () => { const p = await at(handle); await call('ui.click', { x: p.x, y: p.y, ...extra }); });
 
-// A click that starts a regeneration at once: in the browser it holds the page, so the
-// screenshot waits for `idle` (taken by the caller).
+// A click that starts a regeneration at once: the screenshot waits for `idle` (taken by the
+// caller).
 async function press(handle, label) {
   console.log(`${dir}: ${label}`);
   const p = await at(handle);

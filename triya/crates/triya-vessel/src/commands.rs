@@ -54,7 +54,11 @@ pub static COMMANDS: &[CommandSpec] = &[
          each replaces the design's private table of that kind) | path: a JSON file of that shape (desktop) | clear: true (drops them). \
          Kept in the design, searched before the shipped tables; rows without `verified` count as unverified. At most 60 KiB → private_tables",
     ),
-    CommandSpec::new("vessel.regenerate", "Regenerate Vessel", regenerate).at(TAB, "MODIFY").icon("compute").enabled(has_vessel).params(
+    CommandSpec::new("vessel.regenerate.start", "Regenerate Vessel", regenerate_start).at(TAB, "MODIFY").icon("compute").enabled(has_vessel).params(
+        "full?: bool (default false, as for vessel.regenerate). The app window regenerates in the background and takes the vessel in when it \
+         is built, as its own Regenerate button does → started: true. Without a window (a script, MCP): vessel.regenerate, with its reply",
+    ),
+    CommandSpec::new("vessel.regenerate", "Regenerate Vessel and Wait", regenerate).icon("compute").enabled(has_vessel).params(
         "join_nozzles?: bool (default true; false builds every nozzle as its own body without the boolean, a quick look); full?: bool \
          (default false: only the parts whose inputs changed are rebuilt, a moved nozzle taking its host and the nozzles on it; true: \
          all) → rebuilt, kept, removed: [part ids]; steps: [{command, params, reply}], features: [ids] (what it built, kept in the timeline folder `Vessel <id>` → group; only \
@@ -526,14 +530,18 @@ pub fn group_name(doc: &VesselDoc) -> String {
 
 /// How far the running `vessel.regenerate` has got, for a progress bar: the shell, then each
 /// nozzle and support, then the parameters. One regeneration at a time is what a UI shows; the
-/// counters are process-wide.
+/// counters are process-wide. The web app's worker, which shares no memory with the page, sends
+/// each stage on ([`progress::listen`]) and the page shows what it receives ([`progress::show`]).
 pub mod progress {
-    use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Mutex, OnceLock};
 
     static DONE: AtomicUsize = AtomicUsize::new(0);
     static TOTAL: AtomicUsize = AtomicUsize::new(0);
     static LABEL: Mutex<String> = Mutex::new(String::new());
+    static LISTENER: OnceLock<fn(usize, usize, &str)> = OnceLock::new();
+    /// Longest label shown.
+    const MAX_LABEL: usize = 200;
 
     /// `(stages done, stages in all, what is being built)`; `(0, 0, "")` before the first.
     pub fn get() -> (usize, usize, String) {
@@ -541,7 +549,25 @@ pub mod progress {
         (DONE.load(Ordering::Relaxed), TOTAL.load(Ordering::Relaxed), label)
     }
 
+    /// Call `f` at each stage from now on (once a process; a second listener is ignored).
+    pub fn listen(f: fn(usize, usize, &str)) {
+        let _ = LISTENER.set(f);
+    }
+
+    /// Show a stage another instance of the app reached.
+    pub fn show(done: usize, total: usize, label: &str) {
+        let label: String = label.chars().take(MAX_LABEL).collect();
+        store(done.min(total), total, &label);
+    }
+
     pub(crate) fn set(done: usize, total: usize, label: &str) {
+        store(done, total, label);
+        if let Some(f) = LISTENER.get() {
+            f(done, total, label);
+        }
+    }
+
+    fn store(done: usize, total: usize, label: &str) {
         DONE.store(done, Ordering::Relaxed);
         TOTAL.store(total, Ordering::Relaxed);
         if let Ok(mut l) = LABEL.lock() {
@@ -551,9 +577,49 @@ pub mod progress {
 }
 
 fn regenerate(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+    // Built already, by the web app's worker (see `ahead`): take it in.
+    if let Some(reply) = crate::ahead::take(s, "vessel.regenerate", p) {
+        return Ok(reply);
+    }
     let r = regenerate_inner(s, p);
     crate::regen::cancel::clear();
     r
+}
+
+/// The app window's part in `vessel.regenerate.start`: a window that regenerates beside itself says
+/// so ([`window::attach`]) and takes the requests the ribbon's button leaves ([`window::take`]).
+/// `vessel.regenerate` itself always builds before it returns, which a script counts on.
+pub mod window {
+    use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+
+    static ATTACHED: AtomicBool = AtomicBool::new(false);
+    /// 0: none; 1: regenerate; 2: rebuild every part.
+    static ASKED: AtomicU8 = AtomicU8::new(0);
+
+    pub fn attach() {
+        ATTACHED.store(true, Ordering::Relaxed);
+    }
+
+    /// The regeneration asked for since the last call: whether every part is rebuilt.
+    pub fn take() -> Option<bool> {
+        match ASKED.swap(0, Ordering::Relaxed) {
+            0 => None,
+            n => Some(n == 2),
+        }
+    }
+
+    /// Leave it to the window; false when there is none.
+    pub(super) fn ask(full: bool) -> bool {
+        let attached = ATTACHED.load(Ordering::Relaxed);
+        if attached {
+            ASKED.fetch_max(if full { 2 } else { 1 }, Ordering::Relaxed);
+        }
+        attached
+    }
+}
+
+fn regenerate_start(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+    if window::ask(flag(p, "full", false)?) { Ok(json!({"started": true})) } else { regenerate(s, p) }
 }
 
 fn flag(p: &Value, key: &str, default: bool) -> solidcraft_engine::Result<bool> {

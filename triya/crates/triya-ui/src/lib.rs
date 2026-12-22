@@ -101,8 +101,9 @@ mod tests {
         // Every vessel command is on one of those panels, so the ribbon shows each of them.
         let lists = solidcraft_ui_egui::toolbar_custom::panel_lists(triya_vessel::commands::TAB);
         // (`vessel.ga.preview` is the Drawing page's and `vessel.ga.update` the Drawing workspace's:
-        // off the VESSEL tab.)
-        let off = ["vessel.ga.preview", "vessel.ga.update"];
+        // off the VESSEL tab; `vessel.regenerate` is the scripts', the ribbon has
+        // `vessel.regenerate.start`.)
+        let off = ["vessel.ga.preview", "vessel.ga.update", "vessel.regenerate"];
         for spec in triya_vessel::COMMANDS.iter().chain(triya_ga::COMMANDS).filter(|c| c.id.starts_with("vessel.") && !off.contains(&c.id)) {
             assert_eq!(lists.iter().filter(|(_, cmds, _)| cmds.iter().any(|c| c.id == spec.id)).count(), 1, "{}", spec.id);
         }

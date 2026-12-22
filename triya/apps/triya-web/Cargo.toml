@@ -51,6 +51,7 @@ solidcraft-look = { workspace = true, features = ["overlay-icons"] }
 solidcraft-ui-text = { workspace = true }
 triya-ui = { workspace = true }
 triya-brand = { workspace = true }
+triya-vessel = { workspace = true }
 egui = { workspace = true }
 log = { workspace = true }
 serde = { workspace = true }
