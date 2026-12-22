@@ -1,4 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Tspline split</title>
-  <path d="M32 8C51.2 8 56 12.8 56 32C56 51.2 51.2 56 32 56C12.8 56 8 51.2 8 32C8 12.8 12.8 8 32 8Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10 7L54 7A3 3 0 0 1 57 10L57 54A3 3 0 0 1 54 57L10 57A3 3 0 0 1 7 54L7 10A3 3 0 0 1 10 7Z" fill="#e2e8ef" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 9.3L54.7 9.3L54.7 32L32 32Z" fill="#b9ddf8"/>
+  <path d="M32 7L32 57" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M7 32L57 32" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.5 7L44.5 32" fill="none" stroke="#236ead" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 19.5L57 19.5" fill="none" stroke="#236ead" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>

@@ -1,4 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Weld symbol uu</title>
-  <path d="M32 8C51.2 8 56 12.8 56 32C56 51.2 51.2 56 32 56C12.8 56 8 51.2 8 32C8 12.8 12.8 8 32 8Z" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M5 32L59 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32L32 24.2" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21.6 6L21.6 13.8A10.4 10.4 0 0 0 42.4 13.8L42.4 6" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32L32 39.8" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21.6 58L21.6 50.2A10.4 10.4 0 0 1 42.4 50.2L42.4 58" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>

@@ -14,9 +14,11 @@ usage:
       too) names no brand-licensed file, so code-drawn brand art (crates/viewport/src/app_icon.rs)
       is proved absent as well.
 
-The brand-licensed files are the rows of ATTRIBUTION.md whose licence names LICENSE-BRAND (or the
-SolidCraft Brand Licence). Standard library only.
+The brand-licensed files are the rows of ATTRIBUTION.md, and of the rows waiting to be folded into
+it (attribution/pending/*.md), whose licence names LICENSE-BRAND (or the SolidCraft Brand Licence).
+Standard library only.
 """
+import glob
 import hashlib
 import os
 import re
@@ -35,10 +37,11 @@ D_ATTR = re.compile(rb'\sd="([^"]+)"')
 
 def brand_files():
     out = []
-    for line in open(os.path.join(ROOT, 'ATTRIBUTION.md'), encoding='utf-8'):
-        cells = [c.strip() for c in line.split('|')]
-        if len(cells) > 4 and line.startswith('|') and ('LICENSE-BRAND' in cells[4] or 'SolidCraft Brand Licence' in cells[4]):
-            out.append(cells[1])
+    for table in [os.path.join(ROOT, 'ATTRIBUTION.md')] + sorted(glob.glob(os.path.join(ROOT, 'attribution', 'pending', '*.md'))):
+        for line in open(table, encoding='utf-8'):
+            cells = [c.strip() for c in line.split('|')]
+            if len(cells) > 4 and line.startswith('|') and ('LICENSE-BRAND' in cells[4] or 'SolidCraft Brand Licence' in cells[4]):
+                out.append(cells[1].strip('`'))
     if len(out) < 100:
         sys.exit('ATTRIBUTION.md lists only %d brand-licensed files: the parser no longer matches its rows' % len(out))
     return out

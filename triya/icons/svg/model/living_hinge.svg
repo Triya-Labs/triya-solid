@@ -1,4 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Living hinge</title>
-  <path d="M32 8C51.2 8 56 12.8 56 32C56 51.2 51.2 56 32 56C12.8 56 8 51.2 8 32C8 12.8 12.8 8 32 8Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 12.5L59.71 28.5L32 44.5L4.29 28.5Z" fill="#e2e8ef"/>
+  <path d="M4.29 32L32 48L32 44.5L4.29 28.5Z" fill="#b8c3cf"/>
+  <path d="M59.71 32L32 48L32 44.5L59.71 28.5Z" fill="#8e9faf"/>
+  <path d="M32 12.5L59.71 28.5L32 44.5L4.29 28.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4.29 32L32 48L32 44.5L4.29 28.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M59.71 32L32 48L32 44.5L59.71 28.5Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34.6 19L27.24 23.25" fill="none" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22.91 25.75L15.55 30" fill="none" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M45.86 20.5L38.93 24.5" fill="none" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35.03 26.75L28.97 30.25" fill="none" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M25.07 32.5L18.14 36.5" fill="none" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M48.45 27L41.09 31.25" fill="none" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M36.76 33.75L29.4 38" fill="none" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>

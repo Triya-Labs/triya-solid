@@ -1,4 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Jog</title>
-  <path d="M32 8C51.2 8 56 12.8 56 32C56 51.2 51.2 56 32 56C12.8 56 8 51.2 8 32C8 12.8 12.8 8 32 8Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.54 8L44.12 17L19.88 31L4.29 22Z" fill="#b9ddf8"/>
+  <path d="M4.29 25L19.88 34L19.88 31L4.29 22Z" fill="#328bd3"/>
+  <path d="M44.12 20L19.88 34L19.88 31L44.12 17Z" fill="#328bd3"/>
+  <path d="M28.54 8L44.12 17L19.88 31L4.29 22Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4.29 25L19.88 34L19.88 31L4.29 22Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.12 20L19.88 34L19.88 31L44.12 17Z" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.12 35L19.88 49L19.88 31L44.12 17Z" fill="#328bd3"/>
+  <path d="M44.12 35L19.88 49L19.88 31L44.12 17Z" fill="#328bd3" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.12 32L59.71 41L35.46 55L19.88 46Z" fill="#e2e8ef"/>
+  <path d="M19.88 49L35.46 58L35.46 55L19.88 46Z" fill="#b8c3cf"/>
+  <path d="M59.71 44L35.46 58L35.46 55L59.71 41Z" fill="#8e9faf"/>
+  <path d="M44.12 32L59.71 41L35.46 55L19.88 46Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M19.88 49L35.46 58L35.46 55L19.88 46Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M59.71 44L35.46 58L35.46 55L59.71 41Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>

@@ -1,4 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Tspline merge</title>
-  <path d="M32 8C51.2 8 56 12.8 56 32C56 51.2 51.2 56 32 56C12.8 56 8 51.2 8 32C8 12.8 12.8 8 32 8Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10 7L54 7A3 3 0 0 1 57 10L57 54A3 3 0 0 1 54 57L10 57A3 3 0 0 1 7 54L7 10A3 3 0 0 1 10 7Z" fill="#e2e8ef" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32L32 57" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M7 7L57 7L57 32L7 32Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 13.5L32 16.5M32 21L32 24" fill="none" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13 19.5L24 19.5" fill="none" stroke="#236ead" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M19.05 22.89L24 19.5L19.05 16.11" fill="none" stroke="#236ead" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M51 19.5L40 19.5" fill="none" stroke="#236ead" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.95 16.11L40 19.5L44.95 22.89" fill="none" stroke="#236ead" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>

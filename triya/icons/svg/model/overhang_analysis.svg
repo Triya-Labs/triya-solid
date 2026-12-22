@@ -1,4 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Overhang analysis</title>
-  <path d="M32 8C51.2 8 56 12.8 56 32C56 51.2 51.2 56 32 56C12.8 56 8 51.2 8 32C8 12.8 12.8 8 32 8Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6 58L58 58" fill="none" stroke="#6f879c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26 56L26 36L8 20L8 8L56 8L56 20L38 36L38 56Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26 36L8 20" fill="none" stroke="#236ead" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 36L56 20" fill="none" stroke="#236ead" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M52 54L52 36" fill="none" stroke="#6f879c" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M55.39 40.95L52 36L48.61 40.95" fill="none" stroke="#6f879c" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>

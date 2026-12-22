@@ -1,4 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Extend law</title>
-  <path d="M32 8C51.2 8 56 12.8 56 32C56 51.2 51.2 56 32 56C12.8 56 8 51.2 8 32C8 12.8 12.8 8 32 8Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.72 21.5L49.05 24M53.73 26.7L58.06 29.2" fill="none" stroke="#6f879c" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M60.31 30.5L55.98 33M51.3 35.7L46.97 38.2M42.3 40.9L37.97 43.4" fill="none" stroke="#6f879c" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M36.06 44.5L31.73 42M27.06 39.3L22.73 36.8" fill="none" stroke="#6f879c" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.54 11L44.72 21.5L20.47 35.5L2.29 25Z" fill="#e2e8ef" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.72 21.5L49.92 44.5L25.67 58.5L20.47 35.5Z" fill="#b9ddf8" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>

@@ -585,7 +585,7 @@ def axis_two_points():
 
 
 def point_vertex():
-    return block(-14, -14, 0, 14, 14, 14, 1.0, 32, 38) + [ring(*iso(14, -14, 14, 1, 32, 38), 5, 'a3', 3.6)]
+    return block(-14, -14, 0, 14, 14, 14, 1.0, 32, 39) + [ring(*iso(14, -14, 14, 1, 32, 39), 5, 'a3', 3.6)]
 
 
 def point_center():
@@ -745,7 +745,7 @@ def cut():
 
 
 def split_body():
-    return block(-14, -14, 0, 14, 14, 18, 1.0, 32, 42) + [poly([(4, 30), (36, 14), (60, 30), (28, 46)], True, 'a3', 'a1')]
+    return block(-14, -14, 0, 14, 14, 18, 1.0, 32, 43) + [poly([(4, 31), (36, 15), (60, 31), (28, 47)], True, 'a3', 'a1')]
 
 
 def split_face():
@@ -1547,3 +1547,188 @@ def press_in_hardware():
     """A press-in nut seated in a sheet."""
     return block(-20, -20, 0, 20, 20, 3, 1, 32, 44) + cylinder_shape(32, 26, 40, 10, 5, 'a1', 'a3', 'a2') + [ellipse(32, 26, 4.5, 2.2, 'a3', 'gap', 2.4)] + \
         arrow(32, 4, 32, 16, 'a3', 6)
+
+
+# ---- drag scope: what a drag on a part moves -----------------------------------------------------
+# Three parts stacked on each other; the ones a drag moves are solid (flat) or in the accent (model).
+
+def _drag_flat(moving):
+    boxes = [(6, 46, 52, 12), (12, 28, 32, 12), (12, 10, 18, 12)]
+    out = [rrect(x, y, w, h, 2.5, 'line', 'line' if i in moving else None, 4) for i, (x, y, w, h) in enumerate(boxes)]
+    return out + arrow(38, 16, 58, 16, 'line', 8, 4.4)
+
+
+def drag_assembly():
+    return _drag_flat((0, 1, 2))
+
+
+def drag_subassembly():
+    return _drag_flat((1, 2))
+
+
+def drag_joint():
+    return _drag_flat((2,))
+
+
+def _selection_box(role, width):
+    """A dashed selection rectangle being drawn, with the pointer at its corner."""
+    return dashed(8, 8, 50, 8, 7, 6.5, role, width) + dashed(8, 8, 8, 50, 7, 6.5, role, width) + dashed(50, 8, 50, 27, 7, 6.5, role, width) + \
+        dashed(8, 50, 27, 50, 7, 6.5, role, width) + [poly([(32, 32), (58, 41), (46, 46), (41, 58)], True, role, role, 3.4)]
+
+
+def drag_none():
+    return _selection_box('line', 4.4)
+
+
+def _drag_model(moving, k=1.0, oy=44.0):
+    out = []
+    for i, (h, z0, z1) in enumerate([(15, 0, 7), (10, 7, 18), (6, 18, 30)]):
+        paint = ('a1', 'a2', 'a2', 'a3') if i in moving else ('p1', 'p2', 'p3', 'line')
+        out += block(-h, -h, z0, h, h, z1, k, 32, oy, *paint, width=3.2)
+    return out + (arrow(47, 14, 60, 14, 'a3', 6.5, 3.8) if moving else [])
+
+
+def drag_scope_assembly():
+    return _drag_model((0, 1, 2))
+
+
+def drag_scope_subassembly():
+    return _drag_model((1, 2))
+
+
+def drag_scope_joint():
+    return _drag_model((2,))
+
+
+def drag_scope_none():
+    out = _drag_model((), 0.72, 41)
+    for x0, y0, x1, y1 in ((6, 8, 58, 8), (58, 8, 58, 58), (58, 58, 6, 58), (6, 58, 6, 8)):
+        out += dashed(x0, y0, x1, y1, 7, 7.5 if y0 == y1 else 7.33, 'a3', 3.8)
+    return out
+
+
+# ---- drawing lines and the review list -----------------------------------------------------------
+
+def line_width_paper():
+    """Lines on a sheet, each at its own width."""
+    return T('file') + [line(23, 34, 41, 34, 'line', 3), line(23, 46, 41, 46, 'line', 8)]
+
+
+def line_width_ideal():
+    """Lines on the screen, all at one width whatever the zoom."""
+    return T('device-desktop') + [line(20, 20, 44, 20, 'line', 3.4), line(20, 30, 44, 30, 'line', 3.4)]
+
+
+# ---- added for SolidCraft v0.69 ------------------------------------------------------------------
+
+def drawing_centre_line():
+    """Holes in a row in a plate, and the chain line through them."""
+    out = [rrect(5, 14, 54, 36, 3, 'line', 'p1', 2.55)] + [circle(x, 32, 7, 'line', 'gap', 2.55) for x in (19, 45)]
+    return out + [P('M2 32L25 32M30.5 32L33.5 32M39 32L62 32', 'a3', None, 3)]
+
+
+def end_plate():
+    """A member's end closed by a bolted plate."""
+    ox, oy = 24, 34
+    out = block(-22, -6, -6, 9, 6, 6, 1, ox, oy) + block(9, -14, -14, 13, 14, 14, 1, ox, oy, 'a1', 'a1', 'a1', 'a3', 3.4)
+    for y, z in ((-8, -8), (8, -8), (-8, 8), (8, 8)):
+        cx, cy = iso(13, y, z, 1, ox, oy)
+        out.append(dot(cx, cy, 2.8, 'a3'))
+    return out
+
+
+def extend_law():
+    """A surface carried on past its edge at a set angle to itself; dashed, where it would run on straight."""
+    f = lambda x, y, z: iso(x, y, z, 1, 30, 27)
+    a, b, c, d = f(3, -14, 0), f(21, -14, 0), f(21, 14, 0), f(3, 14, 0)
+    straight = dashed(*a, *b, 5, 5.4, 'guide', 2.8) + dashed(*b, *c, 5, 5.4, 'guide', 2.8) + dashed(*c, *d, 5, 5.4, 'guide', 2.8)
+    return straight + [poly([f(-18, -14, 0), f(3, -14, 0), f(3, 14, 0), f(-18, 14, 0)], True, 'line', 'p1'),
+                       poly([f(3, -14, 0), f(9, -14, -20), f(9, 14, -20), f(3, 14, 0)], True, 'a3', 'a1')]
+
+
+def face_offset_curve():
+    """A curve on a face at a set distance from the face's edge."""
+    return [_patch('p1'), P('M6 58C16 50 22 46 32 50C42 54 48 50 58 42', 'line', None, 5.4), P('M6 48.5C16 40 22 36.5 32 40.5C42 44.5 48 40.5 58 32.5', 'a3', None, 4.4)]
+
+
+def favorite_look():
+    """A look from the palette, starred."""
+    return T('palette', acc=(1, 2, 3)) + [C(46, 46, 17, stroke=None, fill='gap')] + T('star', acc=(0,), fill=[0], box=(30, 30, 33))
+
+
+def helix():
+    """A helix about its axis: strands in front solid, behind light."""
+    back, front = [], []
+    for i in range(3):
+        y = 52 - 14 * i
+        front.append(P('M14 %sC14 %s 50 %s 50 %s' % (n(y), n(y + 5), n(y - 2), n(y - 7)), 'a3', None, 4.8))
+        if i < 2:
+            back.append(P('M50 %sC50 %s 14 %s 14 %s' % (n(y - 7), n(y - 12), n(y - 9), n(y - 14)), 'guide', None, 2.8))
+    return [P('M32 3L32 11M32 15.5L32 17M32 21.5L32 42.5M32 47L32 48.5M32 53L32 61', 'guide', None, 2.4)] + back + front + [dot(14, 52, 3.8), dot(50, 17, 3.8)]
+
+
+def jog():
+    """A panel stepped up by two bends and the short wall between them."""
+    paint = ('a1', 'a2', 'a2', 'a3')
+    return block(-18, -14, 15, 0, 14, 18, 1, 32, 42, *paint) + block(-3, -14, 0, 0, 14, 18, 1, 32, 42, *paint)[2:3] + \
+        [iso_poly([(0, -14, 0), (0, 14, 0), (0, 14, 18), (0, -14, 18)], 1, 32, 42, close=True, stroke='a3', fill='a2')] + \
+        block(0, -14, 0, 18, 14, 3, 1, 32, 42)
+
+
+def joint_folder():
+    """A folder and two links turning on one pin."""
+    return T('folder', fill=[0], fill_role='p1') + [line(28, 49, 62, 49, 'gap', 17), C(45, 49, 14, None, 'gap'), line(29, 49, 37, 49, 'line', 9),
+                                                    line(53, 49, 59, 49, 'line', 9), C(45, 49, 8, 'a3', 'gap', 4.6)]
+
+
+def living_hinge():
+    """A plate with rows of staggered slots."""
+    ox, oy, s = 32, 32, 16
+    out = block(-s, -s, 0, s, s, 3.5, 1, ox, oy)
+    for row, spans in ((-8, ((-11, -2.5), (2.5, 11))), (0, ((-16, -8), (-3.5, 3.5), (8, 16))), (8, ((-11, -2.5), (2.5, 11)))):
+        for a, b in spans:
+            out.append(poly([iso(row, a, 3.5, 1, ox, oy), iso(row, b, 3.5, 1, ox, oy)], stroke='a3', width=3.6))
+    return out
+
+
+def midsurface():
+    """A thin wall in section and the surface halfway through it."""
+    return [P('M10 56L10 28A18 18 0 0 1 28 10L56 10L56 28L32 28A4 4 0 0 0 28 32L28 56Z', 'line', 'p1', 3.4), P('M19 62L19 30A11 11 0 0 1 30 19L62 19', 'a3', None, 5)]
+
+
+def overhang_analysis():
+    """A part on its build plate: the undersides that lean out too far."""
+    return [line(6, 58, 58, 58, 'guide', 3), poly([(26, 56), (26, 36), (8, 20), (8, 8), (56, 8), (56, 20), (38, 36), (38, 56)], True, 'line', 'p1', 3.4),
+            line(26, 36, 8, 20, 'a3', 6), line(38, 36, 56, 20, 'a3', 6)] + arrow(52, 54, 52, 36, 'guide', 6, 2.8)
+
+
+def _quilt():
+    """A sheet of 2 x 2 squares, seen straight on."""
+    return [rrect(7, 7, 50, 50, 3, 'line', 'p1')]
+
+
+def tspline():
+    """A free-form sheet with a line that stops inside it, and its control points."""
+    return [P('M6 24C18 8 30 26 58 12L58 44C32 58 18 40 6 56Z', 'line', 'p1', 3.6), P('M31 19.2C32 28 32 40 31 49.6', 'line', None, 2.8),
+            P('M31 34.5C40 34.5 48 32 58 28', 'a3', None, 4), dot(31, 34.5, 4.4), ring(58, 28, 4), ring(31, 19.2, 4), ring(6, 24, 4)]
+
+
+def tspline_split():
+    """One square of the sheet cut into four."""
+    return _quilt() + [poly([(32, 9.3), (54.7, 9.3), (54.7, 32), (32, 32)], True, None, 'a1'), line(32, 7, 32, 57, 'line', 3.4), line(7, 32, 57, 32, 'line', 3.4),
+                       line(44.5, 7, 44.5, 32, 'a3', 4.4), line(32, 19.5, 57, 19.5, 'a3', 4.4)]
+
+
+def tspline_merge():
+    """Two squares of the sheet made one: the line between them goes."""
+    return _quilt() + [line(32, 32, 32, 57, 'line', 3.4), poly([(7, 7), (57, 7), (57, 32), (7, 32)], True, 'a3', 'a1')] + dashed(32, 13.5, 32, 27, 3, 4.5, 'a3', 3) + \
+        arrow(13, 19.5, 24, 19.5, 'a3', 6, 3.8) + arrow(51, 19.5, 40, 19.5, 'a3', 6, 3.8)
+
+
+def wedge():
+    """A box whose far side is lower: a ramp."""
+    f = lambda x, y, z: iso(x, y, z, 1, 32, 42)
+    top = [f(-14, -16, 22), f(14, -16, 22), f(14, -9, 22), f(-14, -9, 22)]
+    slope = [f(-14, -9, 22), f(14, -9, 22), f(14, 17, 0), f(-14, 17, 0)]
+    side = [f(14, -16, 0), f(14, -16, 22), f(14, -9, 22), f(14, 17, 0)]
+    return [poly(q, True, None, r) for q, r in ((top, 'a1'), (slope, 'a2'), (side, 'a3'))] + [poly(q, True, 'line') for q in (top, slope, side)]
