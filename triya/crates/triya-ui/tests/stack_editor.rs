@@ -323,8 +323,10 @@ fn the_ribbons_regenerate_is_left_to_the_window() {
     // The window says it is there each frame, on whatever tab.
     app.ui.tab = "SOLID".into();
     panel.show(&mut app, &ctx);
+    let steps = app.session.undo.len();
     let r = app.run("vessel.regenerate.start", json!({})).unwrap();
     assert_eq!((r["started"].as_bool(), app.session.model.state().bodies.len()), (Some(true), 0));
+    assert_eq!(app.session.undo.len(), steps, "asking changes nothing");
     panel.show(&mut app, &ctx);
     assert_eq!(host.started.get(), 1);
     assert!(app.run("vessel.regenerate", json!({})).unwrap()["features"].as_array().is_some_and(|f| !f.is_empty()));
