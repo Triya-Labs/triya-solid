@@ -144,6 +144,11 @@ python3 triya/ci/check-site.py http://localhost:8787/ --build dist/triya-web/bui
 node triya/ci/check-site-browser.js http://localhost:8787/ /tmp/local-site
 ```
 
+The build needs more than 16 GB of memory (`wasm-bindgen`). On a smaller machine, take the site a
+`Triya Cloudflare` run built and tested, for example a pull request's: the artifact
+`triya-web-site`, kept for 7 days, holds `site/` and `r2/` (the `.wasm.br`, kept apart because it
+goes to the bucket); start from the `cd triya/cloudflare` line with it.
+
 For the Worker alone, `python3 triya/ci/check-site.py --make-stub site r2` writes a tiny stand-in
 for the build (pull requests that touch the Worker run it that way).
 

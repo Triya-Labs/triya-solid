@@ -126,7 +126,8 @@ its compile jobs (`CARGO_BUILD_JOBS`); the way back to the 64 GB machine is the 
   and the brand check, and deploys from main (a newer push cancels an older deploy). A push to main
   builds nothing while the Cloudflare secret is missing (`Cloudflare setup check` says what is); a manual run always builds. Ready pull
   requests build it only when they touch the web shell, the offline test or the icons, or carry
-  `full-ci`. GitHub Pages is retired.
+  `full-ci`. Each build keeps its tested site for 7 days as the artifact `triya-web-site`, to open
+  in a browser (`docs/cloudflare.md`). GitHub Pages is retired.
 - **A red full tier on main** belongs to the threads whose PRs merged since the last green one:
   fix it before starting new work.
 - **Cost**: every Blacksmith minute is billed. Don't push to a pull request just to re-run CI,

@@ -1086,7 +1086,7 @@ index 5d8b6246c12fe947b79c467b1397ee2ee02192cd..1dffd033f04a8b7f60cd00edbb73c96d
              let bar = egui::Rect::from_center_size(c, vec2(240.0, 4.0));
              painter.rect_filled(bar, 2.0, t.border);
 diff --git a/crates/ui-egui/src/toolbar.rs b/crates/ui-egui/src/toolbar.rs
-index d27e1245fb148fbf316fe546fe2949ec7d20a13f..e33eb6b7fe9bd9cc6bd96ca8fc04aac41f271dcb 100644
+index d27e1245fb148fbf316fe546fe2949ec7d20a13f..fa31a1c60c07245828453f6a322c5e1d70c048ab 100644
 --- a/crates/ui-egui/src/toolbar.rs
 +++ b/crates/ui-egui/src/toolbar.rs
 @@ -15,6 +15,15 @@ use crate::{SolveApp, app_bar};
@@ -1116,6 +1116,15 @@ index d27e1245fb148fbf316fe546fe2949ec7d20a13f..e33eb6b7fe9bd9cc6bd96ca8fc04aac4
                  leading: crate::parts_library::available(app).then_some(vec2(app_bar::ITEM_HEIGHT, app_bar::ITEM_HEIGHT)),
                  home: app_bar::BarButton { id: "home", icon: "home", tip: tr!(app, "ui.start_page"), enabled: idle, narrow: false, wide_only: false },
                  file: tr!(app, "ui.file"),
+@@ -8645,7 +8654,7 @@ mod ribbon_label_tests {
+         }
+         let mut h = crate::scenario::Harness::new();
+         h.app.home.open = false;
+-        h.app.preferences.hidden_toolbar_tabs.clear();
++        h.app.preferences.hidden_toolbar_tabs = vec!["VESSEL".into()]; // Modified by Triya Solid: no Triya command is registered in this binary, so that tab has no sections
+         h.app.preferences.sketch_tab_always = true;
+         for drawing in [false, true] {
+             if drawing {
 diff --git a/crates/ui-egui/src/update.rs b/crates/ui-egui/src/update.rs
 index 9e5f8d7d21edb13c9ea1ec486e88b86536bbeb08..82a15fe09eee1efcd08690db3655ad37cd08cb56 100644
 --- a/crates/ui-egui/src/update.rs

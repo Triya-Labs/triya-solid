@@ -8654,7 +8654,7 @@ mod ribbon_label_tests {
         }
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
-        h.app.preferences.hidden_toolbar_tabs.clear();
+        h.app.preferences.hidden_toolbar_tabs = vec!["VESSEL".into()]; // Modified by Triya Solid: no Triya command is registered in this binary, so that tab has no sections
         h.app.preferences.sketch_tab_always = true;
         for drawing in [false, true] {
             if drawing {
