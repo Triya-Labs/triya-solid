@@ -26,6 +26,8 @@ fn main() -> ExitCode {
         let _ = writeln!(std::io::stderr(), "triya-cli: {e}");
         return ExitCode::FAILURE;
     }
+    // Weld beads at the vessel's joints in pictures (`view.snapshot`), as the apps draw them.
+    triya_vessel::welds::register();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if triya_mcp::relays(&args) {
         return triya_mcp::relay();

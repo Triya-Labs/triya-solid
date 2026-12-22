@@ -140,6 +140,21 @@ fn the_datum_selector_keeps_nozzles_in_place() {
 }
 
 #[test]
+fn the_welds_switch_is_saved_and_owes_no_regeneration() {
+    let mut app = app_with(include_str!("../../triya-vessel/tests/reference/vessel-c.json"));
+    let mut panel = VesselPanel::default();
+    assert!(doc(&app).global.show_welds, "on in a new vessel");
+    panel.run(&mut app, edits::show_welds(false)).unwrap();
+    assert!(!doc(&app).global.show_welds && !panel.regen.stale);
+    panel.run(&mut app, edits::show_welds(true)).unwrap();
+    assert!(doc(&app).global.show_welds && !panel.regen.stale);
+    // Any other change to the vessel does.
+    let d = doc(&app);
+    panel.run(&mut app, edits::element_field(&d, "E1", &["diameter_mm"], Some(json!(1000.0))).unwrap()).unwrap();
+    assert!(panel.regen.stale);
+}
+
+#[test]
 fn regenerate_runs_off_the_window_thread() {
     let mut app = app_with(&json!({"schema": "triya.vessel/0.1", "id": "D1", "elements": [{"id": "E1", "kind": "cylinder", "diameter_mm": 1000, "thickness_mm": 10, "length_mm": 2000}]}).to_string());
     let undo = app.session.undo.len();

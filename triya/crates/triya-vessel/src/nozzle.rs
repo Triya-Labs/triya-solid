@@ -158,7 +158,7 @@ pub fn surface(st: &Station, rho: f64, z: f64, off: f64) -> Option<f64> {
 
 /// The host surface `off` at the point `p` (world coordinates; the host's axis may sit off the
 /// vessel's, past an eccentric cone).
-fn surface_at(st: &Station, axis: V3, p: V3, off: f64) -> Option<f64> {
+pub(crate) fn surface_at(st: &Station, axis: V3, p: V3, off: f64) -> Option<f64> {
     let p = sub(p, st.axis_offset);
     let z = dot(p, axis);
     let rho = norm(sub(p, mul(axis, z)));
@@ -167,7 +167,7 @@ fn surface_at(st: &Station, axis: V3, p: V3, off: f64) -> Option<f64> {
 
 /// The first `s` after `s0` (where the point is inside surface `off`) at which the axis line
 /// crosses that surface, searching up to `s1`.
-fn crossing(st: &Station, axis: V3, o: V3, d: V3, s0: f64, s1: f64, off: f64) -> Option<f64> {
+pub(crate) fn crossing(st: &Station, axis: V3, o: V3, d: V3, s0: f64, s1: f64, off: f64) -> Option<f64> {
     let f = |s: f64| surface_at(st, axis, add(o, mul(d, s)), off);
     if !(f(s0)? < 0.0) {
         return None;

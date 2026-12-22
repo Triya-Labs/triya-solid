@@ -354,7 +354,8 @@ impl VesselPanel {
 
     /// Run one command now and read the design back on the next frame.
     pub fn run(&mut self, app: &mut SolveApp, a: Action) -> Option<Value> {
-        let changes = edits::changes_model(a.id);
+        // (A regeneration under way would bring the switch back as it was: it is run again.)
+        let changes = edits::changes_model(a.id) && (self.regen.busy() || !edits::display_only(&a));
         let r = app.run(a.id, a.params);
 
         self.synced_revision = None;

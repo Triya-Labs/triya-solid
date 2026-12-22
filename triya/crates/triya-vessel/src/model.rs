@@ -246,6 +246,10 @@ pub struct Global {
     /// [`crate::weights::INSULATION_DENSITY`], mineral wool with its cladding).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub insulation_density_kg_m3: Option<f64>,
+    /// Draw weld beads at the nozzle and shell joints of the 3D model (default true). Display only:
+    /// no body, weight, BOM line or STEP content, and their drawn size is not a weld size.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub show_welds: bool,
 }
 
 impl Default for Global {
@@ -261,6 +265,7 @@ impl Default for Global {
             corrosion_allowance_mm: 0.0,
             insulation_thickness_mm: 0.0,
             insulation_density_kg_m3: None,
+            show_welds: true,
         }
     }
 }
@@ -1129,6 +1134,10 @@ fn default_contact_angle() -> f64 {
 
 fn yes() -> bool {
     true
+}
+
+fn is_true(v: &bool) -> bool {
+    *v
 }
 
 fn one() -> u32 {

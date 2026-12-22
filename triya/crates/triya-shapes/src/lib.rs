@@ -11,6 +11,8 @@
 //!   between two of them (GJK on their support functions) and every pair of [`solid::Envelope`]s
 //!   that clashes or comes closer than a clearance;
 //! - [`seam`]: girth seams as circles about the axis and the distance from a point to one;
+//! - [`bead`]: a weld bead as a closed triangle mesh, a cross-section swept along a joint, for
+//!   drawing only;
 //! - [`tubesheet`]: a shell-and-tube bundle's tube layout (holes, passes, lanes, tie rods) and
 //!   the convex plates cut from a disc (baffles, support plates).
 //!
@@ -19,6 +21,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
+pub mod bead;
 pub mod pick;
 pub mod profile;
 pub mod seam;

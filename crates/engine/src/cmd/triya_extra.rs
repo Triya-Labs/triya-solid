@@ -13,6 +13,8 @@
 //! so `registry_is_consistent` keeps holding. A poisoned lock is treated as "nothing registered"
 //! (never a panic).
 
+pub mod beads;
+
 use std::sync::RwLock;
 
 use super::CommandSpec;

@@ -410,6 +410,11 @@ fn status(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     if toggle(ui, !p.no_labels, "Marks", "Mark labels on the 3D view (M)", "labels") {
         p.no_labels = !p.no_labels;
     }
+    if let Some(on) = p.doc.as_ref().map(|d| d.global.show_welds)
+        && toggle(ui, on, "Welds", "Weld beads at the nozzle and shell joints: display only, not weld sizes, not in weights, BOM or STEP", "welds")
+    {
+        p.queue(Some(edits::show_welds(!on)));
+    }
     if toggle(ui, p.show_keys, "Keys", "The keyboard map (?)", "keys") {
         p.show_keys = !p.show_keys;
     }

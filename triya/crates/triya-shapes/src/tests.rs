@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
+use crate::bead::{Section, sweep};
 use crate::profile::Seg;
 use crate::seam::{GirthSeam, distance_to_circle, nearest};
 use crate::solid::{Envelope, Solid, distance, envelope_distance, pairs_within, ring};
@@ -173,4 +174,58 @@ fn seams_are_circles() {
     assert_eq!(s.after, "H1");
     assert!(close(d, 200.0, 1e-9));
     assert!(nearest([f64::NAN; 3], Z, &seams).is_none());
+}
+
+/// A fillet bead round a tube of radius `r` on a flat plate, legs 6.
+fn ring_fillet(r: f64, n: usize) -> Vec<Section> {
+    (0..n)
+        .map(|i| {
+            let (s, c) = (std::f64::consts::TAU * i as f64 / n as f64).det_sin_cos();
+            let at = |rho: f64, z: f64| [rho * c, rho * s, z];
+            Section { a: at(r, 6.0), b: at(r + 6.0, 0.0), root: at(r, 0.0), out: [c, s, 1.0] }
+        })
+        .collect()
+}
+
+#[test]
+fn a_ring_bead_is_a_closed_mesh_of_the_right_volume() {
+    let m = sweep(&ring_fillet(50.0, 180), true, 0.0).unwrap();
+    assert!(m.is_closed());
+    // Pappus: the triangle's area (18) round its centroid, 2 from the tube.
+    let exact = 18.0 * std::f64::consts::TAU * 52.0;
+    assert!((m.volume() / exact - 1.0).abs() < 1e-3, "{} {exact}", m.volume());
+    // A bulge adds two thirds of its height across the face.
+    let b = sweep(&ring_fillet(50.0, 180), true, 0.1).unwrap();
+    assert!(b.is_closed() && b.volume() > m.volume() * 1.2, "{} {}", b.volume(), m.volume());
+    // Every shading normal is a unit vector on the outer side of its triangle.
+    for (t, n) in b.triangles.iter().zip(&b.normals) {
+        let [p, q, r] = t.map(|i| b.positions[i as usize]);
+        let flat = crate::v3::cross(sub(q, p), sub(r, p));
+        for n in n {
+            assert!((norm(*n) - 1.0).abs() < 1e-9);
+            assert!(crate::v3::dot(*n, flat) > 0.0, "{n:?} on {p:?} {q:?} {r:?}");
+        }
+    }
+}
+
+#[test]
+fn a_run_has_two_ends_and_either_direction_gives_the_same_bead() {
+    let mut half: Vec<Section> = ring_fillet(50.0, 180).into_iter().take(91).collect();
+    let m = sweep(&half, false, 0.1).unwrap();
+    assert!(m.is_closed() && m.volume() > 0.0);
+    half.reverse();
+    let back = sweep(&half, false, 0.1).unwrap();
+    assert!(back.is_closed() && (back.volume() - m.volume()).abs() < 1e-6);
+}
+
+#[test]
+fn a_bead_that_cannot_be_drawn_is_none() {
+    let ring = ring_fillet(50.0, 12);
+    assert!(sweep(&ring[..2], true, 0.1).is_none() && sweep(&ring[..1], false, 0.1).is_none());
+    assert!(sweep(&ring, true, f64::NAN).is_none());
+    let mut bad = ring.clone();
+    bad[3].a = [f64::INFINITY; 3];
+    assert!(sweep(&bad, true, 0.1).is_none());
+    bad[3] = Section { a: [1.0; 3], b: [1.0; 3], root: [0.0; 3], out: [0.0, 0.0, 1.0] };
+    assert!(sweep(&bad, true, 0.1).is_none());
 }

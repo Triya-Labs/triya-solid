@@ -45,6 +45,7 @@ pub mod step;
 pub mod storage;
 pub mod support;
 pub mod weights;
+pub mod welds;
 pub mod xlsx;
 
 pub use commands::COMMANDS;
@@ -82,3 +83,5 @@ impl From<VesselError> for solidcraft_engine::EngineError {
 mod nozzle_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod weld_tests;
