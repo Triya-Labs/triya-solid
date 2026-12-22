@@ -9,6 +9,7 @@
 //! envelopes closer than a clearance, pruning by bounding boxes first.
 
 use crate::v3::{V3, add, cross, dot, finite, mul, norm, perpendiculars, sub, unit};
+use cad_geom::det::DetMath as _;
 
 /// A convex solid.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -284,14 +285,14 @@ pub fn ring(axis: V3, z0: f64, z1: f64, r_in: f64, r_out: f64, n: usize) -> Vec<
     let n = n.clamp(8, 720);
     let (u, v) = perpendiculars(ax);
     let half_angle = std::f64::consts::PI / n as f64;
-    let inner = r_in.max(0.0) * half_angle.cos();
-    let half_w = r_out * half_angle.tan();
+    let inner = r_in.max(0.0) * half_angle.det_cos();
+    let half_w = r_out * half_angle.det_tan();
     let zc = 0.5 * (z0 + z1);
     let hz = 0.5 * (z1 - z0).abs();
     (0..n)
         .filter_map(|i| {
             let th = 2.0 * half_angle * i as f64;
-            let radial = add(mul(u, th.cos()), mul(v, th.sin()));
+            let radial = add(mul(u, th.det_cos()), mul(v, th.det_sin()));
             let mid = 0.5 * (inner + r_out);
             let c = add(mul(radial, mid), mul(ax, zc));
             Solid::oriented_box(c, radial, ax, [0.5 * (r_out - inner), hz, half_w])

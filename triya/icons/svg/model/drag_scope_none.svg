@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Drag scope none</title>
+  <path d="M32 25.16L50.71 35.96L32 46.76L13.29 35.96Z" fill="#e2e8ef"/>
+  <path d="M13.29 41L32 51.8L32 46.76L13.29 35.96Z" fill="#b8c3cf"/>
+  <path d="M50.71 41L32 51.8L32 46.76L50.71 35.96Z" fill="#8e9faf"/>
+  <path d="M32 25.16L50.71 35.96L32 46.76L13.29 35.96Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13.29 41L32 51.8L32 46.76L13.29 35.96Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.71 41L32 51.8L32 46.76L50.71 35.96Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 20.84L44.47 28.04L32 35.24L19.53 28.04Z" fill="#e2e8ef"/>
+  <path d="M19.53 35.96L32 43.16L32 35.24L19.53 28.04Z" fill="#b8c3cf"/>
+  <path d="M44.47 35.96L32 43.16L32 35.24L44.47 28.04Z" fill="#8e9faf"/>
+  <path d="M32 20.84L44.47 28.04L32 35.24L19.53 28.04Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M19.53 35.96L32 43.16L32 35.24L19.53 28.04Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.47 35.96L32 43.16L32 35.24L44.47 28.04Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 15.08L39.48 19.4L32 23.72L24.52 19.4Z" fill="#e2e8ef"/>
+  <path d="M24.52 28.04L32 32.36L32 23.72L24.52 19.4Z" fill="#b8c3cf"/>
+  <path d="M39.48 28.04L32 32.36L32 23.72L39.48 19.4Z" fill="#8e9faf"/>
+  <path d="M32 15.08L39.48 19.4L32 23.72L24.52 19.4Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24.52 28.04L32 32.36L32 23.72L24.52 19.4Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M39.48 28.04L32 32.36L32 23.72L39.48 19.4Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6 8L13 8M20.5 8L27.5 8M35 8L42 8M49.5 8L56.5 8" fill="none" stroke="#236ead" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M58 8L58 15M58 22.33L58 29.33M58 36.66L58 43.66M58 50.99L58 57.99" fill="none" stroke="#236ead" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M58 58L51 58M43.5 58L36.5 58M29 58L22 58M14.5 58L7.5 58" fill="none" stroke="#236ead" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6 58L6 51M6 43.67L6 36.67M6 29.34L6 22.34M6 15.01L6 8.01" fill="none" stroke="#236ead" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

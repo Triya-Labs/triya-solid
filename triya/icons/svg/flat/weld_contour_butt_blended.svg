@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld contour butt blended</title>
+  <path d="M5 57L59 57" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M17.44 31L32 57L46.56 31" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M19 17A6.5 6.5 0 0 0 32 17" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 17A6.5 6.5 0 0 0 45 17" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 17L32 8" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

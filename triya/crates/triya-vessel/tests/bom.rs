@@ -8,8 +8,10 @@
 //! totals add up for empty, operating and test.
 #![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 
 fn reference(name: &str) -> Value {
     serde_json::from_str(match name {
@@ -107,7 +109,7 @@ fn vessel_b_capacity_matches_its_closed_form() {
     for h in st.iter().filter(|x| x["kind"] == "head") {
         let sf = h["profile"]["sf"].as_f64().unwrap_or(0.0);
         let da = 2.0 * (ri + h["thickness"].as_f64().unwrap());
-        expect += std::f64::consts::PI * ri * ri * sf + 0.1 * da.powi(3) * (2.0 * ri / da).powi(3);
+        expect += std::f64::consts::PI * ri * ri * sf + 0.1 * da.det_powi(3) * (2.0 * ri / da).det_powi(3);
     }
     let got = b["totals"]["water_m3"].as_f64().unwrap() * 1e9;
     assert!((got / expect - 1.0).abs() < 0.02, "{got} vs {expect}");

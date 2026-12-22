@@ -12,7 +12,10 @@ publish = false
 workspace = true
 
 [dependencies]
+# Sines, powers and the like with the same bits on every platform (clippy.toml, v0.69).
+cad-geom = { workspace = true }
 solidcraft-engine = { workspace = true }
+solidcraft-engine-app = { workspace = true }
 solidcraft-ui-egui = { workspace = true }
 # The theme tokens and the message catalogs (moved out of ui-egui in v0.5x).
 solidcraft-theme = { workspace = true }
@@ -32,4 +35,7 @@ egui = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+# Every command family installed when a test binary loads, and the kernel: the workspace
+# dependencies leave SolidCraft's defaults off (v0.69), so a crate tested alone has none otherwise.
+solidcraft-engine-app = { workspace = true, features = ["test-support", "solidcore"] }
 png = { workspace = true }

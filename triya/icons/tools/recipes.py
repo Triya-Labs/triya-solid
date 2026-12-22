@@ -4,12 +4,14 @@
 elements (or vocab.U() to copy an MIT OR Apache-2.0 upstream master unchanged).
 
 An id that names a function in originals.py (with a trailing underscore for Python keywords and
-builtins, e.g. `line_`) draws that; the tables below give the Tabler-based ones.
+builtins, e.g. `line_`) draws that; weld_symbols.MASTERS gives the Weld panel's signs, and the
+tables below the Tabler-based ones.
 """
 import inspect
 import os
 
 import originals
+import weld_symbols
 from vocab import T, badge, U
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -111,6 +113,7 @@ FLAT.update({
     'redo': t('arrow-forward-up'),
     'reload': t('reload'),
     'reset': t('restore'),
+    'review_mark': t('message-check'),
     'save': t('device-floppy'),
     'select_bodies': t('box'),
     'select_components': t('components'),
@@ -276,6 +279,9 @@ MODEL.update({
     'render_transparent_background': t('background', acc=(2, 3)),
     'render_update_shot': t('camera-cog', acc=(-1,)),
 })
+
+# The Weld panel's pickers: types, grooves, finishes and sides (weld_symbols.py).
+FLAT.update(weld_symbols.MASTERS)
 
 # ---------------------------------------------------------------------------------------------
 

@@ -6,8 +6,10 @@
 //! developed length is within 1 % of π·D·n / cos(helix).
 #![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use std::f64::consts::PI;
 
 fn vol(s: &Session, name: &str) -> f64 {
@@ -56,7 +58,7 @@ fn rings_coil_lugs_and_clips_match_their_closed_forms() {
     close("angle ring", vol(&s, "Vessel R2 ring"), ann(ri - 8.0, ri) * 75.0 + ann(ri - 75.0, ri - 8.0) * 8.0, 1e-3);
     close("insulation ring", vol(&s, "Vessel I1 ring"), ann(ro, ro + 40.0) * 6.0, 1e-3);
     close("longitudinal lug", vol(&s, "Vessel L1 lug"), 300.0 * 200.0 * 25.0 - PI * 30.0 * 30.0 * 25.0, 1e-3);
-    close("lug pad", vol(&s, "Vessel L1 pad"), 400.0 / ro / 2.0 * ((ro + 14.0).powi(2) - ro * ro) * 400.0, 1e-3);
+    close("lug pad", vol(&s, "Vessel L1 pad"), 400.0 / ro / 2.0 * ((ro + 14.0).det_powi(2) - ro * ro) * 400.0, 1e-3);
     close("circumferential lug", vol(&s, "Vessel L2 lug"), 150.0 * 100.0 * 12.0 - PI * 15.0 * 15.0 * 12.0, 1e-3);
     close("trunnion", vol(&s, "Vessel L3 lug") + vol(&s, "Vessel L3 end plate"), PI * 125.0 * 125.0 * 130.0 + PI * 145.0 * 145.0 * 20.0, 1e-3);
     for n in 1..=4 {
@@ -67,9 +69,9 @@ fn rings_coil_lugs_and_clips_match_their_closed_forms() {
     // the helix through the section's centroid: π·D·n / cos(atan(p / (π·D))) long.
     let (rp, rq) = (30.15_f64, 30.15_f64 - 3.91);
     let area = PI / 2.0 * (rp * rp - rq * rq);
-    let d = 2.0 * (ro + 4.0 * (rp.powi(3) - rq.powi(3)) / (3.0 * PI * (rp * rp - rq * rq)));
+    let d = 2.0 * (ro + 4.0 * (rp.det_powi(3) - rq.det_powi(3)) / (3.0 * PI * (rp * rp - rq * rq)));
     let (n, p) = (12.0, 150.0);
-    let length = PI * d * n / (p / (PI * d)).atan().cos();
+    let length = PI * d * n / (p / (PI * d)).det_atan().det_cos();
     assert!(r["parameters"].as_array().unwrap().iter().any(|x| x == "VT11_C1_length"), "{:#}", r["parameters"]);
     let measured_length = vol(&s, "Vessel C1 coil") / area;
     close("coil developed length", measured_length, length, 1e-2);

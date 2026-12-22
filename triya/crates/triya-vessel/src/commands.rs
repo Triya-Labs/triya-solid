@@ -813,9 +813,9 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
     // still there (the user may have renamed or moved it), else a new one.
     let new_built: Vec<u64> = features.iter().copied().filter(|id| s.doc.feature(*id).is_some()).collect();
     let all_built: Vec<u64> = all.iter().copied().filter(|id| s.doc.feature(*id).is_some()).collect();
-    let new_group = |s: &mut Session, built: &[u64]| -> solidcraft_engine::Result<Option<u64>> {
+    let new_group = |s: &mut Session, built: &[u64]| -> solidcraft_engine::Result<Option<solidcraft_engine::doc::ids::ObjectId>> {
         let r = sub(s, &CommandCall { id: "timeline.group".into(), params: json!({"name": group_name(&doc), "features": built}) })?;
-        Ok(r.get("group").and_then(Value::as_u64))
+        Ok(r.get("group").and_then(solidcraft_engine::doc::ids::ObjectId::from_json))
     };
     let kept_group = previous.group.filter(|g| s.doc.timeline_groups.iter().any(|x| x.id == *g));
     let group = match kept_group {

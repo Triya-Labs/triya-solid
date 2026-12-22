@@ -17,6 +17,7 @@
 //! is an angular dimension from the 0° reference (in the document's sense), hillside offsets a
 //! linear one. A text that would overlap its neighbour in the same row moves out by one lane.
 
+use cad_geom::det::DetMath as _;
 use serde_json::Value;
 use triya_vessel::eval::{HeadShape, HeadSide, Profile};
 use triya_vessel::model::{AngleSense, AttachmentKind, Frame, ProjectionFrom};
@@ -442,7 +443,7 @@ pub fn plan(m: &VesselModel, view: &mut View) {
     let gl = &m.doc.global;
     let a0 = {
         let z = plan_dir(m, 0.0);
-        z.y.atan2(z.x)
+        z.y.det_atan2(z.x)
     };
     let r_shell = m.r.stations.iter().filter(|s| s.envelope && s.kind != "head").map(|s| s.r_from.min(s.r_to)).fold(f64::INFINITY, f64::min);
     let r_shell = if r_shell.is_finite() { r_shell } else { m.max_radius() };
@@ -463,7 +464,7 @@ pub fn plan(m: &VesselModel, view: &mut View) {
     for (i, (ang, ids)) in angles.iter().enumerate() {
         let an = {
             let d = plan_dir(m, *ang);
-            d.y.atan2(d.x)
+            d.y.det_atan2(d.x)
         };
         let (a, b) = if gl.angle_sense == AngleSense::CounterclockwiseFromAbove { (a0, an) } else { (an, a0) };
         let r = r_shell * (0.3 + 0.6 * (i as f64 + 0.5) / n);

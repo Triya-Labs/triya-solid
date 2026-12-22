@@ -5,6 +5,7 @@
 //! regenerated, every body within 0.1 % of its closed form.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use cad_geom::det::DetMath as _;
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
@@ -182,23 +183,23 @@ fn points(seg: &Seg) -> Vec<[f64; 2]> {
     match *seg {
         Seg::Line(a, b) => vec![a, b],
         Seg::Arc { c, a, b } => {
-            let t0 = (a[1] - c[1]).atan2(a[0] - c[0]);
-            let mut d = (b[1] - c[1]).atan2(b[0] - c[0]) - t0;
+            let t0 = (a[1] - c[1]).det_atan2(a[0] - c[0]);
+            let mut d = (b[1] - c[1]).det_atan2(b[0] - c[0]) - t0;
             while d > PI {
                 d -= 2.0 * PI;
             }
             while d <= -PI {
                 d += 2.0 * PI;
             }
-            let r = (a[0] - c[0]).hypot(a[1] - c[1]);
-            (0..=N).map(|i| t0 + d * i as f64 / N as f64).map(|t| [c[0] + r * t.cos(), c[1] + r * t.sin()]).collect()
+            let r = (a[0] - c[0]).det_hypot(a[1] - c[1]);
+            (0..=N).map(|i| t0 + d * i as f64 / N as f64).map(|t| [c[0] + r * t.det_cos(), c[1] + r * t.det_sin()]).collect()
         }
         Seg::QuarterEllipse { a, b, apex } => {
             let w = std::f64::consts::FRAC_1_SQRT_2;
             (0..=N)
                 .map(|i| {
                     let t = i as f64 / N as f64;
-                    let (b0, b1, b2) = ((1.0 - t).powi(2), 2.0 * t * (1.0 - t) * w, t * t);
+                    let (b0, b1, b2) = ((1.0 - t).det_powi(2), 2.0 * t * (1.0 - t) * w, t * t);
                     let d = b0 + b1 + b2;
                     [(a[0] * b0 + apex[0] * b1 + b[0] * b2) / d, (a[1] * b0 + apex[1] * b1 + b[1] * b2) / d]
                 })
@@ -210,7 +211,7 @@ fn points(seg: &Seg) -> Vec<[f64; 2]> {
 /// Pappus: the volume a closed profile (segments in any direction, end to end) sweeps about the
 /// axis. The segments are chained by their ends, each turned round where it runs backwards.
 fn revolved(segs: &[Seg]) -> f64 {
-    let close = |p: [f64; 2], q: [f64; 2]| (p[0] - q[0]).hypot(p[1] - q[1]) < 1e-6;
+    let close = |p: [f64; 2], q: [f64; 2]| (p[0] - q[0]).det_hypot(p[1] - q[1]) < 1e-6;
     let mut loop_pts: Vec<[f64; 2]> = Vec::new();
     for seg in segs {
         let mut p = points(seg);
@@ -474,7 +475,7 @@ fn brute_count(otl: f64, od: f64, pitch: f64, angle_deg: f64) -> usize {
                 let shift = if stagger && j.rem_euclid(2) == 1 { w / 2.0 } else { 0.0 };
                 for i in -n..=n {
                     let (u, v) = (i as f64 * w + u0 + shift, j as f64 * h + v0);
-                    if u.hypot(v) <= r {
+                    if u.det_hypot(v) <= r {
                         c += 1;
                     }
                 }
@@ -535,7 +536,7 @@ fn bundle_layouts_match_the_hand_counts() {
         let lanes = l["lanes"].as_array().unwrap();
         for h in l["holes"].as_array().unwrap() {
             let (u, v) = (h["u"].as_f64().unwrap(), h["v"].as_f64().unwrap());
-            assert!(u.hypot(v) <= (otl - od) / 2.0 + 1e-6, "{d}: {h} outside the OTL");
+            assert!(u.det_hypot(v) <= (otl - od) / 2.0 + 1e-6, "{d}: {h} outside the OTL");
             for lane in lanes {
                 let (at, w) = (lane["at_mm"].as_f64().unwrap(), lane["width_mm"].as_f64().unwrap());
                 let x = if lane["kind"] == json!("vertical") { u } else { v };

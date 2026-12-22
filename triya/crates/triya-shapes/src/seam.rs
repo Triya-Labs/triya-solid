@@ -3,6 +3,7 @@
 //! Girth seams: circles about the axis where two shell parts are welded together.
 
 use crate::v3::{V3, dot, mul, norm, sub, unit};
+use cad_geom::det::DetMath as _;
 
 /// A girth seam: the circle of radius `r` about the axis at axial position `z`, between the parts
 /// `before` and `after`.
@@ -20,7 +21,7 @@ pub fn distance_to_circle(p: V3, axis: V3, z: f64, r: f64) -> f64 {
     let Some(ax) = unit(axis) else { return f64::INFINITY };
     let pz = dot(p, ax);
     let rho = norm(sub(p, mul(ax, pz)));
-    let d = (rho - r).hypot(pz - z);
+    let d = (rho - r).det_hypot(pz - z);
     if d.is_finite() { d } else { f64::INFINITY }
 }
 

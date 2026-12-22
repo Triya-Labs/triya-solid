@@ -1,6 +1,47 @@
 # Upstream map: SolidCraft for the Triya Solid fork
 
-## v0.55.0 delta (base since 2026-12-05)
+## v0.69.1 delta (base since 2026-12-22)
+
+Upstream `a8f497e` (21 Dec 2026), 23,864 commits after v0.55.0; design format 78 → 98. Merged with a
+merge commit against base v0.55.0 (7 text conflicts: `.gitattributes`, `NOTICE`, `README.md`,
+`ui-egui/documents.rs`, `help.rs`, `workspace.rs`, `xtask/layers.rs`).
+
+- **Command families in their own crates**: `solidcraft_engine_app::install()` must run before the
+  first command lookup, or the lookup panics on purpose. `triya_ui::register`, `triya-cli` and both
+  app shells call it; Triya's test binaries get it from the dev-dependency
+  `solidcraft-engine-app` with `test-support`.
+- **Features**: the workspace dependencies are `default-features = false`. An app turns on `solidcore`
+  (the kernel; without it there is none), `mesh-convert`, `cadir` and `profile` itself; Triya's crates
+  turn `solidcore` on for their own tests, so `cargo test -p triya-vessel` alone has a kernel.
+- **Object ids**: timeline groups (and the other saved ids) are `solidcraft_engine::doc::ids::ObjectId`:
+  128-bit, written as a string; an older design's numbered id reads and writes as its number. Read
+  them with `ObjectId::from_json`: `as_u64()` gives `None` without an error.
+- **Build stamp**: `help::commit()` and `help::build_date()` are functions a program fills at start-up
+  (`help::set_build`, `io::set_source_commit`) from its own build script (`build_stamp.rs`).
+- **File dialogs**: `Services::pick_open` takes `&[OpenFilter]` (label and extensions);
+  `pick_open_many` is new. A design's Save As passes `io::formats::DESIGN_SAVE_EXTS` (`.sc`, `.scprt`,
+  `.scasm`, `.json`), a drawing's `.scdwg`; the extension is only a label.
+- **Ribbon**: a new `ANNOTATE` tab sits between `INSPECT` and `MANAGE`; `VESSEL` stays last (seam 6).
+- **Web shell**: `src/ahead_worker.rs` evaluates undo, redo, history and parameter changes in a worker
+  (`solidcraft_engine::browser_ahead`), `src/mesh_loader.rs` and `mesh_wire.rs` mesh reference bodies
+  there, `src/pen_detection*` finds pens over WebHID. The loading screen has a logo and a progress bar
+  (`solidcraft_progress`); Triya's names its own icon.
+- **Desktop**: `apps/solidcraft` is a library (`solidcraft::run()`); `control_server.rs` (compiled into
+  `triya` through `#[path]`) needs `solidcraft-engine-app`.
+- **Layers**: a new chain `engine → engine-cam → engine-app`; Triya's crates sit beside the engine.
+- **Weld beads** (`weld.create`) are drawn, not solids: they are in no mass, parts list or STEP.
+- **Maths**: `clippy.toml` refuses `f64::sin`, `powi`, `hypot` and the other functions of the platform's
+  C library, whose last bits differ between the browser and the desktop. Triya's crates call
+  `cad_geom::det` (one of solidcore's open maths crates) through `use cad_geom::det::DetMath as _;`:
+  `x.det_sin()`. `f64::sqrt`, `abs`, `round` and the like stay.
+- **Drawing dimensions**: `drawing.dimension.add` and `.inspect` on a view with centre lines draw the
+  whole view to lay the dimension out clear of them; `triya-ga` dimensions a view before it adds its own.
+- **Free memory**: `inspect.clearance` refuses under 256 MiB of available memory; in a container with a
+  memory limit the page cache counts as used, so `hx.pull` can fail there for no real reason.
+- **Icons**: 68 new ids (weld symbols, contours and sides, drag scopes, T-splines, …).
+- **Workflows**: five new ones left out (`patches/PATCHES.md` "Left out").
+
+## v0.55.0 delta (base from 2026-12-05 to 2026-12-22)
 
 Upstream `021f715` (4 Dec 2026), 11,788 commits after v0.53.0; design format 76 → 78, drawing
 format 15. Merged with a merge commit against base v0.53.0 (4 text conflicts: `.gitattributes`,

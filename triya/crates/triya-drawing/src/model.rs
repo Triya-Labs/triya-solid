@@ -4,6 +4,7 @@
 //! bottom-left corner, y up; a view's edges are in view millimetres (the model's, projected) and
 //! placed on the sheet at `origin` with `scale`.
 
+use cad_geom::det::DetMath as _;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -34,7 +35,7 @@ impl P2 {
         P2::new(self.x * k, self.y * k)
     }
     pub fn len(self) -> f64 {
-        self.x.hypot(self.y)
+        self.x.det_hypot(self.y)
     }
     pub fn dist(self, o: P2) -> f64 {
         self.sub(o).len()
@@ -192,13 +193,13 @@ impl Edge {
 
 /// The point at `angle` on the circle about `c` of radius `r`.
 pub fn angle_pt(c: P2, r: f64, angle: f64) -> P2 {
-    P2::new(c.x + r * angle.cos(), c.y + r * angle.sin())
+    P2::new(c.x + r * angle.det_cos(), c.y + r * angle.det_sin())
 }
 
 /// The point at parameter `t` on an ellipse.
 pub fn ellipse_pt(c: P2, rx: f64, ry: f64, rotation: f64, t: f64) -> P2 {
-    let (sr, cr) = rotation.sin_cos();
-    let (x, y) = (rx * t.cos(), ry * t.sin());
+    let (sr, cr) = rotation.det_sin_cos();
+    let (x, y) = (rx * t.det_cos(), ry * t.det_sin());
     P2::new(c.x + x * cr - y * sr, c.y + x * sr + y * cr)
 }
 

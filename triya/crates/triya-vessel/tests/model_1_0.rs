@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use solidcraft_engine::Session;
 use solidcraft_engine::doc::metadata::Owner;
 use solidcraft_engine::io::{read_design, write_design, write_design_container};
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use triya_vessel::model::{SCHEMA, SCHEMA_0_1, VesselDoc};
 use triya_vessel::storage::{META_KEY, METADATA_KEY, MODEL_KEY, REGEN_KEY};
 

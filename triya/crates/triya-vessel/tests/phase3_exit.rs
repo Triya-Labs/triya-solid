@@ -9,6 +9,7 @@
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 
 /// About 17 minutes (two nozzles take the slow fallback), so it runs in its own CI job
 /// (`triya-ci.yml`, "Phase 3 exit") with `--ignored` rather than in the crates job.

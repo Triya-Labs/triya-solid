@@ -47,6 +47,7 @@
 //! two differ in the welds, which the drawing shows. A pad is a plate of `thickness_mm` on the
 //! host's outside, out to `width_mm` beyond the neck OD, conforming to the host.
 
+use cad_geom::det::DetMath as _;
 use serde_json::json;
 use triya_stdlib::{FlangeKind, TableSet};
 
@@ -99,7 +100,7 @@ pub fn vessel_axis(o: Orientation) -> V3 {
 
 /// `v` (perpendicular to the unit `k`) turned by `angle` about `k` (right hand).
 fn turn(v: V3, k: V3, angle: f64) -> V3 {
-    let (s, c) = angle.sin_cos();
+    let (s, c) = angle.det_sin_cos();
     add(mul(v, c), mul(cross(k, v), s))
 }
 
@@ -140,13 +141,13 @@ pub fn surface(st: &Station, rho: f64, z: f64, off: f64) -> Option<f64> {
             Some(match shape {
                 HeadShape::Ellipsoidal => {
                     let (a, b) = (rs + off, dish + off);
-                    ((rho / a).hypot(w / b) - 1.0) * a.min(b)
+                    ((rho / a).det_hypot(w / b) - 1.0) * a.min(b)
                 }
                 HeadShape::Torispherical { crown_r: l, knuckle_r: r } => {
-                    let c = ((l - r).powi(2) - (rs - r).powi(2)).max(0.0).sqrt();
+                    let c = ((l - r).det_powi(2) - (rs - r).det_powi(2)).max(0.0).sqrt();
                     // In the knuckle when the point is further from the axis, seen from the
                     // crown centre, than the knuckle centre is.
-                    if rho * c >= (w + c) * (rs - r) { (rho - (rs - r)).hypot(w) - (r + off) } else { rho.hypot(w + c) - (l + off) }
+                    if rho * c >= (w + c) * (rs - r) { (rho - (rs - r)).det_hypot(w) - (r + off) } else { rho.det_hypot(w + c) - (l + off) }
                 }
             })
         }
@@ -256,7 +257,7 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
             };
             // A cone's radius at the elevation (its wall measured square to the cone).
             let ri = host.radius_at(z).ok_or_else(|| invalid(a, format!("at {z:.1} mm it is not on its host `{}`", host.id)))?;
-            ro = ri + host.thickness / host.half_apex_deg.map_or(1.0, |d| d.to_radians().cos());
+            ro = ri + host.thickness / host.half_apex_deg.map_or(1.0, |d| d.to_radians().det_cos());
             let on_axis = mul(ax, z);
             match f {
                 Frame::Radial => (on_axis, u, 0.0),
@@ -271,7 +272,7 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
                 }
                 Frame::Tangential { offset_mm: None } => (add(on_axis, mul(t, ri - neck_od / 2.0)), u, 0.0),
                 Frame::Tilted { tilt_deg } => {
-                    let (s, c) = tilt_deg.to_radians().sin_cos();
+                    let (s, c) = tilt_deg.to_radians().det_sin_cos();
                     let d = add(mul(u, c), mul(ax, s));
                     // Through the shell's outside at the elevation; s = 0 on the vessel axis.
                     (sub(add(on_axis, mul(u, ro)), mul(d, ro / c)), d, 0.0)
@@ -821,7 +822,7 @@ fn footprint_on_host(gl: &Global, a: &Attachment, host: &Station, g: &NozzleGeom
     let r = g.footprint_r();
     for k in 0..16 {
         let th = std::f64::consts::TAU * f64::from(k) / 16.0;
-        let side = add(mul(e1, r * th.cos()), mul(e2, r * th.sin()));
+        let side = add(mul(e1, r * th.det_cos()), mul(e2, r * th.det_sin()));
         for s in [g.frame.s_inner.min(g.s_start), g.frame.s_outer + g.pad.map_or(0.0, |p| p.thickness)] {
             let z = dot(add(g.frame.at(s), side), ax);
             // The wall's outside reaches one thickness past either end (a bottom head's apex).
@@ -884,7 +885,7 @@ pub fn expected_change(gl: &Global, host: &Station, g: &NozzleGeom, n: usize) ->
             let rr = r0 + (i as f64 + 0.5) * dr;
             for j in 0..n {
                 let th = std::f64::consts::TAU * (j as f64 + 0.5) / n as f64;
-                cells.push((rr, rr * th.cos(), rr * th.sin(), rr * dr * std::f64::consts::TAU / n as f64));
+                cells.push((rr, rr * th.det_cos(), rr * th.det_sin(), rr * dr * std::f64::consts::TAU / n as f64));
             }
         }
     }
@@ -951,7 +952,7 @@ fn footprint_lines(g: &NozzleGeom, r: f64) -> Vec<V3> {
     for k in [0.5, 0.85, 1.0] {
         for j in 0..32 {
             let th = std::f64::consts::TAU * f64::from(j) / 32.0;
-            out.push(add(g.frame.origin, add(mul(e1, k * r * th.cos()), mul(e2, k * r * th.sin()))));
+            out.push(add(g.frame.origin, add(mul(e1, k * r * th.det_cos()), mul(e2, k * r * th.det_sin()))));
         }
     }
     out
@@ -1026,7 +1027,7 @@ fn mid_wall_cut(gl: &Global, r: &Resolved, host: &Station, g: &NozzleGeom, targe
         }
         ("head", Profile::Head { shape: HeadShape::Torispherical { crown_r: l, knuckle_r: kr }, .. }) => {
             let (tl, out, rs) = head_tl(host)?;
-            let c = ((l - kr).powi(2) - (rs - kr).powi(2)).max(0.0).sqrt();
+            let c = ((l - kr).det_powi(2) - (rs - kr).det_powi(2)).max(0.0).sqrt();
             // Only when the whole footprint meets the crown: radially within the knuckle line.
             let ok = footprint_lines(g, g.footprint_r()).iter().all(|o| {
                 let s = crossing(host, ax, *o, g.frame.dir, g.frame.s_cavity, g.frame.s_cavity + 4.0 * (rs + l), 0.0);
@@ -1084,7 +1085,7 @@ pub fn plan(gl: &Global, r: &Resolved, host: &Station, g: &mut NozzleGeom) -> Re
         // trim tube only spans the pad rod (with 10 mm to spare): a tube as long as the course
         // made the kernel's cut fail, slowly, on a 3 m course (vessel A, 18 Oct).
         let ends = [g.frame.at(s0), g.frame.at(top + 1.0)].map(|p| sub(p, off));
-        let spread = rp * (1.0 - dot(g.frame.dir, ax).powi(2)).max(0.0).sqrt();
+        let spread = rp * (1.0 - dot(g.frame.dir, ax).det_powi(2)).max(0.0).sqrt();
         let zs = ends.map(|p| dot(p, ax));
         let z0 = zs[0].min(zs[1]) - spread - 10.0;
         let z1 = zs[0].max(zs[1]) + spread + 10.0;
@@ -1244,7 +1245,7 @@ pub const GROOVE_SIDE_DEG: f64 = 23.0;
 pub fn groove_section(g: &NozzleGeom) -> Option<Vec<[f64; 2]>> {
     let (p, depth, width) = g.flange?.groove?;
     let (rp, f) = (p / 2.0, g.s_face);
-    let bottom = (width - 2.0 * depth * GROOVE_SIDE_DEG.to_radians().tan()).max(0.2 * width);
+    let bottom = (width - 2.0 * depth * GROOVE_SIDE_DEG.to_radians().det_tan()).max(0.2 * width);
     Some(vec![[rp - width / 2.0, f + 0.5], [rp + width / 2.0, f + 0.5], [rp + bottom / 2.0, f - depth], [rp - bottom / 2.0, f - depth]])
 }
 
@@ -1253,7 +1254,7 @@ pub fn groove_section(g: &NozzleGeom) -> Option<Vec<[f64; 2]>> {
 pub fn groove_volume(g: &NozzleGeom) -> f64 {
     match g.flange.and_then(|f| f.groove) {
         Some((p, depth, width)) => {
-            let bottom = (width - 2.0 * depth * GROOVE_SIDE_DEG.to_radians().tan()).max(0.2 * width);
+            let bottom = (width - 2.0 * depth * GROOVE_SIDE_DEG.to_radians().det_tan()).max(0.2 * width);
             std::f64::consts::PI * p * (width + bottom) / 2.0 * depth
         }
         None => 0.0,
@@ -1325,7 +1326,7 @@ pub fn flange_calls(gl: &Global, g: &NozzleGeom, holes: BoltHoles) -> Vec<Comman
     let z = cross(y, x);
     let hole = |k: u32, name: String| {
         let a = std::f64::consts::PI * f64::from(2 * k + 1) / f64::from(n);
-        let off = add(mul(x, f.bolt_circle / 2.0 * a.cos()), mul(z, f.bolt_circle / 2.0 * a.sin()));
+        let off = add(mul(x, f.bolt_circle / 2.0 * a.det_cos()), mul(z, f.bolt_circle / 2.0 * a.det_sin()));
         CommandCall {
             id: "solid.cylinder".into(),
             params: json!({"radius": f.bolt_hole / 2.0, "height": face - back + 2.0, "base": add(g.frame.at(back - 1.0), off), "axis": y,

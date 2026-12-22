@@ -7,6 +7,7 @@
 
 use crate::model::P2;
 use crate::{DrawingError, Result};
+use cad_geom::det::DetMath as _;
 
 /// Most hatch lines for one region.
 pub const MAX_LINES: usize = 20_000;
@@ -17,7 +18,7 @@ pub fn lines(loops: &[Vec<P2>], angle: f64, spacing: f64) -> Result<Vec<(P2, P2)
     if !(spacing.is_finite() && spacing > 0.0 && angle.is_finite()) {
         return Err(DrawingError::Invalid("hatch spacing and angle must be finite".into()));
     }
-    let (s, c) = angle.sin_cos();
+    let (s, c) = angle.det_sin_cos();
     // Rotate by −angle: the hatch lines become horizontal (y = const).
     let rot = |p: &P2| P2::new(p.x * c + p.y * s, -p.x * s + p.y * c);
     let back = |p: P2| P2::new(p.x * c - p.y * s, p.x * s + p.y * c);

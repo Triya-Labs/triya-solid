@@ -95,10 +95,10 @@ pub fn fingerprint(record: &Value) -> String {
     format!("{h:016x}")
 }
 
-/// The inspect command of an item kind and the parameter naming it.
+/// The inspect command of an item kind and the parameter naming it (a dimension's record is read
+/// from the drawing, see [`record`]).
 fn inspect_of(kind: &str) -> Option<(&'static str, &'static str)> {
     Some(match kind {
-        "dimension" => ("drawing.dimension.inspect", "dimension"),
         "note" => ("drawing.note.inspect", "note"),
         "centre_line" => ("drawing.center_line.inspect", "line"),
         "centre_mark" => ("drawing.center_mark.inspect", "mark"),
@@ -109,6 +109,12 @@ fn inspect_of(kind: &str) -> Option<(&'static str, &'static str)> {
 
 /// An item's record as the drawing has it now: `None` when it is gone.
 pub fn record(s: &mut Session, kind: &str, id: &str) -> Option<Value> {
+    if kind == "dimension" {
+        // Read from the drawing itself: since v0.69 inspect also lays the dimension out, and on a
+        // view with centre lines that draws the whole view again, for every dimension.
+        let id = solidcraft_engine::doc::ids::decode(id)?;
+        return serde_json::to_value(s.drawing("vessel.ga.update").ok()?.dimension(id)?).ok();
+    }
     let (cmd, key) = inspect_of(kind)?;
     let r = crate::call(s, cmd, json!({ key: id })).ok()?;
     r.get("record").cloned().or(Some(r))

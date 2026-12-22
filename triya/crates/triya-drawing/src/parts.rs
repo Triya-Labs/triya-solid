@@ -7,6 +7,7 @@
 //! corners swept round the axis plus the profile where the view sees it edge-on, a pipe its end
 //! circles and silhouettes. Bolt holes (cut cylinders) are end circles only.
 
+use cad_geom::det::DetMath as _;
 use serde_json::Value;
 use triya_vessel::emit::CommandCall;
 use triya_vessel::nozzle::{V3, add, cross, dot, mul, sub};
@@ -50,7 +51,7 @@ fn sample_seg(call: &CommandCall) -> Option<Vec<[f64; 2]>> {
                 (0..=16)
                     .map(|i| {
                         let t = f64::from(i) / 16.0;
-                        let (b0, b1, b2) = ((1.0 - t).powi(2), 2.0 * t * (1.0 - t) * w, t * t);
+                        let (b0, b1, b2) = ((1.0 - t).det_powi(2), 2.0 * t * (1.0 - t) * w, t * t);
                         let d = b0 + b1 + b2;
                         [(a[0] * b0 + c[0] * b1 + b[0] * b2) / d, (a[1] * b0 + c[1] * b1 + b[1] * b2) / d]
                     })
@@ -60,9 +61,9 @@ fn sample_seg(call: &CommandCall) -> Option<Vec<[f64; 2]>> {
         "sketch.arc.center_point" => {
             // Counter-clockwise from start to end about the centre (upstream's default).
             let (c, a, b) = (p2(call.params.get("center"))?, p2(call.params.get("start"))?, p2(call.params.get("end"))?);
-            let r = (a[0] - c[0]).hypot(a[1] - c[1]);
-            let t0 = (a[1] - c[1]).atan2(a[0] - c[0]);
-            let mut sweep = (b[1] - c[1]).atan2(b[0] - c[0]) - t0;
+            let r = (a[0] - c[0]).det_hypot(a[1] - c[1]);
+            let t0 = (a[1] - c[1]).det_atan2(a[0] - c[0]);
+            let mut sweep = (b[1] - c[1]).det_atan2(b[0] - c[0]) - t0;
             if sweep <= 0.0 {
                 sweep += std::f64::consts::TAU;
             }
@@ -70,7 +71,7 @@ fn sample_seg(call: &CommandCall) -> Option<Vec<[f64; 2]>> {
                 (0..=16)
                     .map(|i| {
                         let t = t0 + sweep * f64::from(i) / 16.0;
-                        [c[0] + r * t.cos(), c[1] + r * t.sin()]
+                        [c[0] + r * t.det_cos(), c[1] + r * t.det_sin()]
                     })
                     .collect(),
             )
@@ -126,7 +127,7 @@ pub fn draw_part(wire: &mut Wire, calls: &[CommandCall], layer: Layer) {
                 let full = angle >= std::f64::consts::TAU - 1e-9;
                 let a0 = if full { 0.0 } else { -angle / 2.0 };
                 let side = cross(axis, radial);
-                let at = |q: [f64; 2], phi: f64| add(o, add(mul(axis, q[1]), mul(add(mul(radial, phi.cos()), mul(side, phi.sin())), q[0])));
+                let at = |q: [f64; 2], phi: f64| add(o, add(mul(axis, q[1]), mul(add(mul(radial, phi.det_cos()), mul(side, phi.det_sin())), q[0])));
                 // Corners swept round the axis.
                 for s in &segs {
                     if let Some(q) = s.first()
@@ -147,7 +148,7 @@ pub fn draw_part(wire: &mut Wire, calls: &[CommandCall], layer: Layer) {
                 }
                 if let Some(w) = unit(cross(axis, wire.basis.toward)) {
                     for dir in [w, mul(w, -1.0)] {
-                        let phi = dot(dir, side).atan2(dot(dir, radial));
+                        let phi = dot(dir, side).det_atan2(dot(dir, radial));
                         let rel = (phi - a0).rem_euclid(std::f64::consts::TAU);
                         if full || rel <= angle {
                             at_phi.push(phi);

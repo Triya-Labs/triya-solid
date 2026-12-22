@@ -6,6 +6,7 @@
 //! default); `hx.lod` picks the level of detail and regenerates. Each change runs `hx.set`
 //! inside it, so it is one undo step and composes the stack again like any other change.
 
+use cad_geom::det::DetMath as _;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -428,8 +429,8 @@ pub(crate) fn bundle_set(s: &mut Session, p: &Value) -> solidcraft_engine::Resul
             let near = |holes: &[triya_shapes::tubesheet::Hole]| {
                 holes
                     .iter()
-                    .filter(|h| (h.u - at[0]).hypot(h.v - at[1]) <= reach)
-                    .min_by(|a, b| (a.u - at[0]).hypot(a.v - at[1]).total_cmp(&(b.u - at[0]).hypot(b.v - at[1])))
+                    .filter(|h| (h.u - at[0]).det_hypot(h.v - at[1]) <= reach)
+                    .min_by(|a, b| (a.u - at[0]).det_hypot(a.v - at[1]).total_cmp(&(b.u - at[0]).det_hypot(b.v - at[1])))
                     .map(|h| (h.u, h.v, h.kind))
             };
             let Some((u, v, _)) = near(&now.holes) else {
@@ -438,8 +439,8 @@ pub(crate) fn bundle_set(s: &mut Session, p: &Value) -> solidcraft_engine::Resul
             let default = near(&base.holes).map(|(_, _, k)| k);
             let mirror = hx.d.rear == crate::designation::Rear::U;
             edits.retain(|e| {
-                let same = (e.at[0] - u).hypot(e.at[1] - v) <= reach;
-                let twin = mirror && (e.at[0] - u).hypot(e.at[1] + v) <= reach;
+                let same = (e.at[0] - u).det_hypot(e.at[1] - v) <= reach;
+                let twin = mirror && (e.at[0] - u).det_hypot(e.at[1] + v) <= reach;
                 !(same || twin)
             });
             if default != Some(kind) {

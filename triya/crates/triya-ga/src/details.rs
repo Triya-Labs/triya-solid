@@ -18,6 +18,7 @@
 //! welds are, not their size: no calculations (owner decision 2026-12-01). Upstream's
 //! `drawing.weld` is still a placeholder in v0.53.0 (#7259), so a weld is a note with a leader.
 
+use cad_geom::det::DetMath as _;
 use std::collections::BTreeMap;
 
 use serde_json::json;
@@ -548,7 +549,7 @@ fn holes_in(run: &Run, frame: &ViewFrame, bodies: &[String]) -> Vec<(V3, f64)> {
         let q = frame.plane(c);
         if !out.iter().any(|(o, ro)| {
             let p = frame.plane(*o);
-            (p[0] - q[0]).hypot(p[1] - q[1]) < 1.0 || ((ro - r).abs() < 0.5 && norm(sub(*o, c)) < (4.0 * r).max(30.0))
+            (p[0] - q[0]).det_hypot(p[1] - q[1]) < 1.0 || ((ro - r).abs() < 0.5 && norm(sub(*o, c)) < (4.0 * r).max(30.0))
         }) {
             out.push((c, r));
         }
@@ -750,7 +751,7 @@ fn skirt_detail(s: &mut Session, run: &mut Run, skirt: String, sheet: &str, role
     let r_out = reach_r + 40.0;
     let mid_r = (r_in + r_out) / 2.0;
     let mid_z = (z0 - 40.0 + chair_top + 40.0) / 2.0;
-    let half = ((r_out - r_in) / 2.0).hypot((chair_top + 80.0 - z0) / 2.0);
+    let half = ((r_out - r_in) / 2.0).det_hypot((chair_top + 80.0 - z0) / 2.0);
     let (vc, text_top, room) = cell(slot);
     let scale = fit_scale(P2::new(2.0 * half, 2.0 * half), P2::new(room.x.min(room.y), room.x.min(room.y)));
     let key = format!("{role}.skirt");

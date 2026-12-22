@@ -5,6 +5,7 @@
 
 use crate::model::{Element, ElementKind, HeadPresetId, MAX_EXTRA_BYTES, VesselDoc};
 use crate::{commands, emit, eval};
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::doc::metadata::Owner;
 use solidcraft_engine::{EngineError, Session};
@@ -415,7 +416,7 @@ fn regenerate_builds_the_cylinder_in_one_undo_step() {
     let body = &st.bodies[0];
     assert_eq!(body.name, "Vessel S1");
     let m = solidcraft_engine::kernel::measure(&body.body).unwrap();
-    let expected = std::f64::consts::PI * (510.0f64.powi(2) - 500.0f64.powi(2)) * 2000.0;
+    let expected = std::f64::consts::PI * (510.0f64.det_powi(2) - 500.0f64.det_powi(2)) * 2000.0;
     assert!((m.volume - expected).abs() / expected < 1e-3, "volume {} vs {expected}", m.volume);
     assert!((m.bbox.min.z - 0.0).abs() < 1e-6 && (m.bbox.max.z - 2000.0).abs() < 1e-6, "{:?}", m.bbox);
     assert!((m.bbox.max.x - 510.0).abs() < 1e-3, "{:?}", m.bbox);
@@ -429,7 +430,7 @@ fn regenerate_builds_the_cylinder_in_one_undo_step() {
     let st = s.model.state();
     assert_eq!(st.bodies.len(), 1, "the old body went with its features");
     let m = solidcraft_engine::kernel::measure(&st.bodies[0].body).unwrap();
-    let expected = std::f64::consts::PI * (408.0f64.powi(2) - 400.0f64.powi(2)) * 1000.0;
+    let expected = std::f64::consts::PI * (408.0f64.det_powi(2) - 400.0f64.det_powi(2)) * 1000.0;
     assert!((m.volume - expected).abs() / expected < 1e-3, "volume {} vs {expected}", m.volume);
 
     // Undo takes the whole regeneration back at once.
@@ -486,7 +487,7 @@ fn cylinder_volume_matches_analytic() {
     assert_eq!(st.bodies.len(), 1);
     let m = solidcraft_engine::kernel::measure(&st.bodies[0].body).unwrap();
     // 1000 ID × 10 t × 2000 L shell: π (510² − 500²) · 2000.
-    let expected = std::f64::consts::PI * (510.0f64.powi(2) - 500.0f64.powi(2)) * 2000.0;
+    let expected = std::f64::consts::PI * (510.0f64.det_powi(2) - 500.0f64.det_powi(2)) * 2000.0;
     // 0.1 %: the revolve is exact geometry; the kernel's measure integrates a tessellation.
     assert!((m.volume - expected).abs() / expected < 1e-3, "volume {} vs {expected}", m.volume);
 }
@@ -675,7 +676,7 @@ fn close(a: f64, b: f64, tol: f64) -> bool {
 fn stations_of_a_seven_element_vertical_vessel_match_hand_calc() {
     let r = eval::resolve(&reference(0)).unwrap();
     let got: Vec<(&str, f64, f64, f64, f64)> = r.stations.iter().map(|s| (s.id.as_str(), s.z_from, s.z_to, s.r_from, s.r_to)).collect();
-    let h6 = 2200.0 - (2068.0f64.powi(2) - 968.0f64.powi(2)).sqrt();
+    let h6 = 2200.0 - (2068.0f64.det_powi(2) - 968.0f64.det_powi(2)).sqrt();
     assert!(close(h6, 372.543, 1e-3), "{h6}");
     let want = [
         ("E0", -2500.0, 0.0, 802.0, 802.0),
@@ -855,8 +856,8 @@ fn tori_dish_volume(r_s: f64, l: f64, r: f64) -> f64 {
     let c = (a * a - b * b).sqrt();
     let s_t = r * c / a;
     let h = l - c;
-    let knuckle = (b * b + r * r) * s_t - s_t.powi(3) / 3.0 + b * (s_t * (r * r - s_t * s_t).sqrt() + r * r * (s_t / r).asin());
-    let crown = l * l * (h - s_t) - ((h + c).powi(3) - (s_t + c).powi(3)) / 3.0;
+    let knuckle = (b * b + r * r) * s_t - s_t.det_powi(3) / 3.0 + b * (s_t * (r * r - s_t * s_t).sqrt() + r * r * (s_t / r).det_asin());
+    let crown = l * l * (h - s_t) - ((h + c).det_powi(3) - (s_t + c).det_powi(3)) / 3.0;
     PI * (knuckle + crown)
 }
 
@@ -910,23 +911,23 @@ fn the_torispherical_closed_form_agrees_with_the_handbook() {
     assert!((v / 1e9 - 0.0809).abs() < 0.0809 * 0.01, "{}", v / 1e9);
     // A hemisphere is the limit r = L = R.
     let hemi = tori_dish_volume(500.0, 500.0 + 1e-9, 500.0 - 1e-9);
-    assert!((hemi - 2.0 / 3.0 * PI * 500f64.powi(3)).abs() / hemi < 1e-6);
+    assert!((hemi - 2.0 / 3.0 * PI * 500f64.det_powi(3)).abs() / hemi < 1e-6);
 }
 
 #[test]
 fn ellipsoidal_and_hemispherical_heads_match_analytic_volume() {
     let sf = 40.0;
-    let ring = PI * (510f64.powi(2) - 500f64.powi(2)) * sf;
+    let ring = PI * (510f64.det_powi(2) - 500f64.det_powi(2)) * sf;
     let (v, _) = build_and_measure(head_el(HeadPresetId::Ellipsoidal21, sf, None, None), None);
-    within(v, 2.0 / 3.0 * PI * (510f64.powi(2) * 260.0 - 500f64.powi(2) * 250.0) + ring, "2:1 ellipsoidal");
+    within(v, 2.0 / 3.0 * PI * (510f64.det_powi(2) * 260.0 - 500f64.det_powi(2) * 250.0) + ring, "2:1 ellipsoidal");
     let (v, _) = build_and_measure(head_el(HeadPresetId::Hemispherical, sf, None, None), None);
-    within(v, 2.0 / 3.0 * PI * (510f64.powi(3) - 500f64.powi(3)) + ring, "hemispherical");
+    within(v, 2.0 / 3.0 * PI * (510f64.det_powi(3) - 500f64.det_powi(3)) + ring, "hemispherical");
 }
 
 #[test]
 fn torispherical_heads_match_analytic_volume() {
     let sf = 30.0;
-    let ring = PI * (510f64.powi(2) - 500f64.powi(2)) * sf;
+    let ring = PI * (510f64.det_powi(2) - 500f64.det_powi(2)) * sf;
     let t = 10.0;
     for (preset, crown, knuckle) in [
         (HeadPresetId::AsmeFd, 1000.0, 60.0),
@@ -970,21 +971,21 @@ fn cone_el(knuckle_large: Option<f64>, knuckle_small: Option<f64>) -> Element {
 /// π ∫ (x_o² − x_i²) du over the cone, the outside being the concentric offset of the inside
 /// (large knuckle + t, small knuckle − t, line + t), by Simpson's rule on 20 000 intervals.
 fn cone_volume(r_l: f64, r_s: f64, k_l: f64, k_s: f64, len: f64, t: f64, alpha: f64) -> f64 {
-    let (sa, ca) = alpha.sin_cos();
+    let (sa, ca) = alpha.det_sin_cos();
     let c = (r_l - k_l) * ca + k_l;
     let x = |u: f64, off: f64| {
         let (kl, ks) = (k_l + off, k_s - off);
         if k_l > 0.0 && u <= kl * sa {
             (r_l - k_l) + (kl * kl - u * u).sqrt()
         } else if k_s > 0.0 && u >= len - ks * sa {
-            (r_s + k_s) - (ks * ks - (len - u).powi(2)).sqrt()
+            (r_s + k_s) - (ks * ks - (len - u).det_powi(2)).sqrt()
         } else {
             (c + off - u * sa) / ca
         }
     };
     let n = 20_000;
     let hstep = len / f64::from(n);
-    let f = |u: f64| x(u, t).powi(2) - x(u, 0.0).powi(2);
+    let f = |u: f64| x(u, t).det_powi(2) - x(u, 0.0).det_powi(2);
     let mut sum = f(0.0) + f(len);
     for i in 1..n {
         sum += f(f64::from(i) * hstep) * if i % 2 == 1 { 4.0 } else { 2.0 };
@@ -998,9 +999,9 @@ fn cones_match_analytic_volume() {
     let (v, r) = build_and_measure(cone_el(None, None), None);
     let st = r.station("K1").unwrap();
     let alpha = st.half_apex_deg.unwrap().to_radians();
-    assert!((alpha - (200.0f64 / 600.0).atan()).abs() < 1e-12);
+    assert!((alpha - (200.0f64 / 600.0).det_atan()).abs() < 1e-12);
     let frustum = |a: f64, b: f64| PI * 600.0 / 3.0 * (a * a + a * b + b * b);
-    let off = 10.0 / alpha.cos();
+    let off = 10.0 / alpha.det_cos();
     within(v, frustum(500.0 + off, 300.0 + off) - frustum(500.0, 300.0), "bare cone");
     assert!((cone_volume(500.0, 300.0, 0.0, 0.0, 600.0, 10.0, alpha) - (frustum(500.0 + off, 300.0 + off) - frustum(500.0, 300.0))).abs() < 1.0);
     // Toriconical: knuckles at both ends, then at the large end only.
@@ -1026,7 +1027,7 @@ fn flat_cover_matches_analytic_volume() {
     // A disc out to the shell's outside radius 510, 40 thick.
     let (v, r) = build_and_measure(cover, None);
     assert_eq!(r.station("F1").map(|s| s.r_from), Some(510.0));
-    within(v, PI * 510f64.powi(2) * 40.0, "flat cover");
+    within(v, PI * 510f64.det_powi(2) * 40.0, "flat cover");
 }
 
 /// Phase 2 exit (without attachments): vessel A's shell regenerates into seven bodies, its
@@ -1122,7 +1123,7 @@ fn skirt_with_base_ring_matches_analytic_volume() {
     doc2.elements.truncate(3);
     let (_, v, _) = regenerate_doc(&doc2, "Vessel E0");
     // Ring 1500/1900 × 20, shell r 802 … 812 from 20 up to 2500.
-    let analytic = PI * (950f64.powi(2) - 750f64.powi(2)) * 20.0 + PI * (812f64.powi(2) - 802f64.powi(2)) * 2480.0;
+    let analytic = PI * (950f64.det_powi(2) - 750f64.det_powi(2)) * 20.0 + PI * (812f64.det_powi(2) - 802f64.det_powi(2)) * 2480.0;
     within(v, analytic, "skirt");
     // A base ring that does not reach the skirt wall is refused.
     let mut bad = doc2.clone();
@@ -1157,7 +1158,7 @@ fn explicit_body_flange_matches_analytic_volume_and_bolt_count() {
     };
     assert!(hub(f1) && !hub(f2), "the pair faces each other");
     let section = [[500.0, 0.0], [508.0, 0.0], [530.0, 120.0], [627.5, 120.0], [627.5, 180.0], [500.0, 180.0]];
-    let holes = 28.0 * PI * 16.5f64.powi(2) * 60.0;
+    let holes = 28.0 * PI * 16.5f64.det_powi(2) * 60.0;
     let (s, v, reply) = regenerate_doc(&doc, "Vessel F1");
     within(v, revolved_polygon(&section) - holes, "explicit body flange F1");
     let st = s.model.state();

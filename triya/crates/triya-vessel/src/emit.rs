@@ -47,6 +47,7 @@
 //! which `vessel.regenerate` writes to upstream's parameter table so users can read (and later
 //! adopt) them.
 
+use cad_geom::det::DetMath as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -133,10 +134,10 @@ fn dish(shape: HeadShape, r_shell: f64, depth: f64, tl: f64, dir: f64, off: f64)
         HeadShape::Ellipsoidal => vec![Seg::QuarterEllipse { a: start, b: axis, apex: [start[0], axis[1]] }],
         HeadShape::Torispherical { crown_r: l, knuckle_r: r } => {
             let k = [r_shell - r, tl];
-            let c_len = ((l - r).powi(2) - (r_shell - r).powi(2)).max(0.0).sqrt();
+            let c_len = ((l - r).det_powi(2) - (r_shell - r).det_powi(2)).max(0.0).sqrt();
             let c = [0.0, tl - dir * c_len];
             let (dx, dy) = (k[0] - c[0], k[1] - c[1]);
-            let n = dx.hypot(dy);
+            let n = dx.det_hypot(dy);
             if !(n > 0.0) {
                 return Err(VesselError::Invalid("degenerate torispherical head".into()));
             }
@@ -150,7 +151,7 @@ fn dish(shape: HeadShape, r_shell: f64, depth: f64, tl: f64, dir: f64, off: f64)
 /// straight skirt: the thickness).
 pub fn skirt_wall_across(st: &Station) -> f64 {
     let h = st.z_to - st.z_from;
-    if h > 0.0 { st.thickness / ((st.r_from - st.r_to) / h).atan().cos() } else { st.thickness }
+    if h > 0.0 { st.thickness / ((st.r_from - st.r_to) / h).det_atan().det_cos() } else { st.thickness }
 }
 
 /// The closed half-profile of a station.
@@ -257,7 +258,7 @@ fn cone(st: &Station, knuckle_from: f64, knuckle_to: f64) -> Result<Vec<Seg>> {
     let (r_l, r_s, k_l, k_s) =
         if large_first { (st.r_from, st.r_to, knuckle_from, knuckle_to) } else { (st.r_to, st.r_from, knuckle_to, knuckle_from) };
     let alpha = st.half_apex_deg.map(f64::to_radians).ok_or_else(|| VesselError::Invalid(format!("element `{}`: unresolved cone", st.id)))?;
-    let (sa, ca) = alpha.sin_cos();
+    let (sa, ca) = alpha.det_sin_cos();
     // In (x, u), u from the large end. The inside line: x cos α + u sin α = c.
     let c_in = (r_l - k_l) * ca + k_l;
     let c_out = c_in + t;
@@ -427,7 +428,7 @@ fn bolt_holes(
     };
     let axis = station_axis(st, orientation);
     let a = std::f64::consts::PI / f64::from(g.bolt_count.max(1));
-    let centre = [g.bolt_circle / 2.0 * a.cos(), g.bolt_circle / 2.0 * a.sin()];
+    let centre = [g.bolt_circle / 2.0 * a.det_cos(), g.bolt_circle / 2.0 * a.det_sin()];
     let hole = format!("Vessel {} bolt hole", st.id);
     let sketch_ref = format!("{REF}{first}.sketch");
     let mut out = vec![

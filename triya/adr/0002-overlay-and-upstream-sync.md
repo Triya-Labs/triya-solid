@@ -80,3 +80,15 @@ release branch, git sees two merge bases; the merge is built with `git merge-tre
 two-parent merge commit. The base for the seam whitelist, the patches and the round-trip job is
 now v0.55.0. Designs saved from now on are `solidcraft/78` and open in SolidCraft v0.55.0 and
 later. No new file came under `LICENSE-BRAND`; four new icon ids got Triya's own masters.
+
+## Amendment 5, 2026-12-22 — v0.69.1 (beta base)
+The owner (Shubham, 2026-12-22) asked for one last base move before the beta on 1 January 2027: onto
+upstream v0.69.1 (`a8f497e`, 23,864 commits after v0.55.0), for its speed work and its weld and
+fillet improvements. Same procedure as amendment 4, with v0.55.0 as the merge base. The base for the
+seam whitelist, the patches and the round-trip job is now v0.69.1. Designs saved from now on are
+`solidcraft/98` and open in SolidCraft v0.69.1 and later. No further base move before the beta, unless
+an upstream release fixes a crash or data loss we can reproduce.
+
+New in what an upgrade must check: upstream's new workflow files are left out of the repository
+(`patches/PATCHES.md` "Left out"), because a workflow on main runs, and the nightly ones bill the
+owner's Blacksmith account.

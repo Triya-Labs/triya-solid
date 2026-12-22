@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Helix</title>
+  <path d="M32 3L32 11M32 15.5L32 17M32 21.5L32 42.5M32 47L32 48.5M32 53L32 61" fill="none" stroke="#6f879c" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50 45C50 40 14 43 14 38" fill="none" stroke="#6f879c" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50 31C50 26 14 29 14 24" fill="none" stroke="#6f879c" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14 52C14 57 50 50 50 45" fill="none" stroke="#236ead" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14 38C14 43 50 36 50 31" fill="none" stroke="#236ead" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14 24C14 29 50 22 50 17" fill="none" stroke="#236ead" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="14" cy="52" r="3.8" fill="#236ead"/>
+  <circle cx="50" cy="17" r="3.8" fill="#236ead"/>
+</svg>

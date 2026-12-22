@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Joint folder</title>
+  <path d="M13.33 10.67L24 10.67L32 18.67L50.67 18.67A5.33 5.33 0 0 1 56 24L56 45.33A5.33 5.33 0 0 1 50.67 50.67L13.33 50.67A5.33 5.33 0 0 1 8 45.33L8 16A5.33 5.33 0 0 1 13.33 10.67" fill="#e2e8ef" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28 49L62 49" fill="none" stroke="#ffffff" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="45" cy="49" r="14" fill="#ffffff"/>
+  <path d="M29 49L37 49" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M53 49L59 49" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="45" cy="49" r="8" fill="#ffffff" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

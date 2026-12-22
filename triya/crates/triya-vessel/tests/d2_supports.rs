@@ -15,8 +15,10 @@
 //! the main ones with a closed form written out here from the inputs alone (0.1 %).
 #![allow(clippy::print_stderr)] // measurements go to the test log
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
@@ -77,7 +79,7 @@ fn hole(r: f64, ri: f64, ro: f64) -> f64 {
 
 /// The segment of a disc of radius `rr` beyond the chord `s` from its centre.
 fn segment(rr: f64, s: f64) -> f64 {
-    rr * rr * (s / rr).acos() - s * (rr * rr - s * s).sqrt()
+    rr * rr * (s / rr).det_acos() - s * (rr * rr - s * s).sqrt()
 }
 
 fn annulus(r0: f64, r1: f64) -> f64 {
@@ -103,9 +105,9 @@ fn d2_column_skirt_internals_and_outfit() {
     let (ri, ro) = (800.0, 810.0);
     let skirt = PI * (2.0 * ri + 10.0) * 1980.0 * 10.0 + annulus(800.0, 1000.0) * 20.0 - hole(260.0, ri, ro) - 4.0 * hole(31.0, ri, ro);
     close("skirt less its openings", vol(&b, "Vessel E0"), skirt, 1e-3);
-    let rho = (ri * ri - 260.0_f64.powi(2)).sqrt();
+    let rho = (ri * ri - 260.0_f64.det_powi(2)).sqrt();
     close("access sleeve", vol(&b, "Vessel SO1 sleeve"), annulus(250.0, 260.0) * (ro + 100.0 - rho), 1e-3);
-    let rho = (ri * ri - 31.0_f64.powi(2)).sqrt();
+    let rho = (ri * ri - 31.0_f64.det_powi(2)).sqrt();
     for k in 1..=4 {
         close(&format!("vent sleeve {k}"), vol(&b, &format!("Vessel SO2 sleeve {k}")), annulus(25.0, 31.0) * (ro + 50.0 - rho), 1e-3);
     }

@@ -33,6 +33,7 @@
 //! - wear plate: a sector of a cylinder on the shell (inside radius = the shell's outside
 //!   radius), `width_mm` along the axis, `angle_deg` about the bottom.
 
+use cad_geom::det::DetMath as _;
 use serde_json::json;
 use std::f64::consts::PI;
 use triya_stdlib::TableSet;
@@ -113,7 +114,7 @@ fn sample(segs: &[Seg]) -> Vec<P2> {
         match *s {
             Seg::Line(a, _) => out.push(a),
             Seg::Arc { c, a, b } => {
-                let (t0, t1) = ((a[1] - c[1]).atan2(a[0] - c[0]), (b[1] - c[1]).atan2(b[0] - c[0]));
+                let (t0, t1) = ((a[1] - c[1]).det_atan2(a[0] - c[0]), (b[1] - c[1]).det_atan2(b[0] - c[0]));
                 let mut d = t1 - t0;
                 while d > PI {
                     d -= 2.0 * PI;
@@ -121,11 +122,11 @@ fn sample(segs: &[Seg]) -> Vec<P2> {
                 while d <= -PI {
                     d += 2.0 * PI;
                 }
-                let r = (a[0] - c[0]).hypot(a[1] - c[1]);
+                let r = (a[0] - c[0]).det_hypot(a[1] - c[1]);
                 let n = 2048;
                 for i in 0..n {
                     let t = t0 + d * f64::from(i) / f64::from(n);
-                    out.push([c[0] + r * t.cos(), c[1] + r * t.sin()]);
+                    out.push([c[0] + r * t.det_cos(), c[1] + r * t.det_sin()]);
                 }
             }
             Seg::QuarterEllipse { a, b, apex } => {
@@ -134,7 +135,7 @@ fn sample(segs: &[Seg]) -> Vec<P2> {
                 let n = 2048;
                 for i in 0..n {
                     let t = f64::from(i) / f64::from(n);
-                    let (b0, b1, b2) = ((1.0 - t).powi(2), 2.0 * t * (1.0 - t) * w, t * t);
+                    let (b0, b1, b2) = ((1.0 - t).det_powi(2), 2.0 * t * (1.0 - t) * w, t * t);
                     let d = b0 + b1 + b2;
                     out.push([(a[0] * b0 + apex[0] * b1 + b[0] * b2) / d, (a[1] * b0 + apex[1] * b1 + b[1] * b2) / d]);
                 }
@@ -358,7 +359,7 @@ fn saddle(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, g: &mut
     let wear_t = wear_plate.map_or(0.0, |w| w.thk_mm);
     let rc = ro + wear_t;
     let half = contact_angle_deg.to_radians() / 2.0;
-    let (h, zh) = (rc * half.sin(), -rc * half.cos());
+    let (h, zh) = (rc * half.det_sin(), -rc * half.det_cos());
     let z_under = -ro - height_mm;
     let zb = z_under + base_plate.thk_mm;
     if !(zb < -rc - 1.0) {
@@ -508,7 +509,7 @@ pub fn outside_radius(st: &Station, z: f64) -> Option<f64> {
         ("cone", Profile::Conical { .. }) => {
             let ri = st.radius_at(z)?;
             let a = st.half_apex_deg.unwrap_or(0.0).to_radians();
-            Some(ri + st.thickness / a.cos().max(0.1))
+            Some(ri + st.thickness / a.det_cos().max(0.1))
         }
         ("head", Profile::Head { .. }) => {
             let r_max = st.r_from.max(st.r_to) + st.thickness;
@@ -596,7 +597,7 @@ impl Sec {
         match self {
             Sec::Pipe { od, .. } => od / 2.0,
             Sec::Angle { a, b, .. } => a.max(*b) / std::f64::consts::SQRT_2,
-            Sec::Outline { depth, width, .. } => depth.hypot(*width) / 2.0,
+            Sec::Outline { depth, width, .. } => depth.det_hypot(*width) / 2.0,
         }
     }
 }
@@ -623,8 +624,8 @@ pub fn section_outline(profile: &solidcraft_doc::frame::Profile, swap: bool) -> 
                     let (t0, t1) = (start + sweep * f64::from(i) / n, start + sweep * f64::from(i + 1) / n);
                     out.push(Seg::Arc {
                         c: p(center.x, center.y),
-                        a: p(center.x + radius * t0.cos(), center.y + radius * t0.sin()),
-                        b: p(center.x + radius * t1.cos(), center.y + radius * t1.sin()),
+                        a: p(center.x + radius * t0.det_cos(), center.y + radius * t0.det_sin()),
+                        b: p(center.x + radius * t1.det_cos(), center.y + radius * t1.det_sin()),
                     });
                 }
             }
@@ -729,7 +730,7 @@ fn legs(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, tables: &
                 let (half_w, centre) = match s {
                     Sec::Pipe { od, .. } => (od / 2.0, ri - od / 2.0),
                     Sec::Angle { a: aa, b: bb, .. } => (aa.max(*bb) / std::f64::consts::SQRT_2, ri - aa.max(*bb) / std::f64::consts::SQRT_2),
-                    Sec::Outline { depth, width, .. } => (depth.hypot(*width) / 2.0, ri - depth / 2.0),
+                    Sec::Outline { depth, width, .. } => (depth.det_hypot(*width) / 2.0, ri - depth / 2.0),
                 };
                 if !(centre - half_w > 0.0) {
                     return Err(invalid(a, "the leg is wider than the head"));
@@ -766,7 +767,7 @@ fn legs(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, tables: &
                     params: json!({"radius": od / 2.0 - wall, "height": length_mm + 2.0, "base": add(mul(ax, bottom - 1.0), mul(u, rho)), "axis": ax,
                         "operation": "cut", "targets": [name], "name": format!("{name} bore")}),
                 });
-                leg.volume -= PI * (od / 2.0 - wall).powi(2) * length_mm;
+                leg.volume -= PI * (od / 2.0 - wall).det_powi(2) * length_mm;
                 leg.stock = crate::bom::Stock::Pipe { od: *od, wall: *wall, length: *length_mm, size: None };
                 g.parts.push(leg);
                 mul(u, rho)
@@ -1438,7 +1439,7 @@ fn limpet_coil(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &TableSe
         }
         CommandCall { id: "solid.coil".into(), params: p }
     };
-    let length_at = |r: f64| n * (2.0 * PI * r).hypot(*pitch_mm);
+    let length_at = |r: f64| n * (2.0 * PI * r).det_hypot(*pitch_mm);
     let what = format!("limpet coil NPS {pipe_nps} sch {schedule}{}", if *half_pipe { " half pipe" } else { "" });
     // A whole pipe is the solid rod along its centreline: a hollow section has a hole, which a
     // coil cannot sweep, and cutting the bore along a helix takes the kernel tens of minutes.

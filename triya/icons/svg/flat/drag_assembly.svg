@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Drag assembly</title>
+  <path d="M8.5 46L55.5 46A2.5 2.5 0 0 1 58 48.5L58 55.5A2.5 2.5 0 0 1 55.5 58L8.5 58A2.5 2.5 0 0 1 6 55.5L6 48.5A2.5 2.5 0 0 1 8.5 46Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14.5 28L41.5 28A2.5 2.5 0 0 1 44 30.5L44 37.5A2.5 2.5 0 0 1 41.5 40L14.5 40A2.5 2.5 0 0 1 12 37.5L12 30.5A2.5 2.5 0 0 1 14.5 28Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14.5 10L27.5 10A2.5 2.5 0 0 1 30 12.5L30 19.5A2.5 2.5 0 0 1 27.5 22L14.5 22A2.5 2.5 0 0 1 12 19.5L12 12.5A2.5 2.5 0 0 1 14.5 10Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 16L58 16" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M51.4 20.52L58 16L51.4 11.48" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

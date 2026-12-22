@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Drag scope assembly</title>
+  <path d="M32 22L57.98 37L32 52L6.02 37Z" fill="#b9ddf8"/>
+  <path d="M6.02 44L32 59L32 52L6.02 37Z" fill="#328bd3"/>
+  <path d="M57.98 44L32 59L32 52L57.98 37Z" fill="#328bd3"/>
+  <path d="M32 22L57.98 37L32 52L6.02 37Z" fill="none" stroke="#236ead" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6.02 44L32 59L32 52L6.02 37Z" fill="none" stroke="#236ead" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M57.98 44L32 59L32 52L57.98 37Z" fill="none" stroke="#236ead" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 16L49.32 26L32 36L14.68 26Z" fill="#b9ddf8"/>
+  <path d="M14.68 37L32 47L32 36L14.68 26Z" fill="#328bd3"/>
+  <path d="M49.32 37L32 47L32 36L49.32 26Z" fill="#328bd3"/>
+  <path d="M32 16L49.32 26L32 36L14.68 26Z" fill="none" stroke="#236ead" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14.68 37L32 47L32 36L14.68 26Z" fill="none" stroke="#236ead" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M49.32 37L32 47L32 36L49.32 26Z" fill="none" stroke="#236ead" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 8L42.39 14L32 20L21.61 14Z" fill="#b9ddf8"/>
+  <path d="M21.61 26L32 32L32 20L21.61 14Z" fill="#328bd3"/>
+  <path d="M42.39 26L32 32L32 20L42.39 14Z" fill="#328bd3"/>
+  <path d="M32 8L42.39 14L32 20L21.61 14Z" fill="none" stroke="#236ead" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21.61 26L32 32L32 20L21.61 14Z" fill="none" stroke="#236ead" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42.39 26L32 32L32 20L42.39 14Z" fill="none" stroke="#236ead" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M47 14L60 14" fill="none" stroke="#236ead" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M54.64 17.67L60 14L54.64 10.33" fill="none" stroke="#236ead" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

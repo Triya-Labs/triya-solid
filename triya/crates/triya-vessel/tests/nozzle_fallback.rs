@@ -10,6 +10,7 @@
 
 use serde_json::json;
 use solidcraft_engine::Session;
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 
 #[test]
 fn a_pad_wider_than_its_shell_engages_the_fallback() {

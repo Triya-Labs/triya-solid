@@ -5,6 +5,7 @@
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use std::f64::consts::PI;
 
 /// A 1000 ID × 10 shell, 1500 long, between a 2:1 bottom head and an F&D top head.

@@ -14,6 +14,7 @@
 //! - **Marks**: each attachment's mark beside it.
 //! - **X-ray**: the view's hidden-edges style while on (restored when the workspace is left).
 
+use cad_geom::det::DetMath as _;
 use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, vec2};
 use serde_json::json;
 use solidcraft_engine::kernel::api::Vec3;
@@ -187,7 +188,7 @@ fn circle(proj: &Proj, c: V3, n: V3, r: f64) -> Vec<Pos2> {
     (0..=48)
         .filter_map(|i| {
             let a = i as f64 / 48.0 * std::f64::consts::TAU;
-            proj.to_screen(v3(add(c, add(mul(u, r * a.cos()), mul(v, r * a.sin())))))
+            proj.to_screen(v3(add(c, add(mul(u, r * a.det_cos()), mul(v, r * a.det_sin())))))
         })
         .collect()
 }
@@ -202,7 +203,7 @@ fn draw_nozzle(painter: &egui::Painter, proj: &Proj, g: &NozzleGeom, stroke: Str
     }
     for k in 0..4 {
         let a = k as f64 * std::f64::consts::FRAC_PI_2;
-        let off = add(mul(u, r * a.cos()), mul(v, r * a.sin()));
+        let off = add(mul(u, r * a.det_cos()), mul(v, r * a.det_sin()));
         if let (Some(p0), Some(p1)) = (proj.to_screen(v3(add(f.at(f.s_outer), off))), proj.to_screen(v3(add(f.at(g.s_neck_end), off)))) {
             painter.line_segment([p0, p1], stroke);
         }

@@ -1,7 +1,7 @@
 Triya Solid
 Copyright (c) 2026 Triya Solid contributors (Open Engineering Tools)
 
-Triya Solid is based on SolidCraft, version 0.53.0 (commit 3e72c48cab23928618506027d7832d0477d56b56),
+Triya Solid is based on SolidCraft, version 0.69.1 (commit a8f497e0835858b8fb9c623701bd998514811229),
 Copyright (c) 2026 SolidCraft contributors, licensed under MIT OR Apache-2.0
 (https://github.com/tangency-labs/solidcraft). SolidCraft's own NOTICE, LICENSE-MIT,
 LICENSE-APACHE, LICENSE-BRAND, ATTRIBUTION.md and THIRD-PARTY-LICENSES.txt are retained in this
@@ -36,3 +36,13 @@ Verify values against the current edition of the relevant standard before use.
 The Triya Solid mark is original artwork drawn in code (triya/crates/triya-brand/src/mark.rs);
 the web app's icon files are exports of it (ATTRIBUTION.md, "Triya Solid files"). It contains no
 SolidCraft artwork and no artwork from commercial CAD products.
+Most bundled assets are drawn in code or contributed originally; third-party fonts (Liberation Sans
+for sketch text, BIZ UDPGothic for web Japanese display) are licensed under SIL OFL 1.1. The
+per-file list is in ATTRIBUTION.md.
+
+SolidCraft is an independent project and is not affiliated with, sponsored by or endorsed by
+Autodesk, Dassault Systèmes, PTC, Siemens, Blender or any other CAD vendor. Fusion, AutoCAD,
+Inventor, Alias and Tinkercad are trademarks of Autodesk, Inc.; SolidWorks and CATIA are
+trademarks of Dassault Systèmes; Onshape and Creo are trademarks of PTC; Blender is a trademark
+of the Blender Foundation. Product names appear only to describe compatibility, such as the mouse
+navigation presets in Preferences › Navigation and file formats from public specifications.

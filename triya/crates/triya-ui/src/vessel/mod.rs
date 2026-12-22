@@ -557,7 +557,17 @@ impl VesselPanel {
     /// Ask for a datasheet (CSV, tab-separated or JSON) and run `vessel.datasheet.import {path}`.
     pub fn import_datasheet(&mut self, app: &mut SolveApp) {
         match app.services.pick_open.as_ref() {
-            Some(pick) => self.save_pick = Some((pick(&["csv", "tsv", "txt", "json"]), "vessel.datasheet.import", json!({}), "path")),
+            Some(pick) => {
+                self.save_pick = Some((
+                    pick(&[solidcraft_ui_egui::OpenFilter {
+                        label: "Datasheet".into(),
+                        extensions: ["csv", "tsv", "txt", "json"].map(String::from).to_vec(),
+                    }]),
+                    "vessel.datasheet.import",
+                    json!({}),
+                    "path",
+                ))
+            }
             None => self.error = Some("this app has no open dialog: paste the sheet into vessel.datasheet.import {text}".into()),
         }
     }

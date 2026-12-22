@@ -23,7 +23,7 @@
 mod control_server;
 
 use solidcraft_engine::{Session, io};
-use solidcraft_ui_egui::{Services, SolveApp};
+use solidcraft_ui_egui::{OpenFilter, Services, SolveApp};
 use std::io::Write;
 
 const DEPTH_BITS: u8 = 24;
@@ -87,29 +87,50 @@ fn case_variants(exts: &[&str]) -> Vec<String> {
     all
 }
 
+/// Upstream's name for a design file type ("SolidCraft Part") under Triya's product name.
+fn product_label(label: &str) -> String {
+    label.replace(triya_brand::UPSTREAM_NAME, triya_brand::APP_NAME)
+}
+
+/// The open dialog's filters, as upstream's shell: the command's groups first (one without a label
+/// is named after its extensions), then the format registry's groups, then everything.
+fn with_open_filters(mut dialog: rfd::AsyncFileDialog, filters: &[OpenFilter]) -> rfd::AsyncFileDialog {
+    for filter in filters {
+        let extensions: Vec<&str> = filter.extensions.iter().map(String::as_str).collect();
+        let label =
+            if filter.label.is_empty() { extensions.iter().map(|e| e.to_uppercase()).collect::<Vec<_>>().join(", ") } else { filter.label.clone() };
+        dialog = dialog.add_filter(label, &case_variants(&extensions));
+    }
+    dialog = dialog.add_filter("Designs, CAD files and meshes", &case_variants(&io::formats::open_extensions(true)));
+    for (label, exts) in io::formats::import_filters(true) {
+        dialog = dialog.add_filter(label, &case_variants(&exts));
+    }
+    dialog.add_filter("All files", &["*"])
+}
+
 fn services(cc: &eframe::CreationContext<'_>) -> Services {
     let parent = rfd::AsyncFileDialog::new().set_parent(cc);
     let open_parent = parent.clone();
+    let many_parent = parent.clone();
     Services {
-        pick_open: Some(Box::new(move |first: &[&str]| {
-            // Upstream's picker (v0.22): the file type the command reads first, then the format
-            // registry's groups, then everything.
-            let mut dialog = open_parent.clone();
-            if !first.is_empty() {
-                let label = first.iter().map(|e| e.to_uppercase()).collect::<Vec<_>>().join(", ");
-                dialog = dialog.add_filter(label, &case_variants(first));
-            }
-            dialog = dialog.add_filter("Designs, CAD files and meshes", &case_variants(&io::formats::open_extensions(true)));
-            for (label, exts) in io::formats::import_filters(true) {
-                dialog = dialog.add_filter(label, &case_variants(&exts));
-            }
-            let future = dialog.add_filter("All files", &["*"]).pick_file();
+        pick_open: Some(Box::new(move |filters: &[OpenFilter]| {
+            let future = with_open_filters(open_parent.clone(), filters).pick_file();
             Box::pin(async move { future.await.map(|p| p.path().to_string_lossy().into_owned()) })
+        })),
+        // Insert Mesh: the same dialog, with several files allowed.
+        pick_open_many: Some(Box::new(move |filters: &[OpenFilter]| {
+            let future = with_open_filters(many_parent.clone(), filters).pick_files();
+            Box::pin(async move { future.await.unwrap_or_default().iter().map(|p| p.path().to_string_lossy().into_owned()).collect() })
         })),
         pick_save: Some(Box::new(move |name: &str, exts: &[&str]| {
             let dialog = parent.clone().set_file_name(name);
-            let dialog = if exts == [io::DESIGN_EXT, "json"] {
-                dialog.add_filter("Design container", &[io::DESIGN_EXT]).add_filter("Plain JSON design", &["json"])
+            // A design's Save As offers each type a design is saved as, the name's own first.
+            let dialog = if exts == io::formats::DESIGN_SAVE_EXTS {
+                io::formats::design_save_filters(name)
+                    .into_iter()
+                    .fold(dialog, |dialog, (label, ext)| dialog.add_filter(product_label(label), &[ext]))
+            } else if exts == [io::DRAWING_EXT] {
+                dialog.add_filter(product_label(io::formats::design_type_label(io::DRAWING_EXT)), exts)
             } else {
                 dialog.add_filter("File", exts)
             };
@@ -169,14 +190,17 @@ fn main() -> eframe::Result {
             _ => files.push(a),
         }
     }
-    // Commands first: every session made from here on knows `vessel.*`.
+    // Commands first (SolidCraft's own families too, `triya_ui::register`): every session made from
+    // here on knows `vessel.*`.
     if let Err(e) = triya_ui::register() {
         let _ = writeln!(std::io::stderr(), "{}: {e}", triya_brand::APP_NAME);
     }
-    // Upstream's start sequence (apps/solidcraft, v0.55): the kernel's fix set, each design's own
+    // Upstream's start sequence (apps/solidcraft, v0.69): the build stamp, the kernel's fix set, each design's own
     // "Certify geometry" setting, the STEP import store, the plugin compile cache, the message
     // catalogs, the look's tables (icons, glyphs, built-in themes, before preferences are read),
     // the workspace tabs and the navigation slots.
+    solidcraft_engine::io::set_source_commit(env!("SOLIDCRAFT_COMMIT"));
+    solidcraft_ui_egui::help::set_build(env!("SOLIDCRAFT_SHORT_COMMIT"), env!("SOLIDCRAFT_BUILD_DATE"));
     solidcraft_engine::kernel::start();
     solidcraft_engine::kernel::rigor::follow_designs();
     solidcraft_engine::use_step_import_store();
@@ -189,8 +213,8 @@ fn main() -> eframe::Result {
         .map(|dir| {
             let build = solidcraft_engine::crash::Build {
                 version: solidcraft_ui_egui::help::VERSION,
-                commit: solidcraft_ui_egui::help::COMMIT,
-                built: solidcraft_ui_egui::help::BUILD_DATE,
+                commit: solidcraft_ui_egui::help::commit(),
+                built: solidcraft_ui_egui::help::build_date(),
             };
             solidcraft_engine::crash::install(dir, build)
         })

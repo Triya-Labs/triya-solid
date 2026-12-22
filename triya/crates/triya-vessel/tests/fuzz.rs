@@ -13,9 +13,11 @@
 //! `TRIYA_FUZZ_CASES` overrides the number of cases (default 10 000), `TRIYA_FUZZ_SEED` the seed.
 #![allow(clippy::print_stderr)] // progress and measurements go to the test log
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::doc::metadata::Owner;
 use solidcraft_engine::{EngineError, Session};
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use triya_vessel::model::{MAX_ID_LEN, MAX_LENGTH_MM, VesselDoc};
 
@@ -328,7 +330,7 @@ fn command(rng: &mut Rng, doc: &Value) -> (&'static str, Value) {
     let spot = |rng: &mut Rng| json!({"host": one_of(rng, &el), "axial_mm": num(rng, 3000.0), "angle_deg": num(rng, 400.0)});
     let ray = |rng: &mut Rng| {
         let a = rng.unit() * std::f64::consts::TAU;
-        json!({"origin": [5000.0 * a.cos(), 5000.0 * a.sin(), num(rng, 8000.0)], "dir": [-a.cos(), -a.sin(), num(rng, 0.2)]})
+        json!({"origin": [5000.0 * a.det_cos(), 5000.0 * a.det_sin(), num(rng, 8000.0)], "dir": [-a.det_cos(), -a.det_sin(), num(rng, 0.2)]})
     };
     let some_ids = |rng: &mut Rng| if rng.below(3) == 0 { json!([one_of(rng, &both), one_of(rng, &at)]) } else { one_of(rng, &at) };
     match rng.below(12) {

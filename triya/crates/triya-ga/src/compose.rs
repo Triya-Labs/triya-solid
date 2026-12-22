@@ -19,6 +19,7 @@
 //! Everything runs inside the one command, so it is one undo step; what it made is kept in the
 //! drawing's [`Registry`], so an update replaces only what Triya made and nobody touched.
 
+use cad_geom::det::DetMath as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
@@ -180,6 +181,26 @@ impl Run<'_> {
             Ok(None) => {}
             Err(e) => self.warn(format!("{key}: {e}")),
         }
+    }
+
+    /// Take the untouched items under `prefix` off the drawing before their view is dimensioned:
+    /// [`Run::keyed`] makes them again after. Since v0.69 adding a dimension to a view with centre
+    /// lines draws the whole view to keep clear of them, once for each dimension. One the user
+    /// edited or deleted is left for `keyed` to tell.
+    fn lift(&mut self, s: &mut Session, prefix: &str) -> solidcraft_engine::Result<()> {
+        let theirs: Vec<(String, String)> = self
+            .reg
+            .items
+            .iter()
+            .filter(|(k, _)| k.starts_with(prefix))
+            .filter(|(_, i)| registry::record(s, &i.kind, &i.id).is_some_and(|r| registry::fingerprint(&r) == i.hash))
+            .map(|(k, i)| (k.clone(), i.id.clone()))
+            .collect();
+        for (key, _) in &theirs {
+            self.reg.items.remove(key);
+            self.report.replaced += 1;
+        }
+        registry::delete(s, &theirs.into_iter().map(|(_, id)| id).collect::<Vec<_>>())
     }
 
     /// The model end an analytic view point is: the corner or circle centre there, else the
@@ -653,7 +674,7 @@ fn section_view(s: &mut Session, run: &mut Run, sheet: &str, size: &str, av: &Vi
     run.reg.views.insert("cut".into(), parent.clone());
     let pf = ViewFrame::read(s, &parent)?;
     let d = [dot(u, pf.x), dot(u, pf.y)];
-    let len = d[0].hypot(d[1]);
+    let len = d[0].det_hypot(d[1]);
     if len < 1e-6 {
         run.warn("the section's azimuth is end-on in its cut view: no section".into());
         return Ok(None);
@@ -710,7 +731,7 @@ fn number_in(text: &str, value: f64) -> Option<(usize, usize, usize)> {
             let t = &text[start..i];
             let decimals = t.split_once('.').map_or(0, |(_, f)| f.len());
             if let Ok(x) = t.parse::<f64>() {
-                let tol = 0.5 * 10f64.powi(-(decimals as i32)) + 1e-6;
+                let tol = 0.5 * 10f64.det_powi(-(decimals as i32)) + 1e-6;
                 if (x - value.abs()).abs() <= tol.max(1e-4 * value.abs()) {
                     return Some((start, i, decimals));
                 }
@@ -722,9 +743,29 @@ fn number_in(text: &str, value: f64) -> Option<(usize, usize, usize)> {
     None
 }
 
+/// Centre marks and lines the user added or edited stay on the view while it is dimensioned: its
+/// sheet is drawn once here, and every dimension added reads that drawing ([`Run::lift`]).
+fn draw_once_for_kept_centres(s: &mut Session, view: &str) {
+    let Some(view) = solidcraft_engine::doc::ids::decode(view) else { return };
+    let Ok(d) = s.drawing("vessel.ga.update").cloned() else { return };
+    let Some(v) = d.view(view) else { return };
+    let kept = v.centre_marks.is_some()
+        || d.centre_marks.iter().any(|m| m.view == view)
+        || d.centre_lines.iter().any(|l| l.view == view)
+        || d.centre_circles.iter().any(|c| c.view == view);
+    if kept {
+        // Only fills the session's cache: a sheet that can't be drawn says so where it is shown.
+        let _ = solidcraft_engine::drawing_scene::as_shown(s, &d, v.sheet);
+    }
+}
+
 /// Dimensions, marks, notes, the title and centre lines of one view.
 fn annotate(s: &mut Session, run: &mut Run, k: ViewKind, av: &View, frame: &ViewFrame, basis: &Basis) {
     let r = role(k);
+    if let Err(e) = run.lift(s, &format!("centre.{r}")) {
+        run.warn(format!("{r}: centre lines: {e}"));
+    }
+    draw_once_for_kept_centres(s, &frame.id);
     let mut used: BTreeSet<String> = BTreeSet::new();
     let mut unique = |base: String| {
         let mut key = base.clone();

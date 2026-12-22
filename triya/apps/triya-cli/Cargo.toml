@@ -21,6 +21,7 @@ test = false
 [dependencies]
 solidcraft-cli = { path = "../../../apps/solidcraft-cli" }
 solidcraft-engine = { workspace = true }
+solidcraft-engine-app = { workspace = true }
 solidcraft-gpu = { workspace = true }
 solidcraft-mcp = { workspace = true }
 # Triya's own app mark (the `icon` command), never the brand-licensed ones (triya/icons/README.md).

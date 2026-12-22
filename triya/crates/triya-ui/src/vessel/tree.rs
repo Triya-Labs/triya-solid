@@ -119,7 +119,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     let _ = app;
     let vessel_sel = p.focus == Focus::Vessel;
     let title = format!("{} · {}", doc.id, doc.title.clone().unwrap_or_else(|| "Vessel".into()));
-    let r = ui.selectable_label(vessel_sel, RichText::new(title).strong()).on_hover_text("The vessel's settings in the inspector");
+    let r = row(ui, vessel_sel, RichText::new(title).strong(), 0.0).on_hover_text("The vessel's settings in the inspector");
     publish("tree:vessel", r.rect);
     if r.clicked() {
         p.select_vessel();
@@ -135,7 +135,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
             let host_of_sel = p.focus == Focus::Attachment && p.selected_element.as_deref() == Some(e.id.as_str());
             let text = RichText::new(format!("{}  {}", e.mark.as_deref().unwrap_or(&e.id), element_line(p, e)));
             let text = if host_of_sel { text.color(t.accent) } else { text };
-            let r = ui.selectable_label(selected, text);
+            let r = row(ui, selected, text, 0.0);
             publish(&format!("tree:{}", e.id), r.rect);
             if r.clicked() {
                 p.select_element(&e.id);
@@ -172,13 +172,32 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     }
 }
 
+/// Room for one small tag ("separate", "unverified") after a row, with its gap.
+const TAG_WIDTH: f32 = 62.0;
+
+/// A selectable row that never makes the dock wider: text that does not fit beside `reserve` points
+/// ends in an ellipsis and is whole in the tooltip.
+fn row(ui: &mut egui::Ui, selected: bool, text: RichText, reserve: f32) -> egui::Response {
+    let whole = text.text().to_string();
+    let room = (ui.available_width() - reserve).max(40.0);
+    ui.scope(|ui| {
+        ui.set_max_width(room);
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+        let r = ui.selectable_label(selected, text.clone());
+        let full = egui::WidgetText::from(text).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button);
+        if full.size().x + 2.0 * ui.spacing().button_padding.x > room { r.on_hover_text(whole) } else { r }
+    })
+    .inner
+}
+
 fn attachment_row(p: &mut VesselPanel, ui: &mut egui::Ui, a: &Attachment, actions: &mut Vec<Option<Action>>) {
     let t = Tokens::get();
     let selected = p.focus == Focus::Attachment && p.selected_attachment.as_deref() == Some(a.id.as_str());
     let r = ui
         .horizontal(|ui| {
             ui.add_space(16.0);
-            let r = ui.selectable_label(selected, format!("{}  {}", mark(a), attachment_line(a)));
+            let tags = [a.flags.boolean_failed, a.flags.unverified_table].iter().filter(|on| **on).count();
+            let r = row(ui, selected, RichText::new(format!("{}  {}", mark(a), attachment_line(a))), TAG_WIDTH * tags as f32);
             if a.flags.boolean_failed {
                 ui.label(RichText::new("separate").color(t.warning).size(10.0)).on_hover_text("The kernel's join failed: built as a separate body");
             }
@@ -221,4 +240,32 @@ fn item(ui: &mut egui::Ui, label: &str, name: &str) -> bool {
     let r = ui.button(label);
     publish(&format!("menu:{name}"), r.rect);
     r.clicked()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_row_never_widens_the_dock() {
+        let ctx = egui::Context::default();
+        let mut seen = Vec::new();
+        for _ in 0..2 {
+            seen.clear();
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                ui.scope(|ui| {
+                    ui.set_max_width(200.0);
+                    for (text, reserve) in
+                        [("N1", 0.0), ("M1  24″ Cl150 manway · 180° · Manway for the internals", 0.0), ("N4  2″ Cl300 · 225° · Sample", TAG_WIDTH)]
+                    {
+                        seen.push((row(ui, false, RichText::new(text), reserve).rect.width(), 200.0 - reserve));
+                    }
+                });
+            });
+            out.textures_delta.clear();
+        }
+        assert_eq!(seen.len(), 3);
+        assert!(seen.iter().all(|(width, room)| *width <= room + 0.5), "{seen:?}");
+        assert!(seen[0].0 < 60.0, "a short row keeps its own width: {seen:?}");
+    }
 }

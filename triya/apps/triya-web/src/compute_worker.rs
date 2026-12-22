@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-// Copied from SolidCraft v0.53.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Modified by Triya Solid: the app's files are triya-web*, its library is triya_web.
+// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Modified by Triya Solid: the app's files are triya-web*, its library is triya_web.
 //! The Forms compute worker: the app's own wasm, run in a dedicated worker.
 //!
 //! `compute-worker.js` loads the page's wasm-bindgen script and instantiates the page's compiled
@@ -18,15 +18,20 @@ use web_sys::{DedicatedWorkerGlobalScope, MessageEvent};
 /// Run as the compute worker when this wasm was started in a dedicated worker; false in a page.
 pub(crate) fn start() -> bool {
     let Ok(scope) = js_sys::global().dyn_into::<DedicatedWorkerGlobalScope>() else { return false };
+    // History commands evaluated ahead of the page keep one session here from request to request
+    // (`ahead_worker.rs` gives them a worker of their own).
+    let mut mirror = solidcraft_engine::browser_ahead::Mirror::default();
     let reply = scope.clone();
     let receive = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
         let handled = (|| -> Result<Vec<u8>, String> {
             let bytes = frame_bytes(event.data()).map_err(str::to_owned)?;
             let (kind, id, input) = read(&bytes).map_err(str::to_owned)?;
             let (kind, response) = match kind {
+                Kind::Mesh => (Kind::Meshed, triya_web::mesh_wire::generate(input).ok_or("invalid mesh batch")?),
                 Kind::Check => (Kind::Checked, BrowserCheck::run(input).map_err(|error| error.to_string())?),
                 Kind::Preview => (Kind::Previewed, BrowserPreview::run(input)?),
                 Kind::Transform => (Kind::Transformed, BrowserTransform::run(input).map_err(|error| error.to_string())?),
+                Kind::Ahead => (Kind::Aheaded, mirror.answer(input).map_err(|error| error.to_string())?),
                 _ => return Err("unexpected Form CAD worker request".into()),
             };
             frame(kind, id, &response).map_err(str::to_owned)

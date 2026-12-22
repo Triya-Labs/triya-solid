@@ -26,6 +26,7 @@
 //! Modelling only: lane widths, tie-rod counts and the impingement zone are geometric choices the
 //! caller passes in ("derived defaults, not a code check"); nothing here is a design calculation.
 
+use cad_geom::det::DetMath as _;
 use std::f64::consts::PI;
 
 /// The lattice's angle to the cross flow.
@@ -241,7 +242,7 @@ pub fn balanced_lanes(otl: f64, n: u32) -> Vec<f64> {
     // The area of the circle above the chord at height y.
     let above = |y: f64| {
         let y = y.clamp(-r, r);
-        r * r * (y / r).acos() - y * (r * r - y * y).sqrt()
+        r * r * (y / r).det_acos() - y * (r * r - y * y).sqrt()
     };
     let total = PI * r * r;
     (1..n)
@@ -401,7 +402,7 @@ pub fn layout(spec: &Spec) -> Layout {
             continue;
         }
         let t = z.azimuth_deg.to_radians();
-        let (du, dv) = (t.sin(), t.cos());
+        let (du, dv) = (t.det_sin(), t.det_cos());
         let reach = spec.otl / 2.0 - z.depth;
         for hole in &mut out.holes {
             let along = hole.u * du + hole.v * dv;
@@ -419,9 +420,9 @@ pub fn layout(spec: &Spec) -> Layout {
         out.holes.retain(|h| set.contains(&key(h.u, -h.v)));
     }
     // The outside of the bundle.
-    let r_max = out.holes.iter().map(|h| h.u.hypot(h.v)).fold(0.0, f64::max);
+    let r_max = out.holes.iter().map(|h| h.u.det_hypot(h.v)).fold(0.0, f64::max);
     for hole in &mut out.holes {
-        hole.outer = hole.u.hypot(hole.v) >= r_max - h * 1.01;
+        hole.outer = hole.u.det_hypot(hole.v) >= r_max - h * 1.01;
     }
     // Tie rods on the outermost holes, spread evenly from half a step past the top.
     let n = spec.tie_rods.min(64) as usize;
@@ -434,13 +435,13 @@ pub fn layout(spec: &Spec) -> Layout {
                 if !hole.outer || taken.contains(&i) {
                     continue;
                 }
-                let az = hole.u.atan2(hole.v).rem_euclid(2.0 * PI);
+                let az = hole.u.det_atan2(hole.v).rem_euclid(2.0 * PI);
                 let mut d = (az - target).abs();
                 if d > PI {
                     d = 2.0 * PI - d;
                 }
                 // Prefer the outermost hole at about that azimuth.
-                let score = d * r_max - hole.u.hypot(hole.v) * 1e-3;
+                let score = d * r_max - hole.u.det_hypot(hole.v) * 1e-3;
                 if best.is_none_or(|(_, s)| score < s) {
                     best = Some((i, score));
                 }
@@ -460,7 +461,7 @@ pub fn layout(spec: &Spec) -> Layout {
     for e in &spec.edits {
         let mut best: Option<(usize, f64)> = None;
         for (i, hole) in out.holes.iter().enumerate() {
-            let d = (hole.u - e.u).hypot(hole.v - e.v);
+            let d = (hole.u - e.u).det_hypot(hole.v - e.v);
             if d <= reach && best.is_none_or(|(_, b)| d < b) {
                 best = Some((i, d));
             }
@@ -566,7 +567,7 @@ pub fn clip_disc(r: f64, cuts: &[HalfPlane]) -> Option<Vec<crate::Seg>> {
         return None;
     }
     let tol = 1e-7 * r;
-    let inside = |p: [f64; 2]| p[0].hypot(p[1]) <= r + tol && cuts.iter().all(|c| c.inside(p, tol));
+    let inside = |p: [f64; 2]| p[0].det_hypot(p[1]) <= r + tol && cuts.iter().all(|c| c.inside(p, tol));
     // Vertices: each cut line with the circle, and each pair of cut lines.
     let mut verts: Vec<[f64; 2]> = Vec::new();
     for c in cuts {
@@ -603,33 +604,33 @@ pub fn clip_disc(r: f64, cuts: &[HalfPlane]) -> Option<Vec<crate::Seg>> {
     let mut ring: Vec<[f64; 2]> = verts.clone();
     for k in 0..64 {
         let t = 2.0 * PI * f64::from(k) / 64.0;
-        let p = [r * t.cos(), r * t.sin()];
+        let p = [r * t.det_cos(), r * t.det_sin()];
         if inside(p) {
             ring.push(p);
         }
     }
     let m = ring.len() as f64;
     c = [(c[0] + ring.iter().map(|p| p[0]).sum::<f64>() / m) / 2.0, (c[1] + ring.iter().map(|p| p[1]).sum::<f64>() / m) / 2.0];
-    let ang = |p: &[f64; 2]| (p[1] - c[1]).atan2(p[0] - c[0]);
+    let ang = |p: &[f64; 2]| (p[1] - c[1]).det_atan2(p[0] - c[0]);
     verts.sort_by(|a, b| ang(a).total_cmp(&ang(b)));
-    verts.dedup_by(|a, b| (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-6 * r.max(1.0));
+    verts.dedup_by(|a, b| (a[0] - b[0]).det_hypot(a[1] - b[1]) < 1e-6 * r.max(1.0));
     if verts.len() < 2 {
         return None;
     }
     let mut segs = Vec::new();
-    let on_circle = |p: [f64; 2]| (p[0].hypot(p[1]) - r).abs() <= 1e-6 * r.max(1.0);
+    let on_circle = |p: [f64; 2]| (p[0].det_hypot(p[1]) - r).abs() <= 1e-6 * r.max(1.0);
     for i in 0..verts.len() {
         let (a, b) = (verts[i], verts[(i + 1) % verts.len()]);
         // The edge from a to b runs along the circle when both ends are on it and the circle's
         // midway point between them (counter-clockwise) is inside; else it is a straight cut.
         let mut arc = false;
         if on_circle(a) && on_circle(b) {
-            let (ta, mut tb) = (a[1].atan2(a[0]), b[1].atan2(b[0]));
+            let (ta, mut tb) = (a[1].det_atan2(a[0]), b[1].det_atan2(b[0]));
             while tb <= ta {
                 tb += 2.0 * PI;
             }
             let tm = 0.5 * (ta + tb);
-            let mid = [r * tm.cos(), r * tm.sin()];
+            let mid = [r * tm.det_cos(), r * tm.det_sin()];
             // The region is convex and lies inside the circle, so the boundary from a to b (counter-
             // clockwise) follows the circle exactly when the circle's counter-clockwise arc from a
             // to b lies in the region, which its midpoint tells.
@@ -640,7 +641,7 @@ pub fn clip_disc(r: f64, cuts: &[HalfPlane]) -> Option<Vec<crate::Seg>> {
                 let mut prev = a;
                 for k in 1..=pieces {
                     let t = ta + (tb - ta) * f64::from(k) / f64::from(pieces);
-                    let p = if k == pieces { b } else { [r * t.cos(), r * t.sin()] };
+                    let p = if k == pieces { b } else { [r * t.det_cos(), r * t.det_sin()] };
                     segs.push(Seg::Arc { c: [0.0, 0.0], a: prev, b: p });
                     prev = p;
                 }
@@ -663,10 +664,10 @@ pub fn loop_area(segs: &[crate::Seg]) -> f64 {
             Seg::Arc { c, a: p, b: q } => {
                 a += p[0] * q[1] - q[0] * p[1];
                 // The circular segment between the chord and the (short) arc.
-                let r = (p[0] - c[0]).hypot(p[1] - c[1]);
-                let chord = (p[0] - q[0]).hypot(p[1] - q[1]);
-                let th = 2.0 * (chord / (2.0 * r)).clamp(-1.0, 1.0).asin();
-                a += r * r * (th - th.sin());
+                let r = (p[0] - c[0]).det_hypot(p[1] - c[1]);
+                let chord = (p[0] - q[0]).det_hypot(p[1] - q[1]);
+                let th = 2.0 * (chord / (2.0 * r)).clamp(-1.0, 1.0).det_asin();
+                a += r * r * (th - th.det_sin());
             }
             Seg::QuarterEllipse { .. } => {}
         }
@@ -801,7 +802,7 @@ mod tests {
         assert!((y[0] + y[2]).abs() < 1e-6 && y[1].abs() < 1e-9 && y[0] > 0.0);
         // A quarter of the area above the first: r²·acos(y/r) − y·√(r²−y²) = πr²/4.
         let r: f64 = 500.0;
-        let a = r * r * (y[0] / r).acos() - y[0] * (r * r - y[0] * y[0]).sqrt();
+        let a = r * r * (y[0] / r).det_acos() - y[0] * (r * r - y[0] * y[0]).sqrt();
         assert!((a - PI * r * r / 4.0).abs() < 1e-3);
     }
 
@@ -833,12 +834,12 @@ mod tests {
             let l = layout(&s);
             assert!(l.counts.tubes > 1000, "{angle:?}: {}", l.counts.tubes);
             for h in &l.holes {
-                assert!(h.u.hypot(h.v) + 19.05 / 2.0 <= 550.0 + 1e-6);
+                assert!(h.u.det_hypot(h.v) + 19.05 / 2.0 <= 550.0 + 1e-6);
             }
             // No two holes closer than the pitch (a sample).
             for (i, a) in l.holes.iter().enumerate().step_by(37) {
                 for b in l.holes.iter().skip(i + 1) {
-                    assert!((a.u - b.u).hypot(a.v - b.v) >= 25.4 - 1e-6, "{angle:?}");
+                    assert!((a.u - b.u).det_hypot(a.v - b.v) >= 25.4 - 1e-6, "{angle:?}");
                 }
             }
             let sum: u32 = l.counts.per_pass.iter().sum();
@@ -866,11 +867,11 @@ mod tests {
         assert!((loop_area(&full) - PI * r * r).abs() < 1e-6);
         // A 25 % cut from the bottom: the disc above v = −50.
         let segs = clip_disc(r, &[HalfPlane::above(-50.0)]).unwrap();
-        let below = r * r * (50.0f64 / r).acos() - 50.0 * (r * r - 2500.0f64).sqrt();
+        let below = r * r * (50.0f64 / r).det_acos() - 50.0 * (r * r - 2500.0f64).sqrt();
         assert!((loop_area(&segs) - (PI * r * r - below)).abs() < 1e-6, "{}", loop_area(&segs));
         // The band |v| ≤ 30.
         let segs = clip_disc(r, &[HalfPlane::above(-30.0), HalfPlane::below(30.0)]).unwrap();
-        let cap = r * r * (30.0f64 / r).acos() - 30.0 * (r * r - 900.0f64).sqrt();
+        let cap = r * r * (30.0f64 / r).det_acos() - 30.0 * (r * r - 900.0f64).sqrt();
         assert!((loop_area(&segs) - (PI * r * r - 2.0 * cap)).abs() < 1e-6);
         // A quadrant: u ≥ 0, v ≥ 0.
         let segs = clip_disc(r, &[HalfPlane::right_of(0.0), HalfPlane::above(0.0)]).unwrap();
@@ -882,7 +883,7 @@ mod tests {
         for segs in [full, segs] {
             for s in &segs {
                 if let crate::Seg::Arc { a, b, .. } = s {
-                    assert!((a[0] - b[0]).hypot(a[1] - b[1]) > 0.0);
+                    assert!((a[0] - b[0]).det_hypot(a[1] - b[1]) > 0.0);
                 }
             }
         }

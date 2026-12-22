@@ -25,6 +25,7 @@
 //! The tubesheet is seen from the front (channel) end: `u` to the right is world −Y, `v` up is
 //! world +Z, and the axis is world +X (an exchanger is horizontal, datum at the left tangent line).
 
+use cad_geom::det::DetMath as _;
 use std::f64::consts::PI;
 
 use schemars::JsonSchema;
@@ -363,7 +364,7 @@ fn nozzle_od(nps: &str) -> Option<f64> {
 /// A world direction's azimuth seen from the front (degrees clockwise from the top).
 fn azimuth_of(dir: V3) -> f64 {
     let (u, v) = (-dir[1], dir[2]);
-    u.atan2(v).to_degrees().rem_euclid(360.0)
+    u.det_atan2(v).to_degrees().rem_euclid(360.0)
 }
 
 /// The layout spec for `hx` in `doc` (the impingement zones need its nozzles).
@@ -740,7 +741,7 @@ pub fn resolve(hx: &Hx, doc: &VesselDoc, r: &Resolved) -> crate::Result<Bundle> 
         let mut half = n_od / 2.0 + 25.0;
         let bottom = hx.otl / 2.0 - zone.depth + 2.0;
         let outer = bottom + t_imp;
-        let room = (hx.id / 2.0 - 2.0).powi(2) - outer * outer;
+        let room = (hx.id / 2.0 - 2.0).det_powi(2) - outer * outer;
         if room <= 0.0 {
             warnings.push(format!("impingement plate under {}: no room between the tubes and the shell", a.id));
             continue;
@@ -766,7 +767,7 @@ pub fn world(z: f64, u: f64, v: f64) -> V3 {
 
 fn dir_at(az_deg: f64) -> V3 {
     let t = az_deg.to_radians();
-    let (u, v) = (t.sin(), t.cos());
+    let (u, v) = (t.det_sin(), t.det_cos());
     [0.0, u * U[1] + v * V[1], u * U[2] + v * V[2]]
 }
 
@@ -1109,7 +1110,7 @@ pub fn hole_area_in(cuts: &[HalfPlane], u: f64, v: f64, r: f64) -> f64 {
             return 0.0;
         }
         // The cap beyond the line, at distance d from the centre (d may be negative).
-        let cap = |d: f64| r * r * (d / r).clamp(-1.0, 1.0).acos() - d * (r * r - d * d).max(0.0).sqrt();
+        let cap = |d: f64| r * r * (d / r).clamp(-1.0, 1.0).det_acos() - d * (r * r - d * d).max(0.0).sqrt();
         a -= cap(d);
     }
     a.max(0.0)

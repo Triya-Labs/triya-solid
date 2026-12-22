@@ -17,6 +17,7 @@
 //! Weights are the BOM's (measured; a part not built is listed at its handbook weight). The
 //! shell courses' cut plates (the plate layout, D1.1) are listed apart, gross.
 
+use cad_geom::det::DetMath as _;
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
@@ -129,7 +130,7 @@ fn natural(s: &str) -> Vec<(String, u64)> {
 }
 
 fn round(x: f64, digits: i32) -> f64 {
-    let f = 10f64.powi(digits);
+    let f = 10f64.det_powi(digits);
     (x * f).round() / f
 }
 

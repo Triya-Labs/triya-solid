@@ -5,6 +5,7 @@ use crate::seam::{GirthSeam, distance_to_circle, nearest};
 use crate::solid::{Envelope, Solid, distance, envelope_distance, pairs_within, ring};
 use crate::v3::{V3, norm, sub};
 use crate::{Revolved, pick};
+use cad_geom::det::DetMath as _;
 
 const Z: V3 = [0.0, 0.0, 1.0];
 
@@ -45,7 +46,7 @@ fn a_ray_at_the_shell_hits_its_outside_with_the_right_axial_position_and_normal(
     assert!(norm(sub(h.normal, [1.0, 0.0, 0.0])) < 1e-9, "{:?}", h.normal);
     assert!(norm(sub(h.radial.unwrap(), [1.0, 0.0, 0.0])) < 1e-12);
     // Turned 30° about the axis, and from below at an angle.
-    let (s, c) = 30f64.to_radians().sin_cos();
+    let (s, c) = 30f64.to_radians().det_sin_cos();
     let h = pick([3000.0 * c, 3000.0 * s, 1500.0], [-c, -s, -0.1], Z, &parts).unwrap();
     assert!(close(h.radius, 510.0, 1e-7), "{h:?}");
     assert!(close(h.axial, 1500.0 - 0.1 * h.t / (1.0f64 + 0.01).sqrt(), 1e-6), "{h:?}");
@@ -65,7 +66,7 @@ fn rays_hit_a_spheroidal_head_where_the_ellipse_says() {
     assert!(close(h.radius, 510.0 * 0.75f64.sqrt(), 1e-6), "{h:?}");
     // Normal of x²/a² + w²/b² = 1 at that point, ∝ (x/a², w/b²).
     let (x, w) = (510.0 * 0.75f64.sqrt(), 130.0);
-    let n = [-(x / 510f64.powi(2)), 0.0, w / 260f64.powi(2)];
+    let n = [-(x / 510f64.det_powi(2)), 0.0, w / 260f64.det_powi(2)];
     let l = norm(n);
     assert!(norm(sub(h.normal, [n[0] / l, 0.0, n[2] / l])) < 1e-6, "{:?}", h.normal);
 }
@@ -76,7 +77,7 @@ fn rays_hit_a_torus_knuckle_and_a_spherical_crown() {
     let k = Revolved { id: "K".into(), segs: vec![Seg::Arc { c: [400.0, 0.0], a: [510.0, 0.0], b: [400.0 + 110.0 * 0.5, 110.0 * 0.75f64.sqrt()] }] };
     // Horizontal ray at z = 50: ρ = 400 + √(110² − 50²).
     let h = pick([2000.0, 0.0, 50.0], [-1.0, 0.0, 0.0], Z, std::slice::from_ref(&k)).unwrap();
-    assert!(close(h.radius, 400.0 + (110f64.powi(2) - 2500.0).sqrt(), 1e-7), "{h:?}");
+    assert!(close(h.radius, 400.0 + (110f64.det_powi(2) - 2500.0).sqrt(), 1e-7), "{h:?}");
     // Above the arc's end the ray misses the knuckle.
     assert!(pick([2000.0, 0.0, 100.0], [-1.0, 0.0, 0.0], Z, std::slice::from_ref(&k)).is_none());
     // A sphere of radius 500 about the origin (an arc ending on the axis).
@@ -142,7 +143,7 @@ fn ring_sectors_cover_the_ring_and_envelopes_pair_up() {
     for i in 0..100 {
         let th = i as f64 * 0.0731;
         for rho in [510.0, 555.0, 600.0] {
-            let p = Solid::Sphere { c: [rho * th.cos(), rho * th.sin(), 1000.0], r: 0.0 };
+            let p = Solid::Sphere { c: [rho * th.det_cos(), rho * th.det_sin(), 1000.0], r: 0.0 };
             assert!(r.iter().any(|s| distance(s, &p) < 1e-6), "θ {th}, ρ {rho}");
         }
     }

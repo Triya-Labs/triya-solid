@@ -12,6 +12,7 @@
 //! The level of detail (envelope, outline, full) is picked here too (`hx.lod`); the panel then
 //! regenerates off the window thread.
 
+use cad_geom::det::DetMath as _;
 use std::rc::Rc;
 
 use egui::{Color32, Pos2, Rect, Sense, Stroke, Vec2, vec2};
@@ -241,7 +242,7 @@ impl BundleEditor {
         // Impingement zones: a mark on the OTL at the nozzle's azimuth.
         for z in &l.zones {
             let a = z[0].to_radians();
-            let (du, dv) = (a.sin(), a.cos());
+            let (du, dv) = (a.det_sin(), a.det_cos());
             let outer = l.otl_mm / 2.0;
             let inner = outer - z[1];
             let (pu, pv) = (-dv, du);

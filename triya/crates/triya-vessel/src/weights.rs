@@ -24,6 +24,7 @@
 //! liquid are integrated over the resolved inside profile (flat covers and tubesheets are solid
 //! and hold none); a horizontal vessel's liquid is the circle segments below the level.
 
+use cad_geom::det::DetMath as _;
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
@@ -171,7 +172,7 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
                 continue;
             }
         };
-        let pipe = |from: f64| PI / 4.0 * (g.neck_od.powi(2) - g.neck_id().powi(2)) * (g.s_neck_end - from).max(0.0);
+        let pipe = |from: f64| PI / 4.0 * (g.neck_od.det_powi(2) - g.neck_id().det_powi(2)) * (g.s_neck_end - from).max(0.0);
         let separate = nozzle::body_name(&g.id, "neck (separate)");
         let host_body = format!("Vessel {}", g.host);
         let what = format!("nozzle {} neck {} × {}", g.id, g.neck_od, g.neck_wall);
@@ -541,7 +542,7 @@ fn segment_below(r: f64, h: f64) -> (f64, f64) {
         return (PI * r * r, 0.0);
     }
     let c = (r * r - h * h).max(0.0).sqrt();
-    let a = r * r * (-h / r).acos() + h * c;
+    let a = r * r * (-h / r).det_acos() + h * c;
     if a <= 0.0 {
         return (0.0, 0.0);
     }
@@ -559,7 +560,7 @@ fn insulation(r: &Resolved, thk: f64) -> (f64, f64, Option<V3>) {
             let z = s.z_from + h * i as f64;
             let cur = (z, ro(z));
             // A frustum's side, and the shell of insulation on it.
-            let slant = (cur.0 - prev.0).hypot(cur.1 - prev.1);
+            let slant = (cur.0 - prev.0).det_hypot(cur.1 - prev.1);
             let r_mid = (cur.1 + prev.1) / 2.0;
             let da = 2.0 * PI * r_mid * slant;
             let dv = 2.0 * PI * (r_mid + thk / 2.0) * slant * thk;

@@ -11,6 +11,7 @@
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use std::collections::BTreeSet;
 
 fn register() {

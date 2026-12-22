@@ -12,3 +12,5 @@ publish = false
 workspace = true
 
 [dependencies]
+# Sines, powers and the like with the same bits on every platform (clippy.toml, v0.69).
+cad-geom = { workspace = true }

@@ -7,8 +7,10 @@
 //! - D1.6: a conventional jacket and a hollow half-pipe limpet coil.
 #![allow(clippy::print_stderr)] // measurements go to the test log
 
+use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
+use solidcraft_engine_app as _; // installs the command families when the binary loads
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
@@ -87,16 +89,16 @@ fn d1_2_heads_and_cones_match_their_closed_forms() {
     let t = 10.0;
     // The conical head: apex on the axis inside, a small flat t / cos α outside.
     let (rl, len) = (500.0_f64, 400.0_f64);
-    let ca = len / rl.hypot(len);
+    let ca = len / rl.det_hypot(len);
     close("conical head", vol(&b, "Vessel K0"), revolved(&[[rl + t / ca, 0.0], [rl, 0.0], [0.0, len], [t / ca, len]]), 1e-3);
-    close("cylinder", vol(&b, "Vessel S1"), PI * (510.0f64.powi(2) - 500.0f64.powi(2)) * 800.0, 1e-3);
+    close("cylinder", vol(&b, "Vessel S1"), PI * (510.0f64.det_powi(2) - 500.0f64.det_powi(2)) * 800.0, 1e-3);
     // The eccentric cone: an oblique frustum shell (Cavalieri: a right one's volume).
     close("eccentric cone", vol(&b, "Vessel K1"), frustum(510.0, 310.0, 500.0) - frustum(500.0, 300.0, 500.0), 2e-3);
-    close("offset cylinder", vol(&b, "Vessel S2"), PI * (310.0f64.powi(2) - 300.0f64.powi(2)) * 400.0, 1e-3);
+    close("offset cylinder", vol(&b, "Vessel S2"), PI * (310.0f64.det_powi(2) - 300.0f64.det_powi(2)) * 400.0, 1e-3);
     // Ratio 3 on 600 ID: dish 100 deep; outside semi-axes 310 and 110; straight flange 40.
     let (rr, h, sf) = (300.0_f64, 100.0_f64, 40.0_f64);
-    let dish = 2.0 / 3.0 * PI * ((rr + t).powi(2) * (h + t) - rr * rr * h);
-    close("ellipsoidal 3:1 head", vol(&b, "Vessel H2"), dish + PI * ((rr + t).powi(2) - rr * rr) * sf, 1e-3);
+    let dish = 2.0 / 3.0 * PI * ((rr + t).det_powi(2) * (h + t) - rr * rr * h);
+    close("ellipsoidal 3:1 head", vol(&b, "Vessel H2"), dish + PI * ((rr + t).det_powi(2) - rr * rr) * sf, 1e-3);
     // The run after the eccentric cone sits 200 mm toward 0° (plant north, +Y): its flat side
     // lines up with the large end's.
     let (_, com) = b["Vessel S2"];
@@ -120,7 +122,7 @@ fn d1_2_d1_3_bolted_cover_gasket_and_studs() {
     let b = bodies(&mut s);
     let hole = PI * 16.5 * 16.5 * 50.0;
     close("bolted cover", vol(&b, "Vessel C1"), PI * 627.5 * 627.5 * 50.0 - 28.0 * hole, 1e-3);
-    close("gasket", vol(&b, "Vessel F1 gasket"), PI / 4.0 * (1134.0f64.powi(2) - 1000.0f64.powi(2)) * 3.0, 1e-3);
+    close("gasket", vol(&b, "Vessel F1 gasket"), PI / 4.0 * (1134.0f64.det_powi(2) - 1000.0f64.det_powi(2)) * 3.0, 1e-3);
     // Studs M30 (the hole less 3): flange 60 + gap 3 + cover 50 + two nuts 30 + 7.5 past each.
     let stud = PI / 4.0 * 900.0 * 188.0;
     let nut = (3f64.sqrt() / 2.0 * 48.2 * 48.2 - PI * 225.0) * 30.0;
@@ -154,7 +156,7 @@ fn d1_6_jacket_and_hollow_half_pipe_coil() {
     // The half pipe 60.3 × 3.91 on the shell's outside (812): V = 2π · turns · ∫ r dA.
     let (ro, ri) = (30.15_f64, 30.15_f64 - 3.91);
     let area = PI / 2.0 * (ro * ro - ri * ri);
-    let centroid = 812.0 + 4.0 * (ro.powi(3) - ri.powi(3)) / (3.0 * PI * (ro * ro - ri * ri));
+    let centroid = 812.0 + 4.0 * (ro.det_powi(3) - ri.det_powi(3)) / (3.0 * PI * (ro * ro - ri * ri));
     close("hollow half-pipe coil", vol(&b, "Vessel C1 coil"), 2.0 * PI * 6.0 * area * centroid, 2e-3);
     let coil = r["supports"].as_array().unwrap().iter().find(|x| x["id"] == "C1").unwrap();
     assert_eq!(coil["parts"][0]["what"], "limpet coil NPS 2 sch 40 half pipe", "{coil:#}");
@@ -204,14 +206,14 @@ fn d1_3_girth_flange_pair_splits_a_cylinder_and_keeps_the_length() {
         r
     };
     let b = bodies(&mut s);
-    let ring = PI * (627.5f64.powi(2) - 500.0f64.powi(2)) * 60.0 - 28.0 * PI * 16.5 * 16.5 * 60.0;
+    let ring = PI * (627.5f64.det_powi(2) - 500.0f64.det_powi(2)) * 60.0 - 28.0 * PI * 16.5 * 16.5 * 60.0;
     // The hub tapers from the shell's outside (508) at the weld end to 530 at the ring.
     let hub = frustum(508.0, 530.0, 120.0) - PI * 500.0 * 500.0 * 120.0;
     close("lower flange", vol(&b, "Vessel E1"), ring + hub, 2e-3);
     close("upper flange", vol(&b, "Vessel E2"), ring + hub, 2e-3);
-    close("gasket", vol(&b, "Vessel E1 gasket"), PI / 4.0 * (1134.0f64.powi(2) - 1000.0f64.powi(2)) * 3.0, 1e-3);
-    close("lower piece", vol(&b, "Vessel S1"), PI * (508.0f64.powi(2) - 250_000.0) * (1000.0 - pair / 2.0), 2e-2);
-    close("upper piece", vol(&b, "Vessel E3"), PI * (508.0f64.powi(2) - 250_000.0) * (1000.0 - pair / 2.0), 2e-2);
+    close("gasket", vol(&b, "Vessel E1 gasket"), PI / 4.0 * (1134.0f64.det_powi(2) - 1000.0f64.det_powi(2)) * 3.0, 1e-3);
+    close("lower piece", vol(&b, "Vessel S1"), PI * (508.0f64.det_powi(2) - 250_000.0) * (1000.0 - pair / 2.0), 2e-2);
+    close("upper piece", vol(&b, "Vessel E3"), PI * (508.0f64.det_powi(2) - 250_000.0) * (1000.0 - pair / 2.0), 2e-2);
     assert!(details_built(&r) >= 3);
     for n in r["nozzles"].as_array().unwrap() {
         assert_eq!(n["built"], "joined", "{n:#}");

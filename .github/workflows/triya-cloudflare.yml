@@ -195,6 +195,17 @@ jobs:
           big="$(find site -type f -size +25M)"
           if [ -n "$big" ]; then echo "::error::over Cloudflare's 25 MiB file limit: $big"; exit 1; fi
           ls -l site r2
+      - name: Keep the tested site for a look in a browser
+        # The site as it would be deployed; the .wasm is the .br file under r2/. A local build needs
+        # over 16 GB of memory, so this is how to open a pull request's web app.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: triya-web-site
+          path: |
+            site
+            r2
+          compression-level: 0
+          retention-days: 7
       - name: Upload the wasm to R2
         # Before the Worker: the new index.html must never name a wasm that isn't there yet.
         if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != ''

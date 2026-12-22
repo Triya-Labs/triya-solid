@@ -7,6 +7,7 @@
 //! returned, through [`EguiPlotter`], the same `Plotter` calls the SVG, DXF and PDF writers get.
 //! The sheet is paper: black ink on white whatever the theme, like the exported files.
 
+use cad_geom::det::DetMath as _;
 use egui::{Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2, pos2, vec2};
 use serde_json::{Value, json};
 use solidcraft_theme::Tokens;
@@ -137,7 +138,7 @@ impl Plotter for EguiPlotter<'_> {
         let pts = (0..=n)
             .map(|i| {
                 let a = start + sweep * i as f64 / n as f64;
-                self.pos(P2::new(center.x + radius * a.cos(), center.y + radius * a.sin()))
+                self.pos(P2::new(center.x + radius * a.det_cos(), center.y + radius * a.det_sin()))
             })
             .collect();
         self.path(pts, false);
@@ -159,7 +160,7 @@ impl Plotter for EguiPlotter<'_> {
         let pts = (0..n)
             .map(|i| {
                 let a = std::f64::consts::TAU * i as f64 / n as f64;
-                self.pos(P2::new(center.x + radius * a.cos(), center.y + radius * a.sin()))
+                self.pos(P2::new(center.x + radius * a.det_cos(), center.y + radius * a.det_sin()))
             })
             .collect();
         self.path(pts, true);
@@ -201,7 +202,7 @@ impl Plotter for EguiPlotter<'_> {
         // The sheet's text sits on its baseline at `at`; a galley hangs from its top-left corner.
         let (dx, dy) = (dx, -px * 0.8);
         let t = -(angle as f32);
-        let pos = anchor + vec2(dx * t.cos() - dy * t.sin(), dx * t.sin() + dy * t.cos());
+        let pos = anchor + vec2(dx * t.det_cos() - dy * t.det_sin(), dx * t.det_sin() + dy * t.det_cos());
         self.add(Shape::Text(egui::epaint::TextShape::new(pos, galley, ink(self.layer)).with_angle(t)));
     }
 }
@@ -236,7 +237,7 @@ impl SheetPreview {
             let scroll = ui.input(|i| i.smooth_scroll_delta.y);
             if scroll != 0.0 {
                 let old = self.zoom;
-                self.zoom = (self.zoom * (scroll / 200.0).exp()).clamp(0.5, 40.0);
+                self.zoom = (self.zoom * (scroll / 200.0).det_exp()).clamp(0.5, 40.0);
                 if let Some(p) = resp.hover_pos() {
                     // Keep the sheet point under the pointer where it is.
                     let c = rect.center() + self.pan;

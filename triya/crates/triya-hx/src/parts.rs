@@ -28,6 +28,7 @@
 //! All parts sit against the stack's bodies or each other without overlapping them, so measured
 //! volumes add up.
 
+use cad_geom::det::DetMath as _;
 use std::f64::consts::PI;
 
 use serde_json::json;
@@ -230,7 +231,7 @@ pub fn parts(doc: &VesselDoc, r: &Resolved, hx: &Hx) -> Result<(Vec<SupportGeom>
     };
     if !runs.is_empty() {
         let mut g = c.geom("LB", "hx_longitudinal_baffle", ids::SHELL);
-        let a = (rs * rs - (hx.pp / 2.0).powi(2)).sqrt();
+        let a = (rs * rs - (hx.pp / 2.0).det_powi(2)).sqrt();
         for (k, (from, to)) in runs.iter().enumerate() {
             if !(to - from > 10.0) {
                 return Err(VesselError::Invalid("exchanger: the tubes are too short for the longitudinal baffle".into()));
@@ -431,7 +432,7 @@ fn partition(name: &str, p: Plate, r: f64, t: f64, za: f64, zt: f64, dish: Optio
 fn bolt_at(r: f64, n: u32, z: f64, k: u32) -> V3 {
     let step = 2.0 * PI / f64::from(n.max(1));
     let a = step * (f64::from(k) + 0.5);
-    [z, r * a.cos(), r * a.sin()]
+    [z, r * a.det_cos(), r * a.det_sin()]
 }
 
 /// `n` holes of diameter `hole` on radius `rb` through `part` (axial `z` … `z + len`): one cut,
@@ -634,12 +635,12 @@ mod tests {
     #[test]
     fn segments_and_partitions() {
         let (a, _) = triya_vessel::support::area_moment(&segment(100.0, 5.0, 1.0));
-        let exact = 100.0f64 * 100.0 * (5.0f64 / 100.0).acos() - 5.0 * (100.0f64 * 100.0 - 25.0).sqrt();
+        let exact = 100.0f64 * 100.0 * (5.0f64 / 100.0).det_acos() - 5.0 * (100.0f64 * 100.0 - 25.0).sqrt();
         assert!((a - exact).abs() / exact < 1e-5, "{a} {exact}");
         let (a, _) = triya_vessel::support::area_moment(&circle_below(500.0, 200.0, 0.0));
         // Below a chord 200 under the centre: the minor segment of height 300.
         let d: f64 = 200.0;
-        let exact = 500.0f64 * 500.0 * (d / 500.0).acos() - d * (500.0f64 * 500.0 - d * d).sqrt();
+        let exact = 500.0f64 * 500.0 * (d / 500.0).det_acos() - d * (500.0f64 * 500.0 - d * d).sqrt();
         assert!((a - exact).abs() / exact < 1e-5, "{a} {exact}");
         let (a, _) = triya_vessel::support::area_moment(&circle_below(500.0, -200.0, 0.0));
         let exact = PI * 500.0 * 500.0 - exact;
