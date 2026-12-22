@@ -8,9 +8,9 @@ The workflow `.github/workflows/triya-cloudflare.yml` builds the web app on ever
   and builds a sample). The old `/app/` address redirects there (`triya/apps/triya-web/_redirects`).
 
 It is the web app's only deploy: the GitHub Pages workflow was retired on 5 Dec 2026. The same
-workflow builds and tests the site (no deploy) on pull requests that touch the web shell, the
-offline test or the icons, or carry the `full-ci` label, and checks the Worker on pull requests
-that touch `triya/cloudflare/`. A newer push to `main` cancels a deploy still running.
+workflow builds and tests the site (no deploy) on pull requests that are ready for review and touch
+the web shell, the offline test or the icons, or carry the `full-ci` label, and checks the Worker on
+pull requests that touch `triya/cloudflare/`. A newer push to `main` cancels a deploy still running.
 
 The Worker is also reachable at `https://triya-solid.<your-subdomain>.workers.dev/`. The custom
 domain is set in `triya/cloudflare/wrangler.toml` (`routes`, `custom_domain = true`): the first
@@ -52,7 +52,8 @@ site to another name, change `routes` in `wrangler.toml` and `triya-brand::HOMEP
 itself uses relative URLs, so the build does not change. Check the custom domain under Workers &
 Pages → triya-solid → Settings → Domains & Routes.
 
-Without the two secrets the workflow still builds and tests the site and skips the deploy.
+Without the two secrets a push to `main` builds nothing; a manual run still builds and tests the site
+and skips the deploy.
 
 ### When a deploy fails
 
