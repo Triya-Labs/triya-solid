@@ -192,16 +192,15 @@ impl Regen {
         let s = &app.session;
         // A worker that did not make this design is sent its model, or it would build all of it.
         let known = self.known.as_ref().is_some_and(|k| Arc::ptr_eq(k, &s.doc) || ahead::same_but_for_vessel(k, &s.doc));
-        match ahead::request(s, REGENERATE, params, !known && !s.doc.features.is_empty()) {
-            Ok(request) if host.start(request) => {
-                Some(Away { host, session: s.uid, base: s.doc.clone(), revision: s.revision, params: params.clone(), done: None, refused_at: None })
-            }
-            Ok(_) => None,
+        let request = match ahead::request(s, REGENERATE, params, !known && !s.doc.features.is_empty()) {
+            Ok(request) => request,
             Err(e) => {
                 solidcraft_engine::note!("{e}; the window regenerates itself");
-                None
+                return None;
             }
-        }
+        };
+        let taken = host.start(request);
+        taken.then(|| Away { host, session: s.uid, base: s.doc.clone(), revision: s.revision, params: params.clone(), done: None, refused_at: None })
     }
 
     /// Seconds since the regeneration started.

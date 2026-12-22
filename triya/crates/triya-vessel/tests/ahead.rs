@@ -159,12 +159,13 @@ fn an_offer_for_another_design_is_not_taken() {
     let params = json!({});
     done.offer(&mut page, REGENERATE, &params);
     run(&mut page, "vessel.move", &json!({"ids": "N1", "by": {"axial_mm": 100.0}}));
-    let moved = stored(&page);
+    let mut here = page.scratch();
+    here.model.unprime();
+    run(&mut here, REGENERATE, &params);
     run(&mut page, REGENERATE, &params);
-    ahead::withdraw(&mut page);
-    let with_flags = stored(&page);
-    assert_eq!(with_flags.attachments[0].axial, moved.attachments[0].axial);
-    assert!(page.model.last_recomputed > 0, "built here");
+    assert!(ahead::withdraw(&mut page), "the command looked at the offer");
+    assert!(*page.doc == *here.doc, "the design of building the moved nozzle here");
+    assert_eq!(volumes(&page), volumes(&here));
 }
 
 /// A command that fails in the worker comes back as its own message; damaged or foreign messages

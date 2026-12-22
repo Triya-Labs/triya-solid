@@ -320,7 +320,8 @@ fn a_worker_stops_for_an_undo_and_the_window_stands_in_for_a_lost_one() {
 fn the_ribbons_regenerate_is_left_to_the_window() {
     let (mut app, mut panel, host, ctx) = beside();
     host.open.set(true);
-    // The window says it is there as it draws.
+    // The window says it is there each frame, on whatever tab.
+    app.ui.tab = "SOLID".into();
     panel.show(&mut app, &ctx);
     let r = app.run("vessel.regenerate.start", json!({})).unwrap();
     assert_eq!((r["started"].as_bool(), app.session.model.state().bodies.len()), (Some(true), 0));

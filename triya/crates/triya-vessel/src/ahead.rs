@@ -247,13 +247,8 @@ impl Computed {
     /// building, and the evaluation takes the worker's results. [`withdraw`] after it ran.
     pub fn offer(&self, s: &mut Session, command: &str, params: &Value) {
         s.model.prime(&self.model);
-        let offer = Offer {
-            command: command.to_string(),
-            params: params.clone(),
-            base: s.doc.clone(),
-            doc: self.doc.clone(),
-            reply: self.reply.clone(),
-        };
+        let offer =
+            Offer { command: command.to_string(), params: params.clone(), base: s.doc.clone(), doc: self.doc.clone(), reply: self.reply.clone() };
         OFFER.with(|o| *o.borrow_mut() = Some(offer));
     }
 }
