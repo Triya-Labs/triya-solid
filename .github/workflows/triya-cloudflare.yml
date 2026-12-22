@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Triya Solid on Cloudflare Workers: the web app at the site root, /app/ redirecting there
 # (triya/docs/cloudflare.md). The one home of the web app: it builds the site, runs the
-# offline/update test and the brand check, and deploys. Needs the repository secrets
-# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID; without them it builds and tests the site, then
-# skips the deploy.
+# offline/update test and the brand check, and deploys. The deploy needs the repository secrets
+# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 #
-# - Push to main (app code changed), or a manual run: build, test, deploy. A newer push cancels a
-#   deploy still running: only the newest main is deployed.
-# - Pull request: builds and tests the site (no deploy) when it touches the web shell, the
-#   offline test or the icons, or is labelled `full-ci`; checks the Worker when it touches
-#   triya/cloudflare. Otherwise only the `changes` job runs (seconds, on a free runner).
+# - Push to main (app code changed): build, test, deploy; nothing is built while the secrets are
+#   missing. A newer push cancels a deploy still running: only the newest main is deployed.
+# - Manual run: build and test, and from main deploy if the secrets are set.
+# - Pull request that is ready for review: builds and tests the site (no deploy) when it touches the
+#   web shell, the offline test or the icons, or is labelled `full-ci`. Ready or draft, checks the
+#   Worker when it touches triya/cloudflare. Otherwise only the `changes` job runs (seconds, on a
+#   free runner).
 #
 # Since the v0.53.0 merge SolidCraft's interface icons are under the SolidCraft Brand Licence
 # (LICENSE-BRAND); Triya builds draw their own (triya/icons/README.md), and the brand-asset check
@@ -35,6 +36,7 @@ on:
       - '!triya/cloud/**'
       - '!triya/*.md'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -63,9 +65,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          HAVE_SECRETS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
           FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
           site=true; worker=false
+          if [ "$EVENT" = push ] && [ "$HAVE_SECRETS" != true ]; then
+            site=false
+            echo "::notice::Nothing built: add the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy main (triya/docs/cloudflare.md)."
+          fi
           if [ "$EVENT" = pull_request ]; then
             files=""
             for page in $(seq 1 30); do
@@ -76,6 +84,10 @@ jobs:
             site=$FULL_LABEL
             if grep -qE '^(triya/apps/triya-web/|apps/solidcraft-web/|triya/icons/|xtask/src/web_offline|\.github/workflows/triya-cloudflare\.yml$)' <<<"$files"; then site=true; fi
             if grep -qE '^(triya/cloudflare/|triya/ci/prune-r2\.py$|triya/apps/triya-web/_redirects$|\.github/workflows/triya-cloudflare\.yml$)' <<<"$files"; then worker=true; fi
+            if [ "$DRAFT" = true ] && [ "$site" = true ]; then
+              site=false
+              echo "::notice::draft: the site is built when the pull request is marked ready for review"
+            fi
           fi
           echo "site=$site worker=$worker"
           echo "site=$site" >> "$GITHUB_OUTPUT"
@@ -112,7 +124,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.site == 'true'
     # wasm-bindgen needs more than 16 GB for the ~310 MB linked wasm since v0.53.
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    # 8 vCPU / 32 GB; the override is explained in triya-ci.yml.
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
     timeout-minutes: 60
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -121,6 +134,8 @@ jobs:
       DEPLOY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Start sampling memory and disk
+        run: bash triya/ci/runner-usage.sh start
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: wasm32-unknown-unknown }
       - uses: Swatinem/rust-cache@v2
@@ -191,3 +206,6 @@ jobs:
       - name: No Cloudflare secrets
         if: env.DEPLOY == 'true' && (env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '')
         run: echo "::notice::Built and tested the site; add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy (triya/docs/cloudflare.md)."
+      - name: Peak memory and disk
+        if: always()
+        run: bash triya/ci/runner-usage.sh report

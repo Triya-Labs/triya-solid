@@ -3,33 +3,35 @@
 # this one runs the overlay rules, Triya's crates and the upstream gates our seams can break.
 # The web app is built, tested and deployed by `Triya Cloudflare` (triya-cloudflare.yml).
 #
-# Runners (owner's decision, 2026-12-05): the Rust jobs run on Blacksmith's 16 vCPU / 64 GB
-# runners, billed per minute (the repository variable TRIYA_HEAVY_RUNNER, if set, picks another
-# runner label for all of them, e.g. blacksmith-8vcpu-ubuntu-2404); the light jobs (`changes`, `seams`, `gate`) on GitHub's standard
-# runners, free for this public repository. No swap files or compile-job limits: they were only
-# there to keep GitHub's 16 GB runners alive.
+# Runners (owner's decision, 2026-12-22): the Rust jobs run on Blacksmith's 8 vCPU / 32 GB runner,
+# billed per minute (the repository variable TRIYA_HEAVY_RUNNER, if set, picks another runner label
+# for all of them: blacksmith-16vcpu-ubuntu-2404 is the 64 GB one); the light jobs (`changes`,
+# `seams`, `gate`) on GitHub's standard runners, free for this public repository. Each Rust job
+# ends with a notice of its peak memory and disk (triya/ci/runner-usage.sh).
 #
 # Two tiers (triya/AGENTS.md §9):
-# - Fast gate, every pull request push: `seams` and `triya-crates` (Triya's own crates: fmt,
-#   clippy, tests, examples, layers, wasm check). A pull request that touches only documents or
+# - Fast gate, every push to a pull request that is ready for review: `seams` and `triya-crates`
+#   (Triya's own crates: fmt, clippy, tests, examples, layers, wasm check). A draft runs `seams`
+#   only; marking it ready starts the fast gate. A pull request that touches only documents or
 #   screenshots skips `triya-crates` (`changes` decides). The one check to require on main is
-#   `Triya CI gate`. A push to main runs `seams` only: the pull request was gated already
-#   (~$0.80 a merge saved, owner's choice 2026-12-05), and the weekly and manual runs on main
-#   run `triya-crates` and save the rust-cache pull requests start from.
+#   `Triya CI gate`, which a draft doesn't report. A push to main runs `seams` only: the pull
+#   request was gated already. Manual runs on main save the rust-cache pull requests start from.
 # - Full tier: the phase exits (one job, one build), the round trip in unmodified upstream and the
-#   upstream gates. They block no merge. They run weekly (Sunday 20:30 UTC, and only if main moved
-#   that week), on a manual run ("Run workflow" on any branch) and on pull requests labelled
-#   `full-ci` (the label is read when the run starts: add it, then push or run the workflow).
+#   upstream gates. They block no merge. They run on a manual run ("Run workflow" on any branch,
+#   also a draft's) and on ready pull requests labelled `full-ci` (the label is read when the run
+#   starts: add it before marking the draft ready, or before a push).
 name: Triya CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
-  # Weekly on main (Sunday 20:30 UTC, Monday 02:00 in India). Skipped in seconds when nothing
-  # merged since the week before. Also keeps main's caches from expiring.
-  schedule:
-    - cron: '30 20 * * 0'
+  # The weekly full run on main is off until the beta is out (owner's decision, 2026-12-22): the
+  # upgrade and the release candidate run the full tier anyway. Uncomment to switch it on again
+  # (Sunday 20:30 UTC, Monday 02:00 in India; `changes` skips it when main has not moved).
+  # schedule:
+  #   - cron: '30 20 * * 0'
   workflow_dispatch:
 
 permissions:
@@ -58,12 +60,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
+          DRAFT: ${{ github.event.pull_request.draft }}
           FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
           rust=true; full=false
           case "$EVENT" in
             workflow_dispatch) full=true ;;
-            # The merged pull request passed the fast gate; the weekly run re-checks main.
+            # The merged pull request passed the fast gate.
             push) rust=false ;;
             schedule)
               since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -85,6 +88,10 @@ jobs:
                 rust=false; echo "::notice::documents only: the Rust jobs are skipped"
               fi ;;
           esac
+          if [ "$DRAFT" = true ]; then
+            rust=false; full=false
+            echo "::notice::draft: the Rust jobs start when the pull request is marked ready for review"
+          fi
           echo "rust=$rust full=$full"
           echo "rust=$rust" >> "$GITHUB_OUTPUT"
           echo "full=$full" >> "$GITHUB_OUTPUT"
@@ -126,13 +133,15 @@ jobs:
     name: Triya crates (clippy + tests)
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
     # The fast gate. Dependencies from crates.io come from rust-cache (Blacksmith serves the
     # actions cache from its own store, unchanged actions), saved by main only so pull requests
     # never evict main's copy.
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Start sampling memory and disk
+        run: bash triya/ci/runner-usage.sh start
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -176,11 +185,15 @@ jobs:
         run: bash triya/ci/use-upstream-base.sh v0.69.1 && cargo xtask layers && cargo xtask assets
       - name: wasm check (Triya crates)
         run: cargo check --target wasm32-unknown-unknown -p triya-vessel -p triya-hx -p triya-drawing -p triya-ga -p triya-ui -p triya-stdlib
+      - name: Peak memory and disk
+        if: always()
+        run: bash triya/ci/runner-usage.sh report
 
   # The one check to require on main: fails when a fast-gate job failed or was cancelled, passes
-  # when `triya-crates` was skipped for a documents-only pull request.
+  # when `triya-crates` was skipped for a documents-only pull request. On a draft it goes by
+  # another name, so the required check stays missing until the Rust jobs have run.
   gate:
-    name: Triya CI gate
+    name: ${{ github.event.pull_request.draft && 'Draft gate (Rust jobs not run)' || 'Triya CI gate' }}
     needs: [changes, seams, triya-crates]
     if: always()
     runs-on: ubuntu-24.04
@@ -203,10 +216,12 @@ jobs:
     name: Phase exits (3, B, 4, E1, H.2 samples, E2)
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
-    timeout-minutes: 90
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - name: Start sampling memory and disk
+        run: bash triya/ci/runner-usage.sh start
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -236,16 +251,21 @@ jobs:
       - name: Phase E2 exit, AEL 1300-6000 at full detail, every tube, plate and tubesheet within 0.1 % of the layout's volumes
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo test -p triya-hx --lib -- --ignored --exact tests::bundle_full_detail_2000_tubes tests::a_bundle_of_over_1000_tubes_goes_into_its_component --nocapture --test-threads=1
+      - name: Peak memory and disk
+        if: always()
+        run: bash triya/ci/runner-usage.sh report
 
   upstream-roundtrip:
     name: Opens in unmodified upstream v0.69.1 (ADR-0006)
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
     # Two debug builds: Triya's CLI and upstream's at the tag.
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Start sampling memory and disk
+        run: bash triya/ci/runner-usage.sh start
       - name: Fetch upstream baseline tag
         run: |
           git remote add upstream https://github.com/tangency-labs/solidcraft.git || true
@@ -259,6 +279,9 @@ jobs:
       # vessel A's shell plus `vessel.ga.generate`). One run: each run builds upstream afresh.
       - name: a regenerated vessel with its GA, saved by Triya, opens in upstream's CLI with the same bodies
         run: bash triya/ci/upstream-roundtrip.sh triya/crates/triya-ga/examples/vessel-a-shell-ga.json
+      - name: Peak memory and disk
+        if: always()
+        run: bash triya/ci/runner-usage.sh report
 
   upstream-gates:
     # Upstream's own CI is disabled in this repository (it would bill dozens of Blacksmith jobs per
@@ -268,12 +291,14 @@ jobs:
     name: Upstream gates (repository checks, clippy, seam crates' tests)
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
     timeout-minutes: 75
     env:
       SOLIDCRAFT_GPU: software
     steps:
       - uses: actions/checkout@v4
+      - name: Start sampling memory and disk
+        run: bash triya/ci/runner-usage.sh start
       - uses: dtolnay/rust-toolchain@stable
         with: { components: 'clippy, rustfmt' }
       - uses: Swatinem/rust-cache@v2
@@ -309,3 +334,6 @@ jobs:
           cargo test --locked --profile ci -p solidcraft-ui-egui --lib -- --test-threads=4 \
             workspace:: i18n:: home:: help:: toolbar:: --skip render_workspace::
           cargo test --locked -p xtask
+      - name: Peak memory and disk
+        if: always()
+        run: bash triya/ci/runner-usage.sh report
