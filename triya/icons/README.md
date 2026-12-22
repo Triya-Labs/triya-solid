@@ -47,4 +47,5 @@ python3 triya/ci/check-brand-assets.py source            # what CI checks on eve
 ```
 
 After an upstream merge that adds icon ids, `build_icons.py` fails and names the ids without a
-recipe; add them to `tools/recipes.py` (or `tools/originals.py`) and regenerate.
+recipe; add them to `tools/recipes.py` (or `tools/originals.py`) and regenerate. The ATTRIBUTION rows
+are part of a seam, so finish with `bash triya/ci/refresh-seam-patches.sh <upstream tag>`.
