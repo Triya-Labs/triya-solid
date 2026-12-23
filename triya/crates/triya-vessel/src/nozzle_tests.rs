@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-//! Nozzle frames and the reference volume, without the kernel (T3.3).
+//! Nozzle frames and the reference volume, without the kernel (T3.3), and the samples' nozzles
+//! clear of their shell and coils.
 
 use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
+use triya_shapes::solid::{Envelope, Solid, distance, envelope_distance, ring};
 use triya_stdlib::TableSet;
 
-use crate::eval;
-use crate::model::{Attachment, Global, Orientation, VesselDoc};
-use crate::nozzle::{self, NozzleGeom, V3, azimuth, dot, norm, sub};
+use crate::eval::{self, Profile};
+use crate::model::{Attachment, AttachmentKind, AxialRef, Global, Orientation, VesselDoc};
+use crate::nozzle::{self, NozzleGeom, V3, azimuth, dot, mul, norm, sub, vessel_axis};
+use crate::samples::{SAMPLES, sample};
+use crate::shapes::envelopes;
 
 fn close(a: f64, b: f64, tol: f64) -> bool {
     (a - b).abs() <= tol
@@ -235,4 +239,49 @@ fn a_pad_adds_its_conforming_plate() {
     };
     let pad = ring(134.15) - ring(84.15);
     assert!(((v1 - v0) - pad).abs() < 3e-3 * pad, "{:.0} vs {pad:.0}", v1 - v0);
+}
+
+/// Every nozzle flange on a cylinder of a sample stands clear of the shell, with room to draw a
+/// stud out of its back, and a limpet coil passes every other attachment on its shell. (Sample
+/// vessel A's tangential N3 had its flange 16 mm in the shell, and its coil ran through N1.)
+#[test]
+fn the_samples_flanges_clear_the_shell_and_the_coils_clear_the_nozzles() {
+    let tables = TableSet::embedded().unwrap();
+    let (mut flanges, mut coils) = (0, 0);
+    let mut wrong = Vec::new();
+    for (id, _) in SAMPLES {
+        let doc = sample(id).unwrap().unwrap();
+        let r = eval::resolve_with(&doc, &tables).unwrap();
+        let ax = vessel_axis(doc.global.orientation);
+        let is_nozzle = |a: &&Attachment| matches!(a.kind, AttachmentKind::Nozzle { .. });
+        let nozzles: Vec<NozzleGeom> = doc.attachments.iter().filter(is_nozzle).map(|a| nozzle::resolve(&doc, &r, a, &tables).unwrap()).collect();
+        for g in &nozzles {
+            let host = r.station(&g.host).unwrap();
+            let Some(fl) = g.flange.filter(|_| host.profile == Profile::Straight) else { continue };
+            let shell = Solid::Cylinder { a: mul(ax, host.z_from), b: mul(ax, host.z_to), r: host.r_from + host.thickness };
+            let disc = Solid::Cylinder { a: g.frame.at(fl.ring(g.s_face).1), b: g.frame.at(g.s_face), r: fl.od / 2.0 };
+            let gap = distance(&shell, &disc);
+            if gap < 40.0 {
+                wrong.push(format!("{id} {}: its flange is {gap:.1} mm from the shell", g.id));
+            }
+            flanges += 1;
+        }
+        for a in &doc.attachments {
+            let AttachmentKind::LimpetCoil { pipe_nps, schedule, pitch_mm, turns: Some(turns), .. } = &a.kind else { continue };
+            let host = r.station(&a.host).unwrap();
+            let z0 = a.axial.mm + if a.axial.reference == AxialRef::HostFrom { host.z_from } else { 0.0 };
+            let (ro, pipe) = (host.r_from + host.thickness, tables.pipe(pipe_nps, schedule).unwrap().od / 2.0);
+            // The band the turns lie in: no attachment stands between two turns.
+            let band = Envelope { id: a.id.clone(), solids: ring(ax, z0 - pipe, z0 + turns * pitch_mm + pipe, ro, ro + pipe, 72) };
+            for e in envelopes(&doc, &r, &nozzles, &tables).0.iter().filter(|e| e.id != a.id) {
+                let gap = envelope_distance(&band, e);
+                if gap < 10.0 {
+                    wrong.push(format!("{id} {}: its coil is {gap:.1} mm from {}", a.id, e.id));
+                }
+            }
+            coils += 1;
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    assert!(flanges > 20 && coils > 0, "{flanges} flanges, {coils} coils");
 }
