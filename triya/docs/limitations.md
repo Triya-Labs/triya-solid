@@ -70,6 +70,8 @@ the browser.
 ## Drawings
 - DXF dimensions are exploded into lines and text (no DIMENSION entities).
 - On the GA sheet the seam line between two courses of the same diameter has gaps.
+- The setting plan dimensions round anchor bolt holes only: a sliding saddle's slots and the spacing
+  to that saddle are not dimensioned.
 - Generic hidden-line views of arbitrary parts are not generated; the GA is laid out from the
   vessel model.
 

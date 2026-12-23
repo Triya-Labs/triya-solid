@@ -164,7 +164,7 @@ impl Notes {
 
 /// A measured dimension between model points `a` and `b` (corners or circle centres of
 /// `bodies`) on `frame`, horizontal or vertical on the paper, its line through `line_at`
-/// (paper); drawn fixed in `notes` when the model has no such corner.
+/// (paper); drawn fixed in `notes` when the model has no such corner or upstream refuses it.
 #[allow(clippy::too_many_arguments)]
 fn measured(
     s: &mut Session,
@@ -193,11 +193,15 @@ fn measured(
                 "line_through_mm": paper_xy(line_at),
                 "decimals": 0,
             });
+            let mut refused = false;
             run.keyed(s, key, "dimension", |s, run| {
-                let r = crate::call(s, "drawing.dimension.add", p)?;
+                let r = crate::call(s, "drawing.dimension.add", p).inspect_err(|_| refused = true)?;
                 run.report.dimensions += 1;
                 Ok(crate::text(&r, "dimension"))
             });
+            if refused {
+                notes.dim(pa, pb, line_at, dir, mm(value));
+            }
         }
         _ => notes.dim(pa, pb, line_at, dir, mm(value)),
     }
@@ -847,12 +851,12 @@ pub(crate) fn setting_plan(s: &mut Session, run: &mut Run, p: &Planned, hx: Opti
     let paper = |x: f64, y: f64| frame.paper([x, y, 0.0]);
     let top = paper(0.0, hi.y).y + 12.0;
     let bottom = paper(0.0, lo.y).y - 12.0;
-    // Overall, end to end, on the model's extreme corners.
+    // Overall, end to end: from a corner of the model there, or the crown of a head (which is no
+    // corner: one edge ends there alone) on the axis.
     let corners = run.finder_corners(&bodies);
-    let by_x = |max: bool| corners.iter().copied().max_by(|a, b| if max { a[0].total_cmp(&b[0]) } else { b[0].total_cmp(&a[0]) });
-    if let (Some(a), Some(b)) = (by_x(false), by_x(true)) {
-        measured(s, run, &mut notes, "dim.setting.overall".into(), &frame, a, b, true, P2::new(frame.at.x, top + 12.0), &bodies);
-    }
+    let end = |x: f64| corners.iter().copied().find(|c| (c[0] - x).abs() < 1e-3).unwrap_or([x, 0.0, 0.0]);
+    let (front, back) = (end(lo.x), end(hi.x));
+    measured(s, run, &mut notes, "dim.setting.overall".into(), &frame, front, back, true, P2::new(frame.at.x, top + 12.0), &bodies);
     // The saddles' anchor bolt holes: across each saddle, and saddle to saddle.
     let mut firsts: Vec<(String, V3)> = Vec::new();
     for (i, id) in saddles.iter().enumerate() {
@@ -896,7 +900,7 @@ pub(crate) fn setting_plan(s: &mut Session, run: &mut Run, p: &Planned, hx: Opti
             &both,
         );
     }
-    if let (Some(front), Some((_, first))) = (by_x(false), firsts.first()) {
+    if let Some((_, first)) = firsts.first() {
         measured(s, run, &mut notes, "dim.setting.front".into(), &frame, front, *first, true, P2::new(frame.at.x, bottom - 12.0), &bodies);
     }
     // The pull space, dashed, and how far it reaches past the front end.
