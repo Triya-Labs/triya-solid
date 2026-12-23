@@ -30,7 +30,7 @@ command, the UI is thin, `cargo xtask layers` passes, wasm32 builds.
 
 `vessel.*`, `hx.*` and `vessel.ga.*` on the `VESSEL` tab (panels CREATE, INSERT, MODIFY,
 INSPECT); `triya-cli commands` lists them with their parameters, and the release notes
-(`docs/releases/v0.2.0.md`) group them. The vessel model (`triya.vessel/1.0`,
+(`docs/releases/v0.2.0.md`, "Commands") group them. The vessel model (`triya.vessel/1.0`,
 `docs/vessel-schema.md`) lives in the design's plugin data (`triya/model.json`, with a marker in
 the metadata), so it is saved in the `.sc` file and takes part in undo without a design-format
 change. `vessel.regenerate` plans native commands (sketch → revolve → extrude cut/join → pattern),
@@ -45,7 +45,7 @@ cargo test  -p triya-brand -p triya-stdlib -p triya-vessel -p triya-hx -p triya-
 cargo xtask layers
 cargo run -p triya-cli -- run triya/crates/triya-vessel/examples/cylinder.json --out /tmp/cyl.step
 cd triya/apps/triya-web && trunk serve --release        # browser build (wasm32)
-bash triya/ci/upstream-roundtrip.sh                    # a Triya design opens in unmodified v0.53.0
+bash triya/ci/upstream-roundtrip.sh                    # a Triya design opens in unmodified v0.69.1
 cargo check -p triya-vessel --target wasm32-unknown-unknown   # the wasm gate for the lower crates
 ```
 

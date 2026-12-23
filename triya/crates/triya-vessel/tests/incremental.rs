@@ -163,6 +163,30 @@ fn a_feature_of_the_users_after_the_vessel_does_not_stop_a_change() {
     }
 }
 
+/// A hole the user cut in the shell is still there after the shell was rebuilt for a moved nozzle.
+#[test]
+fn a_hole_of_the_users_in_the_shell_stays_when_a_nozzle_moves() {
+    registered();
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": small()})).unwrap();
+    regenerate(&mut s, json!({}));
+    let shell = |s: &Session| volumes(s).into_iter().find(|(n, _)| n == "Vessel S1").map(|(_, v)| v).unwrap();
+    let whole = shell(&s);
+    let sketch = s.execute("sketch.create", &json!({"plane": "XZ", "name": "Mine"})).unwrap()["sketch"].clone();
+    s.execute("sketch.circle.center", &json!({"center": [0, -750], "radius": 60, "sketch": sketch})).unwrap();
+    s.execute("sketch.finish", &json!({})).unwrap();
+    let cut = json!({"sketch": sketch, "distance": 2000, "operation": "cut", "targets": ["Vessel S1"]});
+    let mine = s.execute("solid.extrude", &cut).unwrap()["feature"].as_u64().unwrap();
+    let hole = whole - shell(&s);
+    assert!(hole > 1e5, "a hole of 120 mm through 10 mm: {hole}");
+    s.execute("vessel.move", &json!({"ids": "N1", "by": {"axial_mm": 100}})).unwrap();
+    let (r, _) = regenerate(&mut s, json!({}));
+    assert!(list(&r, "rebuilt").contains(&"S1".to_string()), "{}", r["rebuilt"]);
+    assert!(s.model.result(mine).is_some_and(|x| x.error.is_none()));
+    let left = whole - shell(&s);
+    assert!((left - hole).abs() < 1e-3 * hole, "the hole: {left} after, {hole} before");
+}
+
 #[test]
 fn a_cancelled_regeneration_leaves_the_design_as_it_was() {
     registered();

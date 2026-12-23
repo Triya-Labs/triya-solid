@@ -4,7 +4,8 @@
 //!
 //! - **Welcome** (U1): the site opens the app itself, so what the old landing page said comes
 //!   once, as a card over an empty design: what Triya does, a start from a template, an exchanger
-//!   or a sample, the tutorials, Install app, and the geometry-only note. Closed once, it stays
+//!   or a sample, the tutorials, that this is a beta with what's new and its known limits
+//!   ([`crate::beta`]), Install app, and the geometry-only note. Closed once, it stays
 //!   closed ([`Prompts::saved`]); a launch that already opens something (`?sample=`, `?open=`, an
 //!   embed, `?welcome=0`) skips it.
 //! - **Install** (U6): while the browser offers to install the app (`solidcraft_ui_egui::install`),
@@ -22,6 +23,7 @@ use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
 use solidcraft_ui_egui::ui_kit::{self, Container, Surface};
 
+use crate::beta;
 use crate::vessel::VesselPanel;
 use crate::vessel::gallery::Mode;
 use crate::vessel::workspace::publish;
@@ -153,7 +155,10 @@ impl Prompts {
             ui.horizontal(|ui| {
                 ui.add(egui::Image::new(&mark).fit_to_exact_size(vec2(48.0, 48.0)));
                 ui.vertical(|ui| {
-                    ui.label(RichText::new(triya_brand::APP_NAME).size(20.0).strong());
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(triya_brand::APP_NAME).size(20.0).strong());
+                        beta::label(ui);
+                    });
                     ui.add(
                         egui::Label::new(
                             RichText::new(
@@ -195,9 +200,10 @@ impl Prompts {
                 let r = ui.hyperlink_to("Tutorials", triya_brand::DOCS);
                 publish("welcome:tutorials", r.rect);
                 ui.label(RichText::new("·").color(t.text_dim));
-                let r = ui.hyperlink_to("Report a problem or ask for a feature", triya_brand::ISSUES);
-                publish("welcome:issues", r.rect);
+                beta::feedback(ui, "welcome");
             });
+            ui.add_space(4.0);
+            beta::notes(ui, "welcome");
             if let Some(offer) = offer {
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
@@ -212,17 +218,7 @@ impl Prompts {
                 });
             }
             ui.add_space(6.0);
-            ui.add(
-                egui::Label::new(
-                    RichText::new(
-                        "Triya models geometry only: it does no code calculation (thickness, MAWP, reinforcement, wind or seismic). \
-                         Check designs with your own calculation tools.",
-                    )
-                    .color(t.text_dim)
-                    .size(11.5),
-                )
-                .wrap(),
-            );
+            ui.add(egui::Label::new(RichText::new(beta::GEOMETRY_ONLY).color(t.text_dim).size(11.5)).wrap());
             ui.add_space(4.0);
             let r = ui_kit::button(ui, "Start with an empty design", ui_kit::Button::Ghost);
             publish("welcome:close", r.rect);
@@ -306,7 +302,7 @@ pub fn skips_welcome(launch: &str) -> bool {
     url_keys(launch).any(|(k, v)| matches!(k.as_str(), "open" | "embed" | "sample" | "vessel") || (k == "welcome" && v == "0"))
 }
 
-fn url_keys(query: &str) -> impl Iterator<Item = (String, String)> + '_ {
+pub(crate) fn url_keys(query: &str) -> impl Iterator<Item = (String, String)> + '_ {
     query.trim_start_matches('?').split('&').filter(|kv| !kv.is_empty()).map(|kv| {
         let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
         (k.to_owned(), v.to_owned())

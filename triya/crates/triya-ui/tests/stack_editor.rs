@@ -421,3 +421,46 @@ fn weld_beads_follow_the_vessel_the_worker_built() {
     assert!(rebuilt(finish(&mut panel, &mut app, &ctx)).is_empty());
     assert_eq!(n1_bead(&app), Some(after));
 }
+
+/// The README's links: `?sample=<id>&regenerate` opens that sample alone, in the VESSEL workspace,
+/// and leaves its solid to the web app's worker. Someone who only looked has nothing to save.
+#[test]
+fn a_sample_link_opens_the_sample_and_builds_it_beside_the_page() {
+    use triya_ui::vessel::link::SampleLink;
+    let _one = one_at_a_time();
+    let link = SampleLink::parse("?sample=vessel-c&shell&regenerate").unwrap();
+    assert_eq!(link, SampleLink { id: "vessel-c".into(), shell: true, regenerate: true, join: false });
+    assert_eq!(SampleLink::parse("?vessel=a&join").map(|l| (l.id, l.regenerate, l.join)), Some(("vessel-a".into(), false, true)));
+    for solidcrafts in ["", "?sample", "?sample=", "?vessel=z", "?open=https://example.org/a.sc"] {
+        assert_eq!(SampleLink::parse(solidcrafts), None, "{solidcrafts}");
+    }
+
+    triya_ui::register().unwrap();
+    let mut app = SolveApp::new(Session::default(), Services::default());
+    let host = std::rc::Rc::new(Beside::default());
+    let mut panel = VesselPanel::default();
+    panel.regen.set_background(host.clone());
+    assert!(link.open(&mut app, &mut panel));
+    assert_eq!((app.ui.tab.as_str(), host.started.get()), (triya_vessel::commands::TAB, 1));
+    assert_eq!(app.session.model.state().bodies.len(), 0, "the page builds nothing itself");
+    assert_eq!(Some(app.session.doc.name.clone()), doc(&app).title);
+    assert!(!app.session.is_dirty());
+
+    // On another tab, so that a frame draws no workspace: the vessel is taken in all the same.
+    app.ui.tab = "SOLID".into();
+    host.open.set(true);
+    let ctx = egui::Context::default();
+    for _ in 0..1000 {
+        panel.show(&mut app, &ctx);
+        if !panel.regen.busy() {
+            break;
+        }
+    }
+    assert!(!app.session.model.state().bodies.is_empty());
+    assert!(!app.session.is_dirty(), "nothing of the person's to save");
+    app.run("vessel.set", json!({"global": {"default_material": "SA-240 304"}})).unwrap();
+    assert!(app.session.is_dirty());
+
+    let nowhere = SampleLink::parse("?sample=no-such-vessel&regenerate").unwrap();
+    assert!(!nowhere.open(&mut app, &mut panel) && app.status.as_ref().is_some_and(|(text, _, error)| *error && text.contains("no-such-vessel")));
+}

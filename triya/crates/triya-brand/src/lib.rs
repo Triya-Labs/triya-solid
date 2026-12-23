@@ -20,7 +20,7 @@ pub const APP_ID: &str = "in.openengtools.triya";
 pub const ORG: &str = "Open Engineering Tools";
 /// Triya Solid's own version (the `triya-vX.Y.Z` tag it is released as). The crates keep
 /// upstream's workspace version, which says which SolidCraft release is underneath.
-pub const VERSION: &str = "0.2.0";
+pub const VERSION: &str = "0.3.0-beta";
 /// The product's home page: the Cloudflare site, which opens the app itself (beta UX U1).
 pub const HOMEPAGE: &str = "https://triya-solid.openengtools.com/";
 /// The product's source repository.
@@ -30,6 +30,8 @@ pub const REPO: &str = "https://github.com/Triya-Labs/triya-solid";
 pub const ISSUES: &str = "https://github.com/Triya-Labs/triya-solid/issues/new";
 /// The release notes (the version in the title bar and the Help menu opens them).
 pub const RELEASES: &str = "https://github.com/Triya-Labs/triya-solid/releases";
+/// What Triya does not do yet, with measured numbers.
+pub const LIMITATIONS: &str = "https://github.com/Triya-Labs/triya-solid/blob/main/triya/docs/limitations.md";
 /// The user documentation: the tutorials (Help ▸ Documentation).
 pub const DOCS: &str = "https://github.com/Triya-Labs/triya-solid/tree/main/triya/docs/tutorials#readme";
 /// The name the MCP server reports in `serverInfo.name` (`triya-cli mcp`).
@@ -44,6 +46,11 @@ pub const UPSTREAM_SHA: &str = "a8f497e";
 pub const UPSTREAM_REPO: &str = "https://github.com/tangency-labs/solidcraft";
 /// The licence both the upstream code and the overlay carry.
 pub const LICENSE: &str = "MIT OR Apache-2.0";
+
+/// What the app calls a release that is not finished yet: "Beta" for a `-beta` version, else nothing.
+pub fn stage() -> Option<&'static str> {
+    VERSION.contains("-beta").then_some("Beta")
+}
 
 /// The attribution sentence for the About dialog, the web page and the docs.
 pub fn about_text() -> String {
@@ -73,6 +80,21 @@ mod tests {
         assert!(t.contains("Not affiliated with the SolidCraft project."));
         assert!(t.contains(UPSTREAM_SHA));
         assert!(t.contains("Tabler Icons (© Paweł Kuna, MIT License)"), "the icons' MIT notice");
+    }
+
+    #[test]
+    fn a_beta_version_is_called_a_beta() {
+        assert_eq!(stage().is_some(), VERSION.contains('-'), "{VERSION}");
+    }
+
+    /// The version's release notes and the limitations page (what the app links to) are written.
+    #[test]
+    fn this_version_has_release_notes_and_limitations() {
+        let docs = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs");
+        let read = |file: &str| std::fs::read_to_string(format!("{docs}/{file}")).unwrap_or_default();
+        assert!(read(&format!("releases/v{VERSION}.md")).contains(&format!("# {APP_NAME} {VERSION}")), "triya/docs/releases/v{VERSION}.md");
+        assert!(read("limitations.md").contains(&format!("# Limitations of {APP_NAME} {VERSION}")), "triya/docs/limitations.md");
+        assert!(LIMITATIONS.starts_with(REPO) && LIMITATIONS.ends_with("/triya/docs/limitations.md"));
     }
 
     #[test]

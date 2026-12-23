@@ -1,11 +1,10 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
-# Limitations of Triya Solid 0.2.0, with numbers
+# Limitations of Triya Solid 0.3.0-beta, with numbers
 
-Measured on a 4-vCPU Linux machine (cloud container) unless noted; a desktop PC is usually
-faster. Sources: `triya/PROGRESS.md` "Measurements", the phase handoffs in `triya/docs/handoff/`,
-and the H.1 browser pass: headless Chromium with software rendering (SwiftShader), release
-build served locally, 4 December 2026. The first four rows are from Phase C (before the sample
-library); the samples below them carry more detail.
+The short list is in the app (*Help ▸ About ▸ Known limits*). Browser times are measured with
+`triya/ci/browser-times.js` on the release build: headless Chromium with software graphics on a
+4-core Linux machine, 23 December 2026. A desktop PC with a graphics card is usually faster. Sources of the
+other numbers: `triya/PROGRESS.md` "Measurements" and the handoffs in `triya/docs/handoff/`.
 
 ## What Triya does not do
 - **No code calculations**, now or later: no thickness, MAWP, reinforcement, wind, seismic,
@@ -20,29 +19,44 @@ library); the samples below them carry more detail.
   flange, API 650 storage tanks, FEA and meshing, drawings of arbitrary parts.
 
 ## Speed
-| What | Native (desktop) | Browser (Chrome) |
-| --- | --- | --- |
-| Vessel A (cone, 6 nozzles, 5 supports): shell only | 0.6 s | 2.4 s |
-| Vessel A, nozzles as separate bodies | 7.0 s | 12.2 s |
-| Vessel A, nozzles joined | 13.6 s (26.6 s with the hollow limpet coil, test profile) | 25.3 s |
-| Vessel A, one nozzle moved (incremental), joined / separate | 5.3 s / 0.5 s | 8.5 s / 1.5 s |
-| Sample `vessel-a` as shipped (47 bodies, hollow limpet coil), nozzles separate / joined | — / 29.3 s (test profile) | 39–43 s / 54–65 s |
-| Sample `hx-aes`, exchanger AES 600-4000 with nozzles and saddles, bundle at envelope, separate / joined | — / 23.3 s (test profile) | 28–32 s / 36 s |
-| GA set: vessel A (4 sheets) / AES 600-4000 (8 sheets), generate | 4.7 s / 23.3 s (test profile) | 11.2 s / 37.2 s |
-| Full-detail bundle, AEL 1300-6000, 2,508 tubes | 1,468 s (GitHub runner) | not advised |
+| What | In the browser |
+| --- | --- |
+| Sample `vessel-a` (cone, 6 nozzles, 5 supports, limpet coil), shell only | 4.0 s |
+| … nozzles as separate bodies | 14.9 s |
+| … nozzles joined | 21.7 s |
+| … one nozzle moved, separate / joined | 1.7 s / 3.5 s |
+| Sample `hx-aes` (exchanger AES 600-4000, bundle at envelope), separate / joined | 17.8 s / 21.4 s |
+| Drawing set: `vessel-a` (4 sheets) / `hx-aes` (8 sheets) | 8.0 s / 32.3 s |
 
-- **The browser holds its window while it regenerates.** The desktop app regenerates in the
-  background with a progress bar; in the browser the work runs on the window thread after a
-  1.2 s pause (upstream's compute worker cannot hand an evaluated model back yet; proposal 5 in
-  `triya/docs/upstream-proposals.md`). Untick *Join nozzles* for a quicker look.
-- **Start-up takes about 10 s** in the browser even from a local server (the WebAssembly is
-  183 MiB unpacked and is compiled at each start; 9.2–12.4 s measured).
-- **First load downloads 43 MB** (the WebAssembly, brotli); later starts come from the
-  browser's copy and work offline.
+These are the times the workspace shows. The first regeneration after opening the app also starts the
+background worker.
+
+The desktop app and the command line are faster: `vessel-a` regenerates with joined nozzles in 8.1 s
+and `hx-aes` in 7.8 s in a development build on the same kind of machine (22 December 2026). A
+full-detail bundle of 2,508 tubes (AEL 1300-6000) takes about 10 minutes there and is not advised in
+the browser.
+
+- **A vessel regenerates in the background**, in the browser too: orbit the model and edit the vessel
+  meanwhile. Vessel edits are kept and built next. An undo, a change to something else in the design
+  or a switch to another design stops the regeneration: click *Regenerate* when you are done. The
+  page still stands still for about 2 s when a large model first appears and for up to 0.7 s when a
+  result is taken in.
+- **A drawing set is made on the page's own thread**: the browser tab stands still for the times in the
+  table.
+- **The first visit downloads 54.2 MB** (the app, compressed; 242 MB unpacked), about 12 s on a
+  50 Mbit/s line until the app shows. Later visits start from the browser's copy, also offline, in
+  about 5 s.
 
 ## Geometry
-- **Curved fillets**: knuckles and crowns are exact profile arcs; welds are drawn on the sheet,
-  not modelled (a neck-to-shell fillet works on the kernel but is not emitted).
+- **Weld beads are for display only** (ADR-0009): not in weights, the parts list, STEP or the drawings,
+  and they can't be picked. Their thickness is for the picture and is not a weld size. They are drawn
+  round joined nozzles and their pads and along the shell seams. There are none for welds inside the
+  vessel, flange-to-neck welds, supports, welded flat covers, nozzles kept as separate bodies and the
+  copies of stacked exchanger units. After an edit the changed parts' beads go until the vessel is
+  regenerated.
+- **The Checks page compares attachments with each other and with weld seams**, not with the shell. On
+  sample `vessel-a` the short tangential nozzle N3 has a flange that reaches 16 mm into the shell, and the
+  page still says that nothing touches.
 - A nozzle whose boolean fails or measures wrong (more than 2 % off its reference volume) is
   kept as a separate body and flagged (`flags.boolean_failed`); the regeneration never fails as
   a whole. Every sample joins every nozzle (`triya-hx/src/sample_tests.rs`).
@@ -54,14 +68,20 @@ library); the samples below them carry more detail.
 - 2:1 heads' handbook weight is ~3 % light against the measured solid; the BOM shows both.
 
 ## Drawings
-- DXF dimensions are exploded into lines and text (no DIMENSION entities); upstream's export
-  outlines all text in PDF and PNG.
+- DXF dimensions are exploded into lines and text (no DIMENSION entities).
+- On the GA sheet the seam line between two courses of the same diameter has gaps.
 - Generic hidden-line views of arbitrary parts are not generated; the GA is laid out from the
   vessel model.
 
 ## Data and files
+- In Chrome, Edge and Opera *Save* writes a file on your computer. Firefox and Safari cannot, so a
+  saved design stays in the browser's own storage, where clearing the site's data deletes it: *File ▸
+  Download design* gives you a file.
 - The vessel model rides in the design's plugin data; a plain-JSON save needs
   `vessel.storage {"to": "metadata"}` first (at most 4 chunks, about 240 KiB).
+- The browser does not open FreeCAD (`.FCStd`), Rhino (`.3dm`) or OpenUSD (`.usd*`) files, nor write
+  OpenUSD; the desktop app, the command line and MCP do. STEP, IGES, STL, OBJ, 3MF, PLY, GLB, DXF and
+  SVG work in both. Save such a part as STEP to bring it to the browser.
 - Private tables are at most 60 KiB a design. Datasheet import reads CSV, tab-separated text
   and JSON, not XLSX (export writes XLSX).
 - UI strings are English only.

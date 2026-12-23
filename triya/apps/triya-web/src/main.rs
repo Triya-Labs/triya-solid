@@ -1721,56 +1721,6 @@ mod web {
         }
     }
 
-    /// The sample `?sample=<id>` names (`vessel.sample.list`; `?vessel=a|b|c` are the reference
-    /// vessels A–C), opened (and regenerated with `&regenerate`); false when the query names none.
-    fn open_reference_vessel(app: &mut SolveApp, q: &str) -> bool {
-        let pairs: Vec<(String, String)> = url::form_urlencoded::parse(q.trim_start_matches('?').as_bytes()).into_owned().collect();
-        let value = |key: &str| pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
-        let id = match (value("sample"), value("vessel")) {
-            (Some(id), _) => id.chars().take(64).collect::<String>(),
-            (None, Some(v @ ("a" | "b" | "c"))) => format!("vessel-{v}"),
-            _ => return false,
-        };
-        // `&shell`: without its attachments.
-        let shell = pairs.iter().any(|(k, _)| k == "shell");
-        if let Err(e) = app.run("vessel.sample.open", serde_json::json!({"id": id, "replace": true, "shell": shell})) {
-            app.set_status(format!("sample `{id}`: {e}"), true);
-            return false;
-        }
-        if q.contains("regenerate") {
-            let join = q.split(['?', '&']).any(|kv| kv == "join");
-            let started = solidcraft_ui_egui::now_ms();
-            let r = app.run("vessel.regenerate", serde_json::json!({"join_nozzles": join}));
-            let secs = (solidcraft_ui_egui::now_ms() - started) / 1000.0;
-            let msg = match r {
-                Ok(_) => format!("triya bench: vessel regenerated in {secs:.1} s (join_nozzles: {join})"),
-                Err(e) => format!("triya bench: regenerate failed after {secs:.1} s: {e}"),
-            };
-            log::warn!("{msg}");
-            app.set_status(msg, false);
-            // `&moved`: then N1 moved 100 mm and regenerated again (Plan-2 C: the incremental
-            // regeneration's time in the browser; this bench runs it on the window thread).
-            if q.split(['?', '&']).any(|kv| kv == "moved") {
-                let started = solidcraft_ui_egui::now_ms();
-                let r = app
-                    .run("vessel.move", serde_json::json!({"ids": "N1", "by": {"axial_mm": 100.0}}))
-                    .and_then(|_| app.run("vessel.regenerate", serde_json::json!({"join_nozzles": join})));
-                let secs = (solidcraft_ui_egui::now_ms() - started) / 1000.0;
-                let msg = match r {
-                    Ok(v) => {
-                        let rebuilt = v.get("rebuilt").and_then(serde_json::Value::as_array).map_or(0, Vec::len);
-                        format!("triya bench: N1 moved, regenerated in {secs:.2} s ({rebuilt} parts rebuilt, join_nozzles: {join})")
-                    }
-                    Err(e) => format!("triya bench: N1 moved, regenerate failed after {secs:.1} s: {e}"),
-                };
-                log::warn!("{msg}");
-                app.set_status(msg, false);
-            }
-        }
-        app.session.mark_saved();
-        true
-    }
-
     /// Where the welcome card and the install notice remember being closed (`triya_ui::welcome`).
     const PROMPTS_KEY: &str = "triya.prompts"; // stored under crate::channel::key
 
@@ -2002,18 +1952,21 @@ mod web {
                         if let Some(rs) = &cc.wgpu_render_state {
                             install_viewport(&mut app, rs);
                         }
-                        if launch.open.is_none() && crate::query_flag(&query(), "sample") {
+                        // Triya Solid: `?sample=<id>` opens one of the sample vessels; `?sample` alone is
+                        // SolidCraft's plate.
+                        let link = triya_ui::vessel::link::SampleLink::parse(&query());
+                        let plate = launch.open.is_none() && link.is_none() && crate::query_flag(&query(), "sample");
+                        if plate {
                             if let Err(e) = app.session.run_script(&solidcraft_engine::sample::script()) {
                                 app.set_status(format!("sample: {e}"), true);
                             }
                             app.session.doc_mut().name = "Sample Plate".into();
                             app.session.mark_saved();
                         }
-                        // Triya Solid: `?vessel=a|b|c` opens a reference vessel (`&shell`: without attachments); with `&regenerate` it is
-                        // built at once (`&join` joins the nozzles) and the time goes to the console
-                        // and the status bar (PLAN T7.2's browser measurement).
-                        let opened_vessel = open_reference_vessel(&mut app, &query());
-                        if launch.open.is_none() && !crate::query_flag(&query(), "sample") && !opened_vessel {
+                        let mut vessel = triya_ui::VesselPanel::default();
+                        vessel.regen.set_background(Rc::new(crate::vessel_worker::VesselWorker::new(&cc.egui_ctx)));
+                        let opened_vessel = link.is_some_and(|link| link.open(&mut app, &mut vessel));
+                        if launch.open.is_none() && !plate && !opened_vessel {
                             // The empty design takes Units of new designs (#1205). The sample
                             // part is built in millimetres and is left that way.
                             solidcraft_ui_egui::prefs::apply_new_design(&mut app);
@@ -2062,11 +2015,7 @@ mod web {
                             drawing_fonts_asked: Default::default(),
                             drawing_fonts_done: Default::default(),
                             space_mouse: SpaceMouse::default(),
-                            vessel: {
-                                let mut vessel = triya_ui::VesselPanel::default();
-                                vessel.regen.set_background(Rc::new(crate::vessel_worker::VesselWorker::new(&cc.egui_ctx)));
-                                vessel
-                            },
+                            vessel,
                             about: triya_ui::about::About::default(),
                             prompts,
                             new_build: crate::new_build::start(&cc.egui_ctx),

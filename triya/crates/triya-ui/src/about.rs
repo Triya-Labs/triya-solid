@@ -13,6 +13,8 @@ use egui::{RichText, vec2};
 use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
 
+use crate::beta;
+
 /// Window title (also its egui id source).
 pub const TITLE: &str = "About Triya Solid";
 /// Rows of the root `ATTRIBUTION.md`, shown in the window.
@@ -74,10 +76,15 @@ impl About {
             .clone();
         let mut copy = false;
         let closed = solidcraft_ui_egui::ui_kit::Window::new(egui::Id::unique("triya_about"), "help", TITLE).show_body(ctx, |ui| {
+            // The kit's windows cut a label at one line: the attribution and the licences are read whole.
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
             ui.horizontal(|ui| {
                 ui.add(egui::Image::new(&mark).fit_to_exact_size(vec2(56.0, 56.0)));
                 ui.vertical(|ui| {
-                    ui.label(RichText::new(triya_brand::APP_NAME).size(22.0).strong());
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(triya_brand::APP_NAME).size(22.0).strong());
+                        beta::label(ui);
+                    });
                     ui.label(format!("Version {} · build {}", triya_brand::VERSION, solidcraft_ui_egui::help::commit()));
                     ui.label(RichText::new(format!("{} · {}", triya_brand::ORG, triya_brand::LICENSE)).color(t.text_dim));
                 });
@@ -89,12 +96,15 @@ impl About {
                 ui.hyperlink_to("Home page", triya_brand::HOMEPAGE);
                 ui.hyperlink_to("Source", triya_brand::REPO);
                 ui.hyperlink_to("Upstream", triya_brand::UPSTREAM_REPO);
+                beta::feedback(ui, "about");
                 if ui.button("Copy diagnostic information").clicked() {
                     copy = true;
                 }
             });
             ui.separator();
             egui::ScrollArea::vertical().show(ui, |ui| {
+                ui.label(beta::GEOMETRY_ONLY);
+                beta::notes(ui, "about");
                 egui::CollapsingHeader::new("Attributions (ATTRIBUTION.md)").show(ui, |ui| {
                     ui.label(RichText::new(ATTRIBUTION).monospace().size(11.0));
                 });

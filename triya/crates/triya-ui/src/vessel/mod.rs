@@ -26,6 +26,7 @@ pub mod edits;
 pub mod gallery;
 pub mod inspector;
 pub mod keys;
+pub mod link;
 pub mod plan;
 pub mod regen;
 pub mod schedule;
@@ -178,6 +179,8 @@ pub struct VesselPanel {
     pub json_refused: bool,
     /// A new vessel was started: frame it once its solid is there.
     fit_pending: bool,
+    /// Opened by a link ([`link::SampleLink`]): its first solid is not a change to save.
+    only_looked_at: bool,
     /// The vessel's overall length and diameter when the view last framed it.
     framed: Option<(f64, f64)>,
     /// The part of the viewport the docks leave free (last frame).
@@ -235,6 +238,7 @@ impl Default for VesselPanel {
             storage: None,
             json_refused: false,
             fit_pending: false,
+            only_looked_at: false,
             framed: None,
             view_rect: None,
         }
@@ -634,8 +638,12 @@ impl VesselPanel {
         if !self.no_auto_regen && self.doc.is_some() && self.regen.due(app, ctx) {
             self.regen.start(app, self.join_nozzles.unwrap_or(true), false, true);
         }
+        let unchanged = self.only_looked_at && !app.session.is_dirty();
         if let Some(done) = self.regen.poll(app, ctx) {
             self.synced_revision = None;
+            if std::mem::take(&mut self.only_looked_at) && unchanged && matches!(done, regen::Finished::Done(_)) {
+                app.session.mark_saved();
+            }
             match done {
                 regen::Finished::Done(v) => {
                     let w = v.get("warnings").and_then(Value::as_array).map_or(0, Vec::len);
