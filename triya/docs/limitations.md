@@ -3,7 +3,7 @@
 
 The short list is in the app (*Help ▸ About ▸ Known limits*). Browser times are measured with
 `triya/ci/browser-times.js` on the release build: headless Chromium with software graphics on a
-4-core Linux machine, 22 December 2026. A desktop PC with a graphics card is usually faster. Sources of the
+4-core Linux machine, 23 December 2026. A desktop PC with a graphics card is usually faster. Sources of the
 other numbers: `triya/PROGRESS.md` "Measurements" and the handoffs in `triya/docs/handoff/`.
 
 ## What Triya does not do
@@ -21,12 +21,15 @@ other numbers: `triya/PROGRESS.md` "Measurements" and the handoffs in `triya/doc
 ## Speed
 | What | In the browser |
 | --- | --- |
-| Sample `vessel-a` (cone, 6 nozzles, 5 supports, limpet coil), shell only | 1.4 s |
-| … nozzles as separate bodies | 9.9 s |
-| … nozzles joined | 18.2 s |
-| … one nozzle moved, separate / joined | 0.3 s / 2.2 s |
-| Sample `hx-aes` (exchanger AES 600-4000, bundle at envelope), separate / joined | 13.1 s / 13.7 s |
-| Drawing set: `vessel-a` (4 sheets) / `hx-aes` (8 sheets) | 12.6 s / 41.9 s |
+| Sample `vessel-a` (cone, 6 nozzles, 5 supports, limpet coil), shell only | 4.0 s |
+| … nozzles as separate bodies | 14.9 s |
+| … nozzles joined | 21.7 s |
+| … one nozzle moved, separate / joined | 1.7 s / 3.5 s |
+| Sample `hx-aes` (exchanger AES 600-4000, bundle at envelope), separate / joined | 17.8 s / 21.4 s |
+| Drawing set: `vessel-a` (4 sheets) / `hx-aes` (8 sheets) | 8.0 s / 32.3 s |
+
+These are the times the workspace shows. The first regeneration after opening the app also starts the
+background worker.
 
 The desktop app and the command line are faster: `vessel-a` regenerates with joined nozzles in 8.1 s
 and `hx-aes` in 7.8 s in a development build on the same kind of machine (22 December 2026). A
@@ -42,7 +45,7 @@ the browser.
   table.
 - **The first visit downloads 54.2 MB** (the app, compressed; 242 MB unpacked), about 12 s on a
   50 Mbit/s line until the app shows. Later visits start from the browser's copy, also offline, in
-  about 6 s.
+  about 5 s.
 
 ## Geometry
 - **Weld beads are for display only** (ADR-0009): not in weights, the parts list, STEP or the drawings,

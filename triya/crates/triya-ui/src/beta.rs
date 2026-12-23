@@ -22,7 +22,7 @@ pub const WHATS_NEW: &[&str] = &[
 /// What a new user is likely to run into, one short line each.
 pub const KNOWN_LIMITS: &[&str] = &[
     "In the browser a large vessel with joined nozzles takes about 20 seconds to regenerate. You can go on working meanwhile.",
-    "A drawing set holds the browser tab while it is made: about 12 seconds for a vessel, 40 for an exchanger.",
+    "A drawing set holds the browser tab while it is made: about 10 seconds for a vessel, 35 for an exchanger.",
     "The first visit downloads about 54 MB. Later visits start from the copy in your browser, also offline.",
     "In Firefox and Safari a saved design stays in the browser: use Download design in the File menu to keep a file.",
     "Weld beads in the 3D view are for display only: they are not weld sizes, and not in weights, the parts list or STEP.",
