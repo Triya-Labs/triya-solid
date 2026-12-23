@@ -1036,7 +1036,8 @@ impl Session {
     /// `world` with the beads of the shown welds added, weld blue, each named after its weld
     /// ("W1 fillet 1"). A weld that cannot be built adds nothing ([`Session::weld_problem`]).
     pub fn with_weld_beads(&self, world: Arc<ModelState>) -> Arc<ModelState> {
-        self.weld_beads_on(world, false)
+        // Modified by Triya Solid: the overlay's own beads (a vessel's joints) are drawn beside these.
+        crate::cmd::triya_extra::beads::add(self, self.weld_beads_on(world, false))
     }
 
     /// [`Session::with_weld_beads`] for the window thread: beads that have to be built again (the
@@ -1045,7 +1046,8 @@ impl Session {
     /// [`Session::weld_beads_building`] says when to look again. Where no thread can be started
     /// (the web build) they are built in place.
     pub fn with_weld_beads_soon(&self, world: Arc<ModelState>) -> Arc<ModelState> {
-        self.weld_beads_on(world, true)
+        // Modified by Triya Solid: as in `with_weld_beads`.
+        crate::cmd::triya_extra::beads::add(self, self.weld_beads_on(world, true))
     }
 
     /// Whether beads are being built off the window thread ([`Session::with_weld_beads_soon`]).

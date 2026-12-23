@@ -147,6 +147,21 @@ fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
 }
 
 #[test]
+fn the_welds_switch_is_saved_and_owes_no_regeneration() {
+    let mut app = app_with(include_str!("../../triya-vessel/tests/reference/vessel-c.json"));
+    let mut panel = VesselPanel::default();
+    assert!(doc(&app).global.show_welds, "on in a new vessel");
+    panel.run(&mut app, edits::show_welds(false)).unwrap();
+    assert!(!doc(&app).global.show_welds && !panel.regen.stale);
+    panel.run(&mut app, edits::show_welds(true)).unwrap();
+    assert!(doc(&app).global.show_welds && !panel.regen.stale);
+    // Any other change to the vessel does.
+    let d = doc(&app);
+    panel.run(&mut app, edits::element_field(&d, "E1", &["diameter_mm"], Some(json!(1000.0))).unwrap()).unwrap();
+    assert!(panel.regen.stale);
+}
+
+#[test]
 fn regenerate_runs_off_the_window_thread() {
     let _one = one_at_a_time();
     let mut app = app_with(&json!({"schema": "triya.vessel/0.1", "id": "D1", "elements": [{"id": "E1", "kind": "cylinder", "diameter_mm": 1000, "thickness_mm": 10, "length_mm": 2000}]}).to_string());
@@ -365,4 +380,44 @@ fn the_ribbons_regenerate_is_left_to_the_window() {
     panel.show(&mut app, &ctx);
     assert_eq!(host.started.get(), 1);
     assert!(app.run("vessel.regenerate", json!({})).unwrap()["features"].as_array().is_some_and(|f| !f.is_empty()));
+}
+
+/// The height of N1's weld bead in the drawn world, when it is drawn (ADR-0009).
+fn n1_bead(app: &SolveApp) -> Option<f64> {
+    let world = app.session.drawn_world_state().unwrap();
+    let b = world.bodies.iter().find(|b| b.name == "Weld bead N1 neck")?.mesh_bounds();
+    Some((b.min.z + b.max.z) / 2.0)
+}
+
+/// The weld beads follow the vessel the worker built, though the window evaluated nothing: drawn
+/// when it comes in, where the nozzle now is, and gone while a moved nozzle is not built yet. The
+/// Welds switch turned while the worker builds stays as it was set.
+#[test]
+fn weld_beads_follow_the_vessel_the_worker_built() {
+    let _one = one_at_a_time();
+    let (mut app, mut panel, host, ctx) = beside();
+    host.open.set(true);
+    assert_eq!(n1_bead(&app), None, "nothing is built");
+    panel.regen.start(&mut app, true, false, false);
+    assert_eq!(rebuilt(finish(&mut panel, &mut app, &ctx)), ["E1", "N1"]);
+    let before = n1_bead(&app).expect("a bead round the nozzle the worker built");
+
+    move_n1(&mut panel, &mut app, 100.0);
+    assert_eq!(n1_bead(&app), None, "the moved nozzle is not built yet");
+    host.open.set(false);
+    panel.regen.start(&mut app, true, false, true);
+    assert!(panel.regen.poll(&mut app, &ctx).is_none());
+    panel.run(&mut app, edits::show_welds(false)).unwrap();
+    host.open.set(true);
+    assert_eq!(rebuilt(finish(&mut panel, &mut app, &ctx)), ["E1", "N1"]);
+    assert_eq!((app.session.model.last_recomputed, host.stopped.get()), (0, 0));
+    assert!(!doc(&app).global.show_welds && n1_bead(&app).is_none(), "the switch stays off");
+
+    // Turned on again: the bead is where the nozzle is, and no part is owed.
+    panel.run(&mut app, edits::show_welds(true)).unwrap();
+    let after = n1_bead(&app).expect("a bead round the moved nozzle");
+    assert!((after - before - 100.0).abs() < 1e-6, "from {before} to {after}");
+    panel.regen.start(&mut app, true, false, false);
+    assert!(rebuilt(finish(&mut panel, &mut app, &ctx)).is_empty());
+    assert_eq!(n1_bead(&app), Some(after));
 }

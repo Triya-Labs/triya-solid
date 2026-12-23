@@ -42,6 +42,8 @@ pub fn register() -> Result<(), String> {
     // Report an Issue; SolidCraft's Ko-fi and Discord links are not listed (seam `links::PRODUCT`).
     let _ = solidcraft_ui_egui::links::PRODUCT.set(product());
     solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS)?;
+    // Weld beads at the vessel's joints, drawn beside upstream's own (display only, ADR-0009).
+    triya_vessel::welds::register();
     // Plan-2 E1: the exchanger's hooks and `hx.*` commands.
     triya_hx::register()?;
     solidcraft_engine::cmd::triya_extra::register(triya_ga::COMMANDS)

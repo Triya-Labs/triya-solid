@@ -19,6 +19,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde_json::json;
+
+use crate::emit::{self, CommandCall};
+use crate::eval::{Resolved, Station};
+use crate::model::VesselDoc;
+use crate::nozzle::NozzleGeom;
 use crate::storage::PartRecord;
 
 /// FNV-1a over the pieces, each followed by a separator byte.
@@ -31,6 +37,22 @@ pub fn fingerprint(pieces: &[&str]) -> u64 {
         }
     }
     h
+}
+
+/// What builds the shell element `st`, and its fingerprint.
+pub fn element(doc: &VesselDoc, r: &Resolved, st: &Station) -> crate::Result<(Vec<CommandCall>, u64)> {
+    let mut calls = emit::plan_station(st, r, 0)?;
+    // A skirt's openings are cut in its own plan (Plan-2 D2.1).
+    calls.extend(crate::outfit::skirt_cuts(doc, st));
+    let text = serde_json::to_string(&calls.iter().map(|c| json!([c.id, c.params])).collect::<Vec<_>>())?;
+    let fp = fingerprint(&["element", &st.id, &text]);
+    Ok((calls, fp))
+}
+
+/// The fingerprint of nozzle `g` as resolved, joined into a host with the fingerprint `host_fp` or
+/// built as a separate body.
+pub fn nozzle(g: &NozzleGeom, join: bool, host_fp: u64) -> u64 {
+    fingerprint(&["nozzle", &format!("{g:?}"), if join { "join" } else { "separate" }, &format!("{host_fp:016x}")])
 }
 
 /// One part as this regeneration would build it.

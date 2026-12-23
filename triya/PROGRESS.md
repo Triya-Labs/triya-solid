@@ -2,7 +2,7 @@
 
 (Named Triya CAD 3D until 2026-12-05, ADR-0008; dated entries below keep the name they were written with.)
 
-**Phase:** Triya 2.0 done (`triya/PLAN-2.md`, phases A to H), on SolidCraft v0.69.1 for the **beta on 1 January 2027** (tag `triya-v0.3.0-beta`, owner gate) · **Next:** first load, nozzle welds in 3D, beta notes, release candidate; handoffs `triya/docs/handoff/A.md` … `H.md`
+**Phase:** Triya 2.0 done (`triya/PLAN-2.md`, phases A to H), on SolidCraft v0.69.1 for the **beta on 1 January 2027** (tag `triya-v0.3.0-beta`, owner gate) · **Next:** beta notes, release candidate; handoffs `triya/docs/handoff/A.md` … `H.md`
 **Blockers:** Cloudflare secrets (owner, guide in `triya/docs/cloudflare.md`); the tag waits for the owner. The 0.1 beta tag (T7.5) was never created and will not be: 0.2.0 is the first tag.
 **Upstream base:** SolidCraft v0.69.1 @ a8f497e (merged 2026-12-22, PR #57; v0.55.0 @ 021f715 from 2026-12-05, PR #52; v0.53.0 @ 3e72c48 from 2026-12-01, Phase A; v0.25.1 @ 37a586d from 2026-10-28, PR #35; v0.22.0 @ 0537623 from 2026-10-25, PR #34; was v0.14.0 @ 2bb9c81)
 
@@ -71,6 +71,7 @@
 | — | SolidCraft v0.69.1 (23,864 commits, format 78 → 98): merge, both shells, command families installed before the first lookup, 68 new Triya icons (#59), GA updates that stay fast, five upstream workflows left out | #57 | 22 Dec | `triya/docs/upstream-map.md` v0.69.1 delta; ADR-0002 amendment 5 |
 | — | Vessels regenerate beside the page in the browser (0.69 beta plan, U1): `triya_vessel::ahead` (a command worked out in another instance of the app), a worker of its own in the web shell, stages shown as they are built, edits made meanwhile kept and folded into the same undo step; ribbon command `vessel.regenerate.start`; the Elevation strip and the toolbar keep to their places at 1440 px | #63 | 22 Dec | `triya/ARCHITECTURE.md` §6; tests `triya-vessel/tests/ahead.rs`, `triya-ui/tests/stack_editor.rs`, `phase_c_exit.rs` |
 | — | First load of the web app (0.69 beta plan, U2 and U3): Triya's loading screen with the mark, the megabytes downloaded, the time left and a Try again button; FreeCAD, Rhino and OpenUSD left out of the browser build (seam rows 39–47); the offline copy is checked and stored by a worker while the app starts | (this PR) | 22 Dec | desktop, CLI and MCP keep every format; sizes under Measurements |
+| U4 | Weld beads in 3D (0.69 beta plan, thread 7): a bead round every joined nozzle and each pad, at girth seams (skirt to head included) and at the seams of a plate layout; switch *Welds* in the workspace's toolbar (`global.show_welds`, on by default); display only | #61 | 22 Dec | ADR-0009; `triya-vessel::welds`, `triya-shapes::bead`, engine slot `triya_extra::beads` (seam rows 48 to 51). AT `weld_tests` (every nozzle of the 18 samples: a closed bead all the way round, both toes on the metal within 1 mm; bolted joints have none; plate seams stop at a nozzle), `tests/nozzles.rs` (drawn on the built joints, in no body list, mass or STEP; gone with a hidden host and after an edit not yet regenerated), `stack_editor.rs` (the switch owes no regeneration) |
 ## In progress
 | id | task | branch | started | owner |
 |---|---|---|---|---|
@@ -250,6 +251,7 @@
 - 2026-12-22 — `vessel.regenerate.start` is the ribbon's Regenerate Vessel: with a window it answers `{"started": true}` and the window regenerates in the background, headless it regenerates at once. `vessel.regenerate` keeps its meaning for scripts and MCP (it returns when the vessel is built) and left the ribbon.
 - 2026-12-22 — First load (0.69 beta plan, U3): the web app is built with `solidcraft-cadmpeg`'s new feature `without-codecs`, set in `triya-web` for wasm32 only, so FreeCAD, Rhino and OpenUSD import and OpenUSD export are in the desktop app, the CLI and MCP only. STEP, IGES, STL, OBJ, 3MF, PLY and GLB stay in the browser. Opening one of the files left out says to save it as STEP; pickers and menus do not offer them. **Mesh conversion stays in the browser**, though the plan named it: its code is 0.5 % of the app, so leaving it out would save nothing a visitor could notice.
 - 2026-12-22 — First load (U2): the loading screen counts compressed megabytes, the ones the visitor pays for (the share of the unpacked bytes that arrived, times `Content-Length`). `loading.css` is Triya's copy, in the Clay themes' colours. The bar's sheen moves by `transform` alone, so the browser keeps it moving while the app's start blocks the page.
+- 2026-12-22 — Weld beads (0.69 beta plan, thread 7, ADR-0009): drawn by Triya from the vessel document, not made with SolidCraft's `weld.create`. On a 4 in nozzle that tool took 30 s and refused the face pick, or made half the ring and reported it built from the edge pick; it would also solve every weld again each time a design opens. The drawn size is a share of the thinner wall for the picture only: no weld size is stated anywhere (O4).
 
 ## Owner decisions
 | opened | question | status | answer |
@@ -364,6 +366,7 @@ Re-run on SolidCraft v0.53.0 / solidcore (Plan-2 A.5, 1 Dec 2026, release, `exam
 | A 0.55 design (vessel C with its drawing set) opened on v0.69.1 | 24 bodies with the same volumes; `vessel.regenerate` rebuilds nothing (0.01 s), `full` 1.8 s, `vessel.ga.update` 2.2 s | 22 Dec | `triya-vessel/tests/plugin_data.rs` keeps a small one |
 | Browser regenerations beside the page (headless Chrome, software graphics, 1440×900, 4 vCPU) | before: opening vessel A held the page 16.6 s, N1 moved 2.4 s; after: measured on the site CI built, in #63 | 22 Dec | `regen_bench --ahead` (native): the page reads the 2.3 MB reply in 0.07 s, makes 47 bodies' pictures in 0.39 s over its frames (longest 0.10 s) and installs in 0.01 s |
 | **First load of the web app**, v0.69.1, 50 Mbit/s, headless Chrome with software graphics, 4 vCPU | before: 60.5 MB (272.7 MB unpacked), downloaded at 9.8 s, app shown at 15.5 s; after: about 54 MB (the linked app compresses 10.0 % smaller, 69.1 to 62.2 MB at brotli 5; exact size in the pull request) | 22 Dec | cadmpeg's code was 35 of the 299 MB of code the linker writes, now 0.6 MB |
+| Weld beads, vessel A (6 nozzles, 1 pad, 6 seams), open + picture with `triya-cli snapshot` (dev profile, same container) | 4.2 s with beads, 4.0 s without (best of 6; the runs spread over 0.5 s) | 22 Dec | regenerating does no work for them; all 18 samples' beads together take 0.3 s in a test |
 
 ## Log (append-only)
 - 2026-10-17 — Deep research completed; decision taken.
@@ -417,3 +420,4 @@ Re-run on SolidCraft v0.53.0 / solidcore (Plan-2 A.5, 1 Dec 2026, release, `exam
 - 2026-12-22 — Thread "Rehearse the Cloudflare beta launch" (0.69 beta plan, thread 4): setup check, live-site check, local rehearsal, launch-day steps; the first deploy waits for the owner's Cloudflare token.
 - 2026-12-22 — Thread "Keep browser responsive during regenerate" (0.69 beta plan, thread 5): regenerations in a worker beside the page; no new seam; `triya/docs/upstream-proposals.md` §5 is no longer needed.
 - 2026-12-22 — Thread "Speed up first load of the web app" (0.69 beta plan, thread 6): Triya's loading screen, a smaller browser build, the offline copy stored off the page's thread.
+- 2026-12-22 — Thread "Show nozzle welds in 3D" (0.69 beta plan, thread 7, option U4): weld beads on the 3D vessel, display only, with a switch; trial on one nozzle first (ADR-0009).

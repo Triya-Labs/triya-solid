@@ -686,22 +686,17 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
     let mut element_calls: std::collections::BTreeMap<String, Vec<CommandCall>> = std::collections::BTreeMap::new();
     let mut steps_planned = 0usize;
     for st in &resolved.stations {
-        let mut calls = emit::plan_station(st, &resolved, 0)?;
-        // A skirt's openings are cut in its own plan (Plan-2 D2.1).
-        calls.extend(crate::outfit::skirt_cuts(&doc, st));
+        let (calls, fp) = crate::regen::element(&doc, &resolved, st)?;
         steps_planned += calls.len();
         if steps_planned > emit::MAX_STEPS {
             return Err(VesselError::Invalid(format!("the plan exceeds {} steps", emit::MAX_STEPS)).into());
         }
-        let text = serde_json::to_string(&calls.iter().map(|c| json!([c.id, c.params])).collect::<Vec<_>>())
-            .map_err(|e| EngineError::Other(e.to_string()))?;
-        plans.push(crate::regen::PartPlan { id: st.id.clone(), fp: crate::regen::fingerprint(&["element", &st.id, &text]), host: None });
+        plans.push(crate::regen::PartPlan { id: st.id.clone(), fp, host: None });
         element_calls.insert(st.id.clone(), calls);
     }
     let fp_of = |plans: &[crate::regen::PartPlan], id: &str| plans.iter().find(|p| p.id == id).map_or(0, |p| p.fp);
     for g in &nozzles {
-        let host_fp = format!("{:016x}", fp_of(&plans, &g.host));
-        let fp = crate::regen::fingerprint(&["nozzle", &format!("{g:?}"), if join_nozzles { "join" } else { "separate" }, &host_fp]);
+        let fp = crate::regen::nozzle(g, join_nozzles, fp_of(&plans, &g.host));
         plans.push(crate::regen::PartPlan { id: g.id.clone(), fp, host: Some(g.host.clone()) });
     }
     for g in &supports {
