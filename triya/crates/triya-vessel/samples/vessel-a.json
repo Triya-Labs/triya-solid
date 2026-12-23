@@ -88,7 +88,7 @@
       "nps": "2",
       "projection": {
         "from": "od",
-        "mm": 150.0
+        "mm": 300.0
       },
       "schedule": "80",
       "service": "Tangential inlet"
@@ -268,7 +268,7 @@
     {
       "angle_deg": 0.0,
       "axial": {
-        "mm": 200.0,
+        "mm": 800.0,
         "ref": "host_from"
       },
       "frame": {
@@ -283,7 +283,7 @@
       "pitch_mm": 150.0,
       "schedule": "40",
       "start_angle_deg": 0.0,
-      "turns": 12.0
+      "turns": 8.0
     },
     {
       "angle_deg": 22.5,

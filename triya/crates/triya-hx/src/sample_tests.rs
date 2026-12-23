@@ -166,6 +166,20 @@ fn write_samples() {
                 }
             }
         }
+        if id == "vessel-a" {
+            // Reference A's tangential nozzle is so short that its flange cuts into the shell, and
+            // its coil runs through nozzle N1; the sample has a longer nozzle, and its coil starts
+            // above N1's pad. The reference stays as it is: the GA's parity lists are drawn from it.
+            for a in value["attachments"].as_array_mut().unwrap() {
+                if a["id"] == "N3" {
+                    a["projection"] = json!({"from": "od", "mm": 300.0});
+                }
+                if a["id"] == "C1" {
+                    a["axial"] = json!({"ref": "host_from", "mm": 800.0});
+                    a["turns"] = json!(8.0);
+                }
+            }
+        }
         std::fs::write(dir("triya-vessel/samples").join(format!("{id}.json")), pretty(&value)).unwrap();
     }
 }
