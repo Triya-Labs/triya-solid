@@ -58,6 +58,10 @@ root, then `cargo update --workspace` (or let cargo regenerate the lock) instead
 | 45 | `crates/ui-egui/src/toolbar.rs` | File menu, `file.menu.scene` | the two rows come from a list filtered by `in_build` | no OpenUSD row in the web app's Export menu (also rows 16 and 17) |
 | 46 | `crates/ui-egui/src/context_menu_browser.rs` | `"ui.export"`, `formats` | `.filter(… extension_in_build(f))` | same, for Export… on a body |
 | 47 | `crates/ui-egui/src/lib.rs` | `file.insert_mesh` picker | the extension list goes through `extension_in_build` | Insert Mesh offers no OpenUSD in the web app |
+| 48 | `crates/engine/src/cmd/triya_extra/beads.rs` | new file (`pub mod beads;` in row 5's file) | `register(Source)`, `add(&Session, world)`, `is_bead(&Session, name)`: weld beads a crate above the engine works out as triangles, made display bodies and added to the world the view draws | Triya's beads at vessel joints (ADR-0009): upstream's `weld.create` solves each weld again whenever a design opens, in place in the browser |
+| 49 | `crates/engine/src/weld_beads.rs` | `Session::with_weld_beads`, `Session::with_weld_beads_soon` | each returns `triya_extra::beads::add(self, …)` of what it returned | the one place where upstream adds beads to the drawn world, for the view and for `view.snapshot` |
+| 50 | `crates/ui-egui/src/viewport.rs` | `fn body_shown` | `&& !triya_extra::beads::is_bead(&app.session, name)` | a click, a hover and a marquee go through a bead to the part behind it, as with upstream's own preview beads |
+| 51 | `xtask/src/mesh_decisions.rs` | `SKIPPED_MODULES`, after `cmd/surface_analysis.rs` | `("crates/engine/src/cmd/triya_extra/beads.rs", …)` | the check refuses mesh code in the engine unless the module's job is display, which it lists with a reason; row 48's file only makes the bodies the view draws |
 
 ## Left out
 

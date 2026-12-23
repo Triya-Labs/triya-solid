@@ -69,6 +69,7 @@ vessels and only of them.
 | `corrosion_allowance_mm` | number | 0 | drawing note only in the beta |
 | `insulation_thickness_mm` | number | 0 | nozzle projection reference when `projection.from = insulation`; weighed in the operating weight (Plan-2 G.1) |
 | `insulation_density_kg_m3` | number? | 130 | the insulation's density for the operating weight (mineral wool with cladding) |
+| `show_welds` | bool | `true` (saved only when `false`) | draw weld beads at the nozzle and shell joints of the 3D model; display only, their drawn size is not a weld size (ADR-0009) |
 
 ## 3. `elements[]` — the axisymmetric stack
 Common fields: `id` (e.g. `"E1"`), `kind`, `thickness_mm`, `material?`, `description?`,

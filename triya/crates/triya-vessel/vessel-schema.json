@@ -2434,6 +2434,10 @@
           "description": "Elevation of the datum above plant grade (drawing only).",
           "format": "double",
           "type": "number"
+        },
+        "show_welds": {
+          "description": "Draw weld beads at the nozzle and shell joints of the 3D model (default true). Display only:\nno body, weight, BOM line or STEP content, and their drawn size is not a weld size.",
+          "type": "boolean"
         }
       },
       "type": "object"

@@ -48,6 +48,21 @@ pub fn changes_model(id: &str) -> bool {
     )
 }
 
+/// Show or hide the weld beads of the 3D model (`global.show_welds`, display only).
+pub fn show_welds(on: bool) -> Action {
+    Action { id: "vessel.set", params: json!({"patch": [{"op": "add", "path": SHOW_WELDS, "value": on}]}) }
+}
+
+const SHOW_WELDS: &str = "/global/show_welds";
+
+/// The change is only to what the 3D view draws beside the solid ([`show_welds`]): no
+/// regeneration is owed.
+pub fn display_only(a: &Action) -> bool {
+    a.id == "vessel.set"
+        && a.params.as_object().is_some_and(|o| o.len() == 1)
+        && a.params["patch"].as_array().is_some_and(|ops| !ops.is_empty() && ops.iter().all(|op| op["path"] == SHOW_WELDS))
+}
+
 /// A JSON pointer from plain segments.
 pub fn pointer(segments: &[&str]) -> String {
     segments.iter().map(|s| format!("/{}", escape(s))).collect()

@@ -45,8 +45,15 @@ the browser.
   about 6 s.
 
 ## Geometry
-- **Curved fillets**: knuckles and crowns are exact profile arcs; welds are drawn on the sheet,
-  not modelled (a neck-to-shell fillet works on the kernel but is not emitted).
+- **Weld beads are for display only** (ADR-0009): not in weights, the parts list, STEP or the drawings,
+  and they can't be picked. Their thickness is for the picture and is not a weld size. They are drawn
+  round joined nozzles and their pads and along the shell seams. There are none for welds inside the
+  vessel, flange-to-neck welds, supports, welded flat covers, nozzles kept as separate bodies and the
+  copies of stacked exchanger units. After an edit the changed parts' beads go until the vessel is
+  regenerated.
+- **The Checks page compares attachments with each other and with weld seams**, not with the shell. On
+  sample `vessel-a` the short tangential nozzle N3 has a flange that reaches 16 mm into the shell, and the
+  page still says that nothing touches.
 - A nozzle whose boolean fails or measures wrong (more than 2 % off its reference volume) is
   kept as a separate body and flagged (`flags.boolean_failed`); the regeneration never fails as
   a whole. Every sample joins every nozzle (`triya-hx/src/sample_tests.rs`).

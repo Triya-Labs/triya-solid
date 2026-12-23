@@ -2101,7 +2101,10 @@ pub(crate) fn weld_ghost(app: &SolveApp, name: &str) -> bool {
 /// ([`isolate_ghost`]) while clicks select such parts (`isolate_others_pick`, on by default).
 /// Never a bead the open Weld panel draws ([`weld_ghost`]).
 pub(crate) fn body_shown(app: &SolveApp, name: &str) -> bool {
-    (app.body_drawn(name) || (app.preferences.isolate_others_pick && isolate_ghost(app, name).is_some())) && !weld_ghost(app, name)
+    (app.body_drawn(name) || (app.preferences.isolate_others_pick && isolate_ghost(app, name).is_some()))
+        && !weld_ghost(app, name)
+        // Modified by Triya Solid: a bead the overlay draws is no part to pick either.
+        && !solidcraft_engine::cmd::triya_extra::beads::is_bead(&app.session, name)
 }
 
 /// Whether `b` lies outside the component or placement you are working in, before the lighting

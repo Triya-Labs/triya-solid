@@ -115,3 +115,68 @@ fn parallel_to_the_axis_on_the_top_head() {
         "manway": {"davit": true}})));
     joined(&mut s, &r);
 }
+
+/// The names of the weld beads the view draws, and the drawn world.
+fn drawn_beads(s: &Session) -> Vec<String> {
+    let world = s.drawn_world_state().unwrap();
+    let bodies = s.world_state().unwrap().bodies.len();
+    world.bodies.iter().skip(bodies).map(|b| b.name.clone()).collect()
+}
+
+#[test]
+fn weld_beads_are_drawn_on_the_built_joints_and_are_nothing_else() {
+    triya_vessel::welds::register();
+    let (mut s, r) = regenerate(vessel(on_shell("N1", json!({"type": "radial"}), "4", "STD", json!({"pad": {"width_mm": 40, "thickness_mm": 10}}))));
+    joined(&mut s, &r);
+    let all = ["Weld bead N1 pad", "Weld bead N1 neck", "Weld bead H0 / S1", "Weld bead S1 / H1"];
+    assert_eq!(drawn_beads(&s), all);
+
+    // On the solid the kernel built: every bead's corners lie on or within its host's metal but
+    // for the face between the toes, all the way round the neck (x is the nozzle's axis).
+    let world = s.drawn_world_state().unwrap();
+    let neck = world.bodies.iter().find(|b| b.name == "Weld bead N1 neck").unwrap().mesh_bounds();
+    let od = 114.3;
+    for (lo, hi) in [(neck.min.y, neck.max.y), (neck.min.z - 790.0, neck.max.z - 790.0)] {
+        assert!(lo < -od / 2.0 - 3.0 && hi > od / 2.0 + 3.0 && (lo + hi).abs() < 0.5, "not all round: {lo:.1} … {hi:.1}");
+    }
+    let shell = world.bodies.iter().find(|b| b.name == "Vessel S1").unwrap().mesh_bounds();
+    assert!(neck.max.x < shell.max.x && neck.max.x > 520.0, "{neck:?}");
+
+    // Display only: not a body of the model, a line of the BOM, or a weight.
+    let bodies = s.execute("inspect.measure", &json!({"bodies": ["Weld bead N1 neck"]}));
+    assert!(bodies.is_err(), "a bead can be measured: {bodies:?}");
+    let bom = s.execute("vessel.bom", &json!({})).unwrap();
+    assert!(!bom.to_string().contains("Weld bead"), "{bom}");
+    assert!(s.model.state().bodies.iter().all(|b| !b.name.contains("Weld")) && s.doc.welds.is_empty());
+
+    // The same world is drawn again, not made again; hiding the shell hides its beads.
+    assert!(std::sync::Arc::ptr_eq(&s.drawn_world_state().unwrap(), &world));
+    s.execute("browser.visibility", &json!({"items": ["Vessel S1"], "visible": false})).unwrap();
+    assert_eq!(drawn_beads(&s), Vec::<String>::new());
+    s.execute("browser.show_all", &json!({})).unwrap();
+    assert_eq!(drawn_beads(&s), all);
+
+    // The switch.
+    s.execute("vessel.set", &json!({"global": {"show_welds": false}})).unwrap();
+    assert_eq!(drawn_beads(&s), Vec::<String>::new());
+    s.execute("vessel.set", &json!({"global": {"show_welds": true}})).unwrap();
+    assert_eq!(drawn_beads(&s), all);
+
+    // An edit not built yet: the beads of what no longer matches wait for the regeneration.
+    s.execute("vessel.set", &json!({"patch": [{"op": "replace", "path": "/attachments/0/nps", "value": "6"}]})).unwrap();
+    assert_eq!(drawn_beads(&s), all[2..]);
+    s.execute("vessel.regenerate", &json!({})).unwrap();
+    assert_eq!(drawn_beads(&s), all);
+    // A nozzle left as a separate body is not welded in.
+    s.execute("vessel.regenerate", &json!({"join_nozzles": false})).unwrap();
+    assert_eq!(drawn_beads(&s), all[2..]);
+
+    // They follow the bodies they are on.
+    let before = s.drawn_world_state().unwrap().bodies.iter().find(|b| b.name == all[2]).unwrap().mesh_bounds();
+    let shells: Vec<String> = s.model.state().bodies.iter().map(|b| b.name.clone()).collect();
+    s.execute("component.create", &json!({"name": "Shell", "activate": false})).unwrap();
+    s.execute("component.move_bodies", &json!({"bodies": shells, "component": "Shell"})).unwrap();
+    assert_eq!(drawn_beads(&s), all[2..]);
+    let after = s.drawn_world_state().unwrap().bodies.iter().find(|b| b.name == all[2]).unwrap().mesh_bounds();
+    assert!((after.max.z - before.max.z).abs() < 1e-6);
+}

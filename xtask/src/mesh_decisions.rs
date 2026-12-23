@@ -48,6 +48,8 @@ pub const SKIPPED_MODULES: &[(&str, &str)] = &[
     ("crates/engine/src/cmd/render.rs", "rendered pictures"),
     ("crates/engine/src/cmd/silhouette.rs", "a picture's view-aligned silhouette of the display meshes"),
     ("crates/engine/src/cmd/surface_analysis.rs", "view analyses: zebra, draft and curvature shading of the display mesh"),
+    // Modified by Triya Solid: the overlay's display-only weld beads (triya/adr/0009).
+    ("crates/engine/src/cmd/triya_extra/beads.rs", "weld beads drawn beside the model: display bodies in no model state"),
     ("crates/engine/src/cosmetic_threads.rs", "cosmetic thread hatching drawn on the displayed triangles"),
     ("crates/engine/src/drawing_view_lines.rs", "a drawing's view lines and their counts, from display meshes"),
     (
