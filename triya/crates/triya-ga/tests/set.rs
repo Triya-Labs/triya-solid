@@ -180,6 +180,27 @@ fn the_set_of_an_exchanger_has_its_layout_plates_bundle_and_pull_space() {
     assert_eq!(names, ["GA", "NOZZLE ORIENTATION", "TUBESHEET LAYOUT", "SECTION CUT"]);
 }
 
+/// The setting plan is dimensioned from end to end of the vessel: a head's crown is where one edge
+/// ends alone, which is no corner, and the overall once ran from the knuckle, 123 mm short.
+#[test]
+fn the_setting_plan_measures_from_the_heads_crown() {
+    let mut s = vessel("b");
+    let measured = run(&mut s, "inspect.measure", json!({}));
+    let ends = |end: &str| measured["bodies"].as_array().unwrap().iter().map(|b| b["bbox"][end][0].as_f64().unwrap()).collect::<Vec<_>>();
+    let front = ends("min").into_iter().fold(f64::INFINITY, f64::min);
+    let back = ends("max").into_iter().fold(f64::NEG_INFINITY, f64::max);
+    let g = run(&mut s, "vessel.ga.generate", json!({"sheets": ["setting"]}));
+    run(&mut s, "drawing.open", json!({"drawing": g["drawing"]}));
+    let t = texts_on(&mut s, g["sheets"]["setting"].as_str().unwrap());
+    let overall = format!("{:.0}", back - front);
+    assert_eq!(overall, "8883", "the head's depth, 5000 TL to TL, and N4 3400 from the other crown");
+    assert!(t.contains(&overall), "{t:?}");
+    // S1's web is at 1000 from the tangent line; its bolts are midway from the web's side (6) to
+    // the base plate's edge (100).
+    let first = format!("{:.0}", 1053.0 - front);
+    assert!(t.contains(&first) && t.contains("3000"), "from the front end to the first saddle ({first}), and on to the second: {t:?}");
+}
+
 /// The analytic exchanger sheets fit their paper for the reference sizes (no drawing needed).
 #[test]
 fn exchanger_sheets_fit_a1_from_small_to_large_shells() {
