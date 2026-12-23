@@ -47,6 +47,8 @@ use crate::title_block;
 pub(crate) const BODY_PREFIX: &str = "Vessel ";
 /// How near (model mm) an analytic point must be to a model corner to be that corner.
 pub(crate) const PICK_TOL: f64 = 1.0;
+/// How far (mm) a dimension's reading may be from what the rules say it is: less than its text shows.
+const READ_TOL: f64 = 0.05;
 
 /// What a run did, for the reply.
 #[derive(Debug, Default)]
@@ -777,8 +779,8 @@ fn annotate(s: &mut Session, run: &mut Run, k: ViewKind, av: &View, frame: &View
         key
     };
     // Dimensions (the angles of the plan are on the orientation sheet). One the model has no
-    // point for (a lug's or a ring's middle, a head's crown) is drawn as the analytic sheet drew
-    // it, on the view, fixed.
+    // point for (a lug's or a ring's middle, a head's crown), or that upstream refuses, is drawn
+    // as the analytic sheet drew it, on the view, fixed.
     let mut fixed: Vec<&triya_drawing::model::Dimension> = Vec::new();
     for d in &av.dimensions {
         let DimKind::Linear { a, b, line_at, dir } = &d.kind else { continue };
@@ -790,12 +792,20 @@ fn annotate(s: &mut Session, run: &mut Run, k: ViewKind, av: &View, frame: &View
             fixed.push(d);
             continue;
         };
-        if norm(sub(ea.at(), eb.at())) < 1e-6 {
+        // An end within PICK_TOL that isn't the point itself (a nozzle on a head's axis cuts the
+        // crown away) would read a millimetre off.
+        let value = (b.sub(*a).x * dir.x + b.sub(*a).y * dir.y).abs();
+        let (pa, pb) = (frame.plane(ea.at()), frame.plane(eb.at()));
+        let reads = ((pb[0] - pa[0]) * along[0] + (pb[1] - pa[1]) * along[1]).abs();
+        if reads < 1e-6 || (reads - value).abs() > READ_TOL {
             fixed.push(d);
             continue;
         }
-        let direction = if pd.x.abs() >= pd.y.abs() { "horizontal" } else { "vertical" };
-        let value = (b.sub(*a).x * dir.x + b.sub(*a).y * dir.y).abs();
+        let direction = match along {
+            [_, y] if y.abs() < 1e-6 => json!("horizontal"),
+            [x, _] if x.abs() < 1e-6 => json!("vertical"),
+            _ => json!({ "along": along }),
+        };
         let (text, decimals) = match number_in(&d.text, value) {
             Some((i, j, dec)) => {
                 let t = format!("{}{{value}}{}", &d.text[..i], &d.text[j..]);
@@ -812,11 +822,15 @@ fn annotate(s: &mut Session, run: &mut Run, k: ViewKind, av: &View, frame: &View
         if let Some(t) = text {
             p["override_text"] = json!(t);
         }
+        let mut refused = false;
         run.keyed(s, key, "dimension", |s, run| {
-            let r = crate::call(s, "drawing.dimension.add", p)?;
+            let r = crate::call(s, "drawing.dimension.add", p).inspect_err(|_| refused = true)?;
             run.report.dimensions += 1;
             Ok(crate::text(&r, "dimension"))
         });
+        if refused {
+            fixed.push(d);
+        }
     }
     if !fixed.is_empty() {
         // Their text as tall as upstream's dimensions' (the 0.1 sheet's 3.5 mm).

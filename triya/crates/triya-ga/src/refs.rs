@@ -13,7 +13,7 @@
 use cad_geom::det::DetMath as _;
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
-use triya_vessel::nozzle::{V3, dot, mul, norm, sub};
+use triya_vessel::nozzle::{V3, dot, norm, sub};
 
 use crate::frame::ViewFrame;
 
@@ -26,28 +26,33 @@ pub struct BodyEdge {
     pub end: Option<V3>,
     pub mid: V3,
     pub length: f64,
+    /// The whole circle it is: (centre, radius).
+    pub circle: Option<(V3, f64)>,
 }
 
 impl BodyEdge {
-    /// A whole circle: closed, its middle opposite its seam, its length π × that span (within 1 %:
-    /// `model.edges` measures a curve's length to a tolerance).
-    pub fn circle(&self) -> Option<(V3, f64)> {
-        let (s, e) = (self.start?, self.end?);
-        if norm(sub(s, e)) > 1e-6 * self.length.max(1.0) {
-            return None;
-        }
+    /// It may be a whole circle: closed, its length π × the span from its seam to its middle (within
+    /// 1 %: `model.edges` measures a curve's length to a tolerance). The saddle where a joined
+    /// nozzle meets its shell is as long as a circle within that, so this only spares measuring
+    /// the edges that can't be one.
+    fn may_be_circle(&self) -> bool {
+        let (Some(s), Some(e)) = (self.start, self.end) else { return false };
         let d = norm(sub(self.mid, s));
-        let r = d / 2.0;
-        (r > 1e-6 && (self.length - std::f64::consts::PI * d).abs() <= 1e-2 * self.length).then(|| (mul(add3(self.mid, s), 0.5), r))
+        norm(sub(s, e)) <= 1e-6 * self.length.max(1.0) && d > 1e-6 && (self.length - std::f64::consts::PI * d).abs() <= 1e-2 * self.length
+    }
+
+    /// The whole circle the edge is on its exact curve, as `inspect.measure` tells it: what a
+    /// dimension or a centre line can name the centre of.
+    fn measured_circle(&self, s: &mut Session) -> Option<(V3, f64)> {
+        let item = json!({"type": "edge", "body": self.body, "index": self.index});
+        let r = crate::call(s, "inspect.measure", json!({"items": [item]})).ok()?;
+        let one = r.pointer("/items/0")?;
+        (one.get("round")?.as_str()? == "circle").then_some((point(one.get("center"))?, one.get("radius")?.as_f64()?))
     }
 
     pub fn pick(&self) -> Value {
         json!({"body": self.body, "index": self.index})
     }
-}
-
-fn add3(a: V3, b: V3) -> V3 {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
 /// How near two model points are the same corner (mm).
@@ -87,14 +92,19 @@ impl Edges {
             for e in r.get("edges").and_then(Value::as_array).into_iter().flatten() {
                 let (Some(index), Some(mid)) = (e.get("index").and_then(Value::as_u64), point(e.get("mid"))) else { continue };
                 let Ok(index) = usize::try_from(index) else { continue };
-                edges.push(BodyEdge {
+                let mut edge = BodyEdge {
                     body: b.clone(),
                     index,
                     start: point(e.get("start")),
                     end: point(e.get("end")),
                     mid,
                     length: e.get("length").and_then(Value::as_f64).unwrap_or(0.0),
-                });
+                    circle: None,
+                };
+                if edge.may_be_circle() {
+                    edge.circle = edge.measured_circle(s);
+                }
+                edges.push(edge);
             }
         }
         Edges { edges }
@@ -118,7 +128,7 @@ impl Edges {
 
     /// Whole circles: (centre, radius, edge).
     pub fn circles(&self) -> Vec<(V3, f64, &BodyEdge)> {
-        self.edges.iter().filter_map(|e| e.circle().map(|(c, r)| (c, r, e))).collect()
+        self.edges.iter().filter_map(|e| e.circle.map(|(c, r)| (c, r, e))).collect()
     }
 }
 
@@ -227,9 +237,11 @@ pub fn edge_near<'a>(edges: &'a Edges, view: &ViewFrame, p: [f64; 2], bodies: &[
 #[cfg(test)]
 mod tests {
     use super::*;
+    use triya_vessel::nozzle::{add, mul};
 
     fn e(body: &str, index: usize, start: V3, end: V3, mid: V3, length: f64) -> BodyEdge {
-        BodyEdge { body: body.into(), index, start: Some(start), end: Some(end), mid, length }
+        let circle = (start == end).then(|| (mul(add(mid, start), 0.5), norm(sub(mid, start)) / 2.0));
+        BodyEdge { body: body.into(), index, start: Some(start), end: Some(end), mid, length, circle }
     }
 
     #[test]
