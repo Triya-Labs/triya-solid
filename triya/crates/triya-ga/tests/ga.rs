@@ -10,7 +10,7 @@
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
 use solidcraft_engine_app as _; // installs the command families when the binary loads
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn register() {
     let _ = solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS);
@@ -25,12 +25,16 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 }
 
 fn vessel(which: &str) -> Session {
+    vessel_with(which, false)
+}
+
+fn vessel_with(which: &str, join_nozzles: bool) -> Session {
     register();
     let path = format!("{}/../triya-vessel/tests/reference/vessel-{which}.json", env!("CARGO_MANIFEST_DIR"));
     let doc: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let mut s = Session::default();
     run(&mut s, "vessel.new", json!({ "doc": doc }));
-    run(&mut s, "vessel.regenerate", json!({"join_nozzles": false}));
+    run(&mut s, "vessel.regenerate", json!({ "join_nozzles": join_nozzles }));
     s
 }
 
@@ -169,6 +173,58 @@ fn ga_of_vessel_a_is_an_upstream_drawing_and_exports_pdf_and_dxf() {
 /// The items `vessel.ga.generate` made, from the drawing's registry.
 fn registry(s: &mut Session) -> triya_ga::registry::Registry {
     triya_ga::registry::Registry::load(s)
+}
+
+/// The GA's dimensions: those measured on the model by what they are of, and every text, the fixed
+/// ones' too (the reply lists them).
+fn dimensions(s: &mut Session, g: &Value) -> (BTreeMap<String, String>, Vec<String>) {
+    let items = registry(s).items.into_iter().filter(|(_, i)| i.kind == "dimension");
+    let measured: BTreeMap<String, String> =
+        items.map(|(k, i)| (k, run(s, "drawing.dimension.inspect", json!({"dimension": i.id}))["text"].as_str().unwrap().to_string())).collect();
+    let mut texts: Vec<String> = measured.values().cloned().collect();
+    for w in g["warnings"].as_array().unwrap().iter().filter_map(Value::as_str) {
+        if let Some((_, fixed)) = w.split_once("drawn fixed (no model corner to measure): ") {
+            texts.extend(fixed.split(", ").map(str::to_string));
+        }
+    }
+    texts.sort();
+    (measured, texts)
+}
+
+/// Joined nozzles (the workspace's default) are part of their shell: a neck ends there in the saddle
+/// where the two meet, which is no circle, and a nozzle on a head's axis cuts the head's crown away.
+/// The GA has every dimension it has with separate nozzles, and they read the same.
+fn joined_like_separate(which: &str) -> BTreeMap<String, String> {
+    let [separate, joined] = [false, true].map(|join| {
+        let mut s = vessel_with(which, join);
+        let g = run(&mut s, "vessel.ga.generate", json!({"sheets": ["orientation"]}));
+        let warnings = g["warnings"].as_array().unwrap().iter().filter_map(Value::as_str);
+        let refused: Vec<&str> = warnings.filter(|w| w.starts_with("dim.")).collect();
+        assert!(refused.is_empty(), "vessel {which}, joined {join}: dimensions upstream refused: {refused:#?}");
+        run(&mut s, "drawing.open", json!({"drawing": g["drawing"]}));
+        dimensions(&mut s, &g)
+    });
+    assert_eq!(joined.1, separate.1, "vessel {which}");
+    // Two on vessel A, N2's and N5's: a slanted nozzle's is along it, not its height on the paper.
+    let from_od = joined.1.iter().filter(|t| t.ends_with("FROM OD")).collect::<Vec<_>>();
+    assert_eq!(from_od, vec!["200 FROM OD"; if which == "a" { 2 } else { 0 }]);
+    joined.0
+}
+
+#[test]
+fn joined_nozzles_keep_every_dimension_of_vessel_a() {
+    let measured = joined_like_separate("a");
+    assert_eq!(measured.get("dim.elevation.N1.axial.mm").map(String::as_str), Some("600"), "measured, not fixed: {measured:#?}");
+}
+
+#[test]
+fn joined_nozzles_keep_every_dimension_of_vessel_b() {
+    joined_like_separate("b");
+}
+
+#[test]
+fn joined_nozzles_keep_every_dimension_of_vessel_c() {
+    joined_like_separate("c");
 }
 
 fn drawing_of(s: &Session) -> String {
