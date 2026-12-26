@@ -38,6 +38,11 @@ has the links and a token page with the permissions filled in. In short:
    requests; the token and the account ID are never printed, this repository's logs are public).
 5. **Deploy.** Actions → *Triya Cloudflare* → Run workflow (main), about half an hour. Every later
    push to `main` that touches the app deploys by itself.
+6. **Always Use HTTPS.** Cloudflare → openengtools.com → SSL/TLS → Edge Certificates → *Always Use
+   HTTPS* on. Without it the `http://` address serves the app too, and a browser neither installs it
+   nor keeps it offline from there. The live check notes it until it is on.
+
+Done on 26 Dec 2026, except step 6: the site is live since then.
 
 Without the secret a push to `main` builds nothing; a manual run still builds and tests the site and
 skips the deploy.
@@ -68,6 +73,7 @@ Analytics' automatic script, email obfuscation) would break that silently; `_hea
 | `Authentication error [code: 10000]` | the token lacks a permission | new token (step 2), replace the secret |
 | `Please enable R2 through the Cloudflare Dashboard` (10042) | R2 not enabled | step 1, re-run |
 | `Live site: … does not serve the build` | the deploy went through but the address does not answer yet, or still answers with an older build | wait a few minutes, then re-run the failed job; if it stays, look at Workers & Pages → triya-solid → Settings → Domains & Routes |
+| the same with `Name or service not known`, on the very first deploy to an address | the check looked the address up before its DNS record was visible, and the runner's resolver may keep "no such name" for half an hour (seen on 26 Dec 2026, while the site already answered elsewhere) | nothing: run `check-site.py` from another machine; the next deploy is not affected |
 | `changed on the way` | a Cloudflare feature rewrites a file | turn that feature off for the domain; offline use is broken until then |
 | Offline/update test: `the worker retires` timed out | known timing flake (~1 run in 8) | re-run failed jobs |
 
