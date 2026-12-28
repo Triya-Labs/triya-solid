@@ -191,6 +191,7 @@ fn ring_fillet(r: f64, n: usize) -> Vec<Section> {
 fn a_ring_bead_is_a_closed_mesh_of_the_right_volume() {
     let m = sweep(&ring_fillet(50.0, 180), true, 0.0).unwrap();
     assert!(m.is_closed());
+    assert_eq!(m.sides().len() * 2, m.triangles.len() * 3, "every side once");
     // Pappus: the triangle's area (18) round its centroid, 2 from the tube.
     let exact = 18.0 * std::f64::consts::TAU * 52.0;
     assert!((m.volume() / exact - 1.0).abs() < 1e-3, "{} {exact}", m.volume());

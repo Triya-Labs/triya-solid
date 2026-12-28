@@ -37,6 +37,12 @@ impl BeadMesh {
         self.triangles.iter().map(|t| dot(at(t[0]), cross(at(t[1]), at(t[2]))) / 6.0).sum()
     }
 
+    /// Every side between two triangles once, as corners into `positions` (the mesh is closed, so
+    /// each side is run along both ways and counted the way its first corner is the lower).
+    pub fn sides(&self) -> Vec<[u32; 2]> {
+        self.triangles.iter().flat_map(|&[a, b, c]| [[a, b], [b, c], [c, a]]).filter(|[a, b]| a < b).collect()
+    }
+
     /// Whether every edge is shared by exactly two triangles that run along it opposite ways.
     pub fn is_closed(&self) -> bool {
         let mut edges = std::collections::BTreeMap::new();

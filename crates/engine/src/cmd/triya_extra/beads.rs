@@ -33,6 +33,10 @@ pub struct Bead {
     pub positions: Vec<[f64; 3]>,
     /// Corners into `positions`, counter-clockwise seen from outside.
     pub triangles: Vec<[u32; 3]>,
+    /// The sides between those triangles, corners into `positions`: all marked as inside a face, so
+    /// that none is drawn (from further away the two dark lines along a bead's toes hid the bead
+    /// between them).
+    pub sides: Vec<[u32; 2]>,
     /// A shading normal for each corner of each triangle.
     pub normals: Vec<[[f64; 3]; 3]>,
 }
@@ -107,12 +111,10 @@ fn drawn(s: &Session, world: &ModelState, beads: &[Bead]) -> Vec<usize> {
     (0..beads.len()).filter(|i| beads.get(*i).is_some_and(|b| b.hosts.iter().all(|h| shown.contains(h.as_str())))).collect()
 }
 
-/// `bead` on each placement of its first host in `world`. Its mesh sides are all marked as inside
-/// a face, so that none is drawn: from further away the two dark lines along a bead's toes hid the
-/// bead between them.
+/// `bead` on each placement of its first host in `world`.
 fn on(world: &ModelState, bead: &Bead) -> Vec<ModelBody> {
-    let Some(first) = bead.hosts.first() else { return Vec::new() };
-    let sides: Vec<[u32; 2]> = bead.triangles.iter().flat_map(|&[a, b, c]| [[a, b], [b, c], [c, a]]).filter(|[a, b]| a < b).collect();
+    let Bead { name, hosts, positions, triangles, sides, normals } = bead;
+    let Some(first) = hosts.first() else { return Vec::new() };
     let v = |p: &[f64; 3]| Vec3::new(p[0], p[1], p[2]);
     world
         .bodies
@@ -121,10 +123,10 @@ fn on(world: &ModelState, bead: &Bead) -> Vec<ModelBody> {
         .enumerate()
         .filter_map(|(n, host)| {
             let m = host.support_frame();
-            let positions: Vec<Vec3> = bead.positions.iter().map(|p| apply_point(&m, v(p))).collect();
-            let normals: Vec<[Vec3; 3]> = bead.normals.iter().map(|t| t.each_ref().map(|n| apply_vector(&m, v(n)))).collect();
-            let body = solidcraft_kernel::mesh_body_with_fan_diagonals(&positions, &bead.triangles, &normals, &sides).ok()?;
-            let name = if n == 0 { bead.name.clone() } else { format!("{} ({})", bead.name, n + 1) };
+            let positions: Vec<Vec3> = positions.iter().map(|p| apply_point(&m, v(p))).collect();
+            let normals: Vec<[Vec3; 3]> = normals.iter().map(|t| t.each_ref().map(|n| apply_vector(&m, v(n)))).collect();
+            let body = solidcraft_kernel::mesh_body_with_fan_diagonals(&positions, triangles, &normals, sides).ok()?;
+            let name = if n == 0 { name.clone() } else { format!("{name} ({})", n + 1) };
             // No timeline feature has this id, as none has a weld's.
             Some(ModelBody::new(name, body.with_color(Some(solidcraft_doc::weld_beads::BEAD_COLOR)), u64::MAX))
         })

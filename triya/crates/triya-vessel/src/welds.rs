@@ -398,7 +398,8 @@ pub fn beads(s: &Session) -> Arc<Vec<Bead>> {
         .into_iter()
         .filter_map(|(j, hosts)| {
             let m = sweep(&j.sections, j.closed, BULGE)?;
-            Some(Bead { name: format!("{PREFIX}{}", j.name), hosts, positions: m.positions, triangles: m.triangles, normals: m.normals })
+            let sides = m.sides();
+            Some(Bead { name: format!("{PREFIX}{}", j.name), hosts, positions: m.positions, triangles: m.triangles, sides, normals: m.normals })
         })
         .collect();
     let made = Arc::new(made);
