@@ -3,7 +3,7 @@
 
 The short list is in the app (*Help ▸ About ▸ Known limits*). Browser times are measured with
 `triya/ci/browser-times.js` on the release build: headless Chromium with software graphics on a
-4-core Linux machine, 23 December 2026. A desktop PC with a graphics card is usually faster. Sources of the
+4-core Linux machine, 28 December 2026. A desktop PC with a graphics card is usually faster. Sources of the
 other numbers: `triya/PROGRESS.md` "Measurements" and the handoffs in `triya/docs/handoff/`.
 
 ## What Triya does not do
@@ -21,12 +21,12 @@ other numbers: `triya/PROGRESS.md` "Measurements" and the handoffs in `triya/doc
 ## Speed
 | What | In the browser |
 | --- | --- |
-| Sample `vessel-a` (cone, 6 nozzles, 5 supports, limpet coil), shell only | 4.0 s |
-| … nozzles as separate bodies | 14.9 s |
-| … nozzles joined | 21.7 s |
-| … one nozzle moved, separate / joined | 1.7 s / 3.5 s |
-| Sample `hx-aes` (exchanger AES 600-4000, bundle at envelope), separate / joined | 17.8 s / 21.4 s |
-| Drawing set: `vessel-a` (4 sheets) / `hx-aes` (8 sheets) | 8.0 s / 32.3 s |
+| Sample `vessel-a` (cone, 6 nozzles, 5 supports, limpet coil), shell only | 5.5 s |
+| … nozzles as separate bodies | 14.4 s |
+| … nozzles joined | 22.4 s |
+| … one nozzle moved, separate / joined | 1.9 s / 4.0 s |
+| Sample `hx-aes` (exchanger AES 600-4000, bundle at envelope), separate / joined | 19.8 s / 22.8 s |
+| Drawing set: `vessel-a` (4 sheets) / `hx-aes` (8 sheets) | 8.5 s / 32.2 s |
 
 These are the times the workspace shows. The first regeneration after opening the app also starts the
 background worker.

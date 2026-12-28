@@ -220,7 +220,7 @@ impl Prompts {
             ui.add_space(6.0);
             ui.add(egui::Label::new(RichText::new(beta::GEOMETRY_ONLY).color(t.text_dim).size(11.5)).wrap());
             ui.add_space(4.0);
-            let r = ui_kit::button(ui, "Start with an empty design", ui_kit::Button::Ghost);
+            let r = ui_kit::button(ui, "Start with an empty design", ui_kit::Button::Normal);
             publish("welcome:close", r.rect);
             if r.clicked() {
                 picked = Some(Picked::Closed);
@@ -252,7 +252,7 @@ impl Prompts {
                         let r = ui_kit::button(ui, action, ui_kit::Button::Primary);
                         publish(&format!("{id}:action"), r.rect);
                         act = r.clicked();
-                        let r = ui_kit::button(ui, dismiss, ui_kit::Button::Ghost);
+                        let r = ui_kit::button(ui, dismiss, ui_kit::Button::Normal);
                         publish(&format!("{id}:later"), r.rect);
                         later = r.clicked();
                     });
