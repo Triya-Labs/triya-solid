@@ -85,8 +85,19 @@ def get(url, accept="*/*", follow=5):
         return Reply(resp.status, resp.headers, body, url, hops)
 
 
-def check(base, expected, say):
-    """Runs every check; `say(ok, what, detail)` records one. Returns the served build.json."""
+def get_settled(url, accept, until):
+    """`get`, asked again while a file is missing: for some seconds after a deploy Cloudflare can
+    answer 404 for a new file that build.json already lists (28 Dec 2026)."""
+    while True:
+        reply = get(url, accept)
+        if reply.status != 404 or time.monotonic() > until:
+            return reply
+        time.sleep(5)
+
+
+def check(base, expected, say, settle=0):
+    """Runs every check; `say(ok, what, detail)` records one. A build's file may be missing for up
+    to `settle` seconds. Returns the served build.json."""
     page = get(base, PAGE)
     say(page.status == 200 and b"<title>Triya Solid" in page.body(), "The app's page", f"HTTP {page.status}")
 
@@ -105,9 +116,9 @@ def check(base, expected, say):
     kind = worker.header("Content-Type").split(";")[0]
     say(worker.status == 200 and "javascript" in kind and build["version"].encode() in worker.body(), "Offline worker sw.js", f"HTTP {worker.status}, {kind}")
 
-    wrong, size = [], 0
+    wrong, size, until = [], 0, time.monotonic() + settle
     for name, sha in sorted(files.items()):
-        r = get(urllib.parse.urljoin(base, urllib.parse.quote(name)), PAGE if name.endswith(".html") else "*/*")
+        r = get_settled(urllib.parse.urljoin(base, urllib.parse.quote(name)), PAGE if name.endswith(".html") else "*/*", until)
         body = r.body() if r.status == 200 else b""
         size += len(r.raw)
         if r.status != 200:
@@ -208,7 +219,7 @@ def main():
         elif ok is None:
             print(f"::warning title=Live site: {what}::{detail}")
 
-    check(base, expected, say)
+    check(base, expected, say, settle=min(args.wait, 120))
     bad = any(ok is False for ok, _, _ in rows)
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if path:
