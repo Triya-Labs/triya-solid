@@ -78,6 +78,7 @@ fn the_welcome_card_starts_the_vessel_workspace_and_stays_closed() {
     assert!(prompts.welcome_open());
     let mut picked = Vec::new();
     let mut text = String::new();
+    let empty_design = std::cell::Cell::new(None);
     let mut frame = |a: &mut SolveApp, panel: &mut triya_ui::VesselPanel, prompts: &mut Prompts, events: Vec<Event>, text: &mut String| {
         let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1000.0))), events, ..Default::default() };
         let mut out = ctx.run_ui(raw, |ui| {
@@ -91,6 +92,9 @@ fn the_welcome_card_starts_the_vessel_workspace_and_stays_closed() {
         text.clear();
         for clipped in &out.shapes {
             if let egui::Shape::Text(t) = &clipped.shape {
+                if t.galley.text() == "Start with an empty design" {
+                    empty_design.set(Some(t.galley.rect.translate(t.pos.to_vec2())));
+                }
                 text.push_str(t.galley.text());
                 text.push('\n');
             }
@@ -114,6 +118,11 @@ fn the_welcome_card_starts_the_vessel_workspace_and_stays_closed() {
     }
     assert!(!text.contains(triya_ui::beta::KNOWN_LIMITS[0]), "the lists start folded");
     assert!(!text.contains("Install app"), "no install offer here");
+    // The last button keeps its label clear of its border, like the ones above it.
+    let label = empty_design.get().expect("the last button's label drawn");
+    let button = solidcraft_ui_egui::scenario::rect_of("triya:welcome:close").expect("the last button drawn");
+    let inset = ctx.global_style().spacing.button_padding.x - 1.0;
+    assert!(label.left() - button.left() >= inset && button.right() - label.right() >= inset, "{label:?} in {button:?}");
     let at = solidcraft_ui_egui::scenario::rect_of("triya:welcome:sample").expect("Open a sample drawn").center();
     let at = pos2(at.x, at.y);
     for e in [
