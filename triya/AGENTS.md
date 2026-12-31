@@ -97,12 +97,17 @@ what to look at. No motivational text. If a result is uncertain (an unverified t
 tolerance you chose), say so in the PR and in the code comment.
 
 ## 9. CI tiers and keeping a branch current
-`Triya CI` (`.github/workflows/triya-ci.yml`) runs in two tiers. Rust jobs run on Blacksmith
-(`blacksmith-8vcpu-ubuntu-2404`, 32 GB, billed per minute; owner's decision, 2026-12-22);
-`changes`, `seams` and `gate` run on GitHub's free `ubuntu-24.04`. Each Rust job ends with a notice
-of its peak memory and disk (`triya/ci/runner-usage.sh`). If a job runs out of memory, first limit
-its compile jobs (`CARGO_BUILD_JOBS`); the way back to the 64 GB machine is the repository variable
-`TRIYA_HEAVY_RUNNER` = `blacksmith-16vcpu-ubuntu-2404`, which needs no commit.
+`Triya CI` (`.github/workflows/triya-ci.yml`) runs in two tiers. Rust jobs run on Boat
+(`boat-xlarge`, 16 vCPU, 32 GB, billed per second; owner's decision, 2026-12-31;
+https://docs.boat.dev/ci); `changes`, `seams` and `gate` run on GitHub's free `ubuntu-24.04`. Each
+Rust job ends with a notice of its peak memory and disk (`triya/ci/runner-usage.sh`). If a job runs
+out of memory (Boat adds an "Out of memory on Boat" warning to the run), limit its compile jobs
+(`CARGO_BUILD_JOBS`). If Boat is down, the repository variable `TRIYA_HEAVY_RUNNER` =
+`blacksmith-8vcpu-ubuntu-2404` moves the jobs back without a commit.
+- **A Rust job that stays queued or is refused**: Boat runs jobs of a public repository only when
+  that is switched on for the GitHub account and both the author and the person who started the run
+  are on its list, and `boat-xlarge` needs a plan that includes it. The CI tab of the Boat dashboard
+  gives the reason; only the owner can change either.
 - **Drafts** run the free jobs only. Open a pull request as a draft, work with local runs, and mark
   it ready once: that starts the fast gate. Every later push runs it again, so push when done.
 - **Fast gate** (ready pull requests; a push to main runs `seams` only): `seams` (whitelist, seam
@@ -130,10 +135,10 @@ its compile jobs (`CARGO_BUILD_JOBS`); the way back to the 64 GB machine is the 
   in a browser (`docs/cloudflare.md`). GitHub Pages is retired.
 - **A red full tier on main** belongs to the threads whose PRs merged since the last green one:
   fix it before starting new work.
-- **Cost**: every Blacksmith minute is billed. Don't push to a pull request just to re-run CI,
+- **Cost**: every Boat minute is billed. Don't push to a pull request just to re-run CI,
   don't dispatch the full tier when the fast gate and local runs cover the change, and keep
   upstream's workflows disabled (each upstream merge may add new ones, some of them nightly on
-  Blacksmith: check `.github/workflows/` in the merge and leave new ones out).
+  paid runners: check `.github/workflows/` in the merge and leave new ones out).
 
 **Merge `main` into a branch only when there is a real reason**: GitHub reports a conflict, the PR
 needs code that landed on main, or the owner asks. A merged PR's arrival on main is not a reason;
