@@ -877,6 +877,7 @@ impl VesselPanel {
     /// Draw the workspace (only while the `VESSEL` tab is active) and run what it queued.
     pub fn show(&mut self, app: &mut SolveApp, ctx: &egui::Context) {
         self.watch_status(app);
+        self.take_example(app);
         self.take_regen(app, ctx);
         self.poll_save(app, ctx);
         self.take_waiting(app, ctx);

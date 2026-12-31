@@ -76,6 +76,10 @@ root, then `cargo update --workspace` (or let cargo regenerate the lock) instead
 | 61 | `.github/ISSUE_TEMPLATE/feature.yml` | description, first field | product name | same |
 | 62 | `SECURITY.md` | links and product name; the nightly row | this repository's releases, security tab and issues; no nightly builds here | a security problem in Triya Solid was sent to SolidCraft's maintainers |
 | 63 | `CONTRIBUTING.md` | the questions line under the introduction | this repository's issues instead of SolidCraft's Discord; says whose guide it is | same |
+| 64 | `crates/ui-kit/src/start_page.rs` | `mod own_samples`; field `own_samples` of `Start`, shown before the Samples section | the product's own examples in a section above SolidCraft's | a new user found only SolidCraft's six parts on the Start page, no vessel or exchanger |
+| 65 | `crates/ui-kit/src/start_page/own_samples.rs` | new file | that section, drawn with the page's own sample cards | same |
+| 66 | `crates/ui-egui/src/home.rs` | `mod own_samples`; `HomeState::own_picked`; `FileAction::OwnSample`; the field in `Start` | hands the shell's examples to the page and the picked one back | same (the file is also rows 18, 34 and 44) |
+| 67 | `crates/ui-egui/src/home/own_samples.rs` | new file | `OWN_SAMPLES`, set once by `triya_ui::register`; without it the page is SolidCraft's | same |
 
 ## Left out
 

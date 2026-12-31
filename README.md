@@ -53,7 +53,7 @@ with ordinary sketches and features.
 | **Weights and data** | Empty, operating, test, lifting and bundle weights with centres of gravity. Material take-off and datasheets to Excel and CSV (datasheets read back in). STEP per component. |
 | **General CAD** | Constraint sketcher, parametric timeline, extrude, revolve, sweep, loft, shell, fillet, patterns and assemblies, STEP AP242 and IGES import and export. Every dimension of a vessel is also a named parameter (`V<vessel>_<element>_<field>`). |
 | **Automation** | Everything is a command, reachable from scripts, the command line and the MCP server for AI agents (`vessel.regenerate`, `vessel.ga.generate`, `vessel.weights`, `hx.new`, …). |
-| **Samples** | Ten sample vessels, eight sample exchangers and eight vessel templates to start from. |
+| **Samples** | Six examples on the Start page, one click each; in all eleven sample vessels, eight sample exchangers and eight vessel templates to start from. |
 
 ![The generated GA sheet of reference vessel A (A1)](triya/docs/img/vessel-a-ga.png)
 

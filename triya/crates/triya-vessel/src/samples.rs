@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-//! The sample library (Plan-2 H.2): ten vessels and eight TEMA exchangers, finished designs to
+//! The sample library (Plan-2 H.2): eleven vessels and eight TEMA exchangers, finished designs to
 //! open, look at and change (`vessel.sample.list`, `vessel.sample.open`). Templates
 //! (`vessel.template.*`) are starting shapes that resize; samples open as they are.
 //!
@@ -19,10 +19,11 @@ use crate::schema::{SampleInfo, SampleListParams, SampleListReply, SampleOpenPar
 use crate::storage;
 
 /// The samples, vessels first, in the order the gallery shows them.
-pub const SAMPLES: [(&str, &str); 18] = [
+pub const SAMPLES: [(&str, &str); 19] = [
     ("vessel-a", include_str!("../samples/vessel-a.json")),
     ("vessel-b", include_str!("../samples/vessel-b.json")),
     ("vessel-c", include_str!("../samples/vessel-c.json")),
+    ("nozzles", include_str!("../samples/nozzles.json")),
     ("column", include_str!("../samples/column.json")),
     ("separator", include_str!("../samples/separator.json")),
     ("jacketed-reactor", include_str!("../samples/jacketed-reactor.json")),
@@ -113,7 +114,7 @@ pub(crate) mod specs {
             .contract(&OPEN)
             .output(output_schema_for::<SampleOpenReply>)
             .params(
-                "id: a sample from vessel.sample.list (vessel-a, vessel-b, vessel-c, column, separator, jacketed-reactor, knock-out-drum, \
+                "id: a sample from vessel.sample.list (vessel-a, vessel-b, vessel-c, nozzles, column, separator, jacketed-reactor, knock-out-drum, \
                  air-receiver, storage-on-lugs, filter-bolted-cover, hx-aes, hx-bem, hx-beu, hx-ael, hx-aep, hx-aet, hx-aew, hx-akt); \
                  replace?: bool (default false: refused when the design already has a vessel); shell?: bool (without its attachments) \
                  → doc, sample, kind: vessel | exchanger. Nothing is built until vessel.regenerate",

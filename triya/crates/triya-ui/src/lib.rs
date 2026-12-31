@@ -16,6 +16,7 @@
 //! - [`about_text`]: the brand and attribution sentence for the app shell's About page.
 //! - [`about::About`]: the About window, which takes over upstream's Help ▸ About.
 //! - [`icons`]: the code-drawn Triya mark as egui images and the window icon.
+//! - [`examples`]: the vessel and exchanger examples on upstream's Start page.
 //! - [`welcome::Prompts`]: the web app's first-visit welcome card, install and update notices.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
@@ -23,6 +24,7 @@
 pub mod about;
 pub mod beta;
 pub mod bundle;
+pub mod examples;
 pub mod icons;
 pub mod vessel;
 pub mod welcome;
@@ -42,6 +44,8 @@ pub fn register() -> Result<(), String> {
     // Triya's version, release notes, docs and issue tracker in upstream's title bar, Help menu and
     // Report an Issue; SolidCraft's Ko-fi and Discord links are not listed (seam `links::PRODUCT`).
     let _ = solidcraft_ui_egui::links::PRODUCT.set(product());
+    // The vessel and exchanger examples above SolidCraft's samples (seam `home::own_samples`).
+    examples::install();
     solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS)?;
     // Weld beads at the vessel's joints, drawn beside upstream's own (display only, ADR-0009).
     triya_vessel::welds::register();

@@ -1,0 +1,579 @@
+{
+  "schema": "triya.vessel/1.0",
+  "id": "V-401",
+  "title": "Vessel with every kind of nozzle",
+  "notes": [
+    "A skirted vessel that shows what a nozzle can be: an outlet that turns under the head and leaves through the skirt, nozzles leaning at any angle, one on another nozzle, a studding outlet, a weld end, couplings, a manway with a davit and an elliptical manhole.",
+    "All dimensions in mm unless noted.",
+    "Nozzle orientation looking down, 0° = plant north, clockwise."
+  ],
+  "global": {
+    "orientation": "vertical",
+    "datum": "bottom_tl",
+    "diameter_basis": "inside",
+    "angle_zero": "plant_north",
+    "angle_sense": "clockwise_from_above",
+    "default_material": "SA-516 Gr.70",
+    "corrosion_allowance_mm": 3
+  },
+  "elements": [
+    {
+      "id": "K1",
+      "kind": "skirt",
+      "height_mm": 2300,
+      "thickness_mm": 12,
+      "base_ring": {
+        "od_mm": 1860,
+        "id_mm": 1460,
+        "thickness_mm": 25
+      },
+      "material": "SA-283 Gr.C"
+    },
+    {
+      "id": "H1",
+      "kind": "head",
+      "preset": "ellipsoidal_2_1",
+      "diameter_mm": 1600,
+      "thickness_mm": 14,
+      "straight_flange_mm": 50
+    },
+    {
+      "id": "S1",
+      "kind": "cylinder",
+      "length_mm": 3600,
+      "thickness_mm": 12
+    },
+    {
+      "id": "C1",
+      "kind": "cone",
+      "length_mm": 600,
+      "thickness_mm": 12,
+      "diameter_large_mm": 1600,
+      "diameter_small_mm": 1200
+    },
+    {
+      "id": "S2",
+      "kind": "cylinder",
+      "length_mm": 1000,
+      "thickness_mm": 12
+    },
+    {
+      "id": "H2",
+      "kind": "head",
+      "preset": "ellipsoidal_2_1",
+      "thickness_mm": 12,
+      "straight_flange_mm": 50
+    }
+  ],
+  "attachments": [
+    {
+      "id": "N1",
+      "mark": "N1",
+      "kind": "nozzle",
+      "host": "H1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 0
+      },
+      "angle_deg": 0,
+      "frame": {
+        "type": "parallel_to_axis",
+        "radius_mm": 0
+      },
+      "nps": "6",
+      "service": "Outlet",
+      "schedule": "40",
+      "projection": {
+        "from": "od",
+        "mm": 450
+      },
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      },
+      "outside_elbow": {
+        "turn": "azimuth",
+        "azimuth_deg": 150,
+        "run_mm": 1200
+      }
+    },
+    {
+      "id": "N1A",
+      "mark": "N1A",
+      "kind": "nozzle",
+      "host": "N1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 230
+      },
+      "angle_deg": 330,
+      "frame": {
+        "type": "radial"
+      },
+      "nps": "2",
+      "service": "Drain",
+      "schedule": "80",
+      "projection": {
+        "from": "od",
+        "mm": 120
+      },
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      }
+    },
+    {
+      "id": "N2",
+      "mark": "N2",
+      "kind": "nozzle",
+      "host": "S1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 2900
+      },
+      "angle_deg": 300,
+      "frame": {
+        "type": "radial"
+      },
+      "nps": "8",
+      "service": "Feed",
+      "schedule": "40",
+      "projection": {
+        "from": "od",
+        "mm": 200
+      },
+      "flange": {
+        "standard": "B16.5",
+        "class": 300,
+        "type": "wn",
+        "facing": "rf"
+      },
+      "pad": {
+        "width_mm": 80,
+        "thickness_mm": 12,
+        "halves": true
+      }
+    },
+    {
+      "id": "N3",
+      "mark": "N3",
+      "kind": "nozzle",
+      "host": "S1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 1500
+      },
+      "angle_deg": 235,
+      "frame": {
+        "type": "radial"
+      },
+      "nps": "4",
+      "service": "Dip pipe",
+      "schedule": "80",
+      "projection": {
+        "from": "od",
+        "mm": 300
+      },
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      },
+      "lean": {
+        "tilt_deg": 40,
+        "side_deg": 0
+      }
+    },
+    {
+      "id": "N4",
+      "mark": "N4",
+      "kind": "nozzle",
+      "host": "S1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 2900
+      },
+      "angle_deg": 60,
+      "frame": {
+        "type": "hillside",
+        "offset_mm": 500
+      },
+      "nps": "6",
+      "service": "Tangential inlet",
+      "schedule": "40",
+      "projection": {
+        "from": "od",
+        "mm": 300
+      },
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      }
+    },
+    {
+      "id": "N5",
+      "mark": "N5",
+      "kind": "nozzle",
+      "host": "S1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 500
+      },
+      "angle_deg": 300,
+      "frame": {
+        "type": "radial"
+      },
+      "nps": "3",
+      "service": "Instrument",
+      "schedule": "80",
+      "projection": {
+        "from": "od",
+        "mm": 80
+      },
+      "flange": {
+        "standard": "B16.5",
+        "class": 300,
+        "type": "studding",
+        "facing": "rf"
+      }
+    },
+    {
+      "id": "N6",
+      "mark": "N6",
+      "kind": "nozzle",
+      "host": "S1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 2100
+      },
+      "angle_deg": 180,
+      "frame": {
+        "type": "radial"
+      },
+      "nps": "8",
+      "service": "Weld end, turned down",
+      "schedule": "40",
+      "projection": {
+        "from": "od",
+        "mm": 500
+      },
+      "flange": null,
+      "weld_prep": {},
+      "pad": {
+        "width_mm": 70,
+        "thickness_mm": 12
+      },
+      "outside_elbow": {
+        "turn": "down",
+        "run_mm": 500
+      }
+    },
+    {
+      "id": "N7",
+      "mark": "N7",
+      "kind": "nozzle",
+      "host": "C1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 300
+      },
+      "angle_deg": 235,
+      "frame": {
+        "type": "square_to_wall"
+      },
+      "nps": "4",
+      "service": "Square to the cone",
+      "schedule": "80",
+      "projection": {
+        "from": "od",
+        "mm": 200
+      },
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      }
+    },
+    {
+      "id": "N8",
+      "mark": "N8",
+      "kind": "nozzle",
+      "host": "H2",
+      "axial": {
+        "ref": "host_from",
+        "mm": 0
+      },
+      "angle_deg": 0,
+      "frame": {
+        "type": "parallel_to_axis",
+        "radius_mm": 0
+      },
+      "nps": "10",
+      "service": "Vapour outlet",
+      "schedule": "40",
+      "projection": {
+        "from": "od",
+        "mm": 200
+      },
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      }
+    },
+    {
+      "id": "N9",
+      "mark": "N9",
+      "kind": "nozzle",
+      "host": "H2",
+      "axial": {
+        "ref": "host_from",
+        "mm": 0
+      },
+      "angle_deg": 60,
+      "frame": {
+        "type": "head_radial_at_r",
+        "radius_mm": 400
+      },
+      "nps": "3",
+      "service": "Relief valve",
+      "schedule": "80",
+      "projection": {
+        "from": "od",
+        "mm": 200
+      },
+      "flange": {
+        "standard": "B16.5",
+        "class": 300,
+        "type": "wn",
+        "facing": "rf"
+      }
+    },
+    {
+      "id": "N10",
+      "mark": "N10",
+      "kind": "nozzle",
+      "host": "S2",
+      "axial": {
+        "ref": "host_from",
+        "mm": 300
+      },
+      "angle_deg": 120,
+      "frame": {
+        "type": "radial"
+      },
+      "nps": "1",
+      "service": "Pressure",
+      "attach": "set_on",
+      "fitting": {
+        "type": "coupling",
+        "class": 3000
+      },
+      "projection": {
+        "from": "od",
+        "mm": 42
+      }
+    },
+    {
+      "id": "N11",
+      "mark": "N11",
+      "kind": "nozzle",
+      "host": "S2",
+      "axial": {
+        "ref": "host_from",
+        "mm": 700
+      },
+      "angle_deg": 120,
+      "frame": {
+        "type": "radial"
+      },
+      "nps": "1",
+      "service": "Vent",
+      "attach": "set_on",
+      "fitting": {
+        "type": "coupling",
+        "class": 3000
+      },
+      "projection": {
+        "from": "od",
+        "mm": 42
+      }
+    },
+    {
+      "id": "M1",
+      "mark": "M1",
+      "kind": "nozzle",
+      "host": "S1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 1000
+      },
+      "angle_deg": 60,
+      "frame": {
+        "type": "radial"
+      },
+      "nps": "24",
+      "service": "Manway",
+      "schedule": "STD",
+      "projection": {
+        "from": "od",
+        "mm": 300
+      },
+      "flange": {
+        "standard": "B16.5",
+        "class": 150,
+        "type": "wn",
+        "facing": "rf"
+      },
+      "manway": {
+        "kind": "manway",
+        "cover": true,
+        "davit": true
+      },
+      "bolting": {},
+      "pad": {
+        "width_mm": 120,
+        "thickness_mm": 12
+      }
+    },
+    {
+      "id": "M2",
+      "mark": "M2",
+      "kind": "nozzle",
+      "host": "S1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 1100
+      },
+      "angle_deg": 0,
+      "frame": {
+        "type": "radial"
+      },
+      "nps": "16",
+      "service": "Elliptical manhole",
+      "neck_type": "rolled",
+      "neck_thk_mm": 12,
+      "oval": {
+        "long_mm": 406,
+        "short_mm": 305
+      },
+      "manway": {},
+      "projection": {
+        "from": "od",
+        "mm": 150
+      },
+      "inside_projection_mm": 60,
+      "pad": {
+        "width_mm": 80,
+        "thickness_mm": 12
+      }
+    },
+    {
+      "id": "SO1",
+      "kind": "skirt_opening",
+      "host": "K1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 900
+      },
+      "angle_deg": 0,
+      "frame": {
+        "type": "radial"
+      },
+      "purpose": "pipe_sleeve",
+      "diameter_mm": 220,
+      "nozzle": "N1"
+    },
+    {
+      "id": "SO2",
+      "kind": "skirt_opening",
+      "host": "K1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 1000
+      },
+      "angle_deg": 60,
+      "frame": {
+        "type": "radial"
+      },
+      "purpose": "access",
+      "diameter_mm": 500
+    },
+    {
+      "id": "AC1",
+      "kind": "anchor_chair",
+      "host": "K1",
+      "axial": {
+        "ref": "host_from",
+        "mm": 0
+      },
+      "angle_deg": 22.5,
+      "frame": {
+        "type": "radial"
+      },
+      "count": 8,
+      "bolt_dia_mm": 30,
+      "gusset_thk_mm": 16,
+      "height_mm": 300,
+      "top_plate_thk_mm": 25,
+      "width_mm": 160
+    },
+    {
+      "id": "L1",
+      "kind": "lifting_lug",
+      "host": "S2",
+      "axial": {
+        "ref": "host_from",
+        "mm": 750
+      },
+      "angle_deg": 0,
+      "frame": {
+        "type": "radial"
+      },
+      "style": "longitudinal",
+      "hole_dia_mm": 60,
+      "plate": {
+        "height_mm": 200,
+        "len_mm": 300,
+        "thk_mm": 25
+      },
+      "pad": {
+        "width_mm": 360,
+        "thickness_mm": 12
+      }
+    },
+    {
+      "id": "L2",
+      "kind": "lifting_lug",
+      "host": "S2",
+      "axial": {
+        "ref": "host_from",
+        "mm": 750
+      },
+      "angle_deg": 180,
+      "frame": {
+        "type": "radial"
+      },
+      "style": "longitudinal",
+      "hole_dia_mm": 60,
+      "plate": {
+        "height_mm": 200,
+        "len_mm": 300,
+        "thk_mm": 25
+      },
+      "pad": {
+        "width_mm": 360,
+        "thickness_mm": 12
+      }
+    }
+  ]
+}

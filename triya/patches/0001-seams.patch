@@ -60,10 +60,10 @@ index 631d9cb914d162579a494cbb11c41c33b6b6a019..636a20362c555c0f063607cea04b248f
        required: true
    - type: textarea
 diff --git a/ATTRIBUTION.md b/ATTRIBUTION.md
-index bf3fc4c9cef8f91ebd0eddc4454cb9c9bb9134b7..5d81bcb2f2ea73dee1122137892c46ed44b0d019 100644
+index bf3fc4c9cef8f91ebd0eddc4454cb9c9bb9134b7..8353d275c3865f24a3a6f33609c6ae87f1fbd86e 100644
 --- a/ATTRIBUTION.md
 +++ b/ATTRIBUTION.md
-@@ -1807,3 +1807,713 @@ The original adapters in `crates/engine/src/cmd/render/library.rs`, the generate
+@@ -1807,3 +1807,719 @@ The original adapters in `crates/engine/src/cmd/render/library.rs`, the generate
  
  | distribution/SolidCraft-Render-Showcase.zip | SolidCraft contributors and the explicitly credited original model/UI/resource authors | byte-verified selected collaborator package of reviewed native media, editable sample, recipes and public provenance; contained attribution and existing SELENE lettering notices retained; no fonts or executable binaries | MIT OR Apache-2.0 for new contributions; referenced original notices retained |
  | distribution/SolidCraft-Render-Showcase.json | SolidCraft contributors | original verified delivery archive manifest with exact SHA-256, member count and bounded scope | MIT OR Apache-2.0 |
@@ -91,6 +91,12 @@ index bf3fc4c9cef8f91ebd0eddc4454cb9c9bb9134b7..5d81bcb2f2ea73dee1122137892c46ed
 +| triya/crates/triya-stdlib/data/mss-sp97-weldolets.json | Triya Solid contributors | MSS SP-97 size-on-size weldolet heights and base diameters (facts of the public standard) hand-keyed from wermac.org, cross-checked against hardhatengineer.com; per-row sources in the file | MIT OR Apache-2.0 |
 +| triya/crates/triya-vessel/tests/fixtures/fictional-private-supports.json | Triya Solid contributors | Fictional private support table for the import test; organisation and values invented | MIT OR Apache-2.0 |
 +| triya/crates/triya-drawing/templates/oet-title-block.svg | Triya Solid contributors | Original Open Engineering Tools title block template (lines, boxes and `{{placeholder}}` texts) written for Triya Solid | MIT OR Apache-2.0 |
++| triya/crates/triya-ui/examples/column.png | Triya Solid contributors | Triya's sample `column` drawn by the app's own renderer (`triya/ci/example-pictures.sh`); Start page card | MIT OR Apache-2.0 |
++| triya/crates/triya-ui/examples/hx-aes.png | Triya Solid contributors | Triya's sample `hx-aes` drawn by the app's own renderer (`triya/ci/example-pictures.sh`); Start page card | MIT OR Apache-2.0 |
++| triya/crates/triya-ui/examples/hx-akt.png | Triya Solid contributors | Triya's sample `hx-akt` drawn by the app's own renderer (`triya/ci/example-pictures.sh`); Start page card | MIT OR Apache-2.0 |
++| triya/crates/triya-ui/examples/hx-beu.png | Triya Solid contributors | Triya's sample `hx-beu` drawn by the app's own renderer (`triya/ci/example-pictures.sh`); Start page card | MIT OR Apache-2.0 |
++| triya/crates/triya-ui/examples/nozzles.png | Triya Solid contributors | Triya's sample `nozzles` drawn by the app's own renderer (`triya/ci/example-pictures.sh`); Start page card | MIT OR Apache-2.0 |
++| triya/crates/triya-ui/examples/vessel-b.png | Triya Solid contributors | Triya's sample `vessel-b` drawn by the app's own renderer (`triya/ci/example-pictures.sh`); Start page card | MIT OR Apache-2.0 |
 +| triya/docs/img/vessel-a-app.png | Triya Solid contributors | Screenshot of the Triya Solid desktop app (reference vessel A and its GA sheet preview), taken under Xvfb through the control channel; README illustration | MIT OR Apache-2.0 |
 +| triya/docs/img/vessel-a-ga.png | Triya Solid contributors | The GA sheet Triya Solid generates for reference vessel A (`drawing.export`), rasterised and reduced; README illustration | MIT OR Apache-2.0 |
 +| triya/docs/img/phase-c-workspace.png | Triya Solid contributors | Screenshot of the Triya Solid desktop app's Vessel workspace (sample vessel A, SolidCraft v0.55.0 base, under the Triya Solid name), taken under Xvfb through the control channel and reduced | MIT OR Apache-2.0 |
@@ -1676,10 +1682,46 @@ index 751047af1c70289bbd3b3e12c0cede399052dfc2..1001cff91e3db49db2ff2bcc360785db
                      crate::scenario::publish_target(&format!("about:{}", link.id), button.rect);
                      if button.clicked() {
 diff --git a/crates/ui-egui/src/home.rs b/crates/ui-egui/src/home.rs
-index 80515d65d18d1813d80201d1c06fd551e27d08d5..0956f4925aa7b9d35b5775aa955b66d80e9d399a 100644
+index 80515d65d18d1813d80201d1c06fd551e27d08d5..240b1433b4802a742732affa31eb6b707b13b61a 100644
 --- a/crates/ui-egui/src/home.rs
 +++ b/crates/ui-egui/src/home.rs
-@@ -1543,6 +1543,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
+@@ -12,6 +12,9 @@ use crate::SolveApp;
+ use crate::start_page;
+ use crate::ui_kit::{PreviewImage, PreviewShadow, PreviewTextures};
+ 
++// Modified by Triya Solid: the product's own examples, in a section above the samples.
++pub mod own_samples;
++
+ /// Recent designs kept.
+ pub const MAX_RECENT: usize = 12;
+ const THUMB: [usize; 2] = solidcraft_engine::io::THUMBNAIL_SIZE;
+@@ -94,6 +97,8 @@ pub struct HomeState {
+     sample_stop: std::sync::Arc<solidcraft_engine::doc::progress::Progress>,
+     /// A sample picked before its design was ready.
+     wanted: Option<usize>,
++    /// Modified by Triya Solid: the product's own example picked ([`own_samples::take`]).
++    own_picked: Option<usize>,
+     /// Whether each recent file is there, found off the window thread (a stat of a slow or
+     /// disconnected drive must not hold up the page); unknown counts as there.
+     present: HashMap<String, bool>,
+@@ -1438,6 +1443,8 @@ enum FileAction {
+     ForgetRecent(usize),
+     ShowInFolder(usize),
+     Sample(usize),
++    /// Modified by Triya Solid: one of the product's own examples ([`own_samples`]).
++    OwnSample(usize),
+ }
+ 
+ /// File view replaces the workspace while keeping the open design and its history intact.
+@@ -1512,6 +1519,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
+             install(&mut app.home, ui.ctx(), &key, sample_picture(i));
+         }
+     }
++    own_samples::load_picture(&mut app.home, ui.ctx()); // Modified by Triya Solid
+     let recent = app.home.recent.clone();
+     ask_present(&mut app.home, ui.ctx(), &recent);
+     for path in &recent {
+@@ -1543,6 +1551,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                  Section::Recovery => "home.recovery_hint",
                  Section::Export => "home.export_hint",
              })
@@ -1687,7 +1729,7 @@ index 80515d65d18d1813d80201d1c06fd551e27d08d5..0956f4925aa7b9d35b5775aa955b66d8
              .into(),
          error: app.status.as_ref().filter(|(_, _, error)| *error).map(|(message, _, _)| {
              if let Some(text) = crate::prefs::import_limit_notice(app) {
-@@ -1594,7 +1595,7 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
+@@ -1594,7 +1603,7 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
          ("home:settings", tr!(app, "home.settings").into(), format!("{primary},"), None, true, FileAction::Settings),
          ("home:shortcuts", tr!(app, "home.shortcuts").into(), String::new(), None, true, FileAction::Shortcuts),
          ("home:crashes", tr!(app, "home.crashes").into(), String::new(), None, true, FileAction::Crashes),
@@ -1696,7 +1738,7 @@ index 80515d65d18d1813d80201d1c06fd551e27d08d5..0956f4925aa7b9d35b5775aa955b66d8
      ];
      let mut rail = Vec::with_capacity(nav.len() + 2 + crate::links::LINKS.len() + 1);
      for (index, (id, label, shortcut, section, enabled, chosen)) in nav.into_iter().enumerate() {
-@@ -1611,8 +1612,11 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
+@@ -1611,8 +1620,11 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
          }));
      }
      // Support and community links, always listed; the status bar's buttons are optional.
@@ -1710,7 +1752,15 @@ index 80515d65d18d1813d80201d1c06fd551e27d08d5..0956f4925aa7b9d35b5775aa955b66d8
          rail.push(start_page::RailItem::Entry(start_page::RailEntry {
              id: format!("home:{}", link.id).into(),
              label: solidcraft_ui_text::tr_by_id(link.label).into(),
-@@ -1869,6 +1873,7 @@ fn export_tiles(app: &SolveApp) -> start_page::Tiles<'_, FileAction> {
+@@ -1699,6 +1711,7 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
+         recent_title: tr!(app, "home.recent").into(),
+         recent_empty: tr!(app, "home.recent_empty").into(),
+         recent,
++        own_samples: own_samples::cards(app), // Modified by Triya Solid
+         samples_title: tr!(app, "home.samples").into(),
+         samples,
+     }
+@@ -1869,6 +1882,7 @@ fn export_tiles(app: &SolveApp) -> start_page::Tiles<'_, FileAction> {
          .into_iter()
          // cadmpeg's Rhino writer needs a temporary file, which the browser has not.
          .filter(|(id, ..)| *id != "3dm" || !cfg!(target_arch = "wasm32"))
@@ -1718,6 +1768,90 @@ index 80515d65d18d1813d80201d1c06fd551e27d08d5..0956f4925aa7b9d35b5775aa955b66d8
          .map(|(id, format, hint, chosen)| start_page::Tile {
              id: format!("home:export:{id}").into(),
              icon: start_page::Icon::Kit("export"),
+@@ -1989,6 +2003,7 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, action: FileAction) {
+             }
+         }
+         FileAction::Sample(index) => open_sample(app, index),
++        FileAction::OwnSample(index) => app.home.own_picked = Some(index), // Modified by Triya Solid
+     }
+ }
+ 
+diff --git a/crates/ui-egui/src/home/own_samples.rs b/crates/ui-egui/src/home/own_samples.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..5b743bba9850e1fae66369efe42c8c6def1920c8
+--- /dev/null
++++ b/crates/ui-egui/src/home/own_samples.rs
+@@ -0,0 +1,70 @@
++// SPDX-License-Identifier: MIT OR Apache-2.0
++// Copyright (c) 2026 Triya Solid contributors
++// Modified by Triya Solid: new file (PATCHES.md), the product's own examples on the start page.
++//! The product's own examples on the start page, above SolidCraft's samples. The app shell sets
++//! [`OWN_SAMPLES`] once; a card picked is left for the shell to open ([`take`]), since what it
++//! opens is a crate above this one. Without them the page is SolidCraft's.
++
++use std::sync::OnceLock;
++
++use super::{FileAction, HomeState, checked_thumbnail, install, texture};
++use crate::{SolveApp, start_page};
++
++/// One example: its card's name, line and picture (a 512 x 384 PNG, as `assets/samples`).
++pub struct OwnSample {
++    pub title: &'static str,
++    pub about: &'static str,
++    pub picture: &'static [u8],
++}
++
++/// The section's heading and its examples.
++pub struct OwnSamples {
++    pub title: &'static str,
++    pub samples: &'static [OwnSample],
++}
++
++pub static OWN_SAMPLES: OnceLock<OwnSamples> = OnceLock::new();
++
++/// The example picked on the page since the last call (an index into [`OwnSamples::samples`]).
++pub fn take(app: &mut SolveApp) -> Option<usize> {
++    app.home.own_picked.take()
++}
++
++fn key(index: usize) -> String {
++    format!("own_sample:{index}")
++}
++
++/// Whether a picture can be shown on a card, or why not (for the shell's own tests).
++pub fn check_picture(png: &[u8]) -> Result<(), String> {
++    checked_thumbnail(png.to_vec()).map(|_| ())
++}
++
++/// Decode the next card's picture, one a frame: the page shows before them.
++pub(super) fn load_picture(home: &mut HomeState, ctx: &egui::Context) {
++    let Some(own) = OWN_SAMPLES.get() else { return };
++    let next = own.samples.iter().enumerate().find(|(i, _)| !home.thumbs.contains_key(&key(*i)));
++    if let Some((i, sample)) = next {
++        let picture = checked_thumbnail(sample.picture.to_vec())
++            .map_err(|why| log::warn!("Start page: the picture of example {i} ({}) is not shown: {why}", sample.title))
++            .ok();
++        install(home, ctx, &key(i), picture);
++        ctx.request_repaint();
++    }
++}
++
++pub(super) fn cards(app: &SolveApp) -> Option<start_page::OwnSamples<'_, FileAction>> {
++    let own = OWN_SAMPLES.get()?;
++    let samples = own
++        .samples
++        .iter()
++        .enumerate()
++        .map(|(index, sample)| start_page::Sample {
++            title: sample.title.into(),
++            description: sample.about.into(),
++            icon: start_page::Icon::Kit("box"),
++            thumbnail: texture(app.home.thumbs.get(&key(index)).and_then(Option::as_ref)),
++            chosen: FileAction::OwnSample(index),
++        })
++        .collect();
++    Some(start_page::OwnSamples { title: own.title.into(), samples })
++}
 diff --git a/crates/ui-egui/src/issue_report.rs b/crates/ui-egui/src/issue_report.rs
 index a54bbc6d6296f153dcec349df3c10136a7843ba6..4928fcc908b99fdf443ce67e6882ae6f155bd796 100644
 --- a/crates/ui-egui/src/issue_report.rs
@@ -2048,6 +2182,94 @@ index 41fff4e25bdc5f07ce79d64641fc7e76520e676e..f6706a4b586da20088c20343c26525a2
          );
          assert!(rows.iter().all(|i| i.shortcut == "current"), "all existing tabs stay on by default");
          h.step(&json!({"click":{"handle":"ribbon:add_tab"}})).unwrap();
+diff --git a/crates/ui-kit/src/start_page.rs b/crates/ui-kit/src/start_page.rs
+index f785605c172413b43aa52c959250e988079d3fbd..8603fd7a23896baddd62d52b1288cb6c3ae99c06 100644
+--- a/crates/ui-kit/src/start_page.rs
++++ b/crates/ui-kit/src/start_page.rs
+@@ -14,6 +14,10 @@ pub use crate::Icon;
+ use crate::{FileView, RecoveryMessage};
+ use solidcraft_theme::Tokens;
+ 
++// Modified by Triya Solid: the product's own examples, in a section above the samples.
++mod own_samples;
++pub use own_samples::OwnSamples;
++
+ /// Text the host gives: borrowed when it has it, owned when it formatted it this frame.
+ pub type Label<'a> = Cow<'a, str>;
+ 
+@@ -84,6 +88,8 @@ pub struct Start<'a, A> {
+     /// Shown when there are no recent files.
+     pub recent_empty: Label<'a>,
+     pub recent: Vec<Recent<'a, A>>,
++    // Modified by Triya Solid: the product's own examples, above `samples`.
++    pub own_samples: Option<OwnSamples<'a, A>>,
+     pub samples_title: Label<'a>,
+     pub samples: Vec<Sample<'a, A>>,
+ }
+@@ -292,7 +298,7 @@ fn tile_grid<A>(ui: &mut egui::Ui, tiles: Tiles<'_, A>, chosen: &mut Option<A>)
+ 
+ fn start_content<A>(ui: &mut egui::Ui, id: &str, start: Start<'_, A>, chosen: &mut Option<A>) {
+     let t = Tokens::get();
+-    let Start { banner, actions_title, actions, recent_title, recent_empty, recent, samples_title, samples } = start;
++    let Start { banner, actions_title, actions, recent_title, recent_empty, recent, own_samples, samples_title, samples } = start;
+     if let Some(banner) = banner {
+         let banner_id = format!("{id}:recovery");
+         let message = RecoveryMessage {
+@@ -370,6 +376,7 @@ fn start_content<A>(ui: &mut egui::Ui, id: &str, start: Start<'_, A>, chosen: &m
+         });
+     });
+     ui.add_space(t.file_section_gap);
++    own_samples::show(ui, id, own_samples, chosen); // Modified by Triya Solid
+     FileView::section(ui, &samples_title, t.space_10, |ui| {
+         let (shown, picks): (Vec<_>, Vec<_>) =
+             samples.into_iter().map(|sample| ((sample.title, sample.description, sample.icon, sample.thumbnail), sample.chosen)).unzip();
+@@ -492,6 +499,7 @@ mod tests {
+                         ],
+                     })
+                     .collect(),
++                own_samples: None, // Modified by Triya Solid
+                 samples_title: "Samples".into(),
+                 samples: (0..3)
+                     .map(|i| Sample {
+diff --git a/crates/ui-kit/src/start_page/own_samples.rs b/crates/ui-kit/src/start_page/own_samples.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8e13b80c27c59f4cbe6457d83a853d1cb5dbce56
+--- /dev/null
++++ b/crates/ui-kit/src/start_page/own_samples.rs
+@@ -0,0 +1,33 @@
++// SPDX-License-Identifier: MIT OR Apache-2.0
++// Copyright (c) 2026 Triya Solid contributors
++// Modified by Triya Solid: new file (PATCHES.md), the product's own examples on the start page.
++//! The product's own examples: a titled grid of picture cards above the page's samples.
++
++use super::{FileView, Label, Sample, publish};
++use solidcraft_theme::Tokens;
++
++/// The section: its heading and its cards (`{id}:own_sample:N`).
++pub struct OwnSamples<'a, A> {
++    pub title: Label<'a>,
++    pub samples: Vec<Sample<'a, A>>,
++}
++
++pub(super) fn show<A>(ui: &mut egui::Ui, id: &str, own: Option<OwnSamples<'_, A>>, chosen: &mut Option<A>) {
++    let Some(OwnSamples { title, samples }) = own else { return };
++    let t = Tokens::get();
++    let grid = format!("{id}:own_sample");
++    FileView::section(ui, &title, t.space_10, |ui| {
++        let cards: Vec<_> = samples
++            .iter()
++            .map(|s| crate::SampleCard { title: &s.title, description: &s.description, icon: s.icon, thumbnail: s.thumbnail })
++            .collect();
++        let responses = FileView::sample_grid(ui, &grid, &cards);
++        for ((index, response), sample) in responses.into_iter().enumerate().zip(samples) {
++            publish(&format!("{grid}:{index}"), &response);
++            if response.clicked() {
++                *chosen = Some(sample.chosen);
++            }
++        }
++    });
++    ui.add_space(t.file_section_gap);
++}
 diff --git a/crates/viewport/Cargo.toml b/crates/viewport/Cargo.toml
 index 1ad17e9eb1ab7890c6dcd945f1b88f90255a6107..7fe5009df050423d9d8ef9de3874d0ca63244acb 100644
 --- a/crates/viewport/Cargo.toml

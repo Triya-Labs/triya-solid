@@ -8,7 +8,7 @@
     "diameter_basis": "inside",
     "angle_zero": "plant_north",
     "angle_sense": "clockwise_from_above",
-    "default_material": "SA-240 Type 316L",
+    "default_material": "SA-240 316L",
     "corrosion_allowance_mm": 0
   },
   "elements": [

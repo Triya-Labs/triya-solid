@@ -247,7 +247,7 @@ jobs:
       - name: Phase E1 exit, AEL, BEM, AEN, AEP, AES, AET, BEU, AEW within 0.1 % of their closed forms, bundles pull clear
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo test -p triya-hx -- --ignored exit_ --nocapture --test-threads=4
-      - name: Plan-2 H.2, every sample (10 vessels, 8 exchangers) regenerates with every nozzle joined
+      - name: Plan-2 H.2, every sample (11 vessels, 8 exchangers) regenerates with every nozzle joined
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo test -p triya-hx --lib -- --ignored --exact sample_tests::samples_regenerate --nocapture
       - name: Phase E2 exit, AEL 1300-6000 at full detail, every tube, plate and tubesheet within 0.1 % of the layout's volumes

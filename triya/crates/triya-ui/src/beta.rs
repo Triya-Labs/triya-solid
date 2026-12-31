@@ -17,7 +17,7 @@ pub const WHATS_NEW: &[&str] = &[
     "The first public release: pressure vessels and TEMA shell-and-tube exchangers from a few numbers.",
     "Drawing sets from the same model: general arrangement, nozzle orientation, tubesheet layout and details, as PDF, DXF, SVG or PNG.",
     "Weights with centres of gravity, material take-off and datasheets for Excel, and a STEP file for each component.",
-    "Ten sample vessels, eight sample exchangers and eight templates to start from.",
+    "Vessel and exchanger examples on the Start page: eleven sample vessels, eight sample exchangers and eight templates in all.",
 ];
 /// What a new user is likely to run into, one short line each.
 pub const KNOWN_LIMITS: &[&str] = &[

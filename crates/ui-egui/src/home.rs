@@ -12,6 +12,9 @@ use crate::SolveApp;
 use crate::start_page;
 use crate::ui_kit::{PreviewImage, PreviewShadow, PreviewTextures};
 
+// Modified by Triya Solid: the product's own examples, in a section above the samples.
+pub mod own_samples;
+
 /// Recent designs kept.
 pub const MAX_RECENT: usize = 12;
 const THUMB: [usize; 2] = solidcraft_engine::io::THUMBNAIL_SIZE;
@@ -94,6 +97,8 @@ pub struct HomeState {
     sample_stop: std::sync::Arc<solidcraft_engine::doc::progress::Progress>,
     /// A sample picked before its design was ready.
     wanted: Option<usize>,
+    /// Modified by Triya Solid: the product's own example picked ([`own_samples::take`]).
+    own_picked: Option<usize>,
     /// Whether each recent file is there, found off the window thread (a stat of a slow or
     /// disconnected drive must not hold up the page); unknown counts as there.
     present: HashMap<String, bool>,
@@ -1438,6 +1443,8 @@ enum FileAction {
     ForgetRecent(usize),
     ShowInFolder(usize),
     Sample(usize),
+    /// Modified by Triya Solid: one of the product's own examples ([`own_samples`]).
+    OwnSample(usize),
 }
 
 /// File view replaces the workspace while keeping the open design and its history intact.
@@ -1512,6 +1519,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             install(&mut app.home, ui.ctx(), &key, sample_picture(i));
         }
     }
+    own_samples::load_picture(&mut app.home, ui.ctx()); // Modified by Triya Solid
     let recent = app.home.recent.clone();
     ask_present(&mut app.home, ui.ctx(), &recent);
     for path in &recent {
@@ -1703,6 +1711,7 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
         recent_title: tr!(app, "home.recent").into(),
         recent_empty: tr!(app, "home.recent_empty").into(),
         recent,
+        own_samples: own_samples::cards(app), // Modified by Triya Solid
         samples_title: tr!(app, "home.samples").into(),
         samples,
     }
@@ -1994,6 +2003,7 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, action: FileAction) {
             }
         }
         FileAction::Sample(index) => open_sample(app, index),
+        FileAction::OwnSample(index) => app.home.own_picked = Some(index), // Modified by Triya Solid
     }
 }
 

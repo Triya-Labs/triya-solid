@@ -36,7 +36,7 @@ vessels and only of them.
   `storage-on-lugs` (the samples of those names); `vessel.template.list` lists them and
   `vessel.template.new` starts a vessel from one, resized to `diameter_mm` / `length_mm` when
   given, and records it in `template`.
-- Samples (`triya-vessel/samples/*.json`, Plan-2 H.2): ten vessels and eight exchangers,
+- Samples (`triya-vessel/samples/*.json`, Plan-2 H.2): eleven vessels and eight exchangers,
   finished documents in this schema; `vessel.sample.list` lists them and `vessel.sample.open
   {id, replace?, shell?}` opens one as it is.
 

@@ -165,3 +165,73 @@ fn the_welcome_card_starts_the_vessel_workspace_and_stays_closed() {
     let saved = prompts.take_saved().expect("closing is remembered");
     assert!(!Prompts::new(Some(&saved), "").welcome_open());
 }
+
+/// The Start page's vessel and exchanger examples: each has a picture its card can show and opens
+/// one of the library's samples.
+#[test]
+fn every_example_has_a_picture_and_opens() {
+    triya_ui::register().ok();
+    let (cards, examples) = (triya_ui::examples::cards(), triya_ui::examples::EXAMPLES);
+    assert_eq!(cards.len(), examples.len());
+    let mut exchangers = 0;
+    for (card, example) in cards.iter().zip(examples) {
+        let id = example.sample;
+        solidcraft_ui_egui::home::own_samples::check_picture(card.picture).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let mut s = Session::default();
+        for (command, params) in example.commands() {
+            s.execute(command, &params).unwrap_or_else(|e| panic!("{id}: {command}: {e}"));
+        }
+        let doc = triya_vessel::commands::stored_doc(&s).expect("a vessel in the design");
+        exchangers += usize::from(doc.exchanger.is_some());
+    }
+    assert_eq!((examples.len(), exchangers), (6, 3), "as many vessels as exchangers");
+}
+
+/// A click on an example's card opens it on the Vessel / Exchanger tab, as a design with nothing
+/// to save, and starts building its solid.
+#[test]
+fn an_example_on_the_start_page_opens_ready_built() {
+    use egui::{Event, PointerButton, Pos2, Rect, vec2};
+    triya_ui::register().ok();
+    solidcraft_look::install_tables();
+    let ctx = egui::Context::default();
+    solidcraft_ui_egui::fonts::setup_bundled_fonts(&ctx);
+    let mut a = app();
+    triya_ui::load_prefs_or_defaults(&mut a, None);
+    a.home.show(0);
+    let mut panel = triya_ui::VesselPanel::default();
+    let mut text = String::new();
+    let mut frame = |a: &mut SolveApp, panel: &mut triya_ui::VesselPanel, events: Vec<Event>, text: &mut String| {
+        let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1000.0))), events, ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| {
+            a.logic(ui.ctx());
+            a.ui(ui);
+            let ctx = ui.ctx().clone();
+            panel.show(a, &ctx);
+        });
+        out.textures_delta.clear();
+        text.clear();
+        for clipped in &out.shapes {
+            if let egui::Shape::Text(t) = &clipped.shape {
+                text.push_str(t.galley.text());
+                text.push('\n');
+            }
+        }
+    };
+    for _ in 0..3 {
+        frame(&mut a, &mut panel, Vec::new(), &mut text);
+    }
+    assert!(text.contains(triya_ui::examples::TITLE), "the section's heading in\n{text}");
+    let index = triya_ui::examples::EXAMPLES.iter().position(|e| e.sample == "vessel-b").expect("the drum is an example");
+    let at = solidcraft_ui_egui::scenario::rect_of(&format!("home:own_sample:{index}")).expect("its card drawn").center();
+    let button = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+    for e in [Event::PointerMoved(at), button(true), button(false)] {
+        frame(&mut a, &mut panel, vec![e], &mut text);
+    }
+    frame(&mut a, &mut panel, Vec::new(), &mut text);
+    assert_eq!((a.ui.tab.as_str(), a.home.open), (triya_vessel::commands::TAB, false));
+    let doc = triya_vessel::commands::stored_doc(&a.session).expect("the example's document");
+    assert_eq!(Some(&a.session.doc.name), doc.title.as_ref());
+    assert!(!a.session.is_dirty(), "nothing to save in an example only looked at");
+    assert!(panel.regen.busy(), "its solid is being built");
+}
