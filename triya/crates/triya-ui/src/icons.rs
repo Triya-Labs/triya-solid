@@ -32,18 +32,26 @@ pub fn window_icon(size: u32) -> Option<egui::IconData> {
 }
 
 /// Paint the mark 20 points high centred on `c` (the app bar's mark, seam `toolbar::BRAND_MARK`).
-/// The texture is made once per context and kept in its memory.
+/// It is drawn at the screen's own pixel size, so its edges stay sharp; the texture is made once per
+/// size and kept in the context's memory.
 pub fn paint_app_bar_mark(painter: &egui::Painter, c: egui::Pos2) {
+    const POINTS: f32 = 20.0;
     let ctx = painter.ctx();
-    let id = egui::Id::unique("triya_app_bar_mark");
+    let scale = ctx.pixels_per_point();
+    let pixels = (POINTS * scale).round().clamp(16.0, 256.0) as u32;
+    let id = egui::Id::unique(("triya_app_bar_mark", pixels));
     let texture = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)).or_else(|| {
-        let image = mark_image(64)?;
+        let image = mark_image(pixels)?;
         let t = ctx.load_texture("triya-app-bar-mark", image, egui::TextureOptions::LINEAR);
         ctx.data_mut(|d| d.insert_temp(id, t.clone()));
         Some(t)
     });
     if let Some(t) = texture {
-        let rect = egui::Rect::from_center_size(c, egui::vec2(20.0, 20.0));
+        let size = egui::Vec2::splat(pixels as f32 / scale);
+        // The corner sits on a whole pixel, so texels and pixels line up.
+        let corner = c - size / 2.0;
+        let corner = egui::pos2((corner.x * scale).round() / scale, (corner.y * scale).round() / scale);
+        let rect = egui::Rect::from_min_size(corner, size);
         painter.image(t.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
     }
 }

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Add support</title>
+  <path d="M13 34L23 34L25 53L11 53Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M41 34L51 34L53 53L39 53Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M11 13L53 13A7 13 0 0 1 53 39L11 39A7 13 0 0 1 11 13Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M11 14L11 38" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M53 14L53 38" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M9 54L27 54" fill="none" stroke="#236ead" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M37 54L55 54" fill="none" stroke="#236ead" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

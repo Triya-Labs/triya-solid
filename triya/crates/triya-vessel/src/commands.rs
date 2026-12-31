@@ -36,7 +36,7 @@ pub const PANELS: [&str; 4] = ["CREATE", "INSERT", "MODIFY", "INSPECT"];
 
 /// In ribbon order: each panel lists its commands in this order (the first two get buttons).
 pub static COMMANDS: &[CommandSpec] = &[
-    CommandSpec::new("vessel.new", "New Vessel", new).at(TAB, "CREATE").icon("cylinder").doc_only().params(
+    CommandSpec::new("vessel.new", "New Vessel", new).at(TAB, "CREATE").icon("vessel_new").doc_only().params(
         "doc?: a triya.vessel/1.0 document (or 0.1, upgraded; replaces any vessel in the design); or diameter_mm, thickness_mm, length_mm (a one-cylinder \
          vessel; default 1000 × 10 × 2000), name?; replace?: bool (default false: refused when the design already has a vessel) → doc",
     ),
@@ -49,16 +49,16 @@ pub static COMMANDS: &[CommandSpec] = &[
     crate::edit::specs::ATTACHMENT_ADD,
     crate::place::specs::PLACE_SPEC,
     crate::edit::specs::SUPPORT_ADD,
-    CommandSpec::new("vessel.import_tables", "Import Standard Tables", import_tables).at(TAB, "INSERT").icon("import").doc_only().params(
+    CommandSpec::new("vessel.import_tables", "Import Standard Tables", import_tables).at(TAB, "INSERT").icon("vessel_tables_import").doc_only().params(
         "tables: {flanges?: <flange table>, supports?: <support-preset table>} (the shipped JSON table format, `docs/standards-library.md`; \
          each replaces the design's private table of that kind) | path: a JSON file of that shape (desktop) | clear: true (drops them). \
          Kept in the design, searched before the shipped tables; rows without `verified` count as unverified. At most 60 KiB → private_tables",
     ),
-    CommandSpec::new("vessel.regenerate.start", "Regenerate Vessel", regenerate_start).at(TAB, "MODIFY").icon("compute").enabled(has_vessel).params(
+    CommandSpec::new("vessel.regenerate.start", "Regenerate Vessel", regenerate_start).at(TAB, "MODIFY").icon("vessel_regenerate").enabled(has_vessel).params(
         "full?: bool (default false, as for vessel.regenerate). The app window regenerates in the background and takes the vessel in when it \
          is built, as its own Regenerate button does → started: true. Without a window (a script, MCP): vessel.regenerate, with its reply",
     ),
-    CommandSpec::new("vessel.regenerate", "Regenerate Vessel and Wait", regenerate).icon("compute").enabled(has_vessel).params(
+    CommandSpec::new("vessel.regenerate", "Regenerate Vessel and Wait", regenerate).icon("vessel_regenerate").enabled(has_vessel).params(
         "join_nozzles?: bool (default true; false builds every nozzle as its own body without the boolean, a quick look); full?: bool \
          (default false: only the parts whose inputs changed are rebuilt, a moved nozzle taking its host and the nozzles on it; true: \
          all) → rebuilt, kept, removed: [part ids]; steps: [{command, params, reply}], features: [ids] (what it built, kept in the timeline folder `Vessel <id>` → group; only \
@@ -75,7 +75,7 @@ pub static COMMANDS: &[CommandSpec] = &[
     crate::place::specs::MIRROR_SPEC,
     crate::place::specs::RENUMBER_SPEC,
     crate::place::specs::STORAGE_SPEC,
-    CommandSpec::new("vessel.set", "Change Vessel", set).at(TAB, "MODIFY").icon("params").doc_only().params(
+    CommandSpec::new("vessel.set", "Change Vessel", set).at(TAB, "MODIFY").icon("vessel_change").doc_only().params(
         "doc: a whole triya.vessel/1.0 document (0.1 upgraded); or patch: [{op: add|remove|replace|move|copy|test, path: JSON pointer, value?, from?}] \
          (RFC 6902 on the stored document, e.g. replace /elements/1/length_mm; what the vessel panels send); element: {id, …} (added, or \
          replaced by id), attachment: {id, …} (likewise), remove: id (an element or attachment), global: {…} (fields to change); the \
@@ -83,7 +83,7 @@ pub static COMMANDS: &[CommandSpec] = &[
     ),
     crate::place::specs::CHECK_SPEC,
     crate::edit::specs::BOM_EXPORT,
-    CommandSpec::new("vessel.bom", "Vessel BOM and Weights", bom_cmd).at(TAB, "INSPECT").icon("measure").noundo().enabled(has_vessel).params(
+    CommandSpec::new("vessel.bom", "Vessel BOM and Weights", bom_cmd).at(TAB, "INSPECT").icon("vessel_bom").noundo().enabled(has_vessel).params(
         "→ items: [{item, id, body, description, material, qty, basis: measured|measured less nozzles|computed|not built, density_kg_m3, \
          volume_mm3, weight_kg, handbook_kg, handbook (the rule), delta_pct}] (shell elements, nozzle necks and flanges, every support \
          part, any other `Vessel …` body), totals: {empty_kg, operating_kg, test_kg, water_m3, placeholders: [what is not modelled]}, \
@@ -91,7 +91,7 @@ pub static COMMANDS: &[CommandSpec] = &[
     ),
     CommandSpec::new("vessel.weights", "Vessel Weights and Centre of Gravity", crate::weights::weights_cmd)
         .at(TAB, "INSPECT")
-        .icon("measure")
+        .icon("vessel_weights")
         .noundo()
         .enabled(has_vessel)
         .params(
@@ -104,35 +104,35 @@ pub static COMMANDS: &[CommandSpec] = &[
              bottom; absent: full); lifting leaves out fire-proofing, platforms, ladders and design_data.lifting.exclude (include keeps \
              one); bundle: exchangers. Mass and geometry only, no code calculation. Regenerate first",
         ),
-    CommandSpec::new("vessel.mto", "Material Take-off", crate::mto::mto_cmd).at(TAB, "INSPECT").icon("measure").noundo().enabled(has_vessel).params(
+    CommandSpec::new("vessel.mto", "Material Take-off", crate::mto::mto_cmd).at(TAB, "INSPECT").icon("vessel_mto").noundo().enabled(has_vessel).params(
         "→ groups: [{group: plates|heads|pipe|tubes|flanges|studs|nuts|gaskets|bars|sections|bulk|other, weight_kg, lines: [{description, \
          material, qty, amount, unit: m²|m|m³|pcs, weight_kg}]}] (plates by material and thickness, net area; pipe and tubes by size, \
          length; flanges by size, rating, type, facing; studs and nuts by size; gaskets; bars and sections by length; concrete and wire \
          mesh by volume), total_kg, bom_measured_kg, shell_plates: [{element, ring, plates, thickness_mm, material, width_mm, length_mm}] \
          (cut sizes, where a plate layout is given), warnings. Weights as vessel.bom (regenerate first)",
     ),
-    CommandSpec::new("vessel.mto.export", "Export Material Take-off", crate::mto::mto_export).at(TAB, "INSPECT").icon("export").noundo().enabled(has_vessel).params(
+    CommandSpec::new("vessel.mto.export", "Export Material Take-off", crate::mto::mto_export).at(TAB, "INSPECT").icon("vessel_mto_export").noundo().enabled(has_vessel).params(
         "format?: csv|xlsx|json (default csv); path?: where to write it (desktop path; in the browser `/downloads/<name>` becomes a download; \
          xlsx needs it) → path, filename, bytes | text, filename; warnings",
     ),
-    CommandSpec::new("vessel.datasheet.export", "Export Datasheet", crate::datasheet::export_cmd).at(TAB, "INSPECT").icon("export").noundo().enabled(has_vessel).params(
+    CommandSpec::new("vessel.datasheet.export", "Export Datasheet", crate::datasheet::export_cmd).at(TAB, "INSPECT").icon("vessel_datasheet_export").noundo().enabled(has_vessel).params(
         "format?: csv|tsv|json|xlsx (default csv: sections [Vessel], [Design data], [Exchanger] as key, value rows with dotted keys; \
          [Elements], [Nozzles], [Attachments], [Revisions] as tables; [Notes]); path?: where to write it (desktop; `/downloads/<name>` in \
          the browser; xlsx needs it) → path, filename, bytes | text, filename. vessel.datasheet.import reads it back unchanged",
     ),
-    CommandSpec::new("vessel.datasheet.import", "Import Datasheet", crate::datasheet::import_cmd).at(TAB, "CREATE").icon("import").doc_only().params(
+    CommandSpec::new("vessel.datasheet.import", "Import Datasheet", crate::datasheet::import_cmd).at(TAB, "CREATE").icon("vessel_datasheet_import").doc_only().params(
         "text?: the sheet as CSV or tab-separated text (pasted from Excel) | sheet?: a JSON datasheet {sections: [{name, header, rows}]} or a \
          triya.vessel document | path?: a file (desktop); format?: auto|csv|tsv|json (default auto). With an [Elements] section the sheet \
          is the whole vessel and replaces the design's; without one its rows change the design's vessel (by id: changed fields; a new id \
          added from its kind's defaults). A sheet without sections is a nozzle table (headings Mark, Size, Rating, Elevation, Orientation, \
          Projection, Service, Schedule, Host) → mode: replace|change, id, added, changed, elements, attachments, nozzles. Regenerate after",
     ),
-    CommandSpec::new("vessel.export.step", "Export STEP per Component", crate::step::step_cmd).at(TAB, "INSPECT").icon("export").noundo().enabled(has_vessel).params(
+    CommandSpec::new("vessel.export.step", "Export STEP per Component", crate::step::step_cmd).at(TAB, "INSPECT").icon("vessel_step_export").noundo().enabled(has_vessel).params(
         "dir: the folder to write in (`/downloads` in the browser: each file a download); by?: component|part (default component: an \
          exchanger's components, or a vessel's shell, nozzles, supports, internals and outfit; part: one file per element or attachment) \
          → by, files: [{group, path, bodies, bytes}]. Regenerate first",
     ),
-    CommandSpec::new("vessel.inspect", "Inspect Vessel", inspect).at(TAB, "INSPECT").icon("measure").noundo().doc_only().params(
+    CommandSpec::new("vessel.inspect", "Inspect Vessel", inspect).at(TAB, "INSPECT").icon("vessel_inspect").noundo().doc_only().params(
         "→ doc, storage: {store: plugin_data|metadata, legacy, migrated_from, schema}, parts: {id: {fp, features}}, stations: [{id, kind, z_from, z_to, r_from, r_to, thickness, diameter_mm, envelope, tl, half_apex_deg, profile, detail}], \
          extent: {z_min, z_max, tl_bottom, tl_top, tl_to_tl}, warnings (parameter drift included), flags: [{id, boolean_failed, unverified_table}], parameters: \
          [{name, value, unit}], plan: [{command, params}] | plan_error, nozzles: [{id, host, origin, dir, s_inner, s_outer, s_start, s_face, \
