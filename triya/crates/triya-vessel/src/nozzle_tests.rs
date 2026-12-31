@@ -271,7 +271,7 @@ fn the_samples_flanges_clear_the_shell_and_the_coils_clear_the_nozzles() {
                 let (e1, e2) = perpendiculars(g.frame.dir);
                 let edge = |k: u32| {
                     let th = f64::from(k).to_radians();
-                    let p = add(back, add(mul(e1, fl.od / 2.0 * th.cos()), mul(e2, fl.od / 2.0 * th.sin())));
+                    let p = add(back, add(mul(e1, fl.od / 2.0 * th.det_cos()), mul(e2, fl.od / 2.0 * th.det_sin())));
                     surface_at(host, ax, p, host.thickness).unwrap()
                 };
                 (0..360).step_by(5).map(edge).fold(f64::INFINITY, f64::min)
