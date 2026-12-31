@@ -543,11 +543,16 @@ fn nozzle_detail(
         // (as far as it stays beside the nozzle)
         let shown = s_lo - 0.6 * across..=g.s_face;
         for side in [-1.0, 1.0] {
-            let pairs: Vec<(f64, f64, f64)> = (0..=24)
+            let mut pairs: Vec<(f64, f64, f64)> = (0..=24)
                 .map(|k| side * (r0 + (edge - r0) * f64::from(k) / 24.0))
                 .map_while(|x| Some((x, wall(x, 0.0)?, wall(x, host_t)?)))
                 .take_while(|(_, i, o)| shown.contains(i) && shown.contains(o))
                 .collect();
+            // (a slanted one no longer than a square one, so that it stays in its cell)
+            let pad = g.pads(host_t).last().map_or(0.0, |p| p.0 / 2.0 + 10.0);
+            if let Some(q) = pairs.first().copied() {
+                pairs.retain(|p| p.0.abs() <= pad || (p.0 - q.0).hypot(p.2 - q.2) <= edge - r0 + 1e-6);
+            }
             let (Some(first), Some(last)) = (pairs.first(), pairs.last()) else { continue };
             let straight = pairs.iter().all(|p| {
                 let k = (p.0 - first.0) / (last.0 - first.0).abs().max(1e-9) * side;
@@ -604,14 +609,14 @@ fn nozzle_detail(
     // Under the projection's line and clear of the host's wall; an outlet as wide as its flange
     // has no room there, so its note stands past the face.
     let (room, tall) = ((across - g.neck_od / 2.0) * frame.scale + 6.0, reaches(&what, n));
-    let past = if studding {
-        (g.s_face - neck_at) * frame.scale + half(&what) + 4.0
-    } else {
-        (half(&what) + 2.0 - (neck_at - f.s_outer) * frame.scale).max(4.0)
-    };
+    // (the wall reaches further out here beside a nozzle that leans)
+    let up = (room - tall - 3.5).min(30.0);
+    let rise = [up - tall, up + tall].map(|y| outside(g.neck_od / 2.0 + y / frame.scale, host_t)).into_iter().fold(f.s_outer, f64::max);
+    let past =
+        if studding { (g.s_face - neck_at) * frame.scale + half(&what) + 4.0 } else { (half(&what) + 2.0 - (neck_at - rise) * frame.scale).max(4.0) };
     // (a level note beside an upright nozzle may be too wide for that: it stands past the line,
     // off the middle, where the projection is written)
-    let (up, past) = if 2.0 * tall + 5.0 > room { (room + tall + 3.0, past - 16.0) } else { ((room - tall - 3.5).min(30.0), past) };
+    let (up, past) = if 2.0 * tall + 5.0 > room { (room + tall + 3.0, past - 16.0) } else { (up, past) };
     notes.leader(neck.add(n.mul(up)).add(along.mul(past)), neck, &what);
     if let Some((_, s1)) = g.hub.filter(|h| h.1 < g.s_neck_end - 1.0) {
         let pipe = at((s1 + g.s_neck_end) / 2.0, g.pipe_od / 2.0);
@@ -625,8 +630,10 @@ fn nozzle_detail(
     // Beside the wall, and under the pad's diameter where there is a pad.
     let weld = "WELD: NECK TO HOST";
     let down = g.pad.map_or(22.0, |p| ((p.od - g.neck_od) / 2.0 * frame.scale + 6.0).max(22.0));
-    let beside = (f.s_outer - f.s_inner) * frame.scale + half(weld) + 3.0;
-    notes.leader(root.sub(n.mul(down)).sub(along.mul(beside)), root, weld);
+    // (behind the wall where the note is: it slants away from a nozzle that leans)
+    let y = g.neck_od / 2.0 + down / frame.scale;
+    let behind = [-1.0, 1.0].iter().filter_map(|k| wall(-(y + k * reaches(weld, n) / frame.scale), 0.0)).fold(f.s_inner, f64::min);
+    notes.leader(at(behind, -y).sub(along.mul(half(weld) + 3.0)), root, weld);
     // The lowest of the flange and the pad: the notes under the nozzle stand below it.
     let low = g.flange.map_or(0.0, |fl| fl.od).max(g.pad.map_or(0.0, |p| p.od)) / 2.0;
     if let Some(pad) = g.pad {

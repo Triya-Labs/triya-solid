@@ -156,7 +156,10 @@ pub(super) fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     let geom = match nozzle::resolve(ed.doc, &r, ed.a, &tables) {
         Ok(g) => Some(g),
         Err(e) => {
-            ui.label(RichText::new(e.to_string()).color(Tokens::get().error));
+            // (which nozzle is plain here)
+            let text = e.to_string();
+            let own = text.split_once(&format!("`{}`: ", ed.a.id)).map_or(text.as_str(), |x| x.1);
+            ui.label(RichText::new(own).color(Tokens::get().error));
             None
         }
     };
