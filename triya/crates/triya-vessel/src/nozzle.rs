@@ -1152,7 +1152,7 @@ fn check_flange(a: &Attachment, mut g: NozzleFlangeGeom, neck_od: f64, wall: f64
 
 /// Where the line `o + s·dir` leaves the host's surface `off`, from `from` inside it (`from` where
 /// it is outside already): by halving, as what is inside a wall has no hollows.
-fn leaves(host: &Station, ax: V3, o: V3, dir: V3, from: f64, off: f64) -> Option<f64> {
+pub(crate) fn leaves(host: &Station, ax: V3, o: V3, dir: V3, from: f64, off: f64) -> Option<f64> {
     let outside = |s: f64| surface_at(host, ax, add(o, mul(dir, s)), off).map(|v| v >= 0.0);
     if outside(from)? {
         return Some(from);
@@ -1395,7 +1395,7 @@ pub fn expected_change(gl: &Global, host: &Station, g: &NozzleGeom, n: usize) ->
 
 /// The tell-tale holes of pad `k` (counted up from the host): their diameter, their distance from
 /// the nozzle's axis, and how many.
-fn tell_tales(g: &NozzleGeom, pads: &[&PadGeom], k: usize) -> Option<(f64, f64, usize)> {
+pub(crate) fn tell_tales(g: &NozzleGeom, pads: &[&PadGeom], k: usize) -> Option<(f64, f64, usize)> {
     let p = pads.get(k)?;
     let d = p.tell_tale?;
     // On what the pad above leaves of it, where that is wide enough.

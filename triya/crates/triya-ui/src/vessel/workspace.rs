@@ -24,7 +24,7 @@ use solidcraft_ui_egui::ui_kit::{Container, Surface};
 use triya_vessel::model::{ElementKind, LengthUnit, Orientation};
 
 use super::edits::{self, Action};
-use super::{Focus, Page, VesselPanel, checks, gallery, keys, strip, tree, view3d, wheel};
+use super::{Focus, Page, VesselPanel, checks, gallery, keys, nozzle_picture, strip, tree, view3d, wheel};
 
 const GAP: f32 = 8.0;
 /// What upstream's view cube takes of the viewport's top right corner.
@@ -131,7 +131,15 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
     // selection changes what the inspector shows.
     if let Some(r) = docks.inspector {
         dock(ctx, &container, "triya_inspector", r, |ui| {
-            egui::ScrollArea::vertical().id_salt("triya_inspector_scroll").auto_shrink([false, false]).show(ui, |ui| p.contents(app, ui));
+            // (a nozzle's section picture stays in sight under its fields)
+            let h = ui.available_height();
+            let rows = h - nozzle_picture::room(p, h);
+            egui::ScrollArea::vertical()
+                .id_salt("triya_inspector_scroll")
+                .auto_shrink([false, false])
+                .max_height(rows)
+                .show(ui, |ui| p.contents(app, ui));
+            nozzle_picture::show(p, ui, h);
         });
     }
     view3d::show(p, app, ctx, docks.view);

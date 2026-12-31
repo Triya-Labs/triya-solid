@@ -29,6 +29,7 @@ pub mod keys;
 pub mod link;
 mod nozzle_panel;
 pub mod nozzle_parts;
+pub mod nozzle_picture;
 pub mod plan;
 pub mod regen;
 pub mod schedule;
@@ -172,6 +173,10 @@ pub struct VesselPanel {
     pub hide_tree: bool,
     pub hide_inspector: bool,
     pub hide_strip: bool,
+    /// The nozzle's section picture is open (unset: where the inspector is tall enough), and the
+    /// cut picked for a nozzle in place of the one it starts with.
+    pub section_open: Option<bool>,
+    pub section_cut: Option<(String, triya_vessel::section::Cut)>,
     pub gallery: gallery::Gallery,
     /// Where [`VesselPanel::open_gallery`] came from (the ribbon tab, and whether the Start page
     /// was showing): closing the gallery without starting anything goes back there.
@@ -249,6 +254,8 @@ impl Default for VesselPanel {
             hide_tree: false,
             hide_inspector: false,
             hide_strip: false,
+            section_open: None,
+            section_cut: None,
             gallery: gallery::Gallery::default(),
             gallery_from: None,
             schedule: schedule::Schedule::default(),
