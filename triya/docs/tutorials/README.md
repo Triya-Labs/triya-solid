@@ -15,7 +15,7 @@ same). Screen recordings of each are attached to the
 Before you start: open the app at
 [triya-solid.openengtools.com](https://triya-solid.openengtools.com/). On a first visit the welcome
 card offers a template, an exchanger or a sample; each opens the Vessel workspace for you. For these
-tutorials choose *Start with an empty design* and click the **Vessel** tab on the ribbon.
+tutorials choose *Start with an empty design* and click the **Vessel / Exchanger** tab on the ribbon.
 
 Everything here happens in the Vessel workspace: the component tree on the left, the 3D view in the
 middle, the inspector on the right, the elevation strip along the bottom and the toolbar on top.

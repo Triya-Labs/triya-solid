@@ -803,6 +803,32 @@ index 75a77b3924ef90452b06cb5c7b54ad5e06fd1bc1..e00f093961dc66b699b1289381f7fdf6
    "ui.heading_weldments": "溶接構造",
    "ui.height": "高さ",
    "ui.help": "ヘルプ",
+diff --git a/assets/locales/pending/triya-vessel-exchanger-tab.json b/assets/locales/pending/triya-vessel-exchanger-tab.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..cb1b36a10d014899108581e10bf8a5de3a931713
+--- /dev/null
++++ b/assets/locales/pending/triya-vessel-exchanger-tab.json
+@@ -0,0 +1,20 @@
++{
++  "en": {
++    "ui.tab_vessel_exchanger": "Vessel / Exchanger"
++  },
++  "ar": {
++    "ui.tab_vessel_exchanger": "الأوعية / المبادلات الحرارية"
++  },
++  "he": {
++    "ui.tab_vessel_exchanger": "מכלים / מחליפי חום"
++  },
++  "ja": {
++    "ui.tab_vessel_exchanger": "容器 / 熱交換器"
++  },
++  "vi": {
++    "ui.tab_vessel_exchanger": "Bình Chứa / Trao Đổi Nhiệt"
++  },
++  "zh": {
++    "ui.tab_vessel_exchanger": "容器 / 换热器"
++  }
++}
 diff --git a/assets/locales/vi.json b/assets/locales/vi.json
 index a2fd08e60f047fa1cc27bbfed44e38712675159d..477ca9a7145d5a7de6b1f72f652d22191b0e0b8e 100644
 --- a/assets/locales/vi.json
@@ -1293,7 +1319,7 @@ index 0000000000000000000000000000000000000000..25446e1dd4201b2ece4f213679e55dae
 +        .collect()
 +}
 diff --git a/crates/engine/src/ribbon.rs b/crates/engine/src/ribbon.rs
-index 88ee7285577fa91683584dd4e2a19a8c2b8edfde..0eda16a2fea1f1f61d4f02d188d5e680e5627e85 100644
+index 88ee7285577fa91683584dd4e2a19a8c2b8edfde..b413b8bb234abd9d90f4abac8299a20c4e326493 100644
 --- a/crates/engine/src/ribbon.rs
 +++ b/crates/engine/src/ribbon.rs
 @@ -477,6 +477,11 @@ pub const SECTIONS: &[Section] = &[
@@ -1320,6 +1346,14 @@ index 88ee7285577fa91683584dd4e2a19a8c2b8edfde..0eda16a2fea1f1f61d4f02d188d5e680
      ("SOLID", "CREATE", "MODEL", "CREATE"),
      ("SOLID", "MODIFY", "MODEL", "MODIFY"),
      ("SOLID", "CONSTRUCT", "MODEL", "CONSTRUCT"),
+@@ -843,6 +853,7 @@ pub fn placements(id: &str) -> Vec<Placement> {
+                             "DRAWING ANNOTATE" => "Annotate",
+                             "DRAWING PARTS" => "Parts & Tables",
+                             "DRAWING REVIEW" => "Review",
++                            "VESSEL" => "Vessel / Exchanger", // Modified by Triya Solid: as `tab_label` in ui-egui
+                             tab => tab,
+                         }),
+                         group: word_cased(section.panel),
 diff --git a/crates/engine/src/weld_beads.rs b/crates/engine/src/weld_beads.rs
 index ef6feaf270d34bcc53ee0966fb7a726f8ff7b836..744fa9c63521c7cbd9af54109269b058f5d05465 100644
 --- a/crates/engine/src/weld_beads.rs
@@ -1720,7 +1754,7 @@ index 484f8c8811e1154d8957875b0a7db634fbba3fda..2cc026e11537e1a0ade1ddccfb11163c
  
  /// Whether `b` lies outside the component or placement you are working in, before the lighting
 diff --git a/crates/ui-egui/src/workspace.rs b/crates/ui-egui/src/workspace.rs
-index 41fff4e25bdc5f07ce79d64641fc7e76520e676e..7adca7b27372b36112b3e301beed2d8559d0d630 100644
+index 41fff4e25bdc5f07ce79d64641fc7e76520e676e..f6706a4b586da20088c20343c26525a2dfa4ccef 100644
 --- a/crates/ui-egui/src/workspace.rs
 +++ b/crates/ui-egui/src/workspace.rs
 @@ -34,7 +34,7 @@ pub fn tab_name(tab: &str) -> String {
@@ -1732,12 +1766,20 @@ index 41fff4e25bdc5f07ce79d64641fc7e76520e676e..7adca7b27372b36112b3e301beed2d85
  
  /// The contextual tab Assemble mode opens while it runs, as a sketch opens SKETCH
  /// ([`crate::environment::Assemble`]).
-@@ -2520,7 +2520,7 @@ mod tests {
+@@ -53,6 +53,7 @@ pub fn tab_label(tab: &str) -> &str {
+         "DRAWING ANNOTATE" => "Annotate",
+         "DRAWING PARTS" => "Parts & Tables",
+         "DRAWING REVIEW" => "Review",
++        "VESSEL" => "Vessel / Exchanger", // Modified by Triya Solid: the tab also holds the exchangers; its key stays
+         _ => tab.strip_prefix("RENDER ").unwrap_or(tab),
+     }
+ }
+@@ -2520,7 +2521,7 @@ mod tests {
          let rows: Vec<_> = crate::toolbar_custom::toolbar_items(&h.app).into_iter().filter(|i| i.id == "ui.toolbarTab").collect();
          assert_eq!(
              rows.iter().map(|i| i.label.as_str()).collect::<Vec<_>>(),
 -            ["Model", "Surface", "Assemble", "Insert", "Inspect", "Annotate", "Manage", "View", "Sheet Metal", "Weldments"]
-+            ["Model", "Surface", "Assemble", "Insert", "Inspect", "Annotate", "Manage", "View", "Vessel", "Sheet Metal", "Weldments"]
++            ["Model", "Surface", "Assemble", "Insert", "Inspect", "Annotate", "Manage", "View", "Vessel / Exchanger", "Sheet Metal", "Weldments"]
          );
          assert!(rows.iter().all(|i| i.shortcut == "current"), "all existing tabs stay on by default");
          h.step(&json!({"click":{"handle":"ribbon:add_tab"}})).unwrap();
