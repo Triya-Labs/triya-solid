@@ -508,7 +508,7 @@ fn an_elliptical_neck_measures_as_its_ellipses() {
     let r = eval::resolve(&doc).unwrap();
     let dv = nozzle::expected_change(&doc.global, r.station("S1").unwrap(), g, 64).unwrap();
     // The shell falls away under the neck by y²/D: the ring reaches down to it.
-    let fall = |a: f64, b: f64| std::f64::consts::PI * a.powi(3) * b / 4.0 / 60024.0;
+    let fall = |a: f64, b: f64| std::f64::consts::PI * a * a * a * b / 4.0 / 60024.0;
     let want = (outside - opening) * 150.0 + fall(215.0, 164.5) - fall(203.0, 152.5) - opening * 12.0;
     assert!(close(dv, want, 1e-4 * want.abs()), "{dv} {want}");
 }

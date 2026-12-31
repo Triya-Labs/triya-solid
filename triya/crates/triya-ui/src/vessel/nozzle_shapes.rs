@@ -131,7 +131,7 @@ fn degrees(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, field: &str,
 pub(super) fn oval_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx) {
     let AttachmentKind::Nozzle { oval: Some(o), neck_thk_mm, manway, .. } = &ed.a.kind else { return };
     // A size sets the inside projection its cover needs too.
-    let mut sized = |p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, name: &str, field: &str, now: f64| {
+    let sized = |p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, name: &str, field: &str, now: f64| {
         let key = format!("{}/oval/{field}", ed.a.id);
         whole(ui, &key, |ui| {
             ui.label(name);

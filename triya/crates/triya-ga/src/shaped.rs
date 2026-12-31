@@ -54,7 +54,7 @@ pub(crate) fn detail(
         let over = cross(b.tip.frame.dir, cross(f.dir, side));
         shown.extend([r, -r].map(|k| in_plane(add(b.tip.frame.at(b.tip.s_face), mul(over, k)))));
     }
-    let Some((lo, hi)) = triya_drawing::model::bounds(shown.into_iter()) else { return Ok(()) };
+    let Some((lo, hi)) = triya_drawing::model::bounds(shown) else { return Ok(()) };
     // On the paper the vessel's axis stays upright or level where it lies in the plane.
     let axis = run.m.axis();
     let vertical = run.m.vertical();
@@ -130,7 +130,7 @@ pub(crate) fn detail(
                     notes.p.polyline(&[at(c.seat, k0), at(end, k0), at(end, k1), at(c.seat, k1)], true);
                 }
                 let plate = at(c.seat - o.cover_thk, -0.7 * ro);
-                label(&mut notes, plate, along.mul(-14.0).sub(n.mul(24.0)), &format!("COVER {} THK, GASKET {} THK", num(o.cover_thk), num(c.gasket)));
+                label(&mut notes, plate, along.mul(-24.0).sub(n.mul(24.0)), &format!("COVER {} THK, GASKET {} THK", num(o.cover_thk), num(c.gasket)));
                 let yoke = at(g.s_face + c.yoke[1], -c.at - c.yoke[0] / 2.0);
                 label(
                     &mut notes,
@@ -143,10 +143,15 @@ pub(crate) fn detail(
         (None, None) => {}
     }
     label(&mut notes, neck, n.mul(30.0).add(along.mul(if along.y.abs() > 0.7 { 4.0 } else { 26.0 })), &format!("NECK {} THK", num(g.neck_wall)));
-    let root = at(f.s_outer, -g.neck_od / 2.0);
-    label(&mut notes, root, along.mul(-16.0).sub(n.mul(22.0)), "WELD: NECK TO HOST");
-    if let Some(pad) = g.pad {
-        let edge = at(f.s_outer + pad.thickness, pad.od / 2.0);
+    // (the welds are where the wall is beside the neck, not at its crown)
+    let on_wall = |k: f64, off: f64| wall(k, host_t + off).unwrap_or(f.s_outer + off);
+    let (pad, ro) = (g.pad.map_or(0.0, |p| p.thickness), g.neck_od / 2.0);
+    let root = on_wall(-ro, pad);
+    // A padded wall that falls away leaves the room outside it.
+    let by = if pad > 0.0 && root < f.s_outer { along.mul(14.0).sub(n.mul(26.0)) } else { along.mul(-16.0).sub(n.mul(22.0)) };
+    label(&mut notes, at(root, -ro), by, "WELD: NECK TO HOST");
+    if let Some(p) = g.pad {
+        let edge = at(on_wall(p.od / 2.0, pad), p.od / 2.0);
         label(&mut notes, edge, n.mul(18.0).add(along.mul(10.0)), "WELD: PAD");
     }
     sheet_texts(s, run, notes, sheet);
