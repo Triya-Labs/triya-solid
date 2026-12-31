@@ -8,6 +8,7 @@
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
 use solidcraft_ui_egui::{Services, SolveApp};
+use triya_ui::vessel::wait::Work;
 use triya_ui::vessel::{Page, VesselPanel};
 
 const VESSEL_A: &str = include_str!("../../triya-vessel/tests/reference/vessel-a.json");
@@ -101,4 +102,77 @@ fn the_export_buttons_write_through_drawing_export() {
     for layer in ["VISIBLE", "THIN", "TEXT"] {
         assert!(text.contains(&format!("\n{layer}\n")), "{layer}");
     }
+}
+
+/// One frame of the window: the workspace drawn, and what it painted.
+fn window_frame(ctx: &egui::Context, panel: &mut VesselPanel, app: &mut SolveApp, events: Vec<egui::Event>) -> String {
+    let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0)));
+    let mut out = ctx.run_ui(egui::RawInput { screen_rect, events, ..Default::default() }, |ui| panel.show(app, ui.ctx()));
+    out.textures_delta.clear();
+    let (mut text, mut count) = (String::new(), 0);
+    out.shapes.iter().for_each(|c| collect(&c.shape, &mut text, &mut count));
+    text
+}
+
+fn sets(app: &SolveApp) -> usize {
+    app.session.doc.drawings.len()
+}
+
+/// Frames until the work asked for is done: every one before that shows `card`, more than one of
+/// them, so it is on the screen when the work takes the window.
+fn says_so_first(ctx: &egui::Context, panel: &mut VesselPanel, app: &mut SolveApp, card: &str, done: impl Fn(&SolveApp) -> bool) {
+    let mut shown = 0;
+    while !done(app) {
+        assert!(shown < 200, "never done: {:?}", panel.error());
+        // (egui measures a new card in its first frame.)
+        let text = window_frame(ctx, panel, app, Vec::new());
+        assert!(text.contains(card) || shown == 0, "{text}");
+        shown += 1;
+        std::thread::sleep(std::time::Duration::from_millis(16));
+    }
+    assert!(shown > 3, "the card was on the screen before the work: {shown} frames");
+    assert!(panel.waiting.is_none());
+    window_frame(ctx, panel, app, Vec::new());
+    assert!(!window_frame(ctx, panel, app, Vec::new()).contains(card), "gone when it is done");
+}
+
+/// Making and writing a drawing set holds the window: it says so first, whether the ribbon or the
+/// Drawing page asked, and says when it is done.
+#[test]
+fn the_window_says_that_it_is_making_a_drawing_set_before_it_does() {
+    let mut app = app_with(include_str!("../../triya-vessel/tests/reference/vessel-c.json"));
+    app.run("vessel.regenerate", json!({"join_nozzles": false})).unwrap();
+    let mut panel = VesselPanel::default();
+    (panel.page, panel.no_auto_regen) = (Page::Drawing, true);
+    let ctx = egui::Context::default();
+    window_frame(&ctx, &mut panel, &mut app, Vec::new());
+
+    // The ribbon's button.
+    let steps = app.session.undo.len();
+    assert_eq!(app.run("vessel.ga.generate.start", json!({})).unwrap(), json!({"started": true}));
+    assert_eq!((sets(&app), app.session.undo.len()), (0, steps), "asking changes nothing");
+    says_so_first(&ctx, &mut panel, &mut app, "Making the drawing set…", |app| sets(app) == 1);
+    assert_eq!(app.session.undo.len(), steps + 1, "one undo step");
+    let (status, _, error) = app.status.clone().unwrap();
+    assert!(status.starts_with("Drawing set ready") && !error, "{status}");
+    assert!(panel.drawing.sheet.is_some(), "the Drawing page shows it too");
+
+    // The page's own button, now Update.
+    window_frame(&ctx, &mut panel, &mut app, Vec::new());
+    let pos = solidcraft_ui_egui::scenario::rect_of("triya:drawing:generate").expect("the button is drawn").center();
+    let button = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+    window_frame(&ctx, &mut panel, &mut app, vec![egui::Event::PointerMoved(pos)]);
+    window_frame(&ctx, &mut panel, &mut app, vec![button(true)]);
+    window_frame(&ctx, &mut panel, &mut app, vec![button(false)]);
+    assert_eq!(panel.waiting.as_ref().map(|w| &w.work), Some(&Work::DrawingSet { update: true }));
+    let before = app.session.revision;
+    says_so_first(&ctx, &mut panel, &mut app, "Updating the drawing set…", |app| app.session.revision != before);
+    assert_eq!(sets(&app), 1);
+
+    // Its export, once the save dialog has answered.
+    let path = std::env::temp_dir().join(format!("triya-ui-wait-{}.svg", std::process::id()));
+    panel.hold(&app, Work::ExportDrawing(json!({"format": "svg", "path": path.to_string_lossy()})));
+    says_so_first(&ctx, &mut panel, &mut app, "Writing the drawing file…", |_| path.exists());
+    assert!(app.status.as_ref().is_some_and(|(text, _, error)| text.starts_with("Written to ") && !error));
+    let _ = std::fs::remove_file(&path);
 }

@@ -320,7 +320,7 @@ fn joints(s: &Session) -> crate::Result<Vec<(Joint, Vec<String>)>> {
     // The elements as built, each with its fingerprint.
     let mut shells = std::collections::BTreeMap::new();
     for st in &r.stations {
-        let (_, fp) = regen::element(&doc, &r, st)?;
+        let fp = regen::element(&doc, &r, st)?.fp;
         if built(&st.id, fp).is_some() {
             shells.insert(st.id.clone(), fp);
         }

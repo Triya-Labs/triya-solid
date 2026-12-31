@@ -56,6 +56,7 @@ pub fn product() -> solidcraft_ui_egui::links::Product {
         version: triya_brand::VERSION,
         release_notes: triya_brand::RELEASES,
         docs: triya_brand::DOCS,
+        plugins: triya_brand::PLUGINS,
         issues: triya_brand::ISSUES,
         community_links: false,
     }
@@ -104,9 +105,9 @@ mod tests {
         // Every vessel command is on one of those panels, so the ribbon shows each of them.
         let lists = solidcraft_ui_egui::toolbar_custom::panel_lists(triya_vessel::commands::TAB);
         // (`vessel.ga.preview` is the Drawing page's and `vessel.ga.update` the Drawing workspace's:
-        // off the VESSEL tab; `vessel.regenerate` is the scripts', the ribbon has
-        // `vessel.regenerate.start`.)
-        let off = ["vessel.ga.preview", "vessel.ga.update", "vessel.regenerate"];
+        // off the VESSEL tab; `vessel.regenerate` and `vessel.ga.generate` are the scripts', the
+        // ribbon has their `.start`.)
+        let off = ["vessel.ga.generate", "vessel.ga.preview", "vessel.ga.update", "vessel.regenerate"];
         for spec in triya_vessel::COMMANDS.iter().chain(triya_ga::COMMANDS).filter(|c| c.id.starts_with("vessel.") && !off.contains(&c.id)) {
             assert_eq!(lists.iter().filter(|(_, cmds, _)| cmds.iter().any(|c| c.id == spec.id)).count(), 1, "{}", spec.id);
         }

@@ -100,7 +100,16 @@ fn axis_ring(body: &str, what: &str, g: &NozzleGeom, x: V3, segs: &[Seg]) -> Par
         params: json!({"sketch": format!("{REF}0.sketch"), "axis": "y", "angle": "360 deg", "operation": "new", "name": body, "body_name": body}),
     });
     let (_, m) = area_moment(segs);
-    Part { name: body.into(), what: what.into(), calls, volume: 2.0 * PI * m, fallback: None, copies: 1, stock: crate::bom::Stock::Other }
+    Part {
+        name: body.into(),
+        what: what.into(),
+        calls,
+        volume: 2.0 * PI * m,
+        fallback: None,
+        copies: 1,
+        stock: crate::bom::Stock::Other,
+        copy_of: None,
+    }
 }
 
 /// A body copied `n` times about an axis (`{origin, dir}`), the original included.
@@ -547,6 +556,7 @@ fn internal_pipe(doc: &VesselDoc, host: &Station, id: &str, g: &NozzleGeom, ip: 
             fallback: None,
             copies: 1,
             stock: crate::bom::Stock::Other,
+            copy_of: None,
         });
         let p2 = add(p1, add(mul(v, rb), mul(d_in, rb)));
         run = (p2, v, e.leg_mm);

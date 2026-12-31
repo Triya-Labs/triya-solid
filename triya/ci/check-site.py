@@ -85,23 +85,34 @@ def get(url, accept="*/*", follow=5):
         return Reply(resp.status, resp.headers, body, url, hops)
 
 
-def get_settled(url, accept, until):
-    """`get`, asked again while a file is missing: for some seconds after a deploy Cloudflare can
-    answer 404 for a new file that build.json already lists (28 Dec 2026)."""
+def get_settled(url, accept, until, right):
+    """`get`, asked again until the answer is `right(reply)` or the time is up. For some seconds after
+    a deploy Cloudflare answers from both builds in turn: 404 for a new file that build.json already
+    lists (28 Dec 2026), or the old file after the new build.json was seen (31 Dec 2026). What is
+    still wrong at the end is returned as it is, so the check fails on it."""
     while True:
         reply = get(url, accept)
-        if reply.status != 404 or time.monotonic() > until:
+        if right(reply) or time.monotonic() > until:
             return reply
         time.sleep(5)
 
 
+def version_of(reply):
+    """The build a served build.json names, or None when it is not one."""
+    try:
+        return json.loads(reply.body())["version"]
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def check(base, expected, say, settle=0):
-    """Runs every check; `say(ok, what, detail)` records one. A build's file may be missing for up
-    to `settle` seconds. Returns the served build.json."""
+    """Runs every check; `say(ok, what, detail)` records one. Just after a deploy, files may be
+    missing or still the old build's for up to `settle` seconds. Returns the served build.json."""
+    until = time.monotonic() + settle
     page = get(base, PAGE)
     say(page.status == 200 and b"<title>Triya Solid" in page.body(), "The app's page", f"HTTP {page.status}")
 
-    reply = get(urllib.parse.urljoin(base, "build.json"))
+    reply = get_settled(urllib.parse.urljoin(base, "build.json"), "*/*", until, lambda r: expected is None or version_of(r) == expected["version"])
     try:
         build = json.loads(reply.body())
         files = {f["file"]: f["sha256"] for f in build["files"]}
@@ -112,13 +123,13 @@ def check(base, expected, say, settle=0):
     if expected is not None:
         say(build["version"] == expected["version"], "The build that was deployed", f"site has {build['version']}, deployed {expected['version']}")
 
-    worker = get(urllib.parse.urljoin(base, "sw.js"))
+    worker = get_settled(urllib.parse.urljoin(base, "sw.js"), "*/*", until, lambda r: build["version"].encode() in r.body())
     kind = worker.header("Content-Type").split(";")[0]
     say(worker.status == 200 and "javascript" in kind and build["version"].encode() in worker.body(), "Offline worker sw.js", f"HTTP {worker.status}, {kind}")
 
-    wrong, size, until = [], 0, time.monotonic() + settle
+    wrong, size = [], 0
     for name, sha in sorted(files.items()):
-        r = get_settled(urllib.parse.urljoin(base, urllib.parse.quote(name)), PAGE if name.endswith(".html") else "*/*", until)
+        r = get_settled(urllib.parse.urljoin(base, urllib.parse.quote(name)), PAGE if name.endswith(".html") else "*/*", until, lambda r, sha=sha: r.status == 200 and hashlib.sha256(r.body()).hexdigest() == sha)
         body = r.body() if r.status == 200 else b""
         size += len(r.raw)
         if r.status != 200:
