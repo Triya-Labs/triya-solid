@@ -373,6 +373,33 @@ fn a_typed_value_is_kept_when_another_element_is_clicked() {
     assert_eq!(length, Some(2600.0), "the typed length was applied");
 }
 
+/// Escape in a field drops what was typed: the vessel stays as it was, the field shows its own
+/// value again, and the part stays selected.
+#[test]
+fn escape_drops_what_was_typed_in_a_field() {
+    let mut run = workspace("vessel-a", 1600.0, 1000.0);
+    run.panel.no_auto_regen = true;
+    run.click("tree:E2", "select the course");
+    let (was, revision) = (serde_json::to_value(run.doc()).unwrap(), run.app.session.revision);
+    // A number field and a text field.
+    for (field, typed) in [("field:E2/length_mm", "2600"), ("field:E2/material", "SA-240 316L")] {
+        let at = rect_of(&format!("triya:{field}")).expect("the field").center();
+        run.press(at, PointerButton::Primary);
+        run.frame(vec![Event::Key { key: Key::A, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND }]);
+        run.frame(vec![Event::Text(typed.into())]);
+        run.frame(vec![Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
+        run.frames(3);
+        assert!(serde_json::to_value(run.doc()).unwrap() == was, "{field}: `{typed}` was applied");
+        assert_eq!(run.app.session.revision, revision, "{field}: no undo step");
+        assert_eq!(run.panel.selected_element.as_deref(), Some("E2"));
+        // Left again without typing, nothing of it comes back.
+        run.press(at, PointerButton::Primary);
+        run.frame(vec![Event::Key { key: Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
+        run.frames(3);
+        assert!(serde_json::to_value(run.doc()).unwrap() == was, "{field}: `{typed}` came back");
+    }
+}
+
 /// An automatic regeneration waits while a button is held or a field has the keyboard (in the
 /// browser one that starts between a press and its release turned a click into a long press, so
 /// a field clicked right after a quick add never got the keyboard), and runs once the person is
@@ -451,7 +478,7 @@ fn workspace(sample: &str, w: f32, h: f32) -> Run {
 #[test]
 fn the_docks_leave_the_history_bar_free_on_a_laptop() {
     for (w, h) in [(1440.0, 900.0), (1536.0, 730.0), (1280.0, 585.0)] {
-        let run = workspace("vessel-a", w, h);
+        let mut run = workspace("vessel-a", w, h);
         let frame = run.app.universal_panel_frame().expect("upstream's panels are laid out");
         let of = |id: &str| {
             let s = frame.layout.sections.iter().find(|s| s.instance.0 == id);
@@ -466,6 +493,14 @@ fn the_docks_leave_the_history_bar_free_on_a_laptop() {
         }
         if let Some(browser) = of("browser") {
             assert!(area("triya_tree").right() >= browser.right() - 0.5, "{w}x{h}: the Browser {browser:?} shows beside the tree");
+        }
+        // A nozzle's section picture under its fields, open and folded, makes the dock no taller.
+        run.click("tree:N1", "select N1");
+        for _ in 0..2 {
+            run.frames(3);
+            let r = run.ctx.memory(|m| m.area_rect(egui::Id::unique("triya_inspector"))).expect("the inspector");
+            assert!(r.bottom() <= history.top() + 0.5, "{w}x{h}: with the section picture {r:?} over the History bar {history:?}");
+            run.click("section:fold", "fold or open the picture");
         }
     }
 }
