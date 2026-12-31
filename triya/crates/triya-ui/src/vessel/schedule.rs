@@ -303,6 +303,9 @@ pub fn paste_action(doc: &VesselDoc, r: &Resolved, rows: &[Row]) -> Result<Actio
             }
             if row.weld_end {
                 ops.extend(edits::weld_end_ops(a, &i.to_string()));
+            } else if row.class.is_some() && matches!(a.kind, AttachmentKind::Nozzle { weld_prep: Some(_), .. }) {
+                // (its end has a flange now)
+                ops.push(json!({"op": "remove", "path": at(&["weld_prep"])}));
             }
             continue;
         }
@@ -325,6 +328,9 @@ pub fn paste_action(doc: &VesselDoc, r: &Resolved, rows: &[Row]) -> Result<Actio
             "flange": if row.weld_end { Value::Null } else { new_flange(&nps, row.class.unwrap_or(150), row.pn) },
             "projection": {"from": "od", "mm": row.projection_mm.unwrap_or_else(|| default_projection_mm(&nps))},
         });
+        if row.weld_end {
+            a["weld_prep"] = edits::default_weld_prep();
+        }
         if on_head {
             a["axial"] = json!({"ref": "host_from", "mm": 0.0});
             a["frame"] = json!({"type": "parallel_to_axis", "radius_mm": row.radius_mm.unwrap_or(0.0)});
@@ -419,7 +425,16 @@ fn row(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Resolved, a:
     }
     if let Some(n) = p.text_field(ui, &key("nps"), nps, "NPS", 40.0) {
         match size_of(&n) {
-            Some(n) => p.queue(edits::nozzle_size(doc, &a.id, &n)),
+            Some(n) => {
+                // A coupling's or outlet's length is its size's.
+                let act = match (fitting, p.tables.clone()) {
+                    (Some(_), Some(tables)) => edits::nozzle_change(doc, r, &tables, &a.id, |m| {
+                        m.insert("nps".into(), json!(n));
+                    }),
+                    _ => edits::nozzle_size(doc, &a.id, &n),
+                };
+                p.queue(act);
+            }
             None => p.error = Some(format!("`{}` is not a size", n.trim())),
         }
     }
@@ -434,7 +449,7 @@ fn row(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Resolved, a:
         }
         None => {
             if ui.small_button("Weld end").on_hover_text("No flange. Click to give it a class 150 flange").clicked() {
-                p.queue(edits::attachment_field(doc, &a.id, &["flange"], Some(edits::default_flange(nps, 150))));
+                p.queue(edits::add_flange(doc, &a.id, edits::default_flange(nps, 150)));
             }
         }
     }

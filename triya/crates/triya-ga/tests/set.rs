@@ -127,6 +127,46 @@ fn the_set_of_vessel_a_is_one_drawing_and_one_pdf() {
     assert!(t.iter().any(|x| x.contains("LIFTING LUG")), "{t:?}");
 }
 
+/// Nozzles joined to the vessel are no bodies of their own: their details draw the pipe, its bevel
+/// and its pad all the same, a weld end and a coupling (which have no flange to show) among them.
+#[test]
+fn joined_nozzles_have_whole_details() {
+    register();
+    let noz = |id: &str, at: f64, extra: Value| {
+        let mut v = json!({"id": id, "kind": "nozzle", "host": "C1", "axial": {"ref": "host_from", "mm": at}, "angle_deg": 0,
+            "frame": {"type": "radial"}, "nps": "6", "schedule": "40", "projection": {"from": "od", "mm": 200}});
+        v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        v
+    };
+    let doc = json!({"schema": "triya.vessel/1.0", "id": "V-1", "elements": [
+            {"id": "H0", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1000, "thickness_mm": 10, "straight_flange_mm": 40},
+            {"id": "C1", "kind": "cylinder", "length_mm": 2000, "thickness_mm": 10},
+            {"id": "H1", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1000, "thickness_mm": 10, "straight_flange_mm": 40}],
+        "attachments": [
+            noz("N1", 400.0, json!({"flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "blind_cover": true})),
+            noz("N2", 1000.0, json!({"weld_prep": {}, "pad": {"width_mm": 80, "thickness_mm": 10, "halves": true, "tell_tale_mm": 11}})),
+            noz("N3", 1500.0, json!({"nps": "2", "attach": "set_on", "projection": {"from": "od", "mm": 42}, "fitting": {"type": "coupling", "class": 3000}}))]});
+    let mut s = Session::default();
+    run(&mut s, "vessel.new", json!({ "doc": doc }));
+    run(&mut s, "vessel.regenerate", json!({}));
+    let g = run(&mut s, "vessel.ga.generate", json!({}));
+    let warnings = g["warnings"].to_string();
+    assert!(!warnings.contains("nozzle detail"), "{warnings}");
+    run(&mut s, "drawing.open", json!({ "drawing": g["drawing"] }));
+    let sheet = g["sheets"]["nozzles"].as_str().unwrap().to_string();
+    let have = texts_on(&mut s, &sheet);
+    for want in
+        ["DETAIL N1", "BLIND COVER", "DETAIL N2", "BEVEL 37.5°, 1.6 LAND", "WELD END, NO FLANGE, PAD IN 2 HALVES, TELL-TALE HOLE DIA 11", "DETAIL N3"]
+    {
+        assert!(have.iter().any(|t| t.contains(want)), "no `{want}` in {have:#?}");
+    }
+    // The flange's view stands so that the whole nozzle is within its cell, not only its flange.
+    assert_eq!(views_on(&mut s, &sheet), 1, "the flanged nozzle's; the others are drawn from their sizes");
+    if let Some(dir) = out_dir() {
+        run(&mut s, "vessel.ga.export", json!({"path": dir.join("joined-nozzles.png").to_string_lossy(), "sheet": "nozzles", "dpi": 110}));
+    }
+}
+
 #[test]
 fn the_set_of_an_exchanger_has_its_layout_plates_bundle_and_pull_space() {
     register();

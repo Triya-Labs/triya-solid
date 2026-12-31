@@ -93,105 +93,169 @@ fn right_edge(shape: &egui::Shape) -> f32 {
     match shape {
         egui::Shape::Vec(v) => v.iter().map(right_edge).fold(0.0, f32::max),
         egui::Shape::Noop => 0.0,
-        s => s.visual_bounding_rect().right(),
+        // (an empty shape has no edge)
+        s => Some(s.visual_bounding_rect().right()).filter(|x| x.is_finite()).unwrap_or(0.0),
     }
 }
 
-/// The inspector's rows for `N1` as painted 394 points wide (the card's inside on a laptop):
-/// their text, and where the widest one ends.
-fn laptop_rows(app: &mut SolveApp) -> (String, f32) {
+/// Draw the attachment page `width` wide with `doc`'s nozzle `id` picked, and give the text painted
+/// and the right edge of the farthest thing in it.
+fn page_at(app: &mut SolveApp, page: Page, id: &str, width: f32) -> (String, f32) {
     let mut panel = VesselPanel::default();
-    panel.page = Page::Attachments;
-    app.session.selection = vec![Sel::Body { name: "Vessel N1 flange".into() }];
+    app.session.selection = vec![Sel::Body { name: format!("Vessel {id} neck") }];
     let ctx = egui::Context::default();
     solidcraft_ui_egui::fonts::setup_fonts(&ctx);
     solidcraft_theme::apply(&ctx);
     let (mut right, mut text) = (0.0_f32, String::new());
-    for _ in 0..4 {
-        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1440.0, 2000.0));
+    for _ in 0..5 {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1440.0, 3000.0));
         let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
-            ui.set_max_width(394.0);
+            ui.set_max_width(width);
             panel.sync(app);
+            panel.select_attachment(id);
+            panel.page = page;
             panel.contents(app, ui);
         });
         out.textures_delta.clear();
         text.clear();
         out.shapes.iter().for_each(|c| collect(&c.shape, &mut text));
-        right = out.shapes.iter().map(|c| right_edge(&c.shape)).fold(0.0, f32::max);
+        // (the table of attachments above scrolls sideways in its own frame)
+        right = out.shapes.iter().map(|c| right_edge(&c.shape).min(c.clip_rect.right())).fold(0.0, f32::max);
     }
-    assert_eq!(panel.selected_attachment.as_deref(), Some("N1"));
+    assert_eq!(panel.selected_attachment.as_deref(), Some(id));
+    assert!(panel.take_queued().is_empty(), "drawing alone changes nothing");
     (text, right)
 }
 
-/// A nozzle's rows stay in the inspector, with every flange, pad and manway control in reach,
-/// however its neck and flange are made.
+/// The inspector is 394 wide inside its card on a laptop, 304 in a window under 1200 points: a
+/// nozzle's rows stay in it, with every control of every part in reach.
 #[test]
-fn a_nozzles_rows_fit_the_panel_on_a_laptop() {
+fn a_nozzles_rows_fit_the_panel() {
+    let full = json!([
+        {"op": "add", "path": "/attachments/0/pad", "value": {"width_mm": 100, "thickness_mm": 10, "halves": true, "tell_tale_mm": 11}},
+        {"op": "add", "path": "/attachments/0/extra_pads", "value": [{"width_mm": 60, "thickness_mm": 10}]},
+        {"op": "add", "path": "/attachments/0/manway", "value": {"davit": true}},
+        {"op": "add", "path": "/attachments/0/gasket", "value": {"kind": "spiral_wound"}},
+        {"op": "add", "path": "/attachments/0/bolting", "value": {"nuts": true}},
+        {"op": "add", "path": "/attachments/0/internal",
+         "value": {"length_mm": 300, "elbow": {"turn": "down", "leg_mm": 200}, "perforations": {"count": 6, "dia_mm": 10}, "capped": true}},
+        {"op": "add", "path": "/attachments/0/vortex_breaker", "value": {"style": "cross"}},
+        {"op": "add", "path": "/attachments/0/flange/holes", "value": {"at": "turned", "deg": 7.5}},
+    ]);
+    let covered = json!([{"op": "add", "path": "/attachments/0/blind_cover", "value": true}]);
+    let bevelled = json!([{"op": "remove", "path": "/attachments/0/flange"}, {"op": "add", "path": "/attachments/0/weld_prep", "value": {}}]);
+    let coupling = json!([{"op": "remove", "path": "/attachments/0/flange"}, {"op": "add", "path": "/attachments/0/nps", "value": "2"},
+        {"op": "add", "path": "/attachments/0/attach", "value": "set_on"},
+        {"op": "add", "path": "/attachments/0/projection", "value": {"from": "od", "mm": 40}},
+        {"op": "add", "path": "/attachments/0/fitting", "value": {"type": "coupling", "class": 3000}}]);
+    let barrel = json!([{"op": "add", "path": "/attachments/0/neck_type", "value": "heavy_barrel"}, {"op": "add", "path": "/attachments/0/neck_od_mm", "value": 400}]);
+    let set = |field: &str, v: Value| json!({"op": "add", "path": format!("/attachments/0/{field}"), "value": v});
+    let rolled = json!([
+        {"op": "remove", "path": "/attachments/0/schedule"},
+        set("neck_type", json!("rolled")), set("neck_od_mm", json!(168.275)), set("neck_thk_mm", json!(12.5)),
+        set("pad", json!({"width_mm": 100, "thickness_mm": 10})), set("blind_cover", json!(true)),
+        set("materials", json!({"neck": "SA-516 Gr 70N", "flange": "SA-105N", "cover": "SA-266 Gr 2"})),
+        set("flange", json!({"standard": "custom", "type": "wn", "facing": "rf", "dims": {"od_mm": 279.4, "bolt_circle_mm": 241.3, "bolt_count": 8,
+            "bolt_hole_mm": 22.2, "thickness_mm": 25.4, "hub_od_mm": 192.1, "hub_len_mm": 63.5, "rf_d_mm": 215.9, "rf_h_mm": 1.6, "bolt_dia_mm": 19.05}})),
+    ]);
+    let hub = json!([
+        set("neck_type", json!("hub")), set("hub", json!({"thk_mm": 25.4, "height_mm": 60, "bevel_deg": 32.5})),
+        set("flange", json!({"standard": "EN1092-1", "class": 100, "type": "wn", "facing": "rf"}))]);
+    let studding = json!([set("flange", json!({"standard": "B16.5", "class": 1500, "type": "studding", "facing": "rtj"})),
+        set("projection", json!({"from": "od", "mm": 150}))]);
+    let cases: [(&str, serde_json::Value, &[&str]); 8] = [
+        (
+            "rolled plate, a flange of its own size and materials",
+            rolled,
+            &["Rolled plate neck", "Nominal size", "wall", "Own size", "Flange ring", "Bolting", "Flange hub", "Raised face", "Materials: 3 of its own", "Pad", "Cover"],
+        ),
+        ("a hub", hub, &["Pipe with a hub", "Hub", "height", "taper", "EN 1092-1", "PN 100"]),
+        ("a studding outlet", studding, &["Studding outlet", "Cl 1500", "RTJ"]),
+        (
+            "everything",
+            full,
+            &[
+                "NPS 6",
+                "Weld end",
+                "Reinforcing pad",
+                "davit",
+                "hinge",
+                "Inside projection",
+                "Two halves",
+                "Tell-tale hole",
+                "Pad 2",
+                "Opening",
+                "Gasket",
+                "Studs",
+                "Pipe inside",
+                "Elbow",
+                "Sparger",
+                "Capped end",
+                "Vortex breaker",
+                "Bolt holes",
+                "Turned by an angle",
+            ],
+        ),
+        ("a blind cover", covered, &["Blind cover", "With the cover", "with the cover"]),
+        ("a weld end", bevelled, &["none: weld end", "Add flange", "Bevelled end", "land"]),
+        ("a coupling", coupling, &["Coupling", "Cl 3000", "Half", "Its body"]),
+        ("a heavy barrel", barrel, &["Heavy barrel", "Neck", "bore"]),
+    ];
+    for (what, patch, wants) in cases {
+        let mut app = app_with(VESSEL_A);
+        app.run("vessel.set", json!({"patch": patch})).unwrap_or_else(|e| panic!("{what}: {e}"));
+        for (page, width) in [(Page::Inspector, 394.0), (Page::Inspector, 304.0), (Page::Attachments, 304.0)] {
+            let (text, right) = page_at(&mut app, page, "N1", width);
+            for want in wants {
+                assert!(text.contains(want), "{what}: `{want}` not painted:\n{text}");
+            }
+            // Half a point for the stroke of the separators, which are as wide as the panel.
+            assert!(right <= width + 0.5, "{what}: a row ends at {right} in {width}");
+        }
+    }
+    // On a head: X and Y, and the level of its nozzles' faces.
     let mut app = app_with(VESSEL_A);
-    app.run(
-        "vessel.set",
-        json!({"patch": [
-            {"op": "add", "path": "/attachments/0/pad", "value": {"width_mm": 100, "thickness_mm": 10}},
-            {"op": "add", "path": "/attachments/0/manway", "value": {"davit": true}},
-        ]}),
-    )
-    .unwrap();
+    let d = doc(&app.session);
+    let on_head = d.attachments.iter().find(|a| a.frame.on_head()).unwrap().id.clone();
+    let (text, right) = page_at(&mut app, Page::Inspector, &on_head, 304.0);
+    assert!(text.contains("From centre") && text.contains("X") && text.contains("Y"), "{text}");
+    assert!(right <= 304.5, "{on_head}: a row ends at {right}");
+}
+
+/// The panel's edits of how a nozzle is made each leave one that resolves, starting from what it was.
+#[test]
+fn a_nozzles_parts_change_from_what_they_were() {
+    let mut app = app_with(VESSEL_A);
     let tables = triya_stdlib::TableSet::embedded().unwrap();
     // The panel's own edit of N1, as a click would make it.
-    let edit = |app: &mut SolveApp,
-                f: &dyn Fn(
-        &triya_vessel::VesselDoc,
-        Option<&triya_vessel::eval::Resolved>,
-        &triya_vessel::model::Attachment,
-    ) -> Option<edits::Action>| {
+    type Edit<'a> = &'a dyn Fn(&triya_vessel::VesselDoc, &triya_vessel::eval::Resolved) -> Option<edits::Action>;
+    let edit = |app: &mut SolveApp, f: Edit<'_>| {
         let d = doc(&app.session);
-        let r = triya_vessel::eval::resolve(&d).unwrap();
-        let a = d.attachments.iter().find(|a| a.id == "N1").unwrap();
-        let action = f(&d, Some(&r), a).unwrap();
+        let action = f(&d, &triya_vessel::eval::resolve(&d).unwrap()).unwrap();
         VesselPanel::default().run(app, action).unwrap();
         let d = doc(&app.session);
         let r = triya_vessel::eval::resolve(&d).unwrap();
-        let a = d.attachments.iter().find(|a| a.id == "N1").unwrap();
-        triya_vessel::nozzle::resolve(&d, &r, a, &tables).unwrap()
+        triya_vessel::nozzle::resolve(&d, &r, d.attachment("N1").unwrap(), &tables).unwrap()
     };
-    let fits = |app: &mut SolveApp, wants: &[&str]| {
-        let (text, right) = laptop_rows(app);
-        for want in wants {
-            assert!(text.contains(want), "`{want}` not painted:\n{text}");
-        }
-        // Half a point for the stroke of the separators, which are as wide as the panel.
-        assert!(right <= 394.5, "a row ends at {right} ({wants:?})");
-    };
-    fits(
-        &mut app,
-        &["Weld end", "Reinforcing pad", "davit", "Inside projection", "Neck material", "Flange material", "Pad material", "Cover material"],
-    );
-
-    let hub = edit(&mut app, &|d, r, a| parts::set_neck(d, r, Some(&tables), a, "hub"));
+    let hub = edit(&mut app, &|d, r| edits::nozzle_type(d, r, &tables, "N1", "hub"));
     assert!(hub.hub.is_some() && hub.neck_od > hub.pipe_od, "{hub:?}");
-    fits(&mut app, &["Pipe with a hub", "thick", "taper"]);
-    let rolled = edit(&mut app, &|d, r, a| parts::set_neck(d, r, Some(&tables), a, "rolled"));
+    let rolled = edit(&mut app, &|d, r| edits::nozzle_type(d, r, &tables, "N1", "rolled"));
     assert!(rolled.hub.is_none() && (rolled.neck_od - hub.pipe_od).abs() < 0.01, "a rolled neck starts as the pipe it was: {rolled:?}");
-    fits(&mut app, &["Rolled plate", "wall"]);
-
     // Its own size: the same flange as the table's, now with every dimension to type.
     let was = rolled.flange.unwrap();
-    let own = edit(&mut app, &|d, r, a| parts::set_standard(d, r, Some(&tables), a, "custom")).flange.unwrap();
+    let own = edit(&mut app, &|d, r| parts::set_standard(d, r, &tables, "N1", "custom")).flange.unwrap();
     assert_eq!(
         (own.od, own.bolt_circle, own.bolt_count, own.thickness, own.hub_od),
         (was.od, was.bolt_circle, was.bolt_count, was.thickness, was.hub_od)
     );
-    fits(&mut app, &["Own size", "Flange size", "Bolt circle", "Hub length", "Face height"]);
     // Metric, then a studding outlet, which has no neck of its own and stands low on the shell.
-    let en = edit(&mut app, &|d, r, a| parts::set_standard(d, r, Some(&tables), a, "EN1092-1"));
+    let en = edit(&mut app, &|d, r| parts::set_standard(d, r, &tables, "N1", "EN1092-1"));
     assert!(en.flange.unwrap().od != own.od);
-    fits(&mut app, &["EN 1092-1", "PN 16"]);
-    let outlet = edit(&mut app, &|d, r, a| parts::set_kind(d, r, Some(&tables), a, "studding"));
+    let outlet = edit(&mut app, &|d, r| parts::set_kind(d, r, &tables, "N1", "studding"));
     assert!(outlet.flange.unwrap().tapped.is_some() && outlet.neck_od == outlet.flange.unwrap().od, "{outlet:?}");
     assert!(outlet.frame.s_outer < outlet.s_face && outlet.s_face - outlet.frame.s_outer < 150.0, "{outlet:?}");
-    fits(&mut app, &["Studding outlet"]);
     // And back: a neck again, at a new nozzle's projection.
-    let back = edit(&mut app, &|d, r, a| parts::set_kind(d, r, Some(&tables), a, "wn"));
+    let back = edit(&mut app, &|d, r| parts::set_kind(d, r, &tables, "N1", "wn"));
     assert!(back.s_face - back.frame.s_outer >= 200.0 - 1e-6, "{back:?}");
 }
 

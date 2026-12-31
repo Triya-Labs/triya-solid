@@ -148,7 +148,9 @@ DATA** table, both extra tables of `triya-drawing`'s analytic GA (`general_arran
   name a component's bodies by occurrence path). A nozzle detail is a **full section** through
   the nozzle's axis, made at the detail's scale from a helper view on `SECTION CUT` and moved to
   the sheet (0.53 has no detail of a section view); the host's wall is drawn across it, broken
-  off. Projection, flange OD, pad OD, neck size and weld notes are annotations on the view. The
+  off. A neck and pads joined to the host are no bodies of their own: they are drawn, hatched, from
+  the nozzle's sizes, and a joined nozzle without a flange has no view at all. Projection, flange
+  OD, pad OD, neck size, bevel and weld notes are annotations on the view. The
   skirt base is an upstream **detail view** of an elevation of the skirt, ring and chairs with
   hidden lines; supports are two views (end view and plan for saddles, front and side for the
   rest) with overall and bolt-hole dimensions measured from the model where it has the corner.

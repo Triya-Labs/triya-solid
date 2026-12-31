@@ -6,8 +6,10 @@
 
 use serde_json::Value;
 use triya_stdlib::FlangeKind;
-use triya_vessel::model::{AngleSense, AngleZero, AttachmentKind, Facing, FlangeStandard, Frame, NeckType, Orientation, ProjectionFrom, Rating};
-use triya_vessel::nozzle::standard_name;
+use triya_vessel::model::{
+    AngleSense, AngleZero, Attachment, AttachmentKind, Facing, FlangeStandard, Frame, NeckType, Orientation, ProjectionFrom, Rating,
+};
+use triya_vessel::nozzle::{NozzleGeom, standard_name};
 
 use crate::fmt::{deg, mm, num};
 use crate::model::{Table, TableKind};
@@ -104,6 +106,37 @@ fn rating(r: &Rating) -> String {
 }
 
 /// The nozzle schedule, in the document's order.
+/// What a nozzle has beyond its table row: its blind cover, turned bolt holes, weld bevel, and a
+/// split or drilled pad.
+pub fn nozzle_extras(a: &Attachment, g: Option<&NozzleGeom>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let Some(g) = g else { return out };
+    if matches!(a.kind, AttachmentKind::Nozzle { blind_cover: true, manway: None, .. }) {
+        out.push("BLIND COVER".into());
+    }
+    if let Some(f) = &g.flange {
+        let pitch = 360.0 / f64::from(f.bolt_count.max(1));
+        let first = f.first_hole_deg.rem_euclid(pitch);
+        if first.min(pitch - first) < 1e-6 {
+            out.push("BOLT HOLES ON CL".into());
+        } else if (first - pitch / 2.0).abs() > 1e-6 {
+            out.push(format!("FIRST BOLT HOLE {} FROM CL", deg(first)));
+        }
+    }
+    if let Some(b) = &g.bevel {
+        out.push(format!("BEVEL {}, {} LAND", deg(b.angle_deg), num(b.land)));
+    }
+    if let Some(p) = &g.pad {
+        if p.halves {
+            out.push("PAD IN 2 HALVES".into());
+        }
+        if let Some(d) = p.tell_tale {
+            out.push(format!("TELL-TALE HOLE DIA {}", num(d)));
+        }
+    }
+    out
+}
+
 pub fn nozzle_schedule(m: &VesselModel) -> Table {
     let mut t = Table::new(
         TableKind::NozzleSchedule,
@@ -175,6 +208,7 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
         if *attach == triya_vessel::model::NozzleAttach::SetOn {
             remarks.push("SET ON".into());
         }
+        remarks.extend(nozzle_extras(a, g));
         if a.flags.boolean_failed {
             remarks.push("SEPARATE BODY".into());
         }

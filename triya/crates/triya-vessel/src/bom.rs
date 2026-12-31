@@ -371,6 +371,7 @@ mod tests {
             tapped: None,
             mating_hole: 19.1,
             mating_thk: 22.3,
+            first_hole_deg: 22.5,
         };
         assert!((kg(flange_volume(&wn, 114.3 - 2.0 * 6.02), 7850.0) - 7.27).abs() < 0.01);
         // 20 in Cl 150 blind: a solid disc less its 20 holes, plus the raised face.

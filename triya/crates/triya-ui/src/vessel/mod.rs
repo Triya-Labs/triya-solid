@@ -27,6 +27,7 @@ pub mod gallery;
 pub mod inspector;
 pub mod keys;
 pub mod link;
+mod nozzle_panel;
 pub mod nozzle_parts;
 pub mod plan;
 pub mod regen;
@@ -152,8 +153,11 @@ pub struct VesselPanel {
     /// The size the place tool gives new nozzles.
     pub place_nps: String,
     pub place_class: u32,
-    /// Nozzles are placed with a weld end (no flange).
-    pub place_weld_end: bool,
+    /// What the place tool sets: one of [`view3d::PLACE_TYPES`].
+    pub place_type: &'static str,
+    /// The class of the couplings and the weight of the weldolets it sets.
+    pub place_coupling: u32,
+    pub place_weight: &'static str,
     /// The place tool gives nozzles a reinforcing pad.
     pub place_pad: bool,
     /// The place tool sets nozzles on heads and cones square to the surface.
@@ -234,7 +238,9 @@ impl Default for VesselPanel {
             place: None,
             place_nps: "6".into(),
             place_class: 150,
-            place_weld_end: false,
+            place_type: "wn",
+            place_coupling: 3000,
+            place_weight: "STD",
             place_pad: false,
             place_normal: false,
             drag: None,

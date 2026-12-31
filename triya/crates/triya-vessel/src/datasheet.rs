@@ -821,6 +821,12 @@ fn apply(cmd: &str, s: &Session, doc: &mut VesselDoc, ch: Import) -> solidcraft_
             Some(pos) => {
                 let mut cur = serde_json::to_value(&doc.attachments[pos]).map_err(|e| EngineError::Other(e.to_string()))?;
                 merge(&mut cur, &a);
+                // What only a weld end has goes with a flange given, what only a flange has without.
+                if let (Some(f), Some(o)) = (a.get("flange"), cur.as_object_mut()) {
+                    for k in if f.is_null() { &["gasket", "bolting", "blind_cover"][..] } else { &["weld_prep"][..] } {
+                        o.remove(*k);
+                    }
+                }
                 doc.attachments[pos] = serde_json::from_value(cur).map_err(|e| bad(cmd, format!("`{id}`: {e}")))?;
                 changed.push(id);
             }

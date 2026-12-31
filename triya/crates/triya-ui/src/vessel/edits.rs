@@ -5,11 +5,13 @@
 //! document. Pure functions of the document, so a test can check that an edit in the panel is
 //! exactly the JSON a script or an MCP client would send.
 
-use serde_json::{Value, json};
-use triya_stdlib::TableSet;
+use serde_json::{Map, Value, json};
+use triya_stdlib::{FlangeKind, TableSet};
 use triya_vessel::eval::{Resolved, Seat};
-use triya_vessel::model::{Attachment, AttachmentKind, AxialRef, ElementKind, NeckType, ProjectionFrom, VesselDoc};
-use triya_vessel::nozzle::{default_projection_mm, frame_fits, seat_frame};
+use triya_vessel::model::{
+    Attachment, AttachmentKind, AxialRef, ElementKind, Fitting, FlangeStandard, Frame, Global, NeckType, Orientation, ProjectionFrom, VesselDoc,
+};
+use triya_vessel::nozzle::{self, NozzleGeom, V3, default_projection_mm, frame_fits, seat_frame};
 use triya_vessel::patch::escape;
 
 /// One command the panel runs through `app.run`: `vessel.*` here, `vessel.ga.*` on the Drawing page.
@@ -128,20 +130,331 @@ pub fn default_flange(nps: &str, class: u32) -> Value {
     json!({"standard": if big { "B16.47A" } else { "B16.5" }, "class": class, "type": "wn", "facing": "rf"})
 }
 
+/// The bevel a weld end starts with (37.5°, 1.6 mm land).
+pub fn default_weld_prep() -> Value {
+    serde_json::to_value(triya_vessel::model::WeldPrep::default()).unwrap_or_default()
+}
+
 /// The patch operations that leave nozzle `a` (at `/attachments/<j>`) a weld end: no flange, and
-/// nothing that only a flange has.
+/// nothing that only a flange has; the pipe's end bevelled. One that is a weld end stays as it is.
 pub fn weld_end_ops(a: &Attachment, j: &str) -> Vec<Value> {
-    let AttachmentKind::Nozzle { flange, gasket, bolting, neck_type, .. } = &a.kind else { return Vec::new() };
-    let mut ops: Vec<Value> = [("flange", flange.is_some()), ("gasket", gasket.is_some()), ("bolting", bolting.is_some())]
-        .iter()
-        .filter(|(_, there)| *there)
-        .map(|(f, _)| json!({"op": "remove", "path": pointer(&["attachments", j, f])}))
-        .collect();
+    let AttachmentKind::Nozzle { flange, gasket, bolting, neck_type, blind_cover, manway, fitting, .. } = &a.kind else { return Vec::new() };
+    let gone = [
+        ("flange", flange.is_some()),
+        ("gasket", gasket.is_some()),
+        ("bolting", bolting.is_some()),
+        ("blind_cover", *blind_cover),
+        ("manway", manway.is_some()),
+    ];
+    let mut ops: Vec<Value> =
+        gone.iter().filter(|(_, there)| *there).map(|(f, _)| json!({"op": "remove", "path": pointer(&["attachments", j, f])})).collect();
     if *neck_type == NeckType::Lwn {
         // A long weld neck is a flange's; the pipe is what is left to weld to.
         ops.push(json!({"op": "add", "path": pointer(&["attachments", j, "neck_type"]), "value": "pipe"}));
     }
+    if flange.is_some() && fitting.is_none() {
+        ops.push(json!({"op": "add", "path": pointer(&["attachments", j, "weld_prep"]), "value": default_weld_prep()}));
+    }
     ops
+}
+
+/// The patch operations that give nozzle `a` (at `/attachments/<j>`) the flange `f`: its end is no
+/// longer bevelled.
+pub fn flange_ops(a: &Attachment, j: &str, f: Value) -> Vec<Value> {
+    let mut ops = Vec::new();
+    if matches!(a.kind, AttachmentKind::Nozzle { weld_prep: Some(_), .. }) {
+        ops.push(json!({"op": "remove", "path": pointer(&["attachments", j, "weld_prep"])}));
+    }
+    ops.push(json!({"op": "add", "path": pointer(&["attachments", j, "flange"]), "value": f}));
+    ops
+}
+
+/// Give a nozzle the flange `f`.
+pub fn add_flange(doc: &VesselDoc, id: &str, f: Value) -> Option<Action> {
+    let j = attachment_index(doc, id)?;
+    Some(Action::set(flange_ops(&doc.attachments[j], &j.to_string(), f)))
+}
+
+/// Change several of a nozzle's fields at once (`change` edits its JSON object). A coupling or
+/// outlet, or a nozzle that just stopped being one, gets the projection its new parts have; a
+/// studding outlet when its flange, size or pads change.
+pub fn nozzle_change(doc: &VesselDoc, r: &Resolved, tables: &TableSet, id: &str, change: impl FnOnce(&mut Map<String, Value>)) -> Option<Action> {
+    let j = attachment_index(doc, id)?;
+    let a = &doc.attachments[j];
+    let Ok(Value::Object(old)) = serde_json::to_value(a) else { return None };
+    let mut new = old.clone();
+    change(&mut new);
+    let b: Attachment = serde_json::from_value(Value::Object(new.clone())).ok()?;
+    let fitted = |a: &Attachment| matches!(a.kind, AttachmentKind::Nozzle { fitting: Some(_), .. });
+    let studding = |a: &Attachment| matches!(&a.kind, AttachmentKind::Nozzle { flange: Some(f), .. } if f.kind == FlangeKind::Studding);
+    let sized = ["nps", "flange", "pad", "extra_pads"].iter().any(|k| old.get(*k) != new.get(*k));
+    if fitted(a) || fitted(&b) || (sized && (studding(a) || studding(&b))) {
+        new.insert("projection".into(), serde_json::to_value(nozzle::start_projection(doc, r, &b, tables)).ok()?);
+    }
+    let js = j.to_string();
+    let path = |k: &str| pointer(&["attachments", &js, k]);
+    let mut ops: Vec<Value> = old.keys().filter(|k| !new.contains_key(*k)).map(|k| json!({"op": "remove", "path": path(k)})).collect();
+    ops.extend(new.iter().filter(|(k, v)| old.get(*k) != Some(v)).map(|(k, v)| json!({"op": "add", "path": path(k), "value": v})));
+    (!ops.is_empty()).then(|| Action::set(ops))
+}
+
+/// What a nozzle is, as the panel's Type list and the place tool name it (a neck type that has no
+/// entry there goes by its own name).
+pub fn type_of(a: &Attachment) -> String {
+    match &a.kind {
+        AttachmentKind::Nozzle { fitting: Some(Fitting::Coupling { .. }), .. } => "coupling".into(),
+        AttachmentKind::Nozzle { fitting: Some(Fitting::Outlet { .. }), .. } => "weldolet".into(),
+        AttachmentKind::Nozzle { flange: Some(f), neck_type: NeckType::Pipe, .. } if matches!(f.kind, FlangeKind::Lwn | FlangeKind::Studding) => {
+            f.kind.code().into()
+        }
+        AttachmentKind::Nozzle { neck_type, .. } => {
+            serde_json::to_value(neck_type).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
+        }
+        _ => String::new(),
+    }
+}
+
+/// `nps` when `has` it, else the size of `sizes` (smallest first) nearest to it.
+pub fn nearest_size(sizes: &[String], nps: &str, has: impl Fn(&str) -> bool) -> Option<String> {
+    let at = sizes.iter().position(|s| triya_stdlib::canonical_nps(s) == triya_stdlib::canonical_nps(nps)).unwrap_or(0);
+    sizes.iter().enumerate().filter(|(_, s)| has(s)).min_by_key(|(i, _)| i.abs_diff(at)).map(|(_, s)| s.clone())
+}
+
+/// The sizes the pipe tables have, smallest first.
+pub fn sizes(tables: &TableSet) -> Vec<String> {
+    let mut out: Vec<(&str, f64)> = Vec::new();
+    for r in tables.pipe_rows() {
+        if !out.iter().any(|(n, _)| *n == r.nps) {
+            out.push((&r.nps, r.od));
+        }
+    }
+    out.sort_by(|a, b| a.1.total_cmp(&b.1));
+    out.into_iter().map(|(n, _)| n.to_string()).collect()
+}
+
+/// The fitting a coupling (a half coupling, class 3000) or a weldolet (STD) starts as.
+pub fn default_fitting(kind: &str) -> Option<Value> {
+    match kind {
+        "coupling" => Some(json!({"type": "coupling", "class": 3000, "full": false})),
+        "weldolet" => Some(json!({"type": "outlet", "weight": "STD"})),
+        _ => None,
+    }
+}
+
+/// The tables have `fitting` (as [`default_fitting`] writes it) in size `nps`.
+pub fn fitting_in_tables(tables: &TableSet, fitting: &Value, nps: &str) -> bool {
+    match serde_json::from_value::<Fitting>(fitting.clone()) {
+        Ok(Fitting::Coupling { class, .. }) => tables.coupling(nps, &class.to_string()).is_some(),
+        Ok(Fitting::Outlet { weight }) => tables.outlet(nps, &weight).is_some() && tables.pipe(nps, &weight).is_some(),
+        Err(_) => false,
+    }
+}
+
+/// The table row of a `kind` flange of `standard` (as the document writes it), size and class or PN.
+fn flange_row<'a>(tables: &'a TableSet, standard: &str, nps: &str, class: u32, kind: FlangeKind) -> Option<&'a triya_stdlib::FlangeRow> {
+    let std: FlangeStandard = serde_json::from_value(json!(standard)).ok()?;
+    let key = if std == FlangeStandard::En1092_1 { format!("PN{class}") } else { class.to_string() };
+    tables.flange_in(nozzle::standard_name(std), nps, &key, kind)
+}
+
+/// The tables have a `kind` (`wn`, `so`, …) flange of `standard`, size and class (or PN). A long
+/// weld neck and a studding outlet are made from the weld neck's row; a flange of its own size
+/// needs none.
+pub fn flange_in_tables(tables: &TableSet, standard: &str, nps: &str, class: u32, kind: FlangeKind) -> bool {
+    let row = if matches!(kind, FlangeKind::Lwn | FlangeKind::Studding) { FlangeKind::Wn } else { kind };
+    standard == "custom" || flange_row(tables, standard, nps, class, row).is_some()
+}
+
+/// The outside diameter a heavy barrel starts with: the weld neck's hub of the nozzle's flange
+/// (class 300 without one), else 1.4 times the pipe's.
+fn barrel_od(tables: &TableSet, nps: &str, flange: Option<&Value>) -> f64 {
+    let class = flange.and_then(|f| f["class"].as_u64()).and_then(|c| u32::try_from(c).ok()).unwrap_or(300);
+    let std = flange.and_then(|f| f["standard"].as_str()).unwrap_or("B16.5");
+    let pipe = tables.pipe(nps, "STD").map_or(60.3, |p| p.od);
+    flange_row(tables, std, nps, class, FlangeKind::Wn).map(|f| f.hub_od).filter(|d| *d > pipe).unwrap_or((1.4 * pipe).round())
+}
+
+/// The hub a pipe neck starts with: twice the wall of the pipe above it, and as high as that or 50 mm.
+fn default_hub(pipe_wall: f64) -> Value {
+    let thk = (2.0 * pipe_wall).ceil();
+    json!({"thk_mm": thk, "height_mm": thk.max(50.0)})
+}
+
+/// Make nozzle `id` another type: `pipe`, `rolled`, `hub`, `lwn`, `heavy_barrel`, `studding`,
+/// `coupling` or `weldolet`. What the new type cannot have goes; what it needs takes its default
+/// (a rolled neck the pipe's own size); the size moves to the nearest one the tables have.
+pub fn nozzle_type(doc: &VesselDoc, r: &Resolved, tables: &TableSet, id: &str, to: &str) -> Option<Action> {
+    let a = doc.attachment(id)?;
+    let was = type_of(a);
+    if was == to {
+        return None;
+    }
+    let std_pipe = |nps: &str| tables.pipe(nps, "STD").map(|p| (p.od, p.wall));
+    // The pipe the neck is made of now (a forging's or fitting's is the size's own).
+    let now = match was.as_str() {
+        "pipe" | "rolled" | "hub" => nozzle::resolve(doc, r, a, tables).ok().map(|g| (g.pipe_od, (g.pipe_od - g.neck_id()) / 2.0)),
+        _ => None,
+    };
+    nozzle_change(doc, r, tables, id, |m| {
+        let was_fitting = m.remove("fitting").is_some();
+        for k in ["neck_od_mm", "bore_mm", "hub"] {
+            m.remove(k);
+        }
+        if was == "rolled" {
+            // (its plate's thickness, not a pipe's)
+            m.remove("neck_thk_mm");
+        }
+        m.insert("neck_type".into(), json!("pipe"));
+        let nps = m.get("nps").and_then(Value::as_str).unwrap_or("2").to_string();
+        if let Some(f) = default_fitting(to) {
+            for k in [
+                "flange",
+                "manway",
+                "gasket",
+                "bolting",
+                "blind_cover",
+                "weld_prep",
+                "internal",
+                "pad",
+                "extra_pads",
+                "schedule",
+                "neck_thk_mm",
+                "inside_projection_mm",
+            ] {
+                m.remove(k);
+            }
+            if let Some(n) = nearest_size(&sizes(tables), &nps, |n| fitting_in_tables(tables, &f, n)) {
+                m.insert("nps".into(), json!(n));
+            }
+            m.insert("attach".into(), json!("set_on"));
+            m.insert("fitting".into(), f);
+            return;
+        }
+        if !m.contains_key("schedule") && !m.contains_key("neck_thk_mm") {
+            m.insert("schedule".into(), json!("STD"));
+        }
+        if was_fitting {
+            m.insert("attach".into(), json!("set_in"));
+        }
+        if (was_fitting || matches!(to, "lwn" | "studding")) && !m.get("flange").is_some_and(Value::is_object) {
+            m.remove("weld_prep");
+            m.insert("flange".into(), default_flange(&nps, 150));
+        }
+        if let Some(Value::Object(f)) = m.get_mut("flange") {
+            let (std, class) = (f.get("standard").and_then(Value::as_str).unwrap_or("B16.5"), f.get("class").and_then(Value::as_u64).unwrap_or(150));
+            if matches!(to, "lwn" | "studding") {
+                if !flange_in_tables(tables, std, &nps, u32::try_from(class).unwrap_or(150), FlangeKind::Wn) {
+                    *f = default_flange(&nps, 150).as_object().cloned().unwrap_or_default();
+                }
+                f.insert("type".into(), json!(to));
+            } else if f.get("type").and_then(Value::as_str).is_some_and(|t| matches!(t, "lwn" | "studding")) {
+                f.insert("type".into(), json!("wn"));
+            }
+        }
+        match to {
+            "lwn" => {
+                m.insert("neck_type".into(), json!("lwn"));
+                let own = m.get("flange").filter(|f| f["standard"] == "custom" && f["dims"]["hub_od_mm"].is_null());
+                if own.is_some() {
+                    // (no table gives the neck of a flange of its own size)
+                    m.insert("neck_od_mm".into(), json!(barrel_od(tables, &nps, own)));
+                }
+            }
+            "rolled" => {
+                if let Some((od, wall)) = now.or_else(|| std_pipe(&nps)) {
+                    m.remove("schedule");
+                    m.insert("neck_type".into(), json!("rolled"));
+                    m.insert("neck_od_mm".into(), json!(round3(od)));
+                    m.insert("neck_thk_mm".into(), json!(round3(wall)));
+                }
+            }
+            "hub" => {
+                if let Some((_, wall)) = now.filter(|_| was != "rolled").or_else(|| std_pipe(&nps)) {
+                    m.insert("neck_type".into(), json!("hub"));
+                    m.insert("hub".into(), default_hub(wall));
+                }
+            }
+            "heavy_barrel" => {
+                let od = barrel_od(tables, &nps, m.get("flange").filter(|f| f.is_object()));
+                m.insert("neck_type".into(), json!("heavy_barrel"));
+                m.insert("neck_od_mm".into(), json!(od));
+            }
+            _ => {}
+        }
+    })
+}
+
+/// The face of a nozzle that runs along the vessel's axis, as its height from the datum.
+pub fn face_level(doc: &VesselDoc, g: &NozzleGeom) -> f64 {
+    let ax = nozzle::vessel_axis(doc.global.orientation);
+    nozzle::dot(g.frame.at(g.s_face), ax)
+}
+
+/// The nozzles whose faces can be levelled with `a`'s: those along the vessel's axis on its host,
+/// `a` among them (couplings and outlets have their table's length).
+pub fn level_group<'a>(doc: &'a VesselDoc, a: &Attachment) -> Vec<&'a Attachment> {
+    let takes = |b: &Attachment| {
+        b.host == a.host && matches!(b.frame, Frame::ParallelToAxis { .. }) && matches!(b.kind, AttachmentKind::Nozzle { fitting: None, .. })
+    };
+    if takes(a) { doc.attachments.iter().filter(|b| takes(b)).collect() } else { Vec::new() }
+}
+
+/// Set the flange faces of nozzles `ids` to `level` (from the datum, along the vessel's axis), each
+/// projection still measured from where it was. The message says which one cannot reach it.
+pub fn level_faces(doc: &VesselDoc, r: &Resolved, tables: &TableSet, ids: &[String], level: f64) -> Result<Option<Action>, String> {
+    let ax = nozzle::vessel_axis(doc.global.orientation);
+    let mut ops = Vec::new();
+    for id in ids {
+        let j = attachment_index(doc, id).ok_or_else(|| format!("no `{id}`"))?;
+        let mut a = doc.attachments[j].clone();
+        let g = nozzle::resolve(doc, r, &a, tables).map_err(|e| e.to_string())?;
+        let along = nozzle::dot(g.frame.dir, ax);
+        if along.abs() < 0.5 {
+            return Err(format!("{id} does not run along the vessel's axis"));
+        }
+        let moved = (level - face_level(doc, &g)) / along;
+        // (projections are kept to a thousandth)
+        if moved.abs() < 1e-3 {
+            continue;
+        }
+        let AttachmentKind::Nozzle { projection, .. } = &mut a.kind else { continue };
+        projection.mm = round3(projection.mm + moved);
+        let mm = projection.mm;
+        nozzle::resolve(doc, r, &a, tables).map_err(|_| format!("{id}'s flange would sink into the head at that level"))?;
+        ops.push(json!({"op": "add", "path": pointer(&["attachments", &j.to_string(), "projection", "mm"]), "value": mm}));
+    }
+    Ok((!ops.is_empty()).then(|| Action::set(ops)))
+}
+
+/// The X and Y directions a head is laid out in: in plan, east and north; on a horizontal vessel,
+/// to the right and up, seen from its left end.
+fn head_axes(g: &Global) -> (V3, V3) {
+    match g.orientation {
+        Orientation::Vertical => ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        Orientation::Horizontal => ([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]),
+    }
+}
+
+/// A head nozzle's place as X and Y from the head's centre.
+pub fn head_xy(g: &Global, a: &Attachment) -> Option<(f64, f64)> {
+    let (Frame::ParallelToAxis { radius_mm } | Frame::HeadRadialAtR { radius_mm }) = a.frame else { return None };
+    let u = nozzle::azimuth(g, a.angle_deg);
+    let (x, y) = head_axes(g);
+    Some((round3(radius_mm * nozzle::dot(u, x)), round3(radius_mm * nozzle::dot(u, y))))
+}
+
+/// Put head nozzle `id` at `x`, `y` from the head's centre (its radius and angle follow).
+pub fn set_head_xy(doc: &VesselDoc, id: &str, x: f64, y: f64) -> Option<Action> {
+    let j = attachment_index(doc, id)?.to_string();
+    let (ex, ey) = head_axes(&doc.global);
+    let radius = (x * x + y * y).sqrt();
+    let mut ops = vec![json!({"op": "add", "path": pointer(&["attachments", &j, "frame", "radius_mm"]), "value": round6(radius)})];
+    if radius > 1e-6 {
+        let u = nozzle::add(nozzle::mul(ex, x / radius), nozzle::mul(ey, y / radius));
+        let deg = round6(triya_vessel::shapes::angle_deg(&doc.global, u).rem_euclid(360.0));
+        ops.push(json!({"op": "add", "path": pointer(&["attachments", &j, "angle_deg"]), "value": deg}));
+    }
+    Some(Action::set(ops))
 }
 
 /// Leave a nozzle a weld end: the pipe's plain end, to weld the piping to.
@@ -293,6 +606,11 @@ pub fn default_pad() -> Value {
     json!({"width_mm": 100.0, "thickness_mm": 10.0})
 }
 
+/// The width beyond a neck of `neck_od` of a pad of outside diameter `od`.
+pub fn pad_width(od: f64, neck_od: f64) -> Option<f64> {
+    Some(round3((od - neck_od) / 2.0)).filter(|w| *w > 0.0)
+}
+
 /// Move an attachment to another host, keeping its place: a datum-referenced elevation stays;
 /// one measured from its host is re-measured from the new host's start.
 pub fn rehost(doc: &VesselDoc, r: &Resolved, id: &str, host: &str) -> Option<Action> {
@@ -344,6 +662,10 @@ pub fn snap(deg: f64, step: f64) -> f64 {
 
 fn round3(x: f64) -> f64 {
     (x * 1000.0).round() / 1000.0
+}
+
+fn round6(x: f64) -> f64 {
+    (x * 1e6).round() / 1e6
 }
 
 /// A number typed in a field: `1200`, `1200 mm`, `1,200.5`; `None` for anything else.
@@ -442,5 +764,103 @@ mod tests {
         let k = change_kind(&doc, Some(&r), "E2", "cone").unwrap();
         assert_eq!(k.params["patch"][0]["value"]["kind"], "cone");
         assert_eq!(k.params["patch"][0]["value"]["thickness_mm"], 8.0);
+    }
+
+    /// A vessel to try the nozzle edits on: a shell with a 2:1 head on top, three nozzles on it.
+    fn drum() -> (VesselDoc, Resolved, TableSet) {
+        let top = |id: &str, nps: &str, x: f64, mm: f64| {
+            json!({"id": id, "kind": "nozzle", "host": "H1", "axial": {"ref": "host_from", "mm": 0.0}, "angle_deg": x,
+                "frame": {"type": "parallel_to_axis", "radius_mm": 400.0}, "nps": nps, "schedule": "STD", "flange": default_flange(nps, 150),
+                "projection": {"from": "od", "mm": mm}})
+        };
+        let doc = VesselDoc::from_value(&json!({"schema": "triya.vessel/1.0", "id": "D", "elements": [
+            {"id": "H0", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1600, "thickness_mm": 12},
+            {"id": "S1", "kind": "cylinder", "length_mm": 3000, "thickness_mm": 12},
+            {"id": "H1", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 12}],
+            "attachments": [
+                {"id": "N1", "kind": "nozzle", "host": "S1", "axial": {"ref": "datum", "mm": 1000.0}, "angle_deg": 90, "nps": "4", "schedule": "40",
+                 "flange": default_flange("4", 300), "projection": {"from": "od", "mm": 200.0}, "pad": default_pad()},
+                top("N2", "2", 0.0, 200.0), top("N3", "6", 120.0, 250.0), top("N4", "3", 240.0, 300.0)]}))
+        .unwrap();
+        let r = triya_vessel::eval::resolve(&doc).unwrap();
+        (doc, r, TableSet::embedded().unwrap())
+    }
+
+    fn applied(doc: &VesselDoc, a: &Action) -> VesselDoc {
+        VesselDoc::from_value(&triya_vessel::patch::apply(&doc.to_value().unwrap(), &a.params["patch"]).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_nozzle_changes_type_and_back() {
+        let (doc, r, tables) = drum();
+        for to in ["rolled", "hub", "lwn", "heavy_barrel", "studding", "coupling", "weldolet"] {
+            let d = applied(&doc, &nozzle_type(&doc, &r, &tables, "N1", to).unwrap());
+            let a = d.attachment("N1").unwrap();
+            assert_eq!(type_of(a), to);
+            let g = nozzle::resolve(&d, &r, a, &tables).unwrap_or_else(|e| panic!("{to}: {e}"));
+            // (a coupling's table has one source, and says so)
+            assert!(g.warnings.iter().all(|w| w.contains("SingleSource")), "{to}: {:?}", g.warnings);
+            assert_eq!(g.fitting.is_some(), matches!(to, "coupling" | "weldolet"));
+            // And back to a pipe neck, as a new nozzle has it.
+            let d = applied(&d, &nozzle_type(&d, &r, &tables, "N1", "pipe").unwrap());
+            let a = d.attachment("N1").unwrap();
+            assert_eq!(type_of(a), "pipe");
+            let g = nozzle::resolve(&d, &r, a, &tables).unwrap_or_else(|e| panic!("{to} and back: {e}"));
+            assert_eq!((g.neck_od, g.flange.map(|f| f.kind)), (114.3, Some(FlangeKind::Wn)), "{to}");
+            assert!((g.s_face - g.frame.s_outer - 200.0).abs() < 1e-6, "{to}");
+        }
+        assert!(nozzle_type(&doc, &r, &tables, "N1", "pipe").is_none());
+        // A 6 in nozzle made a coupling takes the largest one there is.
+        let d = applied(&doc, &nozzle_type(&doc, &r, &tables, "N3", "coupling").unwrap());
+        assert!(matches!(&d.attachment("N3").unwrap().kind, AttachmentKind::Nozzle { nps, .. } if nps == "4"));
+    }
+
+    #[test]
+    fn a_weld_end_is_bevelled_and_a_flange_takes_the_bevel_away() {
+        let (doc, ..) = drum();
+        let d = applied(&doc, &weld_end(&doc, "N1").unwrap());
+        assert!(matches!(d.attachment("N1").unwrap().kind, AttachmentKind::Nozzle { flange: None, weld_prep: Some(w), .. } if w.angle_deg == 37.5));
+        assert!(weld_end(&d, "N1").is_none(), "it is one already");
+        let d = applied(&d, &add_flange(&d, "N1", default_flange("4", 150)).unwrap());
+        assert!(matches!(d.attachment("N1").unwrap().kind, AttachmentKind::Nozzle { flange: Some(_), weld_prep: None, .. }));
+    }
+
+    #[test]
+    fn head_nozzles_take_one_level() {
+        let (doc, r, tables) = drum();
+        let ids: Vec<String> = level_group(&doc, doc.attachment("N2").unwrap()).iter().map(|a| a.id.clone()).collect();
+        assert_eq!(ids, ["N2", "N3", "N4"]);
+        assert!(level_group(&doc, doc.attachment("N1").unwrap()).is_empty());
+        let d = applied(&doc, &level_faces(&doc, &r, &tables, &ids, 3700.0).unwrap().unwrap());
+        for id in &ids {
+            let g = nozzle::resolve(&d, &r, d.attachment(id).unwrap(), &tables).unwrap();
+            assert!((face_level(&d, &g) - 3700.0).abs() < 1e-3, "{id}");
+        }
+        assert!(level_faces(&d, &r, &tables, &ids, 3700.0).unwrap().is_none(), "level already");
+        assert!(level_faces(&doc, &r, &tables, &ids, 3300.0).unwrap_err().contains("sink into the head"));
+    }
+
+    #[test]
+    fn x_and_y_place_a_head_nozzle() {
+        let (doc, ..) = drum();
+        // 0° is north, clockwise: N3 is at 120°, east and south.
+        let (x, y) = head_xy(&doc.global, doc.attachment("N3").unwrap()).unwrap();
+        assert_eq!((x, y), (346.41, -200.0));
+        let d = applied(&doc, &set_head_xy(&doc, "N3", -300.0, 400.0).unwrap());
+        let a = d.attachment("N3").unwrap();
+        assert_eq!(a.frame, Frame::ParallelToAxis { radius_mm: 500.0 });
+        assert!((a.angle_deg - 323.130102).abs() < 1e-5, "{}", a.angle_deg);
+        assert_eq!(head_xy(&d.global, a), Some((-300.0, 400.0)));
+        // The centre: the angle stays.
+        let d = applied(&d, &set_head_xy(&d, "N3", 0.0, 0.0).unwrap());
+        assert_eq!(d.attachment("N3").unwrap().frame, Frame::ParallelToAxis { radius_mm: 0.0 });
+        assert!(head_xy(&doc.global, doc.attachment("N1").unwrap()).is_none());
+        // Horizontal: right and up from the left end; 0° is up, 90° to the right.
+        let g = Global { orientation: Orientation::Horizontal, ..Global::default() };
+        let mut a = doc.attachment("N2").unwrap().clone();
+        a.angle_deg = 90.0;
+        assert_eq!(head_xy(&g, &a), Some((400.0, 0.0)));
+        a.angle_deg = 0.0;
+        assert_eq!(head_xy(&g, &a), Some((0.0, 400.0)));
     }
 }
