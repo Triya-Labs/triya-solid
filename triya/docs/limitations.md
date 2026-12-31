@@ -81,7 +81,7 @@ the browser.
   Download design* gives you a file.
 - The vessel model rides in the design's plugin data; a plain-JSON save needs
   `vessel.storage {"to": "metadata"}` first (at most 4 chunks, about 240 KiB).
-- The browser does not open FreeCAD (`.FCStd`), Rhino (`.3dm`) or OpenUSD (`.usd*`) files, nor write
+- The browser does not open FreeCAD (`.FCStd`), Rhino (`.3dm`), Creo (`.prt`, `.asm`) or OpenUSD (`.usd*`) files, nor write
   OpenUSD; the desktop app, the command line and MCP do. STEP, IGES, STL, OBJ, 3MF, PLY, GLB, DXF and
   SVG work in both. Save such a part as STEP to bring it to the browser.
 - Private tables are at most 60 KiB a design. Datasheet import reads CSV, tab-separated text

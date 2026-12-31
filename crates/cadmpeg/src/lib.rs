@@ -108,6 +108,9 @@ impl StoredShapes {
     /// is `None` too. An error, the reason, when a body of the state was not read: the bodies
     /// that were read are not the shape.
     pub fn after(&self, id: &str) -> Option<Result<solidcraft_kernel::ImportRecords, String>> {
+        if !CODECS {
+            return None; // Modified by Triya Solid: a build without the codecs.
+        }
         let file = self.0.as_deref()?;
         solidcraft_kernel::guard("cadmpeg stored shape", || Ok(file.state_after(id))).ok().flatten()
     }
@@ -116,6 +119,9 @@ impl StoredShapes {
     /// hid in FreeCAD, which the file's solids come in without. `false` for a feature inside a
     /// PartDesign body, which FreeCAD shows only through its body, and for one with no shape.
     pub fn hidden(&self, id: &str) -> bool {
+        if !CODECS {
+            return false; // Modified by Triya Solid: a build without the codecs.
+        }
         let Some(file) = self.0.as_deref() else { return false };
         solidcraft_kernel::guard("cadmpeg stored shape", || Ok(file.hidden_after(id))).unwrap_or(false)
     }

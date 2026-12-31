@@ -131,6 +131,8 @@ pub(crate) struct Run<'a> {
     /// Where each body is placed: (its occurrence path, its definition's body name). An
     /// exchanger's bodies live in components, which `hide_bodies` names by path.
     pub(crate) places: BTreeMap<String, (Vec<u64>, String)>,
+    /// The views [`Run::draw_once`] has drawn.
+    drawn: BTreeSet<String>,
 }
 
 impl Run<'_> {
@@ -203,6 +205,23 @@ impl Run<'_> {
             self.report.replaced += 1;
         }
         registry::delete(s, &theirs.into_iter().map(|(_, id)| id).collect::<Vec<_>>())
+    }
+
+    /// Draws the sheet of `view` before its first dimension is added: each one keeps clear of the
+    /// view's lines, and since v0.78 a linear dimension on a view that isn't drawn yet draws all of
+    /// it, twice for each dimension (vessel A's set took 57 s instead of 6 s). In a design with
+    /// components every edit places the model anew, so before each later dimension the drawn
+    /// view is told that it still shows the same, which draws nothing.
+    pub(crate) fn draw_once(&mut self, s: &mut Session, view: &str) {
+        let Some(id) = solidcraft_engine::doc::ids::decode(view) else { return };
+        let Ok(d) = s.drawing("vessel.ga.update").cloned() else { return };
+        let Some(v) = d.view(id) else { return };
+        if self.drawn.insert(view.to_string()) {
+            // Only fills the session's cache: a sheet that can't be drawn says so where it is shown.
+            let _ = solidcraft_engine::drawing_scene::as_shown(s, &d, v.sheet);
+        } else if !s.doc.occurrences.is_empty() {
+            let _ = solidcraft_engine::drawing_scene::standing(s, &d);
+        }
     }
 
     /// The model end an analytic view point is: the corner or circle centre there, else the
@@ -388,6 +407,7 @@ fn compose(
         finder,
         bodies,
         places: places_of(s),
+        drawn: BTreeSet::new(),
     };
     run.reg.vessel = m.doc.id.clone();
     // Last run's data goes: it is drawn again from the vessel.
@@ -745,29 +765,12 @@ fn number_in(text: &str, value: f64) -> Option<(usize, usize, usize)> {
     None
 }
 
-/// Centre marks and lines the user added or edited stay on the view while it is dimensioned: its
-/// sheet is drawn once here, and every dimension added reads that drawing ([`Run::lift`]).
-fn draw_once_for_kept_centres(s: &mut Session, view: &str) {
-    let Some(view) = solidcraft_engine::doc::ids::decode(view) else { return };
-    let Ok(d) = s.drawing("vessel.ga.update").cloned() else { return };
-    let Some(v) = d.view(view) else { return };
-    let kept = v.centre_marks.is_some()
-        || d.centre_marks.iter().any(|m| m.view == view)
-        || d.centre_lines.iter().any(|l| l.view == view)
-        || d.centre_circles.iter().any(|c| c.view == view);
-    if kept {
-        // Only fills the session's cache: a sheet that can't be drawn says so where it is shown.
-        let _ = solidcraft_engine::drawing_scene::as_shown(s, &d, v.sheet);
-    }
-}
-
 /// Dimensions, marks, notes, the title and centre lines of one view.
 fn annotate(s: &mut Session, run: &mut Run, k: ViewKind, av: &View, frame: &ViewFrame, basis: &Basis) {
     let r = role(k);
     if let Err(e) = run.lift(s, &format!("centre.{r}")) {
         run.warn(format!("{r}: centre lines: {e}"));
     }
-    draw_once_for_kept_centres(s, &frame.id);
     let mut used: BTreeSet<String> = BTreeSet::new();
     let mut unique = |base: String| {
         let mut key = base.clone();
@@ -824,6 +827,7 @@ fn annotate(s: &mut Session, run: &mut Run, k: ViewKind, av: &View, frame: &View
         }
         let mut refused = false;
         run.keyed(s, key, "dimension", |s, run| {
+            run.draw_once(s, &frame.id);
             let r = crate::call(s, "drawing.dimension.add", p).inspect_err(|_| refused = true)?;
             run.report.dimensions += 1;
             Ok(crate::text(&r, "dimension"))

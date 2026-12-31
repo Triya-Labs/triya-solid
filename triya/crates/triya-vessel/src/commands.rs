@@ -519,8 +519,23 @@ pub(crate) fn sub(s: &mut Session, call: &CommandCall) -> solidcraft_engine::Res
     let spec = solidcraft_engine::find_command(&call.id).ok_or_else(|| EngineError::UnknownCommand(call.id.clone()))?;
     (spec.enabled)(s).map_err(|why| EngineError::Disabled(spec.id.to_string(), why))?;
     let r = (spec.run)(s, &call.params)?;
+    if call.id == "solid.coil" {
+        number_in_kernel_order(s);
+    }
     s.refresh();
     Ok(r)
+}
+
+/// Number the faces of the coil just made in the kernel's order, not by their place. By place, two
+/// turns' faces level with each other are told apart on a mesh of the whole coil at 0.01 mm (v0.78's
+/// `naming::PieceCentres`): millions of triangles and 14 s in the browser, each time a changed coil
+/// is saved or sent back by the worker. A coil is one screw sweep, whose faces the kernel always
+/// gives in the same order. The setting is SolidCraft's own, saved in the design and followed by
+/// unmodified SolidCraft, so a face has the same name in both.
+fn number_in_kernel_order(s: &mut Session) {
+    if let Some(coil) = s.doc_mut().features.last_mut() {
+        coil.kernel_piece_order = true;
+    }
 }
 
 /// The timeline folder name the vessel's features are kept in.
