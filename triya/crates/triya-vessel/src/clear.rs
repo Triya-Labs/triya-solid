@@ -79,6 +79,8 @@ impl Touch {
 struct Body<'a> {
     st: &'a Station,
     edges: Vec<[P2; 2]>,
+    /// The cylinder that holds it: its radius (about the vessel's axis), bottom and top.
+    round: [f64; 3],
     /// Hollow: what stands inside it touches nothing (a skirt).
     hollow: bool,
 }
@@ -126,11 +128,13 @@ fn flatten(segs: &[Seg]) -> Vec<[P2; 2]> {
     out
 }
 
+/// The distance from `q` to an edge, squared.
 fn to_edge(q: P2, [a, b]: [P2; 2]) -> f64 {
     let (d, v) = ([b[0] - a[0], b[1] - a[1]], [q[0] - a[0], q[1] - a[1]]);
     let l2 = d[0] * d[0] + d[1] * d[1];
     let k = if l2 > 0.0 { ((v[0] * d[0] + v[1] * d[1]) / l2).clamp(0.0, 1.0) } else { 0.0 };
-    (v[0] - k * d[0]).det_hypot(v[1] - k * d[1])
+    let off = [v[0] - k * d[0], v[1] - k * d[1]];
+    off[0] * off[0] + off[1] * off[1]
 }
 
 impl<'a> Body<'a> {
@@ -142,7 +146,21 @@ impl<'a> Body<'a> {
         } else {
             flatten(&emit::profile(st).ok()?)
         };
-        Some(Body { st, edges, hollow: st.kind == "skirt" })
+        let ends = || edges.iter().flatten();
+        let round = [
+            ends().map(|p| p[0]).fold(0.0, f64::max) + norm(st.shift_at(st.z_to)),
+            ends().map(|p| p[1]).fold(f64::INFINITY, f64::min),
+            ends().map(|p| p[1]).fold(f64::NEG_INFINITY, f64::max),
+        ];
+        Some(Body { st, edges, round, hollow: st.kind == "skirt" })
+    }
+
+    /// At least how far a point is from it: to the cylinder that holds it.
+    fn at_least(&self, ax: V3, p: V3) -> f64 {
+        let p = sub(p, self.st.axis_offset);
+        let z = dot(p, ax);
+        let [r, z0, z1] = self.round;
+        (norm(sub(p, mul(ax, z))) - r).max(z0 - z).max(z - z1).max(0.0)
     }
 
     fn place(&self, ax: V3, p: V3) -> Place {
@@ -152,7 +170,7 @@ impl<'a> Body<'a> {
         // The profile's edges further out at the same height.
         let beyond =
             self.edges.iter().filter(|[a, b]| (a[1] <= z) != (b[1] <= z) && a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) >= q[0]).count();
-        let gap = || self.edges.iter().map(|e| to_edge(q, *e)).fold(f64::INFINITY, f64::min);
+        let gap = || self.edges.iter().map(|e| to_edge(q, *e)).fold(f64::INFINITY, f64::min).sqrt();
         match beyond {
             0 => Place::Out(gap()),
             n if self.hollow && n % 2 == 0 => Place::Within(gap()),
@@ -222,8 +240,9 @@ fn ends(gl: &Global, a: &Attachment, g: &NozzleGeom) -> Option<Ends> {
     (reach.is_finite()).then_some(Ends { points, centre, reach })
 }
 
-/// The part and element nearest each other, and their distance, with the nozzle `longer`.
-fn nearest(ax: V3, bodies: &[Body<'_>], e: &Ends, g: &NozzleGeom, longer: f64) -> Option<(End, usize, f64)> {
+/// The part and element nearest each other, and their distance, with the nozzle `longer`; `None`
+/// when nothing is within `limit`.
+fn nearest(ax: V3, bodies: &[Body<'_>], e: &Ends, g: &NozzleGeom, longer: f64, limit: f64) -> Option<(End, usize, f64)> {
     let by = mul(g.frame.dir, longer);
     let centre = add(e.centre, by);
     let mut best: Option<(End, usize, f64)> = None;
@@ -231,18 +250,17 @@ fn nearest(ax: V3, bodies: &[Body<'_>], e: &Ends, g: &NozzleGeom, longer: f64) -
         // Its host's pads stand on its outside.
         let pads = if b.st.id == g.host { g.pads(0.0) } else { Vec::new() };
         let thick = pads.last().map_or(0.0, |p| p.2);
-        // Far from a cylinder that holds the element: nothing to look at.
-        let c = sub(centre, b.st.axis_offset);
-        let z = dot(c, ax);
-        let shift = norm(b.st.shift_at(b.st.z_to));
-        let rho = norm(sub(c, mul(ax, z))) - b.edges.iter().map(|x| x[0][0]).fold(0.0, f64::max) - shift;
-        let past = (b.st.z_from - z).max(z - b.st.z_to) - b.st.thickness;
-        if !b.hollow && rho.max(0.0).det_hypot(past.max(0.0)) > e.reach + thick + best.map_or(1000.0, |x| x.2) {
+        // (which side of a skirt a point is on counts however far it is)
+        let far = |p: V3, reach: f64, best: Option<(End, usize, f64)>| b.at_least(ax, p) > best.map_or(limit, |x| x.2) + thick + reach;
+        if !b.hollow && far(centre, e.reach, best) {
             continue;
         }
         let (mut within, mut without) = (None, None);
         for (part, p) in &e.points {
             let p = add(*p, by);
+            if !b.hollow && far(p, 0.0, best) {
+                continue;
+            }
             let d = match b.place(ax, p) {
                 Place::In => 0.0,
                 Place::Within(d) => {
@@ -262,7 +280,7 @@ fn nearest(ax: V3, bodies: &[Body<'_>], e: &Ends, g: &NozzleGeom, longer: f64) -
                     }
                 }
             };
-            if best.is_none_or(|x| d < x.2) {
+            if d <= limit && best.is_none_or(|x| d < x.2) {
                 best = Some((*part, i, d));
             }
         }
@@ -280,9 +298,9 @@ pub fn touches(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom, cl
     let e = ends(&doc.global, a, g)?;
     let ax = vessel_axis(doc.global.orientation);
     let bodies: Vec<Body<'_>> = r.stations.iter().filter_map(Body::new).collect();
-    let near = |longer: f64| nearest(ax, &bodies, &e, g, longer);
-    let (part, i, distance) = near(0.0).filter(|x| x.2 <= clearance.max(1e-6))?;
-    let clear = |longer: f64| near(longer).is_none_or(|x| x.2 >= clearance.max(1.0));
+    let (part, i, distance) = nearest(ax, &bodies, &e, g, 0.0, clearance.max(1e-6))?;
+    let gap = clearance.max(1.0);
+    let clear = |longer: f64| nearest(ax, &bodies, &e, g, longer, gap).is_none_or(|x| x.2 >= gap);
     // Doubling, then halving.
     let mut hi = 5.0;
     while hi < 1e4 && !clear(hi) {

@@ -568,6 +568,7 @@ fn lean_op(doc: &VesselDoc, id: &str, to: Option<Lean>) -> Option<Value> {
     let AttachmentKind::Nozzle { lean, .. } = &doc.attachments[j].kind else { return None };
     let path = pointer(&["attachments", &j.to_string(), "lean"]);
     match to.filter(|l| *l != Lean::default()) {
+        Some(l) if *lean == Some(l) => None,
         Some(l) => Some(json!({"op": "add", "path": path, "value": l})),
         None => lean.map(|_| json!({"op": "remove", "path": path})),
     }
