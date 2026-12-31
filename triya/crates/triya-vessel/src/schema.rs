@@ -371,6 +371,23 @@ pub struct SeamNearReply {
     pub azimuth_deg: Option<f64>,
 }
 
+/// A nozzle's outer end against an element of the vessel.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct EndNearReply {
+    /// The nozzle.
+    pub id: String,
+    /// flange | bolts | cover | weld_end.
+    pub part: String,
+    pub element: String,
+    /// The gap; 0: they touch.
+    pub distance_mm: f64,
+    /// The `projection.mm` (in whole 5 mm) that stands it clear; absent when none does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub projection_mm: Option<f64>,
+    /// The finding in words.
+    pub text: String,
+}
+
 /// One rolled ring of a shell element's plate layout (Plan-2 D1.1).
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct PlateRingReply {
@@ -405,6 +422,9 @@ pub struct CheckReply {
     /// Nozzles whose footprint comes closer than `seam_clearance_mm` to a girth or longitudinal
     /// seam.
     pub seam_near: Vec<SeamNearReply>,
+    /// Nozzles whose flange, bolts, cover or weld end touches an element of the vessel, or comes
+    /// closer to it than `clearance_mm`.
+    pub ends_near: Vec<EndNearReply>,
     /// Attachments that cannot be placed.
     pub errors: Vec<ProblemReply>,
     /// Attachments with no envelope yet (checked from Phase D2).

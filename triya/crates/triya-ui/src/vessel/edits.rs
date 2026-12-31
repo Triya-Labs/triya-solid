@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use triya_stdlib::{FlangeKind, TableSet};
 use triya_vessel::eval::{Resolved, Seat};
 use triya_vessel::model::{
-    Attachment, AttachmentKind, AxialRef, ElementKind, Fitting, FlangeStandard, Frame, Global, NeckType, Orientation, ProjectionFrom, VesselDoc,
+    Attachment, AttachmentKind, AxialRef, ElementKind, Fitting, FlangeStandard, Frame, Global, Lean, NeckType, Orientation, ProjectionFrom, VesselDoc,
 };
 use triya_vessel::nozzle::{self, NozzleGeom, V3, default_projection_mm, frame_fits, seat_frame};
 use triya_vessel::patch::escape;
@@ -421,7 +421,10 @@ pub fn face_level(doc: &VesselDoc, g: &NozzleGeom) -> f64 {
 /// `a` among them (couplings and outlets have their table's length).
 pub fn level_group<'a>(doc: &'a VesselDoc, a: &Attachment) -> Vec<&'a Attachment> {
     let takes = |b: &Attachment| {
-        b.host == a.host && matches!(b.frame, Frame::ParallelToAxis { .. }) && matches!(b.kind, AttachmentKind::Nozzle { fitting: None, .. })
+        b.host == a.host
+            && matches!(b.frame, Frame::ParallelToAxis { .. })
+            && b.lean() == Lean::default()
+            && matches!(b.kind, AttachmentKind::Nozzle { fitting: None, .. })
     };
     if takes(a) { doc.attachments.iter().filter(|b| takes(b)).collect() } else { Vec::new() }
 }
@@ -633,6 +636,45 @@ pub fn default_pad() -> Value {
     json!({"width_mm": 100.0, "thickness_mm": 10.0})
 }
 
+/// Give nozzle `id` the frame `f`, leaning no way.
+pub fn set_frame(doc: &VesselDoc, id: &str, f: Value) -> Option<Action> {
+    let mut ops = vec![json!({"op": "add", "path": pointer(&["attachments", &attachment_index(doc, id)?.to_string(), "frame"]), "value": f})];
+    ops.extend(lean_op(doc, id, None));
+    Some(Action::set(ops))
+}
+
+/// The patch that sets a nozzle's `lean`, or takes it away; `None` when it has none to take.
+fn lean_op(doc: &VesselDoc, id: &str, to: Option<Lean>) -> Option<Value> {
+    let j = attachment_index(doc, id)?;
+    let AttachmentKind::Nozzle { lean, .. } = &doc.attachments[j].kind else { return None };
+    let path = pointer(&["attachments", &j.to_string(), "lean"]);
+    match to.filter(|l| *l != Lean::default()) {
+        Some(l) if *lean == Some(l) => None,
+        Some(l) => Some(json!({"op": "add", "path": path, "value": l})),
+        None => lean.map(|_| json!({"op": "remove", "path": path})),
+    }
+}
+
+/// Lean nozzle `id` this far in all along the vessel (on a head: away from its axis) and sideways.
+/// Along a shell a radial nozzle becomes a `tilted` one, which the view's tilt handle turns too.
+pub fn set_lean(doc: &VesselDoc, id: &str, to: Lean) -> Option<Action> {
+    let j = attachment_index(doc, id)?;
+    let a = &doc.attachments[j];
+    let Lean { tilt_deg, side_deg } = to;
+    let mut ops = Vec::new();
+    let lean = if matches!(a.frame, Frame::Radial | Frame::Tilted { .. }) {
+        let f = if to == Lean::default() { Frame::Radial } else { Frame::Tilted { tilt_deg } };
+        if f != a.frame {
+            ops.push(json!({"op": "add", "path": pointer(&["attachments", &j.to_string(), "frame"]), "value": f}));
+        }
+        Lean { tilt_deg: 0.0, side_deg }
+    } else {
+        to
+    };
+    ops.extend(lean_op(doc, id, Some(lean)));
+    (!ops.is_empty()).then(|| Action::set(ops))
+}
+
 /// The width beyond a neck of `neck_od` of a pad of outside diameter `od`.
 pub fn pad_width(od: f64, neck_od: f64) -> Option<f64> {
     Some(round3((od - neck_od) / 2.0)).filter(|w| *w > 0.0)
@@ -668,6 +710,7 @@ pub fn rehost(doc: &VesselDoc, r: &Resolved, id: &str, host: &str) -> Option<Act
         && !frame_fits(new, &a.frame)
     {
         ops.push(json!({"op": "add", "path": pointer(&["attachments", &js, "frame"]), "value": seat_frame(new, 0.0)}));
+        ops.extend(lean_op(doc, id, None));
     }
     Some(Action::set(ops))
 }

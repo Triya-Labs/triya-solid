@@ -71,7 +71,7 @@ pub const MAX_STEPS: usize = 10_000;
 /// `rho` of a conic that is exactly a quarter ellipse: weight `w = cos 45°`, `rho = w / (1 + w)`.
 pub const QUARTER_ELLIPSE_RHO: f64 = std::f64::consts::SQRT_2 - 1.0;
 
-type P2 = [f64; 2];
+pub(crate) type P2 = [f64; 2];
 
 /// One piece of a profile, in sketch coordinates (radius, axial).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -347,6 +347,14 @@ pub(crate) fn within_profile(st: &Station, off: f64, beyond: f64) -> Result<Opti
             }
             segs.push(Seg::Line(b, [0.0, -beyond]));
             cone_to_z(st, segs)
+        }
+        ("flat_cover", Profile::Straight) if st.cover.is_some() => {
+            // A plane: the inside of a cylinder wide enough for whatever leans through the cover.
+            let (z, base) = match st.cover {
+                Some(HeadSide::CrownAtStart) => (st.z_to - off, st.z_to + beyond),
+                _ => (st.z_from + off, st.z_from - beyond),
+            };
+            closed(&[[0.0, base], [beyond, base], [beyond, z], [0.0, z]])
         }
         _ => return Ok(None),
     };

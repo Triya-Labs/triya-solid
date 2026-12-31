@@ -214,8 +214,11 @@ fn every_host(host: &str) -> (Value, &'static str) {
     (json!({"schema": "triya.vessel/1.0", "id": "T8", "elements": els}), on)
 }
 
-const SHELL_FRAMES: [&str; 5] = ["radial", "hillside", "tangential", "tilt+30", "tilt-30"];
-const HEAD_FRAMES: [&str; 4] = ["axial 0", "axial 450", "normal 0", "normal 450"];
+/// A frame, and how the nozzle leans from it: `along/sideways` in degrees.
+const SHELL_FRAMES: [&str; 9] =
+    ["radial", "hillside", "tangential", "tilt+30", "tilt-30", "square", "radial 0/35", "hillside 30/-25", "square -20/20"];
+const HEAD_FRAMES: [&str; 8] =
+    ["axial 0", "axial 450", "normal 0", "normal 450", "axial 0 45/0", "axial 450 30/0", "axial 300 -30/25", "normal 300 0/40"];
 
 /// One nozzle, added as the panel adds it (its projection left to the default) and regenerated:
 /// `"S1, radial, 12, set_in, 0, pad, WN"` = host, frame, NPS, attachment, inside projection, `pad` or
@@ -223,7 +226,12 @@ const HEAD_FRAMES: [&str; 4] = ["axial 0", "axial 450", "normal 0", "normal 450"
 fn try_one(what: &str) -> Option<String> {
     let w: Vec<&str> = what.split(", ").collect();
     let [host, frame, nps, attach, inside, pad, end] = w[..] else { panic!("{what}") };
+    let (frame, lean) = frame.rsplit_once(' ').filter(|x| x.1.contains('/')).unwrap_or((frame, "0/0"));
+    let (tilt, side) = lean.split_once('/').map(|(t, s)| (t.parse::<f64>().unwrap(), s.parse::<f64>().unwrap())).unwrap();
     let f = match frame {
+        "square" => json!({"type": "square_to_wall"}),
+        "axial 300" => json!({"type": "parallel_to_axis", "radius_mm": 300}),
+        "normal 300" => json!({"type": "head_radial_at_r", "radius_mm": 300}),
         "radial" => json!({"type": "radial"}),
         "hillside" => json!({"type": "hillside", "offset_mm": 300}),
         "tangential" => json!({"type": "tangential"}),
@@ -236,9 +244,12 @@ fn try_one(what: &str) -> Option<String> {
         _ => panic!("{what}"),
     };
     let (doc, on) = every_host(host);
-    let at = if SHELL_FRAMES.contains(&frame) { 450 } else { 0 };
+    let at = if frame.starts_with("axial") || frame.starts_with("normal") { 0 } else { 450 };
     let mut a = json!({"id": "N1", "kind": "nozzle", "host": on, "axial": {"ref": "host_from", "mm": at}, "angle_deg": 60, "frame": f,
         "nps": nps, "schedule": "STD", "attach": attach, "inside_projection_mm": inside.parse::<f64>().unwrap()});
+    if (tilt, side) != (0.0, 0.0) {
+        a["lean"] = json!({"tilt_deg": tilt, "side_deg": side});
+    }
     if pad == "pad" {
         a["pad"] = json!({"width_mm": 50, "thickness_mm": 10});
     }
@@ -284,6 +295,18 @@ fn nozzles_join_on_every_host_in_every_frame() {
         "hemispherical, axial 450, 12, set_on, 0, pad, WN",
         "CH, axial 450, 2, set_in, 5, bare, weld-end",
         "FC, axial 450, 12, set_in, 150, pad, WN",
+        // Leaning.
+        "S1, radial 0/35, 12, set_in, 0, pad, WN",
+        "S1, hillside 30/-25, 2, set_on, 0, bare, weld-end",
+        "S1, hillside 30/-25, 12, set_in, 150, pad, WN",
+        "CO, square, 12, set_in, 0, pad, WN",
+        "CO, square -20/20, 2, set_in, 5, bare, WN",
+        "EC, square, 12, set_in, 0, bare, WN",
+        "ellipsoidal_2_1, axial 450 30/0, 12, set_in, 0, pad, WN",
+        "asme_fd, axial 300 -30/25, 12, set_in, 0, bare, WN",
+        "hemispherical, normal 300 0/40, 2, set_on, 0, pad, weld-end",
+        "CH, axial 300 20/25, 2, set_in, 150, bare, WN",
+        "FC, axial 0 45/0, 12, set_in, 0, pad, WN",
     ]
     .iter()
     .filter_map(|what| try_one(what))
@@ -292,16 +315,28 @@ fn nozzles_join_on_every_host_in_every_frame() {
 }
 
 #[test]
-#[ignore = "every combination, 840 vessels: about 20 minutes on 4 cores (SWEEP_HOSTS=\"S1 EC\" for some hosts)"]
+#[ignore = "every combination, 840 vessels: about 20 minutes on 4 cores (SWEEP_HOSTS=\"S1 EC\" for some hosts, SWEEP_FRAMES=/ for the leaning ones)"]
 fn sweep_every_combination() {
     let hosts = std::env::var("SWEEP_HOSTS").unwrap_or("S1 CO CB EC ellipsoidal_2_1 asme_fd hemispherical CH FC".into());
+    let some = std::env::var("SWEEP_FRAMES").unwrap_or_default();
     let (mut n, mut bad) = (0, Vec::new());
     for host in hosts.split(' ') {
         let on_shell = matches!(host, "S1" | "CO" | "CB" | "EC");
         for frame in if on_shell { &SHELL_FRAMES[..] } else { &HEAD_FRAMES[..] } {
+            if !frame.contains(&some) {
+                continue;
+            }
             for nps in ["2", "12", "24"] {
                 // A 24" neck offset this far leaves the shell; slanted down, it is longer than the cone.
                 if nps == "24" && (matches!(*frame, "hillside" | "tangential") || *frame == "tilt-30" && host != "S1") {
+                    continue;
+                }
+                // Leaning, a 24" one leaves most hosts, and these run into the wall inside: they are refused.
+                let refused = matches!(
+                    (host, *frame, nps),
+                    ("CH", "axial 0 45/0" | "axial 300 -30/25", _) | ("CH", "normal 300 0/40", "12") | ("hemispherical", "axial 300 -30/25", "12")
+                );
+                if refused || nps == "24" && frame.contains('/') {
                     continue;
                 }
                 for (attach, inside) in [("set_in", 0), ("set_in", 5), ("set_in", 150), ("set_on", 0)] {
