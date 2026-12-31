@@ -25,6 +25,9 @@
 //! - `tilted`: `u` turned about the circumferential tangent through the point where the axis
 //!   meets the shell's outside at the elevation (positive tilt points toward +axis); `s = 0`
 //!   where the axis crosses the vessel axis.
+//! - `square_to_wall`: square to the outside surface at the elevation (on a cylinder: radial).
+//!
+//! An `offset_mm` below 0 is to the other side.
 //!
 //! On a head (`axial` is not used; the head is the host):
 //! A flat cover that closes an end counts as a head whose tangent line is its inside face, and a
@@ -33,6 +36,14 @@
 //!   in the head's tangent-line plane.
 //! - `head_radial_at_r`: normal to the head's outside surface where that surface is
 //!   `radius_mm` from the axis; `s = 0` on the outside surface.
+//!
+//! # Lean
+//! `lean` turns any of these about the point where its axis leaves the host's outside, which stays
+//! where it is. Its two angles are what the views square to them show: the axis runs along
+//! `d + tan(tilt) a + tan(side) t`, with `d` the frame's direction, `a` along the vessel (on a head:
+//! away from the vessel's axis, down the dish) and `t` as above. A `tilted` frame's own tilt adds
+//! to `tilt_deg`. `s = 0` is then where the axis comes nearest the vessel's (a head: as its frame
+//! says).
 //!
 //! # Projection
 //! The flange face is `projection.mm` along the axis from: `cl`, the frame's reference (`s = 0`
@@ -58,7 +69,7 @@ use triya_stdlib::{FlangeKind, TableSet};
 use crate::emit::{self, CommandCall};
 use crate::eval::{HeadShape, HeadSide, Profile, Resolved, Seat, Station};
 use crate::model::{
-    AngleSense, AngleZero, Attachment, AttachmentKind, AxialRef, Facing, Fitting, FlangeStandard, Frame, Global, NeckType, NozzleAttach,
+    AngleSense, AngleZero, Attachment, AttachmentKind, AxialRef, Facing, Fitting, FlangeStandard, Frame, Global, Lean, NeckType, NozzleAttach,
     NozzleFlange, Orientation, ProjectionFrom, VesselDoc,
 };
 use crate::{Result, VesselError};
@@ -278,14 +289,48 @@ pub fn seat_frame(host: &Station, radius_mm: f64) -> Frame {
     if host.takes() == Some(Seat::Head) { Frame::ParallelToAxis { radius_mm } } else { Frame::Radial }
 }
 
+/// The outward normal of the host's outside surface at `p` (world, on it), from its slope along
+/// each of `dirs` (unit and square to each other).
+fn wall_normal<const N: usize>(host: &Station, ax: V3, p: V3, dirs: [V3; N]) -> Option<V3> {
+    let h = 1e-4 * (host.r_from.max(host.r_to) + host.thickness);
+    let mut n = [0.0; 3];
+    for d in dirs {
+        let at = |k: f64| surface_at(host, ax, add(p, mul(d, k)), host.thickness);
+        n = add(n, mul(d, (at(h)? - at(-h)?) / (2.0 * h)));
+    }
+    unit(n)
+}
+
+/// How far back along `dir` from `p` (on the host's outside) the line is inside the vessel.
+fn back_inside(host: &Station, ax: V3, p: V3, dir: V3) -> Option<f64> {
+    let step = (host.thickness / 4.0).max(0.05);
+    let mut s = 0.0;
+    while s > -2.0 * (host.r_from.max(host.r_to) + host.thickness) {
+        s -= step;
+        if surface_at(host, ax, add(p, mul(dir, s)), 0.0).is_some_and(|v| v < 0.0) {
+            return Some(s - step);
+        }
+    }
+    None
+}
+
+/// The point of the line through `p` along `d` nearest the axis `ax` through `centre`.
+fn nearest_to_axis(p: V3, d: V3, centre: V3, ax: V3) -> Option<V3> {
+    let across = sub(d, mul(ax, dot(d, ax)));
+    let k = dot(across, across);
+    (k > 1e-9).then(|| sub(p, mul(d, dot(sub(p, centre), across) / k)))
+}
+
 /// The axis of nozzle `a` on `host`, for a neck of outside diameter `neck_od`.
 pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result<NozzleFrame> {
     let ax = vessel_axis(g.orientation);
     let u = azimuth(g, a.angle_deg);
     let t = cross(ax, u);
+    let lean = Some(a.lean()).filter(|l| l.side_deg != 0.0 || l.tilt_deg != 0.0 && !matches!(a.frame, Frame::Tilted { .. }));
+    let lean = lean.or_else(|| Some(a.lean()).filter(|l| matches!(a.frame, Frame::Tilted { tilt_deg } if tilt_deg != l.tilt_deg)));
     let cyl_like = matches!(host.kind, "cylinder" | "cone");
     let head_like = host.kind == "head" || host.closes() || host.cover.is_some();
-    let cyl_frame = matches!(a.frame, Frame::Radial | Frame::Hillside { .. } | Frame::Tangential { .. } | Frame::Tilted { .. });
+    let cyl_frame = !a.frame.on_head();
     let kind = match (cyl_frame, cyl_like, head_like) {
         (true, true, _) => "cylinder",
         (false, _, true) => "head",
@@ -294,6 +339,8 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
         _ => return Err(VesselError::NotSupportedYet(format!("nozzle `{}` on a {} (`{}`)", a.id, host.kind, host.id))),
     };
     let mut ro = host.r_from + host.thickness;
+    // A point of the vessel's axis at the nozzle's place, and what the axis is square to there.
+    let mut centre = [0.0; 3];
     let (origin, dir, s_cavity) = match (kind, a.frame) {
         ("cylinder", f) => {
             let z = match a.axial.reference {
@@ -305,10 +352,19 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
             let slope = host.half_apex_deg.filter(|_| host.eccentric.is_none());
             ro = ri + host.thickness / slope.map_or(1.0, |d| d.to_radians().det_cos());
             let on_axis = add(mul(ax, z), host.shift_at(z));
+            centre = on_axis;
             match f {
                 Frame::Radial => (on_axis, u, 0.0),
+                Frame::SquareToWall if host.kind == "cylinder" => (on_axis, u, 0.0),
+                Frame::SquareToWall => {
+                    let p = add(on_axis, mul(u, ro));
+                    let d = wall_normal(host, ax, add(p, host.axis_offset), [u, t, ax])
+                        .ok_or_else(|| invalid(a, "the wall has no one direction there"))?;
+                    let o = nearest_to_axis(p, d, on_axis, ax).ok_or_else(|| invalid(a, "the wall is square to the vessel's axis there"))?;
+                    (o, d, 0.0)
+                }
                 Frame::Hillside { offset_mm } | Frame::Tangential { offset_mm: Some(offset_mm) } => {
-                    if offset_mm + neck_od / 2.0 > ri + 1e-9 {
+                    if offset_mm.abs() + neck_od / 2.0 > ri + 1e-9 {
                         return Err(invalid(
                             a,
                             format!("the offset {offset_mm} mm puts the neck (OD {neck_od}) outside the shell's inside radius {ri}"),
@@ -317,6 +373,8 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
                     (add(on_axis, mul(t, offset_mm)), u, 0.0)
                 }
                 Frame::Tangential { offset_mm: None } => (add(on_axis, mul(t, ri - neck_od / 2.0)), u, 0.0),
+                // (leaning sideways too: the whole lean is made below, from the radial)
+                Frame::Tilted { .. } if lean.is_some() => (on_axis, u, 0.0),
                 Frame::Tilted { tilt_deg } => {
                     let (s, c) = tilt_deg.to_radians().det_sin_cos();
                     let d = add(mul(u, c), mul(ax, s));
@@ -348,37 +406,44 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
                     let w = crossing(host, ax, start, ax_out, 0.0, 4.0 * (rs + host.thickness), host.thickness)
                         .ok_or_else(|| invalid(a, "cannot find the head's outside surface"))?;
                     let p = add(start, mul(ax_out, w));
-                    let h = 1e-4 * (rs + host.thickness);
-                    let grad = |dv: V3| -> Option<f64> {
-                        Some(
-                            (surface_at(host, ax, add(p, mul(dv, h)), host.thickness)? - surface_at(host, ax, sub(p, mul(dv, h)), host.thickness)?)
-                                / (2.0 * h),
-                        )
-                    };
-                    let n = match (grad(u), grad(ax_out)) {
-                        (Some(gu), Some(ga)) => unit(add(mul(u, gu), mul(ax_out, ga))),
-                        _ => None,
-                    }
-                    .ok_or_else(|| invalid(a, "the head's surface normal is undefined there"))?;
+                    let n = wall_normal(host, ax, p, [u, ax_out]).ok_or_else(|| invalid(a, "the head's surface normal is undefined there"))?;
                     // Back inside: along −n until inside the inside surface (within the radius).
-                    let mut s_cav = None;
-                    let step = (host.thickness / 4.0).max(0.05);
-                    let mut s = 0.0;
-                    while s > -2.0 * (rs + host.thickness) {
-                        s -= step;
-                        if surface_at(host, ax, add(p, mul(n, s)), 0.0).is_some_and(|v| v < 0.0) {
-                            s_cav = Some(s - step);
-                            break;
-                        }
-                    }
-                    (p, n, s_cav.ok_or_else(|| invalid(a, "the normal does not enter the vessel"))?)
+                    let s_cav = back_inside(host, ax, p, n).ok_or_else(|| invalid(a, "the normal does not enter the vessel"))?;
+                    (p, n, s_cav)
                 }
                 _ => return Err(invalid(a, "on a head, use `parallel_to_axis` or `head_radial_at_r`")),
             }
         }
         (kind, _) => return Err(VesselError::NotSupportedYet(format!("nozzle `{}` on a {kind} (`{}`)", a.id, host.id))),
     };
-    let origin = add(origin, host.axis_offset);
+    let mut origin = add(origin, host.axis_offset);
+    let (mut dir, mut s_cavity) = (dir, s_cavity);
+    if let Some(l) = lean {
+        let reach = 4.0 * (ro + host.thickness) + host.length() + 1000.0;
+        let s = crossing(host, ax, origin, dir, s_cavity, s_cavity + reach, host.thickness)
+            .ok_or_else(|| invalid(a, "the axis does not meet the host's outside surface"))?;
+        let p = add(origin, mul(dir, s));
+        // Along the vessel, or away from its axis down a head's dish.
+        let out = head_tl(host).map_or(1.0, |h| h.1);
+        let along = if kind == "head" { mul(cross(t, dir), out) } else { cross(dir, t) };
+        let along = unit(along).ok_or_else(|| invalid(a, "its frame has no direction to lean in there"))?;
+        if l.tilt_deg.abs() >= 89.0 {
+            return Err(invalid(a, format!("it leans {:.0}° in all; the most is 89°", l.tilt_deg)));
+        }
+        let lean = |deg: f64| deg.to_radians().det_tan();
+        dir = unit(add(dir, add(mul(along, lean(l.tilt_deg)), mul(t, lean(l.side_deg))))).ok_or_else(|| invalid(a, "it has no direction"))?;
+        origin = match a.frame {
+            Frame::ParallelToAxis { .. } => {
+                let (tl, ..) = head_tl(host).ok_or_else(|| invalid(a, "the host head is not resolved"))?;
+                let down = dot(dir, ax);
+                sub(p, mul(dir, (dot(p, ax) - tl) / down))
+            }
+            Frame::HeadRadialAtR { .. } => p,
+            _ => nearest_to_axis(p, dir, add(centre, host.axis_offset), ax).ok_or_else(|| invalid(a, "it runs along the vessel's axis"))?,
+        };
+        s_cavity = dot(sub(p, origin), dir)
+            + back_inside(host, ax, p, dir).ok_or_else(|| invalid(a, "leaning this far it does not reach the inside of the vessel; lean it less"))?;
+    }
     let reach = 4.0 * (ro + host.thickness) + host.length() + 1000.0;
     let s_inner = crossing(host, ax, origin, dir, s_cavity, s_cavity + reach, 0.0)
         .ok_or_else(|| invalid(a, "the axis does not meet the host's inside surface"))?;
@@ -944,15 +1009,12 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
         warnings,
     };
     g.frame.s_cavity = settle_cavity(&doc.global, host, &g);
+    if a.lean() != Lean::default() && !opens_inside(&doc.global, host, &g) {
+        return Err(invalid(a, format!("leaning this way its neck (OD {od}) runs into the wall of `{}` inside; lean it less or move it", host.id)));
+    }
     footprint_on_host(&doc.global, a, host, &g)?;
-    let short = if fitting.is_none() { short_by(&doc.global, host, &g) } else { 0.0 };
-    if short > 0.0 {
-        g.warnings.push(format!(
-            "nozzle `{}`: its {} is not clear of the shell all round; make the projection {:.0} mm longer",
-            a.id,
-            if g.flange.is_some() { "flange" } else { "end" },
-            short.ceil()
-        ));
+    if let Some(t) = crate::clear::touches(doc, r, a, &g, 0.0).filter(|_| fitting.is_none()) {
+        g.warnings.push(format!("nozzle `{}`: {}", a.id, t.text(&t.element)));
     }
     Ok(g)
 }
@@ -1169,28 +1231,22 @@ fn leaves(host: &Station, ax: V3, o: V3, dir: V3, from: f64, off: f64) -> Option
     Some(hi)
 }
 
-/// How much longer the nozzle must be for its pipe end and flange to stand clear of its host (and
-/// pad) all round, not only on its axis (mm; 0 when they do): a slanted, offset or wide nozzle is
-/// shorter on one side.
-pub fn short_by(gl: &Global, host: &Station, g: &NozzleGeom) -> f64 {
+/// Where the host's surface `off` (0: its inside, its thickness: its outside) is along the nozzle on
+/// the line `beside` its axis; `None` where that line passes the vessel by.
+pub fn wall_beside(gl: &Global, host: &Station, g: &NozzleGeom, beside: V3, off: f64) -> Option<f64> {
     let ax = vessel_axis(gl.orientation);
-    let (e1, e2) = perpendiculars(g.frame.dir);
-    // The highest the wall reaches under a ring of radius `r`.
-    let wall = |r: f64, off: f64| {
-        (0..16)
-            .filter_map(|k| {
-                let th = std::f64::consts::TAU * f64::from(k) / 16.0;
-                leaves(host, ax, add(g.frame.origin, add(mul(e1, r * th.det_cos()), mul(e2, r * th.det_sin()))), g.frame.dir, g.frame.s_cavity, off)
-            })
-            .fold(f64::NEG_INFINITY, f64::max)
-    };
-    let pads = host.thickness + g.pads_thickness();
-    let end = g.flange.map_or(g.s_neck_end, |f| f.back(g.s_face).min(g.s_neck_end));
-    let mut short = wall(g.neck_od / 2.0, pads) - end;
-    if let Some(f) = g.flange {
-        short = short.max(wall(f.od / 2.0, host.thickness) - f.ring(g.s_face).1);
+    let o = add(g.frame.origin, beside);
+    let inside = |s: f64| surface_at(host, ax, add(o, mul(g.frame.dir, s)), off).is_some_and(|v| v < 0.0);
+    let reach = 6.0 * norm(beside) + 2.0 * (host.thickness + off);
+    // From well outside in, to the first point behind the surface.
+    let (top, step) = (g.frame.s_outer + reach, reach / 128.0);
+    let k = (1..=256).find(|k| inside(top - step * f64::from(*k)))?;
+    let (mut lo, mut hi) = (top - step * f64::from(k), top - step * f64::from(k - 1));
+    for _ in 0..40 {
+        let m = 0.5 * (lo + hi);
+        if inside(m) { lo = m } else { hi = m }
     }
-    short.max(0.0)
+    Some(hi)
 }
 
 /// How far a coupling or outlet stands out from the host for its length to be its table row's.
@@ -1242,13 +1298,17 @@ pub fn start_projection(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &
         if let AttachmentKind::Nozzle { projection, .. } = &mut a.kind {
             *projection = tried;
         }
-        let short = match (resolve(doc, r, &a, tables), r.station(&a.host)) {
-            (Ok(g), Some(host)) => short_by(&doc.global, host, &g),
+        let short = match resolve(doc, r, &a, tables) {
+            Ok(g) => match crate::clear::touches(doc, r, &a, &g, 0.0) {
+                None => return tried,
+                // (no projection clears it: what is in its way is the user's to move)
+                Some(t) => match t.longer_mm {
+                    Some(mm) => mm,
+                    None => break,
+                },
+            },
             _ => 1.0,
         };
-        if short <= 0.0 {
-            return tried;
-        }
         mm += (short / step).ceil() * step;
     }
     crate::model::Projection { from: ProjectionFrom::Od, mm: base }
@@ -1271,7 +1331,11 @@ fn footprint_on_host(gl: &Global, a: &Attachment, host: &Station, g: &NozzleGeom
         let o = add(g.frame.origin, add(mul(e1, r * th.det_cos()), mul(e2, r * th.det_sin())));
         for off in [0.0, host.thickness] {
             let s = leaves(host, ax, o, g.frame.dir, g.frame.s_cavity, off).ok_or_else(|| invalid(a, format!("it misses its host `{}`", host.id)))?;
-            let z = dot(sub(add(o, mul(g.frame.dir, s)), host.axis_offset), ax);
+            let p = sub(add(o, mul(g.frame.dir, s)), host.axis_offset);
+            let z = dot(p, ax);
+            if host.cover.is_some() && norm(sub(p, mul(ax, z))) > host.r_from + 1e-6 {
+                return Err(invalid(a, format!("it leaves its flat cover `{}` within the wall (inside radius {})", host.id, host.r_from)));
+            }
             if z < host.z_from - reach - 1e-6 || z > host.z_to + reach + 1e-6 {
                 return Err(invalid(
                     a,
@@ -1497,6 +1561,32 @@ fn clear_inside(host: &Station, ax: V3, g: &NozzleGeom, r: f64, s: f64) -> bool 
     footprint_lines(g, r).iter().all(|o| surface_at(host, ax, add(*o, mul(g.frame.dir, s)), 0.0).is_some_and(|v| v < 0.0))
 }
 
+/// How far nozzle `g`'s axis is from square to its host's outside, where it leaves it (degrees).
+pub fn from_square_deg(gl: &Global, host: &Station, g: &NozzleGeom) -> Option<f64> {
+    let ax = vessel_axis(gl.orientation);
+    let (e1, e2) = perpendiculars(g.frame.dir);
+    let n = wall_normal(host, ax, g.frame.at(g.frame.s_outer), [g.frame.dir, e1, e2])?;
+    Some(norm(cross(n, g.frame.dir)).det_atan2(dot(n, g.frame.dir)).to_degrees())
+}
+
+/// Whether the whole neck opens into the vessel: at some depth all of it is inside (one flush with
+/// the inside, as a tangential nozzle's is, counts).
+fn opens_inside(gl: &Global, host: &Station, g: &NozzleGeom) -> bool {
+    let ax = vessel_axis(gl.orientation);
+    let r = g.neck_od / 2.0;
+    let lines = footprint_lines(g, r);
+    let step = host.thickness.max(r / 8.0);
+    let deepest = g.frame.s_inner - 4.0 * (host.r_from.max(host.r_to) + r);
+    let mut s = g.frame.s_inner;
+    while s > deepest && step > 0.0 {
+        s -= step;
+        if lines.iter().all(|o| surface_at(host, ax, add(*o, mul(g.frame.dir, s)), 0.0).is_some_and(|v| v < 1e-3)) {
+            return true;
+        }
+    }
+    false
+}
+
 /// The point on the axis everything is cut from: the frame's own, or, where that is too close to
 /// the wall for the nozzle's width or its inside projection, the first one further in that has the
 /// whole footprint inside the vessel. A tangential neck touches the wall at any depth: the
@@ -1647,7 +1737,9 @@ pub fn plan(gl: &Global, r: &Resolved, host: &Station, g: &NozzleGeom) -> Result
         let trim_body = body_name(&id, &format!("{label} trim"));
         let (_, top) = crossing_range(gl, host, g, rp, top_off)
             .ok_or_else(|| VesselError::Invalid(format!("nozzle `{id}`: the {label} does not fit its host")))?;
-        let end = if host.cover.is_some() { top } else { top + 1.0 };
+        // (square to a flat cover its rod is the pad)
+        let flat = host.cover.is_some() && dot(g.frame.dir, ax).abs() > 1.0 - 1e-12;
+        let end = if flat { top } else { top + 1.0 };
         let s0 = match plane_in_wall(gl, host, g, rp) {
             Some(s0) => {
                 out.push(rod(&pad_body, Some(&pad_body), g, rp, s0, end, "new", &[]));
@@ -1664,8 +1756,7 @@ pub fn plan(gl: &Global, r: &Resolved, host: &Station, g: &NozzleGeom) -> Result
             id: "solid.combine".into(),
             params: json!({"target": hb, "tools": [pad_body], "operation": "join", "name": body_name(&id, &format!("{label} join"))}),
         };
-        if host.cover.is_some() {
-            // (square to the cover: its rod is the pad)
+        if flat {
             out.extend(pad_cuts(gl, g, k, &label, s0, end, out.len()));
             out.push(join);
             continue;

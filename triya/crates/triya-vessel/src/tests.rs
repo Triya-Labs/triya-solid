@@ -577,7 +577,7 @@ fn reference_vessels_round_trip() {
         "weir",
     ];
     assert_eq!(attachment_kinds.into_iter().collect::<Vec<_>>(), all_attachments);
-    let all_frames = ["head_radial_at_r", "hillside", "parallel_to_axis", "radial", "tangential", "tilted"];
+    let all_frames = ["head_radial_at_r", "hillside", "parallel_to_axis", "radial", "square_to_wall", "tangential", "tilted"];
     assert_eq!(frames.iter().map(String::as_str).collect::<Vec<_>>(), all_frames);
     // Unknown top-level fields survive.
     let fixture = VesselDoc::from_json(REFERENCE[3].1).unwrap();

@@ -85,6 +85,7 @@ fn axial_text(a: &Attachment) -> String {
 fn frame_name(f: &Frame) -> &'static str {
     match f {
         Frame::Radial => "radial",
+        Frame::SquareToWall => "square_to_wall",
         Frame::Hillside { .. } => "hillside",
         Frame::Tangential { .. } => "tangential",
         Frame::Tilted { .. } => "tilted",
@@ -96,6 +97,7 @@ fn frame_name(f: &Frame) -> &'static str {
 fn frame_label(name: &str) -> &'static str {
     match name {
         "radial" => "Radial",
+        "square_to_wall" => "Square to the wall",
         "hillside" => "Hillside",
         "tangential" => "Tangential",
         "tilted" => "Tilted",
@@ -105,7 +107,7 @@ fn frame_label(name: &str) -> &'static str {
     }
 }
 
-const FRAMES: [&str; 6] = ["radial", "hillside", "tangential", "tilted", "parallel_to_axis", "head_radial_at_r"];
+const FRAMES: [&str; 7] = ["radial", "square_to_wall", "hillside", "tangential", "tilted", "parallel_to_axis", "head_radial_at_r"];
 
 /// A frame of type `name` with its parameter at a starting value.
 fn default_frame(name: &str) -> Value {
@@ -113,6 +115,7 @@ fn default_frame(name: &str) -> Value {
         "hillside" => json!({"type": "hillside", "offset_mm": 100.0}),
         "tangential" => json!({"type": "tangential"}),
         "tilted" => json!({"type": "tilted", "tilt_deg": 15.0}),
+        "square_to_wall" => json!({"type": "square_to_wall"}),
         "parallel_to_axis" => json!({"type": "parallel_to_axis", "radius_mm": 0.0}),
         "head_radial_at_r" => json!({"type": "head_radial_at_r", "radius_mm": 0.0}),
         _ => json!({"type": "radial"}),
@@ -296,6 +299,8 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
             // Only what the host takes: a nozzle's frames differ between shells and heads.
             let host = resolved.as_ref().and_then(|r| r.station(&a.host));
             let takes = |f: &str| match host {
+                // (a cylinder's radial is square to it)
+                Some(st) if f == "square_to_wall" && st.kind != "cone" => a.frame == Frame::SquareToWall,
                 Some(st) if matches!(a.kind, AttachmentKind::Nozzle { .. }) => {
                     serde_json::from_value::<Frame>(default_frame(f)).is_ok_and(|f| triya_vessel::nozzle::frame_fits(st, &f))
                 }
@@ -309,20 +314,17 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
                     (Frame::ParallelToAxis { radius_mm } | Frame::HeadRadialAtR { radius_mm }, _) if v.get("radius_mm").is_some() => {
                         v["radius_mm"] = json!(radius_mm);
                     }
-                    // On a cone the tilt starts square to its wall.
-                    (_, Some(st)) if f == "tilted" && st.wall_tilt_deg() != 0.0 => {
-                        v["tilt_deg"] = json!((st.wall_tilt_deg() * 100.0).round() / 100.0)
-                    }
                     _ => {}
                 }
-                ed.set(&["frame"], Some(v));
+                ed.actions.push(edits::set_frame(doc, &a.id, v));
             }
             let (field, value, clearable) = match a.frame {
                 Frame::Hillside { offset_mm } => ("offset_mm", Some(offset_mm), false),
                 Frame::Tangential { offset_mm } => ("offset_mm", offset_mm, true),
-                Frame::Tilted { tilt_deg } => ("tilt_deg", Some(tilt_deg), false),
+                // (a nozzle's is in its own row below)
+                Frame::Tilted { tilt_deg } if !matches!(a.kind, AttachmentKind::Nozzle { .. }) => ("tilt_deg", Some(tilt_deg), false),
                 Frame::ParallelToAxis { radius_mm } | Frame::HeadRadialAtR { radius_mm } => ("radius_mm", Some(radius_mm), false),
-                Frame::Radial => ("", None, false),
+                Frame::Radial | Frame::SquareToWall | Frame::Tilted { .. } => ("", None, false),
             };
             if !field.is_empty() {
                 let key = format!("{}/frame/{field}", a.id);
@@ -339,6 +341,7 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
             }
         });
         if let AttachmentKind::Nozzle { .. } = &a.kind {
+            nozzle_panel::lean_row(p, ui, &mut ed);
             nozzle_panel::head_xy_row(p, ui, &mut ed);
             nozzle_panel::nozzle(p, ui, &mut ed);
         } else {

@@ -136,6 +136,17 @@
               "const": "nozzle",
               "type": "string"
             },
+            "lean": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Lean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How it leans from its `frame`'s direction (absent: not at all)."
+            },
             "manway": {
               "anyOf": [
                 {
@@ -2291,7 +2302,20 @@
           "type": "object"
         },
         {
-          "description": "Parallel to a radial, offset sideways.",
+          "description": "Square to the shell's or cone's outside surface at the elevation (on a cylinder: radial).",
+          "properties": {
+            "type": {
+              "const": "square_to_wall",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Parallel to a radial, offset sideways (a negative offset: to the other side).",
           "properties": {
             "offset_mm": {
               "format": "double",
@@ -2675,6 +2699,22 @@
       "required": [
         "length_mm"
       ],
+      "type": "object"
+    },
+    "Lean": {
+      "description": "How a nozzle leans from the direction its frame gives it, about the point where its axis\nleaves the host's outside: each angle is what the view square to it shows.",
+      "properties": {
+        "side_deg": {
+          "description": "Sideways, round the vessel, positive to the side a positive `offset_mm` is on.",
+          "format": "double",
+          "type": "number"
+        },
+        "tilt_deg": {
+          "description": "On a shell, along the vessel, positive toward its end; on a head, away from the vessel's\naxis (negative: over it).",
+          "format": "double",
+          "type": "number"
+        }
+      },
       "type": "object"
     },
     "LegAttach": {

@@ -40,7 +40,9 @@
     { "id": "CL4", "kind": "clip", "host": "E2", "axial": { "ref": "host_from", "mm": 1000 },
       "plate": { "len_mm": 250, "wid_mm": 150, "thk_mm": 6 }, "count": 1, "purpose": "nameplate" },
     { "id": "N1", "kind": "nozzle", "host": "E6", "axial": { "ref": "host_from", "mm": 200 }, "nps": "1", "schedule": "160",
-      "neck_type": "lwn", "projection": { "from": "od", "mm": 150 } }
+      "neck_type": "lwn", "projection": { "from": "od", "mm": 150 } },
+    { "id": "N2", "kind": "nozzle", "host": "E5", "axial": { "ref": "host_from", "mm": 300 }, "angle_deg": 90, "nps": "2", "schedule": "80",
+      "frame": { "type": "square_to_wall" }, "lean": { "tilt_deg": 10, "side_deg": -15 }, "projection": { "from": "od", "mm": 200 } }
   ],
   "a_future_field": { "kept": true }
 }
