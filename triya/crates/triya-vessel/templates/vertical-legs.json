@@ -11,7 +11,7 @@
   ],
   "attachments": [
     {"id": "LG1", "kind": "leg", "host": "E1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 45, "count": 4, "section": {"pipe": {"nps": "4", "schedule": "40"}}, "length_mm": 1200, "attach": "head", "base_plate": {"len_mm": 200, "wid_mm": 200, "thk_mm": 16}, "start_angle_deg": 45},
-    {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 1400}, "angle_deg": 0, "nps": "3", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 150}, "service": "Inlet"},
-    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E3", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "2", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "cl", "mm": 900}, "service": "Vent"}
+    {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 1400}, "angle_deg": 0, "nps": "3", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Inlet"},
+    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E3", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "2", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Vent"}
   ]
 }

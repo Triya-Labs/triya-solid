@@ -148,6 +148,12 @@ pub struct VesselPanel {
     /// The size the place tool gives new nozzles.
     pub place_nps: String,
     pub place_class: u32,
+    /// Nozzles are placed with a weld end (no flange).
+    pub place_weld_end: bool,
+    /// The place tool gives nozzles a reinforcing pad.
+    pub place_pad: bool,
+    /// The place tool sets nozzles on heads and cones square to the surface.
+    pub place_normal: bool,
     /// A drag in progress on the strip, the wheel or a 3D handle (its preview value).
     pub drag: Option<view3d::Drag>,
     /// The view's visual style before x-ray turned it to hidden edges.
@@ -159,6 +165,9 @@ pub struct VesselPanel {
     pub hide_inspector: bool,
     pub hide_strip: bool,
     pub gallery: gallery::Gallery,
+    /// Where [`VesselPanel::open_gallery`] came from (the ribbon tab, and whether the Start page
+    /// was showing): closing the gallery without starting anything goes back there.
+    gallery_from: Option<(String, bool)>,
     pub schedule: schedule::Schedule,
     pub checks: checks::Checks,
     pub show_keys: bool,
@@ -220,6 +229,9 @@ impl Default for VesselPanel {
             place: None,
             place_nps: "6".into(),
             place_class: 150,
+            place_weld_end: false,
+            place_pad: false,
+            place_normal: false,
             drag: None,
             xray_from: None,
             no_labels: false,
@@ -227,6 +239,7 @@ impl Default for VesselPanel {
             hide_inspector: false,
             hide_strip: false,
             gallery: gallery::Gallery::default(),
+            gallery_from: None,
             schedule: schedule::Schedule::default(),
             checks: checks::Checks::default(),
             show_keys: false,
@@ -698,12 +711,24 @@ impl VesselPanel {
                 view3d::leave(self, app);
             }
             self.was_active = false;
+            self.gallery_from = None;
             return;
         }
         self.was_active = true;
         self.sync(app);
         workspace::show(self, app, ctx);
+        let started = !self.queued.is_empty();
         self.flush(app);
+        if !self.gallery.open
+            && let Some((tab, home)) = self.gallery_from.take()
+            && !started
+            && !triya_vessel::storage::has_vessel(&app.session)
+        {
+            app.ui.tab = tab;
+            if home {
+                app.home.show(app.session.revision);
+            }
+        }
     }
 
     /// Reword what upstream says about the vessel's storage: on opening, upstream reads the
@@ -713,7 +738,7 @@ impl VesselPanel {
     fn watch_status(&mut self, app: &mut SolveApp) {
         let Some((text, _, error)) = app.status.clone() else { return };
         if !error && is_triya_plugin_notice(&text) {
-            app.set_status("This design has a vessel: the VESSEL tab edits it (its data is kept in the design's triya files).", false);
+            app.set_status("This design has a vessel: the Vessel / Exchanger tab edits it (its data is kept in the design's triya files).", false);
             return;
         }
         if error && app.status_save_sc && text.contains("plugin") && self.storage.as_ref().is_some_and(|s| s.0 == "plugin_data") {
@@ -722,7 +747,10 @@ impl VesselPanel {
     }
 
     /// Show the VESSEL workspace with the gallery open on `mode` (the welcome card's starts).
+    /// Cancelled, it goes back to what was showing: the app starts on SolidCraft's Start page and
+    /// Model tab, and only a vessel leaves it on this one.
     pub fn open_gallery(&mut self, app: &mut SolveApp, mode: gallery::Mode) {
+        self.gallery_from = Some((app.ui.tab.clone(), app.home.open));
         app.ui.tab = triya_vessel::commands::TAB.into();
         app.home.open = false;
         self.gallery.open = true;

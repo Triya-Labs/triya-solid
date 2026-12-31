@@ -328,14 +328,12 @@ fn joints(s: &Session) -> crate::Result<Vec<(Joint, Vec<String>)>> {
     let mut out = Vec::new();
     let mut joined = Vec::new();
     for a in doc.attachments.iter().filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. })) {
-        let (Ok(mut g), Some(host)) = (nozzle::resolve(&doc, &r, a, &tables), r.station(&a.host)) else { continue };
+        let (Ok(g), Some(host)) = (nozzle::resolve(&doc, &r, a, &tables), r.station(&a.host)) else { continue };
         let Some(host_fp) = shells.get(&g.host) else { continue };
         let as_built = built(&g.id, regen::nozzle(&g, true, *host_fp));
         if as_built.and_then(|p| p.report.get("built")).and_then(Value::as_str) != Some("joined") {
             continue;
         }
-        // Planned to adjust `g` as the build did (a pad that is not built on a head).
-        let _ = nozzle::plan(&doc.global, &r, host, &mut g);
         out.extend(of_nozzle(&doc.global, host, &g).into_iter().map(|j| (j, vec![format!("Vessel {}", host.id)])));
         joined.push(g);
     }

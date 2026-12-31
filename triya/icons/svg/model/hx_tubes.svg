@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Tubes</title>
+  <path d="M11.84 32.63L31.84 18.63L42.16 33.37L22.16 47.37Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="17" cy="40" r="9" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="17" cy="40" r="4.2" fill="#ffffff" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M31.84 37.63L51.84 23.63L62.16 38.37L42.16 52.37Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="37" cy="45" r="9" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="37" cy="45" r="4.2" fill="#ffffff" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.84 15.63L38.84 1.63L49.16 16.37L29.16 30.37Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="24" cy="23" r="9" fill="#b9ddf8" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="24" cy="23" r="4.2" fill="#ffffff" stroke="#236ead" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

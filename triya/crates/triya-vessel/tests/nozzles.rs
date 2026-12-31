@@ -180,3 +180,164 @@ fn weld_beads_are_drawn_on_the_built_joints_and_are_nothing_else() {
     let after = s.drawn_world_state().unwrap().bodies.iter().find(|b| b.name == all[2]).unwrap().mesh_bounds();
     assert!((after.max.z - before.max.z).abs() < 1e-6);
 }
+
+/// A vessel with an element of a kind a nozzle can go on, and that element's id.
+fn every_host(host: &str) -> (Value, &'static str) {
+    let cylinder = |id: &str, len: f64| json!({"id": id, "kind": "cylinder", "length_mm": len, "thickness_mm": 12});
+    let head = |preset: &str| json!({"id": "HD", "kind": "head", "preset": preset, "thickness_mm": 12, "straight_flange_mm": 40});
+    let mut els = vec![json!({"id": "S1", "kind": "cylinder", "diameter_mm": 1600, "length_mm": 1500, "thickness_mm": 12})];
+    match host {
+        "S1" => {}
+        "CO" => {
+            els.push(json!({"id": "CO", "kind": "cone", "length_mm": 900, "diameter_large_mm": 1600, "diameter_small_mm": 900, "thickness_mm": 12, "knuckle_large_mm": 100}));
+            els.push(cylinder("S2", 400.0));
+        }
+        "CB" => {
+            els.push(json!({"id": "CO", "kind": "cone", "length_mm": 900, "diameter_large_mm": 1600, "diameter_small_mm": 900, "thickness_mm": 12}));
+            els.push(cylinder("S2", 400.0));
+        }
+        "EC" => {
+            els.push(json!({"id": "CO", "kind": "cone", "length_mm": 900, "diameter_large_mm": 1600, "diameter_small_mm": 900, "thickness_mm": 12, "eccentric": {"flat_side_deg": 180}}));
+            els.push(cylinder("S2", 400.0));
+        }
+        "CH" => {
+            els.push(json!({"id": "HD", "kind": "cone", "length_mm": 1500, "diameter_large_mm": 1600, "diameter_small_mm": 0, "thickness_mm": 12}))
+        }
+        "FC" => els.push(json!({"id": "HD", "kind": "flat_cover", "thickness_mm": 60})),
+        preset => els.push(head(preset)),
+    }
+    let on = match host {
+        "S1" => "S1",
+        "CO" | "CB" | "EC" => "CO",
+        _ => "HD",
+    };
+    (json!({"schema": "triya.vessel/1.0", "id": "T8", "elements": els}), on)
+}
+
+const SHELL_FRAMES: [&str; 5] = ["radial", "hillside", "tangential", "tilt+30", "tilt-30"];
+const HEAD_FRAMES: [&str; 4] = ["axial 0", "axial 450", "normal 0", "normal 450"];
+
+/// One nozzle, added as the panel adds it (its projection left to the default) and regenerated:
+/// `"S1, radial, 12, set_in, 0, pad, WN"` = host, frame, NPS, attachment, inside projection, `pad` or
+/// `bare`, `WN` or `weld-end`. → what is wrong with it: not joined whole, a warning, or a volume off.
+fn try_one(what: &str) -> Option<String> {
+    let w: Vec<&str> = what.split(", ").collect();
+    let [host, frame, nps, attach, inside, pad, end] = w[..] else { panic!("{what}") };
+    let f = match frame {
+        "radial" => json!({"type": "radial"}),
+        "hillside" => json!({"type": "hillside", "offset_mm": 300}),
+        "tangential" => json!({"type": "tangential"}),
+        "tilt+30" => json!({"type": "tilted", "tilt_deg": 30}),
+        "tilt-30" => json!({"type": "tilted", "tilt_deg": -30}),
+        "axial 0" => json!({"type": "parallel_to_axis", "radius_mm": 0}),
+        "axial 450" => json!({"type": "parallel_to_axis", "radius_mm": 450}),
+        "normal 0" => json!({"type": "head_radial_at_r", "radius_mm": 0}),
+        "normal 450" => json!({"type": "head_radial_at_r", "radius_mm": 450}),
+        _ => panic!("{what}"),
+    };
+    let (doc, on) = every_host(host);
+    let at = if SHELL_FRAMES.contains(&frame) { 450 } else { 0 };
+    let mut a = json!({"id": "N1", "kind": "nozzle", "host": on, "axial": {"ref": "host_from", "mm": at}, "angle_deg": 60, "frame": f,
+        "nps": nps, "schedule": "STD", "attach": attach, "inside_projection_mm": inside.parse::<f64>().unwrap()});
+    if pad == "pad" {
+        a["pad"] = json!({"width_mm": 50, "thickness_mm": 10});
+    }
+    if end != "WN" {
+        a["flange"] = Value::Null;
+    }
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": doc})).unwrap();
+    s.execute("vessel.attachment.add", &json!({"attachment": a})).unwrap();
+    let t = std::time::Instant::now();
+    let said = match s.execute("vessel.regenerate", &json!({})) {
+        Err(e) => Some(format!("refused: {e}")),
+        Ok(r) => {
+            let b = &r["nozzles"][0];
+            let whole = b["built"] == json!("joined") && b["flange"] == if end == "WN" { json!("built") } else { Value::Null };
+            let mm3 = |k: &str| b[k].as_f64().unwrap_or(f64::NAN);
+            let off = (mm3("measured_mm3") - mm3("expected_mm3")).abs();
+            let warnings = r["warnings"].as_array().unwrap();
+            let good = whole && warnings.is_empty() && off <= 5e-3 * mm3("expected_mm3").abs() + 3000.0;
+            (!good).then(|| format!("{} off by {off:.0} mm³ of {}, {warnings:?}", b["built"], b["expected_mm3"]))
+        }
+    };
+    println!("{what}: {:.2} s {}", t.elapsed().as_secs_f64(), said.as_deref().unwrap_or("ok"));
+    said.map(|x| format!("{what}: {x}"))
+}
+
+/// A nozzle on every kind of host, and every frame, size, end, pad and inside projection at least
+/// once. (Every combination of them: `sweep_every_combination`.)
+#[test]
+fn nozzles_join_on_every_host_in_every_frame() {
+    let bad: Vec<String> = [
+        "S1, tangential, 12, set_in, 5, pad, WN",
+        "S1, hillside, 2, set_on, 0, pad, weld-end",
+        "CO, radial, 12, set_in, 0, pad, weld-end",
+        "CO, tilt+30, 2, set_in, 150, bare, WN",
+        "CB, tangential, 2, set_in, 0, bare, weld-end",
+        "EC, tilt-30, 12, set_in, 5, bare, weld-end",
+        "EC, radial, 2, set_in, 0, pad, WN",
+        "ellipsoidal_2_1, axial 450, 24, set_in, 0, bare, WN",
+        "ellipsoidal_2_1, normal 0, 24, set_in, 150, pad, weld-end",
+        "asme_fd, normal 450, 12, set_in, 5, bare, WN",
+        "hemispherical, axial 450, 12, set_on, 0, pad, WN",
+        "CH, axial 450, 2, set_in, 5, bare, weld-end",
+        "FC, axial 450, 12, set_in, 150, pad, WN",
+    ]
+    .iter()
+    .filter_map(|what| try_one(what))
+    .collect();
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+#[ignore = "every combination, 840 vessels: about 20 minutes on 4 cores (SWEEP_HOSTS=\"S1 EC\" for some hosts)"]
+fn sweep_every_combination() {
+    let hosts = std::env::var("SWEEP_HOSTS").unwrap_or("S1 CO CB EC ellipsoidal_2_1 asme_fd hemispherical CH FC".into());
+    let (mut n, mut bad) = (0, Vec::new());
+    for host in hosts.split(' ') {
+        let on_shell = matches!(host, "S1" | "CO" | "CB" | "EC");
+        for frame in if on_shell { &SHELL_FRAMES[..] } else { &HEAD_FRAMES[..] } {
+            for nps in ["2", "12", "24"] {
+                // A 24" neck offset this far leaves the shell; slanted down, it is longer than the cone.
+                if nps == "24" && (matches!(*frame, "hillside" | "tangential") || *frame == "tilt-30" && host != "S1") {
+                    continue;
+                }
+                for (attach, inside) in [("set_in", 0), ("set_in", 5), ("set_in", 150), ("set_on", 0)] {
+                    for pad in ["bare", "pad"] {
+                        // The ends take turns, with and without a pad: a flange is a body of its own.
+                        let end = if (n / 2 + n) % 2 == 0 { "WN" } else { "weld-end" };
+                        n += 1;
+                        bad.extend(try_one(&format!("{host}, {frame}, {nps}, {attach}, {inside}, {pad}, {end}")));
+                    }
+                }
+            }
+        }
+    }
+    println!("{} of {n} bad", bad.len());
+    assert!(bad.is_empty(), "{} of {n}:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// A nozzle moved from the shell to a head and back gets a frame its host takes; a new one whose
+/// flange would sink into the shell at the default projection starts longer.
+#[test]
+fn a_nozzle_fits_the_host_it_is_put_on() {
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": every_host("FC").0})).unwrap();
+    let field = |r: &Value, k: &str| r["doc"]["attachments"][0][k].clone();
+    let r = s.execute("vessel.place", &json!({"kind": "nozzle", "at": {"host": "S1", "from_host_mm": 700, "angle_deg": 30}})).unwrap();
+    assert_eq!(field(&r, "projection"), json!({"from": "od", "mm": 200.0}));
+    let r = s.execute("vessel.move", &json!({"ids": "N1", "to": {"host": "HD"}})).unwrap();
+    assert_eq!(field(&r, "frame")["type"], "parallel_to_axis");
+    let r = s.execute("vessel.move", &json!({"ids": "N1", "to": {"host": "S1", "from_host_mm": 700}})).unwrap();
+    assert_eq!(field(&r, "frame")["type"], "radial");
+    // A ray onto the cover.
+    let r = s.execute("vessel.place", &json!({"kind": "nozzle", "ray": {"origin": [300, 0, 9000], "dir": [0, 0, -1]}})).unwrap();
+    assert_eq!((&r["host"], &r["attachment"]["frame"]), (&json!("HD"), &json!({"type": "parallel_to_axis", "radius_mm": 300.0})));
+    let steep = json!({"kind": "nozzle", "attachment": {"host": "S1", "nps": "12", "frame": {"type": "tilted", "tilt_deg": 45}}});
+    let r = s.execute("vessel.place", &steep).unwrap();
+    let mm = r["attachment"]["projection"]["mm"].as_f64().unwrap();
+    assert!(mm > 200.0 && mm < 600.0, "{mm}");
+}

@@ -110,7 +110,8 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
         &[],
     );
     for a in &m.doc.attachments {
-        let AttachmentKind::Nozzle { nps, schedule, neck_thk_mm, neck_type, flange, projection, pad, manway, service, attach, .. } = &a.kind else {
+        let AttachmentKind::Nozzle { nps, schedule, neck_thk_mm, neck_type, flange, projection, pad, manway, service, attach, fitting, .. } = &a.kind
+        else {
             continue;
         };
         let g = m.nozzles.iter().find(|g| g.id == a.id);
@@ -134,7 +135,7 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
                 .to_string(),
                 f.kind.code().to_ascii_uppercase(),
             ),
-            None => ("-".into(), "-".into(), "-".into()),
+            None => ("-".into(), "-".into(), if fitting.is_some() { "-".into() } else { "WELD END".to_string() }),
         };
         let elev = g.and_then(|g| m.nozzle_z(g)).map_or_else(|| format!("ON {}", a.host), mm);
         let from = match projection.from {

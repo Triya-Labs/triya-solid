@@ -205,9 +205,15 @@ fn joined_like_separate(which: &str) -> BTreeMap<String, String> {
         dimensions(&mut s, &g)
     });
     assert_eq!(joined.1, separate.1, "vessel {which}");
-    // Two on vessel A, N2's and N5's: a slanted nozzle's is along it, not its height on the paper.
+    // Two on vessel A, N2's and N5's: a slanted nozzle's is along it, not its height on the paper. One
+    // on vessel B, N4's: square to the head, so measured from the head's surface (not the TL).
     let from_od = joined.1.iter().filter(|t| t.ends_with("FROM OD")).collect::<Vec<_>>();
-    assert_eq!(from_od, vec!["200 FROM OD"; if which == "a" { 2 } else { 0 }]);
+    let want: &[&str] = match which {
+        "a" => &["200 FROM OD", "200 FROM OD"],
+        "b" => &["3400 FROM OD"],
+        _ => &[],
+    };
+    assert_eq!(from_od, want);
     joined.0
 }
 

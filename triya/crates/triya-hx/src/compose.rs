@@ -396,7 +396,8 @@ fn on_shell(hosts: &[(String, f64)], frac: f64) -> Option<(String, f64)> {
     plain.last().map(|(h, l)| (h.clone(), *l))
 }
 
-fn nozzle(id: &str, host: &str, at: f64, angle: f64, size: (&str, f64), projection: f64, service: &str) -> Value {
+fn nozzle(id: &str, host: &str, at: f64, angle: f64, size: (&str, f64), clear: f64, service: &str) -> Value {
+    let projection = triya_vessel::nozzle::default_projection_mm(size.0).max(clear);
     json!({"id": id, "mark": id, "kind": "nozzle", "host": host, "axial": {"ref": "host_from", "mm": (at * 10.0).round() / 10.0}, "angle_deg": angle,
         "nps": size.0, "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"},
         "projection": {"from": "od", "mm": projection}, "service": service})
@@ -405,7 +406,9 @@ fn nozzle(id: &str, host: &str, at: f64, angle: f64, size: (&str, f64), projecti
 /// Default nozzles (tube side on the channels, shell side by shell type) and saddles.
 pub fn attachments(hx: &Hx, els: &[Value]) -> Vec<Value> {
     let mut out = Vec::new();
-    let reach = ((hx.girth.od_mm - hx.id - 2.0 * hx.t) / 2.0 + 150.0).ceil();
+    // A nozzle projects as the default for its size, or further where the girth flanges stand
+    // out so far that its own flange would come beside them.
+    let reach = crate::rules::ceil_to((hx.girth.od_mm - hx.id - 2.0 * hx.t) / 2.0 + 100.0, 5.0);
     let tn = hx.tube_nozzle;
     let sn = hx.shell_nozzle;
     let mid_channel = hx.channel_len / 2.0;

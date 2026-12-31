@@ -13,9 +13,9 @@
     {"id": "E5", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 12, "straight_flange_mm": 40}
   ],
   "attachments": [
-    {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E4", "axial": {"ref": "host_from", "mm": 3000}, "angle_deg": 90, "nps": "6", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 250}, "service": "Feed"},
-    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E5", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "8", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "cl", "mm": 1100}, "service": "Vapour out"},
-    {"id": "N3", "mark": "N3", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 600}, "angle_deg": 270, "nps": "4", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 250}, "service": "Bottoms"},
+    {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E4", "axial": {"ref": "host_from", "mm": 3000}, "angle_deg": 90, "nps": "6", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Feed"},
+    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E5", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "8", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Vapour out"},
+    {"id": "N3", "mark": "N3", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 600}, "angle_deg": 270, "nps": "4", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Bottoms"},
     {"id": "AC1", "kind": "anchor_chair", "host": "E0", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 22.5, "count": 8, "height_mm": 300, "width_mm": 200, "gusset_thk_mm": 16, "top_plate_thk_mm": 25, "bolt_dia_mm": 30}
   ]
 }

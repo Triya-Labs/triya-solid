@@ -28,7 +28,9 @@ about 15 minutes. (This is the same run as the recording on the release page and
 ## Place a manway and lugs
 7. Click **Manway** under *Place* on the toolbar. A ghost follows the pointer on the vessel;
    click the top head to drop it. Selected attachments get handles in the 3D view for elevation,
-   angle, projection and tilt (`Shift` for coarser steps, `Ctrl`-drag copies).
+   angle, projection and tilt (`Shift` for coarser steps, `Ctrl`-drag copies). Nozzles start 200 mm
+   out from the shell or head (250 mm from 20 in up); while placing, the toolbar's **Weld end**,
+   **Pad** and **Square to surface** switches set the next ones.
 8. Click **Lug** under *Place* and click the upper course. Right-click the new lug in the tree
    and choose **Mirror**: a second lug appears opposite.
 9. The orientation wheel, at the end of the elevation strip, shows every shell attachment at its

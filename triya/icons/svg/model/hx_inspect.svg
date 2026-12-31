@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Inspect exchanger</title>
+  <path d="M24 13L24 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M19 7L29 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M29 35L29 41" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34 41L24 41" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 13L54 13A5 11 0 0 1 54 35L8 35A5 11 0 0 1 8 13Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16 9.5L16 38.5" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21 19.2L53 19.2" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21 24L53 24" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21 28.8L53 28.8" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="43" cy="41" r="11" fill="#ffffff" stroke="#ffffff" stroke-width="13.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M51.78 49.78L59.28 57.28" fill="none" stroke="#ffffff" stroke-width="15" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="43" cy="41" r="11" fill="#b9ddf8" stroke="#236ead" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M51.78 49.78L59.28 57.28" fill="none" stroke="#236ead" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

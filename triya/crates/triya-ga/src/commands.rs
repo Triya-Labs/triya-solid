@@ -29,7 +29,7 @@ macro_rules! params {
 }
 
 pub static COMMANDS: &[CommandSpec] = &[
-    CommandSpec::new("vessel.ga.generate", "Generate GA Drawing", generate).at(TAB, "INSPECT").icon("dimension").enabled(has_vessel).params(concat!(
+    CommandSpec::new("vessel.ga.generate", "Generate GA Drawing", generate).at(TAB, "INSPECT").icon("vessel_ga").enabled(has_vessel).params(concat!(
         "The vessel's general arrangement as a drawing set of the design (Drawing workspace): views of the regenerated bodies \
          (elevation, plan, section A-A), dimensions that read the model, nozzle marks, notes, the nozzle schedule, design data, \
          parts list, drawing list, TEMA data (an exchanger) and revision tables, the OET title block; then the set's other sheets, \
@@ -39,13 +39,13 @@ pub static COMMANDS: &[CommandSpec] = &[
         params!(),
         " → drawing, sheets, drawing_views, made, replaced, kept, left_out, size, scale, views, tables, options, warnings, sheet?"
     )),
-    CommandSpec::new("vessel.ga.update", "Update GA Drawing", update).in_drawing().icon("refresh").enabled(has_drawing).params(
+    CommandSpec::new("vessel.ga.update", "Update GA Drawing", update).in_drawing().icon("vessel_ga_update").enabled(has_drawing).params(
         "With the GA drawing open (Drawing workspace): the drawing brought up to date with the vessel, the user's work kept: views stay where the user put them, a dimension, \
          note or centre line the user edited stays as it is, one the user deleted is not made again, and what was added by hand is \
          never touched; the tables, the coil bands and the orientation diagram are drawn again. One undo step of the drawing. Same parameters as \
          vessel.ga.generate (but fresh) → drawing, sheets, views, made, replaced, kept, left_out, warnings",
     ),
-    CommandSpec::new("vessel.ga.export", "Export GA Drawing", export).at(TAB, "INSPECT").icon("svg").noundo().enabled(has_drawing).params(
+    CommandSpec::new("vessel.ga.export", "Export GA Drawing", export).at(TAB, "INSPECT").icon("vessel_ga_export").noundo().enabled(has_drawing).params(
         "format?: pdf|dxf|svg|png|json (default: from the path's extension, else pdf; json = the analytic sheet the layout comes \
          from); path?: where to write it (desktop path; in the browser `/downloads/<name>` becomes a download; required for pdf and \
          png); sheet?: ga|orientation|setting|tubesheet|baffles|bundle|nozzles|supports|a sheet's id or name (default ga; a pdf without one \

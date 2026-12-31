@@ -18,6 +18,8 @@ use super::VesselPanel;
 use super::edits::{self, Action, fmt_num};
 
 const FIELD_W: f32 = 64.0;
+/// A drop-down that shares its line with others.
+const NARROW: f32 = 74.0;
 
 /// The element or attachment id a vessel body belongs to: `Vessel E2`, `Vessel N1 flange`,
 /// `Vessel SD1 base plate` → `E2`, `N1`, `SD1`.
@@ -295,9 +297,29 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
         ui.end_row();
         ui.label("Frame");
         ui.horizontal(|ui| {
-            let frames: Vec<(&str, &str)> = FRAMES.iter().map(|f| (*f, frame_label(f))).collect();
+            // Only what the host takes: a nozzle's frames differ between shells and heads.
+            let host = resolved.as_ref().and_then(|r| r.station(&a.host));
+            let takes = |f: &str| match host {
+                Some(st) if matches!(a.kind, AttachmentKind::Nozzle { .. }) => {
+                    serde_json::from_value::<Frame>(default_frame(f)).is_ok_and(|f| triya_vessel::nozzle::frame_fits(st, &f))
+                }
+                _ => true,
+            };
+            let frames: Vec<(&str, &str)> = FRAMES.iter().filter(|f| takes(f)).map(|f| (*f, frame_label(f))).collect();
             if let Some(f) = pick(ui, "triya_attach_frame", frame_name(&a.frame), &frames) {
-                ed.set(&["frame"], Some(default_frame(&f)));
+                let mut v = default_frame(&f);
+                match (a.frame, host) {
+                    // Between the two head frames the radius stays.
+                    (Frame::ParallelToAxis { radius_mm } | Frame::HeadRadialAtR { radius_mm }, _) if v.get("radius_mm").is_some() => {
+                        v["radius_mm"] = json!(radius_mm);
+                    }
+                    // On a cone the tilt starts square to its wall.
+                    (_, Some(st)) if f == "tilted" && st.wall_tilt_deg() != 0.0 => {
+                        v["tilt_deg"] = json!((st.wall_tilt_deg() * 100.0).round() / 100.0)
+                    }
+                    _ => {}
+                }
+                ed.set(&["frame"], Some(v));
             }
             let (field, value, clearable) = match a.frame {
                 Frame::Hillside { offset_mm } => ("offset_mm", Some(offset_mm), false),
@@ -375,17 +397,19 @@ pub(super) fn pipe_sizes(app: &SolveApp) -> Vec<(String, Vec<String>)> {
 }
 
 fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
-    let AttachmentKind::Nozzle { nps, schedule, neck_thk_mm, flange, projection, inside_projection_mm, attach, pad, manway, service, .. } =
-        &ed.a.kind
+    let AttachmentKind::Nozzle {
+        nps, schedule, neck_thk_mm, flange, projection, inside_projection_mm, attach, pad, manway, service, fitting, ..
+    } = &ed.a.kind
     else {
         return;
     };
     ui.label("Pipe");
     ui.horizontal(|ui| {
+        ui.spacing_mut().combo_width = NARROW;
         let sizes: Vec<(String, String)> = p.pipe_sizes.iter().map(|(n, _)| (n.clone(), format!("NPS {n}"))).collect();
         let opts: Vec<(&str, &str)> = sizes.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
         if let Some(n) = pick(ui, "triya_nozzle_nps", nps, &opts) {
-            ed.set(&["nps"], Some(json!(n)));
+            ed.actions.push(edits::nozzle_size(ed.doc, &ed.a.id, &n));
         }
         let schedules: Vec<String> = p.pipe_sizes.iter().find(|(n, _)| n == nps).map(|(_, s)| s.clone()).unwrap_or_default();
         let sched_opts: Vec<(&str, &str)> = schedules.iter().map(|s| (s.as_str(), s.as_str())).collect();
@@ -403,63 +427,90 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     });
     ui.end_row();
     ui.label("Flange");
-    ui.horizontal(|ui| match flange {
+    // Two lines: five controls in one run off the panel's edge on a laptop.
+    ui.vertical(|ui| match flange {
         Some(f) => {
-            let std = serde_json::to_value(f.standard).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-            if let Some(s) = pick(ui, "triya_flange_std", &std, &[("B16.5", "B16.5"), ("B16.47A", "B16.47 A"), ("B16.47B", "B16.47 B")]) {
-                ed.set(&["flange", "standard"], Some(json!(s)));
-            }
-            let class = f.class.to_string();
-            let classes = [
-                ("150", "Cl 150"),
-                ("300", "Cl 300"),
-                ("400", "Cl 400"),
-                ("600", "Cl 600"),
-                ("900", "Cl 900"),
-                ("1500", "Cl 1500"),
-                ("2500", "Cl 2500"),
-            ];
-            if let Some(c) = pick(ui, "triya_flange_class", &class, &classes)
-                && let Ok(c) = c.parse::<u32>()
-            {
-                ed.set(&["flange", "class"], Some(json!(c)));
-            }
-            let kind = serde_json::to_value(f.kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-            let kinds = [("wn", "WN"), ("so", "SO"), ("lwn", "LWN"), ("blind", "Blind"), ("lj", "LJ"), ("sw", "SW")];
-            if let Some(k) = pick(ui, "triya_flange_type", &kind, &kinds) {
-                ed.set(&["flange", "type"], Some(json!(k)));
-            }
-            let facing = serde_json::to_value(f.facing).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-            if let Some(x) = pick(ui, "triya_flange_facing", &facing, &[("rf", "RF"), ("ff", "FF"), ("rtj", "RTJ")]) {
-                ed.set(&["flange", "facing"], Some(json!(x)));
-            }
-            if ui.small_button("None").on_hover_text("A plain pipe end").clicked() {
-                ed.set(&["flange"], None);
-            }
+            ui.spacing_mut().combo_width = NARROW;
+            ui.horizontal(|ui| {
+                let std = serde_json::to_value(f.standard).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                if let Some(s) = pick(ui, "triya_flange_std", &std, &[("B16.5", "B16.5"), ("B16.47A", "B16.47 A"), ("B16.47B", "B16.47 B")]) {
+                    ed.set(&["flange", "standard"], Some(json!(s)));
+                }
+                let class = f.class.to_string();
+                let classes = [
+                    ("150", "Cl 150"),
+                    ("300", "Cl 300"),
+                    ("400", "Cl 400"),
+                    ("600", "Cl 600"),
+                    ("900", "Cl 900"),
+                    ("1500", "Cl 1500"),
+                    ("2500", "Cl 2500"),
+                ];
+                if let Some(c) = pick(ui, "triya_flange_class", &class, &classes)
+                    && let Ok(c) = c.parse::<u32>()
+                {
+                    ed.set(&["flange", "class"], Some(json!(c)));
+                }
+                let kind = serde_json::to_value(f.kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                let kinds = [("wn", "WN"), ("so", "SO"), ("lwn", "LWN"), ("blind", "Blind"), ("lj", "LJ"), ("sw", "SW")];
+                if let Some(k) = pick(ui, "triya_flange_type", &kind, &kinds) {
+                    ed.set(&["flange", "type"], Some(json!(k)));
+                }
+            });
+            ui.horizontal(|ui| {
+                let facing = serde_json::to_value(f.facing).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                if let Some(x) = pick(ui, "triya_flange_facing", &facing, &[("rf", "RF"), ("ff", "FF"), ("rtj", "RTJ")]) {
+                    ed.set(&["flange", "facing"], Some(json!(x)));
+                }
+                if ui.small_button("Weld end").on_hover_text("No flange: the pipe ends plain, to weld the piping to").clicked() {
+                    ed.actions.push(edits::weld_end(ed.doc, &ed.a.id));
+                }
+            });
         }
         None => {
-            if ui.small_button("Add flange").clicked() {
-                ed.set(&["flange"], Some(json!({"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"})));
-            }
+            ui.horizontal(|ui| {
+                ui.label(if fitting.is_some() { "none (a fitting)" } else { "none: weld end" });
+                if fitting.is_none() && ui.small_button("Add flange").clicked() {
+                    ed.set(&["flange"], Some(edits::default_flange(nps, 150)));
+                }
+            });
         }
     });
     ui.end_row();
-    ui.label("Projection");
+    ui.label("Outside projection").on_hover_text("Along the nozzle to its flange face, or to the pipe's end on a weld end.");
     ui.horizontal(|ui| {
         let from = serde_json::to_value(projection.from).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-        if let Some(f) =
-            pick(ui, "triya_proj_from", &from, &[("cl", "from the vessel CL"), ("od", "from the shell OD"), ("insulation", "from the insulation")])
-        {
-            ed.set(&["projection", "from"], Some(json!(f)));
+        // What the frame measures `cl` from: a head has no centreline to start at.
+        let (cl, od) = match ed.a.frame {
+            Frame::ParallelToAxis { .. } => ("from the tangent line", "from the head's outside"),
+            Frame::HeadRadialAtR { .. } => ("from the head's surface", "from the head's outside"),
+            _ => ("from the vessel's centreline", "from the shell's outside"),
+        };
+        if let Some(f) = pick(ui, "triya_proj_from", &from, &[("od", od), ("insulation", "from the insulation"), ("cl", cl)]) {
+            // The face stays where it is: only the number changes.
+            let mm = p.resolved().zip(p.tables.as_deref()).and_then(|(r, tb)| edits::projection_from(ed.doc, r, tb, ed.a, &f));
+            ed.set(&["projection"], Some(json!({"from": f, "mm": mm.unwrap_or(projection.mm)})));
         }
         let key = format!("{}/projection/mm", ed.a.id);
         if let Some(Some(x)) = p.len_field(ui, &key, Some(projection.mm), "", FIELD_W) {
             ed.set(&["projection", "mm"], Some(json!(x)));
         }
-        ui.label("inside");
+    });
+    ui.end_row();
+    ui.label("Inside projection").on_hover_text("How far the pipe reaches into the vessel, from the inside of the wall. 0: cut flush with it.");
+    ui.horizontal(|ui| {
+        if *attach == triya_vessel::model::NozzleAttach::SetOn {
+            ui.label("a set-on pipe stops at the outside");
+            return;
+        }
         let key = format!("{}/inside_projection_mm", ed.a.id);
-        if let Some(Some(x)) = p.len_field(ui, &key, Some(*inside_projection_mm), "", 44.0) {
+        if let Some(Some(x)) = p.len_field(ui, &key, Some(*inside_projection_mm), "0", FIELD_W) {
             ed.set(&["inside_projection_mm"], Some(json!(x)));
+        }
+        if *inside_projection_mm == 0.0 {
+            ui.label("flush with the inside");
+        } else if ui.small_button("Flush").on_hover_text("End the pipe flush with the inside of the wall").clicked() {
+            ed.set(&["inside_projection_mm"], Some(json!(0.0)));
         }
     });
     ui.end_row();
@@ -467,21 +518,11 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     ui.horizontal(|ui| {
         let current = serde_json::to_value(attach).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
         if let Some(x) = pick(ui, "triya_nozzle_attach", &current, &[("set_in", "Set in"), ("set_on", "Set on")]) {
+            if x == "set_on" && *inside_projection_mm > 0.0 {
+                // Nothing of a set-on pipe is inside.
+                ed.set(&["inside_projection_mm"], Some(json!(0.0)));
+            }
             ed.set(&["attach"], Some(json!(x)));
-        }
-        let mut has_pad = pad.is_some();
-        if ui.checkbox(&mut has_pad, "Pad").changed() {
-            ed.set(&["pad"], has_pad.then(|| json!({"width_mm": 100.0, "thickness_mm": 10.0})));
-        }
-        if let Some(pd) = pad {
-            let key = format!("{}/pad/width_mm", ed.a.id);
-            if let Some(Some(x)) = p.len_field(ui, &key, Some(pd.width_mm), "width", 44.0) {
-                ed.set(&["pad", "width_mm"], Some(json!(x)));
-            }
-            let key = format!("{}/pad/thickness_mm", ed.a.id);
-            if let Some(Some(x)) = p.len_field(ui, &key, Some(pd.thickness_mm), "t", 36.0) {
-                ed.set(&["pad", "thickness_mm"], Some(json!(x)));
-            }
         }
         let mut is_manway = manway.is_some();
         if ui.checkbox(&mut is_manway, "Manway").changed() {
@@ -491,6 +532,24 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
             let mut davit = m.davit;
             if ui.checkbox(&mut davit, "davit").changed() {
                 ed.set(&["manway", "davit"], Some(json!(davit)));
+            }
+        }
+    });
+    ui.end_row();
+    ui.label("Pad").on_hover_text("Its width beyond the pipe, and its thickness");
+    ui.horizontal(|ui| {
+        let mut has_pad = pad.is_some();
+        if ui.checkbox(&mut has_pad, "Reinforcing pad").changed() {
+            ed.set(&["pad"], has_pad.then(edits::default_pad));
+        }
+        if let Some(pd) = pad {
+            let key = format!("{}/pad/width_mm", ed.a.id);
+            if let Some(Some(x)) = p.len_field(ui, &key, Some(pd.width_mm), "width", 44.0) {
+                ed.set(&["pad", "width_mm"], Some(json!(x)));
+            }
+            let key = format!("{}/pad/thickness_mm", ed.a.id);
+            if let Some(Some(x)) = p.len_field(ui, &key, Some(pd.thickness_mm), "t", 36.0) {
+                ed.set(&["pad", "thickness_mm"], Some(json!(x)));
             }
         }
     });

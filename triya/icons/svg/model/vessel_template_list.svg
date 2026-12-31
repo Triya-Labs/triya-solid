@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Vessel templates</title>
+  <path d="M4 4L30 4L30 30L4 30Z" fill="#e2e8ef" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34 4L60 4L60 30L34 30Z" fill="#e2e8ef" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4 34L30 34L30 60L4 60Z" fill="#e2e8ef" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34 34L60 34L60 60L34 60Z" fill="#e2e8ef" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M12 11A5 3.4 0 0 1 22 11L22 23A5 3.4 0 0 1 12 23Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M41 12L53 12A3.4 5 0 0 1 53 22L41 22A3.4 5 0 0 1 41 12Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M12 42A5 3.4 0 0 1 22 42L22 48L17 55L12 48Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="47" cy="47" r="7.4" fill="#b9ddf8" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

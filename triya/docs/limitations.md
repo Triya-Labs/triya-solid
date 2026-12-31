@@ -55,8 +55,8 @@ the browser.
   copies of stacked exchanger units. After an edit the changed parts' beads go until the vessel is
   regenerated.
 - **The Checks page compares attachments with each other and with weld seams**, not with the shell, and
-  leaves limpet coils out. Look yourself at the flange of a short tangential or hillside nozzle, and at
-  nozzles where a coil passes.
+  leaves limpet coils out. Look yourself at nozzles where a coil passes. (A flange that sinks into the
+  shell of its own nozzle is a warning when the vessel is regenerated.)
 - A nozzle whose boolean fails or measures wrong (more than 2 % off its reference volume) is
   kept as a separate body and flagged (`flags.boolean_failed`); the regeneration never fails as
   a whole. Every sample joins every nozzle (`triya-hx/src/sample_tests.rs`).

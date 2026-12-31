@@ -16,8 +16,8 @@ use solidcraft_engine::params::{bad, num, str_};
 use solidcraft_engine::{EngineError, Session};
 
 use crate::commands::{load, store};
-use crate::eval::{Resolved, Station};
-use crate::model::{Attachment, Element, ElementKind, Orientation, VesselDoc};
+use crate::eval::{Resolved, Seat, Station};
+use crate::model::{Attachment, AttachmentKind, Element, ElementKind, Orientation, VesselDoc};
 use crate::{eval, presets};
 
 /// At most this many fields in a given `element` / `attachment` object.
@@ -364,7 +364,7 @@ fn attachment_defaults(
     host: &Element,
     st: &Station,
 ) -> solidcraft_engine::Result<Map<String, Value>> {
-    let on_head = matches!(host.kind, ElementKind::Head { .. } | ElementKind::FlatCover { .. });
+    let on_head = st.takes() == Some(Seat::Head);
     let length = st.z_to - st.z_from;
     let horizontal = doc.global.orientation == Orientation::Horizontal;
     let mid = json!({"ref": "host_from", "mm": (length / 2.0).round()});
@@ -373,12 +373,10 @@ fn attachment_defaults(
             let mut m = obj(json!({
                 "nps": "4", "schedule": "40",
                 "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"},
-                "projection": {"from": "od", "mm": 200.0},
             }));
             if on_head {
                 m.insert("axial".into(), json!({"ref": "host_from", "mm": 0.0}));
                 m.insert("frame".into(), json!({"type": "parallel_to_axis", "radius_mm": 0.0}));
-                m.insert("projection".into(), json!({"from": "cl", "mm": (st.r_from.max(st.r_to) + 300.0).round()}));
             } else {
                 m.insert("axial".into(), mid);
             }
@@ -482,12 +480,23 @@ pub(crate) fn make_attachment(
     }
     let mut fields = attachment_defaults(cmd, s, doc, kind, host, st)?;
     overlay(cmd, &mut fields, given, "attachment")?;
+    let start = kind == "nozzle" && !fields.contains_key("projection");
+    if start {
+        fields.insert("projection".into(), json!({"from": "od", "mm": 0.0}));
+    }
     let id = match fields.get("id").and_then(Value::as_str) {
         Some(id) => id.to_string(),
         None => free_id(doc, prefix(kind)),
     };
     fields.insert("id".into(), json!(id));
-    let a: Attachment = serde_json::from_value(Value::Object(fields)).map_err(|e| bad(cmd, format!("`attachment`: {e}")))?;
+    let mut a: Attachment = serde_json::from_value(Value::Object(fields)).map_err(|e| bad(cmd, format!("`attachment`: {e}")))?;
+    if start {
+        // By its size, from the outside of the shell or head it is on.
+        let fit = crate::nozzle::start_projection(doc, r, &a, &crate::presets::tables(s)?);
+        if let AttachmentKind::Nozzle { projection, .. } = &mut a.kind {
+            *projection = fit;
+        }
+    }
     if doc.element(&a.id).is_some() || doc.attachments.iter().any(|x| x.id == a.id) {
         return Err(bad(cmd, format!("`{}` is already used", a.id)));
     }
@@ -669,15 +678,19 @@ pub(crate) mod specs {
 
     use crate::commands::{TAB, has_vessel};
 
-    pub const ELEMENT_ADD: CommandSpec =
-        CommandSpec::new("vessel.element.add", "Add Element", element_add).at(TAB, "CREATE").icon("cylinder").enabled(has_vessel).doc_only().params(
+    pub const ELEMENT_ADD: CommandSpec = CommandSpec::new("vessel.element.add", "Add Element", element_add)
+        .at(TAB, "CREATE")
+        .icon("vessel_element_add")
+        .enabled(has_vessel)
+        .doc_only()
+        .params(
             "element?: {kind, thickness_mm?, diameter_mm?, length_mm?, …} (laid over the defaults: the neighbour's thickness, the inherited \
              diameter, a 1000 mm cylinder / 2:1 head / half-diameter cone / 1500 mm skirt); kind?: cylinder|head|cone|skirt|flat_cover|body_flange \
              (default cylinder); index? | before?: id | after?: id (default: before a closing head, else last) → doc, id, index",
         );
     pub const FLANGE_PAIR_INSERT: CommandSpec = CommandSpec::new("vessel.flange_pair.insert", "Insert Girth Flange Pair", flange_pair_insert)
         .at(TAB, "CREATE")
-        .icon("cylinder")
+        .icon("vessel_flange_pair")
         .enabled(has_vessel)
         .doc_only()
         .params(
@@ -688,7 +701,7 @@ pub(crate) mod specs {
         );
     pub const ATTACHMENT_ADD: CommandSpec = CommandSpec::new("vessel.attachment.add", "Add Nozzle or Attachment", attachment_add)
         .at(TAB, "INSERT")
-        .icon("hole")
+        .icon("vessel_attachment_add")
         .enabled(has_vessel)
         .doc_only()
         .params(
@@ -697,20 +710,28 @@ pub(crate) mod specs {
              with that size_key); kind?: nozzle|saddle|leg|bracket|anchor_chair|stiffening_ring|limpet_coil|lifting_lug|insulation_ring|clip|jacket \
              (default nozzle) → doc, id, ids",
         );
-    pub const SUPPORT_ADD: CommandSpec =
-        CommandSpec::new("vessel.support.add", "Add Support", support_add).at(TAB, "INSERT").icon("component").enabled(has_vessel).doc_only().params(
+    pub const SUPPORT_ADD: CommandSpec = CommandSpec::new("vessel.support.add", "Add Support", support_add)
+        .at(TAB, "INSERT")
+        .icon("vessel_support_add")
+        .enabled(has_vessel)
+        .doc_only()
+        .params(
             "kind?: saddle|leg|bracket|anchor_chair|lifting_lug (default: saddles under a horizontal vessel, anchor chairs on a skirt, else \
              legs); attachment?: fields laid over the preset; pair?: bool (saddles: two at 20 % of the TL–TL from each TL unless \
              attachment.axial is given; default true) → doc, id, ids",
         );
     pub const DATUM: CommandSpec =
-        CommandSpec::new("vessel.datum", "Change Datum", datum).at(TAB, "MODIFY").icon("axis").enabled(has_vessel).doc_only().params(
+        CommandSpec::new("vessel.datum", "Change Datum", datum).at(TAB, "MODIFY").icon("vessel_datum").enabled(has_vessel).doc_only().params(
             "datum?: bottom_tl|bottom_seam|skirt_base|plant_elevation|left_tl; plant_elevation_mm?: number; keep_positions?: bool (default \
              true: attachments measured from the datum get their `axial.mm` rewritten so they stay where they are) → doc, shift_mm (how far \
              every elevation moved), moved: [ids]",
         );
-    pub const BOM_EXPORT: CommandSpec =
-        CommandSpec::new("vessel.bom.export", "Export BOM", bom_export).at(TAB, "INSPECT").icon("export").noundo().enabled(has_vessel).params(
+    pub const BOM_EXPORT: CommandSpec = CommandSpec::new("vessel.bom.export", "Export BOM", bom_export)
+        .at(TAB, "INSPECT")
+        .icon("vessel_bom_export")
+        .noundo()
+        .enabled(has_vessel)
+        .params(
             "format?: csv|json (default csv); path?: where to write it (desktop path; in the browser `/downloads/<name>` becomes a download) \
              → path, filename, bytes | text, filename; warnings (as vessel.bom: regenerate first for measured weights)",
         );

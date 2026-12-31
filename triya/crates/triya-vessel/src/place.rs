@@ -20,7 +20,7 @@ use solidcraft_engine::{CommandSpec, EngineError, Session};
 
 use crate::commands::{TAB, has_vessel, load, store};
 use crate::edit::{free_id, make_attachment, prefix, resolved};
-use crate::eval::Resolved;
+use crate::eval::{Resolved, Seat};
 use crate::model::{Attachment, AttachmentKind, AxialRef, Frame, VesselDoc};
 use crate::schema::*;
 use crate::{nozzle, presets, shapes, storage};
@@ -131,7 +131,7 @@ fn spot_fields(cmd: &str, doc: &VesselDoc, r: &Resolved, kind: &str, spot: &Spot
             (None, None) => None,
         };
         if let Some(f) = from_host {
-            if kind == "nozzle" && st.kind == "head" {
+            if kind == "nozzle" && st.takes() == Some(Seat::Head) {
                 m.insert("axial".into(), json!({"ref": "host_from", "mm": 0.0}));
             } else {
                 m.insert("axial".into(), json!({"ref": "host_from", "mm": (f * 1e3).round() / 1e3}));
@@ -145,20 +145,21 @@ fn spot_fields(cmd: &str, doc: &VesselDoc, r: &Resolved, kind: &str, spot: &Spot
 }
 
 /// The fields a ray hit sets on a new attachment of `kind`.
-fn hit_fields(cmd: &str, kind: &str, hit: &shapes::Picked) -> solidcraft_engine::Result<serde_json::Map<String, Value>> {
+fn hit_fields(cmd: &str, r: &Resolved, kind: &str, hit: &shapes::Picked) -> solidcraft_engine::Result<serde_json::Map<String, Value>> {
     let mut m = serde_json::Map::new();
     m.insert("host".into(), json!(hit.host));
     m.insert("angle_deg".into(), json!(hit.angle_deg.map_or(0.0, |a| (a * 1e3).round() / 1e3)));
-    match (kind, hit.kind) {
-        ("nozzle", "cylinder") => {
+    let seat = r.station(&hit.host).and_then(|st| st.takes());
+    match (kind, seat) {
+        ("nozzle", Some(Seat::Shell)) => {
             m.insert("axial".into(), json!({"ref": "host_from", "mm": (hit.from_host_mm * 10.0).round() / 10.0}));
             m.insert("frame".into(), json!({"type": "radial"}));
         }
-        ("nozzle", "head") => {
+        ("nozzle", Some(Seat::Head)) => {
             m.insert("axial".into(), json!({"ref": "host_from", "mm": 0.0}));
             m.insert("frame".into(), json!({"type": "parallel_to_axis", "radius_mm": (hit.radius_mm * 10.0).floor() / 10.0}));
         }
-        ("nozzle", other) => return Err(bad(cmd, format!("nozzles go on cylinders and heads (the ray meets a {other})"))),
+        ("nozzle", None) => return Err(bad(cmd, format!("nozzles go on cylinders, cones, heads and end covers (the ray meets a {})", hit.kind))),
         _ => {
             m.insert("axial".into(), json!({"ref": "host_from", "mm": (hit.from_host_mm * 10.0).round() / 10.0}));
         }
@@ -182,7 +183,7 @@ fn place(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
         (Some(spot), None) => (spot_fields(CMD, &doc, &r, &kind, spot)?, None),
         (None, Some(ray)) => {
             let hit = ray_hit(CMD, &doc, &r, ray)?;
-            (hit_fields(CMD, &kind, &hit)?, Some(hit))
+            (hit_fields(CMD, &r, &kind, &hit)?, Some(hit))
         }
         (None, None) => (serde_json::Map::new(), None),
     };
@@ -250,7 +251,7 @@ fn move_(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
                 }
                 Some(spot_fields(CMD, &shell, &r, kind, &spot)?)
             }
-            (_, Some(ray)) => Some(hit_fields(CMD, kind, &ray_hit(CMD, &shell, &r, ray)?)?),
+            (_, Some(ray)) => Some(hit_fields(CMD, &r, kind, &ray_hit(CMD, &shell, &r, ray)?)?),
             _ => None,
         };
         let Some(a) = doc.attachments.iter_mut().find(|a| &a.id == id) else { continue };
@@ -266,10 +267,21 @@ fn move_(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
             }
             *a = serde_json::from_value(v).map_err(|e| bad(CMD, e.to_string()))?;
         }
+        suit_frame(&r, a);
     }
     placeable(CMD, s, &doc, &ids)?;
     store(s, &doc, &generated)?;
     reply(&MoveReply { doc: doc.to_value()?, moved: ids })
+}
+
+/// A nozzle moved from a shell to a head, or back, takes the frame its new host starts with.
+fn suit_frame(r: &Resolved, a: &mut Attachment) {
+    if matches!(a.kind, AttachmentKind::Nozzle { .. })
+        && let Some(host) = r.station(&a.host)
+        && !nozzle::frame_fits(host, &a.frame)
+    {
+        a.frame = nozzle::seat_frame(host, 0.0);
+    }
 }
 
 /// The document without its attachments (for spot and ray lookups, which only need elements).
@@ -355,7 +367,7 @@ fn mirrored(cmd: &str, doc: &VesselDoc, r: &Resolved, a: &Attachment, plane: &Mi
         (None, Some(z0)) => {
             let z0 = finite(cmd, "about.axial_mm", z0)?;
             let host = r.station(&a.host).ok_or_else(|| bad(cmd, format!("attachment `{}` has no host", a.id)))?;
-            if host.kind == "head" || host.kind == "flat_cover" {
+            if host.takes() == Some(Seat::Head) {
                 // On the head at the other end: the same spot on that head.
                 let mid = 0.5 * (host.z_from + host.z_to);
                 let other = 2.0 * z0 - mid;
@@ -374,6 +386,7 @@ fn mirrored(cmd: &str, doc: &VesselDoc, r: &Resolved, a: &Attachment, plane: &Mi
                 if let Frame::Tilted { tilt_deg } = a.frame {
                     m.frame = Frame::Tilted { tilt_deg: -tilt_deg };
                 }
+                suit_frame(r, &mut m);
             }
         }
         _ => return Err(bad(cmd, "`about` takes `angle_deg` or `axial_mm`")),
@@ -759,7 +772,7 @@ pub(crate) mod specs {
 
     pub const PLACE_SPEC: CommandSpec = CommandSpec::new("vessel.place", "Place", solidcraft_engine::checked!("vessel.place", place))
         .at(TAB, "INSERT")
-        .icon("hole")
+        .icon("vessel_place")
         .enabled(has_vessel)
         .doc_only()
         .contract(&PLACE)
@@ -773,7 +786,7 @@ pub(crate) mod specs {
         );
     pub const MOVE_SPEC: CommandSpec = CommandSpec::new("vessel.move", "Move", solidcraft_engine::checked!("vessel.move", move_))
         .at(TAB, "MODIFY")
-        .icon("move")
+        .icon("vessel_move")
         .enabled(has_vessel)
         .doc_only()
         .contract(&MOVE)
@@ -784,7 +797,7 @@ pub(crate) mod specs {
         );
     pub const COPY_SPEC: CommandSpec = CommandSpec::new("vessel.copy", "Copy", solidcraft_engine::checked!("vessel.copy", copy))
         .at(TAB, "MODIFY")
-        .icon("copy")
+        .icon("vessel_copy")
         .enabled(has_vessel)
         .doc_only()
         .contract(&COPY)
@@ -792,7 +805,7 @@ pub(crate) mod specs {
         .params("ids: id | [ids]; count?: copies of each (default 1, ≤ 360); by?: {axial_mm?, angle_deg?} between consecutive copies → doc, ids (new; no marks)");
     pub const PATTERN_SPEC: CommandSpec = CommandSpec::new("vessel.pattern", "Pattern", solidcraft_engine::checked!("vessel.pattern", pattern))
         .at(TAB, "MODIFY")
-        .icon("pattern")
+        .icon("vessel_pattern")
         .enabled(has_vessel)
         .doc_only()
         .contract(&PATTERN)
@@ -800,7 +813,7 @@ pub(crate) mod specs {
         .params("id; count: instances with the original (2 … 360); angle_step_deg? (default 360/count); axial_step_mm? (default 0) → doc, ids (new)");
     pub const MIRROR_SPEC: CommandSpec = CommandSpec::new("vessel.mirror", "Mirror", solidcraft_engine::checked!("vessel.mirror", mirror))
         .at(TAB, "MODIFY")
-        .icon("mirror")
+        .icon("vessel_mirror")
         .enabled(has_vessel)
         .doc_only()
         .contract(&MIRROR)
@@ -811,7 +824,7 @@ pub(crate) mod specs {
         );
     pub const RENUMBER_SPEC: CommandSpec = CommandSpec::new("vessel.renumber", "Renumber", solidcraft_engine::checked!("vessel.renumber", renumber))
         .at(TAB, "MODIFY")
-        .icon("list")
+        .icon("vessel_renumber")
         .enabled(has_vessel)
         .doc_only()
         .contract(&RENUMBER)
@@ -823,7 +836,7 @@ pub(crate) mod specs {
     pub const TEMPLATE_NEW_SPEC: CommandSpec =
         CommandSpec::new("vessel.template.new", "New Vessel from Template", solidcraft_engine::checked!("vessel.template.new", template_new))
             .at(TAB, "CREATE")
-            .icon("library")
+            .icon("vessel_template_new")
             .doc_only()
             .contract(&TEMPLATE_NEW)
             .output(output_schema_for::<TemplateNewReply>)
@@ -835,7 +848,7 @@ pub(crate) mod specs {
     pub const TEMPLATE_LIST_SPEC: CommandSpec =
         CommandSpec::new("vessel.template.list", "Vessel Templates", solidcraft_engine::checked!("vessel.template.list", template_list))
             .at(TAB, "CREATE")
-            .icon("library")
+            .icon("vessel_template_list")
             .noundo()
             .doc_only()
             .contract(&TEMPLATE_LIST)
@@ -843,7 +856,7 @@ pub(crate) mod specs {
             .params("→ templates: [{id, title, description, orientation, diameter_mm, length_mm}]");
     pub const CHECK_SPEC: CommandSpec = CommandSpec::new("vessel.check", "Check Vessel", solidcraft_engine::checked!("vessel.check", check))
         .at(TAB, "INSPECT")
-        .icon("interference")
+        .icon("vessel_check")
         .noundo()
         .enabled(has_vessel)
         .doc_only()
@@ -859,7 +872,7 @@ pub(crate) mod specs {
     pub const STORAGE_SPEC: CommandSpec =
         CommandSpec::new("vessel.storage", "Vessel Storage", solidcraft_engine::checked!("vessel.storage", storage_cmd))
             .at(TAB, "MODIFY")
-            .icon("save")
+            .icon("vessel_storage")
             .enabled(has_vessel)
             .doc_only()
             .contract(&STORAGE)

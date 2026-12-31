@@ -9,8 +9,8 @@ use triya_shapes::solid::{Envelope, Solid, distance, envelope_distance, ring};
 use triya_stdlib::TableSet;
 
 use crate::eval::{self, Profile};
-use crate::model::{Attachment, AttachmentKind, AxialRef, Global, Orientation, VesselDoc};
-use crate::nozzle::{self, NozzleGeom, V3, azimuth, dot, mul, norm, sub, vessel_axis};
+use crate::model::{Attachment, AttachmentKind, AxialRef, Global, Orientation, ProjectionFrom, VesselDoc};
+use crate::nozzle::{self, NozzleGeom, V3, add, azimuth, default_projection_mm, dot, mul, norm, perpendiculars, sub, surface_at, vessel_axis};
 use crate::samples::{SAMPLES, sample};
 use crate::shapes::envelopes;
 
@@ -241,7 +241,7 @@ fn a_pad_adds_its_conforming_plate() {
     assert!(((v1 - v0) - pad).abs() < 3e-3 * pad, "{:.0} vs {pad:.0}", v1 - v0);
 }
 
-/// Every nozzle flange on a cylinder of a sample stands clear of the shell, with room to draw a
+/// Every nozzle flange of a sample stands clear of its shell or head, with room to draw a
 /// stud out of its back, and a limpet coil passes every other attachment on its shell. (Sample
 /// vessel A's tangential N3 had its flange 16 mm in the shell, and its coil ran through N1.)
 #[test]
@@ -257,10 +257,25 @@ fn the_samples_flanges_clear_the_shell_and_the_coils_clear_the_nozzles() {
         let nozzles: Vec<NozzleGeom> = doc.attachments.iter().filter(is_nozzle).map(|a| nozzle::resolve(&doc, &r, a, &tables).unwrap()).collect();
         for g in &nozzles {
             let host = r.station(&g.host).unwrap();
-            let Some(fl) = g.flange.filter(|_| host.profile == Profile::Straight) else { continue };
-            let shell = Solid::Cylinder { a: mul(ax, host.z_from), b: mul(ax, host.z_to), r: host.r_from + host.thickness };
-            let disc = Solid::Cylinder { a: g.frame.at(fl.ring(g.s_face).1), b: g.frame.at(g.s_face), r: fl.od / 2.0 };
-            let gap = distance(&shell, &disc);
+            let Some(fl) = g.flange else { continue };
+            let back = g.frame.at(fl.ring(g.s_face).1);
+            let gap = if host.profile == Profile::Straight {
+                let shell = Solid::Cylinder {
+                    a: add(host.axis_offset, mul(ax, host.z_from)),
+                    b: add(host.axis_offset, mul(ax, host.z_to)),
+                    r: host.r_from + host.thickness,
+                };
+                distance(&shell, &Solid::Cylinder { a: back, b: g.frame.at(g.s_face), r: fl.od / 2.0 })
+            } else {
+                // On a head: the back's edge, all round.
+                let (e1, e2) = perpendiculars(g.frame.dir);
+                let edge = |k: u32| {
+                    let th = f64::from(k).to_radians();
+                    let p = add(back, add(mul(e1, fl.od / 2.0 * th.det_cos()), mul(e2, fl.od / 2.0 * th.det_sin())));
+                    surface_at(host, ax, p, host.thickness).unwrap()
+                };
+                (0..360).step_by(5).map(edge).fold(f64::INFINITY, f64::min)
+            };
             if gap < 40.0 {
                 wrong.push(format!("{id} {}: its flange is {gap:.1} mm from the shell", g.id));
             }
@@ -284,4 +299,39 @@ fn the_samples_flanges_clear_the_shell_and_the_coils_clear_the_nozzles() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
     assert!(flanges > 20 && coils > 0, "{flanges} flanges, {coils} coils");
+}
+
+/// Shubham's rule: 200 mm below NPS 20, 250 mm from NPS 20 up, from the outside of the shell.
+#[test]
+fn the_default_projection_follows_the_size() {
+    for (nps, mm) in
+        [("1/2", 200.0), ("1-1/2", 200.0), ("2 1/2", 200.0), ("18", 200.0), ("20", 250.0), ("24", 250.0), ("48", 250.0), ("", 200.0), ("x/0", 200.0)]
+    {
+        assert_eq!(default_projection_mm(nps), mm, "NPS {nps}");
+    }
+}
+
+/// Every template and sample shows it, measured from the outside of the shell or head (or from
+/// the insulation); an exchanger's nozzles may stand further out, past its girth flanges.
+#[test]
+fn templates_and_samples_have_the_default_projection() {
+    let mut seen = 0;
+    let templates = crate::place::TEMPLATES.iter().map(|(id, text)| (*id, *text));
+    for (id, text) in templates.chain(SAMPLES) {
+        let doc = VesselDoc::from_json(text).unwrap();
+        for a in &doc.attachments {
+            let AttachmentKind::Nozzle { nps, projection, .. } = &a.kind else { continue };
+            seen += 1;
+            assert_ne!(projection.from, ProjectionFrom::Cl, "{id} {}", a.id);
+            let want = match (id, a.id.as_str()) {
+                // Tangential: at 200 its flange would stand against the shell.
+                ("vessel-a", "N3") => 300.0,
+                // The agitator's: its flange clears the manhole's beside it.
+                ("jacketed-reactor", "N1") => 300.0,
+                _ => default_projection_mm(nps),
+            };
+            assert!(projection.mm == want || doc.exchanger.is_some() && projection.mm > want, "{id} {}: {} mm", a.id, projection.mm);
+        }
+    }
+    assert!(seen > 60, "{seen}");
 }

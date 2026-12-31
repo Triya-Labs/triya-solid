@@ -73,12 +73,16 @@ fn the_welcome_card_starts_the_vessel_workspace_and_stays_closed() {
     solidcraft_ui_egui::fonts::setup_bundled_fonts(&ctx);
     let mut a = app();
     triya_ui::load_prefs_or_defaults(&mut a, None);
+    // As the shells start: SolidCraft's Start page over its Model tab.
+    a.home.show(0);
+    assert_eq!(a.ui.tab, "MODEL");
     let mut panel = triya_ui::VesselPanel::default();
     let mut prompts = Prompts::new(None, "");
     assert!(prompts.welcome_open());
     let mut picked = Vec::new();
     let mut text = String::new();
     let empty_design = std::cell::Cell::new(None);
+    let cancel = std::cell::Cell::new(None);
     let mut frame = |a: &mut SolveApp, panel: &mut triya_ui::VesselPanel, prompts: &mut Prompts, events: Vec<Event>, text: &mut String| {
         let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1000.0))), events, ..Default::default() };
         let mut out = ctx.run_ui(raw, |ui| {
@@ -94,6 +98,9 @@ fn the_welcome_card_starts_the_vessel_workspace_and_stays_closed() {
             if let egui::Shape::Text(t) = &clipped.shape {
                 if t.galley.text() == "Start with an empty design" {
                     empty_design.set(Some(t.galley.rect.translate(t.pos.to_vec2())));
+                }
+                if t.galley.text() == "Cancel" {
+                    cancel.set(Some(t.galley.rect.translate(t.pos.to_vec2()).center()));
                 }
                 text.push_str(t.galley.text());
                 text.push('\n');
@@ -123,19 +130,38 @@ fn the_welcome_card_starts_the_vessel_workspace_and_stays_closed() {
     let button = solidcraft_ui_egui::scenario::rect_of("triya:welcome:close").expect("the last button drawn");
     let inset = ctx.global_style().spacing.button_padding.x - 1.0;
     assert!(label.left() - button.left() >= inset && button.right() - label.right() >= inset, "{label:?} in {button:?}");
+    let click = |at: Pos2| {
+        [
+            Event::PointerMoved(at),
+            Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Default::default() },
+            Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Default::default() },
+        ]
+    };
     let at = solidcraft_ui_egui::scenario::rect_of("triya:welcome:sample").expect("Open a sample drawn").center();
-    let at = pos2(at.x, at.y);
-    for e in [
-        Event::PointerMoved(at),
-        Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Default::default() },
-        Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Default::default() },
-    ] {
+    for e in click(pos2(at.x, at.y)) {
         frame(&mut a, &mut panel, &mut prompts, vec![e], &mut text);
     }
-    assert_eq!(picked, [Picked::Sample]);
     assert!(!prompts.welcome_open());
     assert_eq!(a.ui.tab, triya_vessel::commands::TAB);
     assert!(panel.gallery.open && panel.gallery.mode == triya_ui::vessel::gallery::Mode::Samples);
+    // Cancelled with nothing opened, it goes back to where the card was: the start is SolidCraft's
+    // (Start page, Model tab), not an empty Vessel tab.
+    for _ in 0..3 {
+        frame(&mut a, &mut panel, &mut prompts, Vec::new(), &mut text);
+    }
+    assert!(text.contains("\nVessel / Exchanger\n"), "the tab's name in\n{text}");
+    for e in click(cancel.get().expect("the gallery's Cancel drawn")) {
+        frame(&mut a, &mut panel, &mut prompts, vec![e], &mut text);
+    }
+    assert!(!panel.gallery.open);
+    assert_eq!((a.ui.tab.as_str(), a.home.open), ("MODEL", true));
+    // A vessel started from it stays on the Vessel / Exchanger tab.
+    panel.open_gallery(&mut a, triya_ui::vessel::gallery::Mode::Samples);
+    a.session.execute("vessel.sample.open", &serde_json::json!({"id": "vessel-a", "replace": true})).expect("a sample opens");
+    panel.gallery.open = false;
+    frame(&mut a, &mut panel, &mut prompts, Vec::new(), &mut text);
+    assert_eq!((a.ui.tab.as_str(), a.home.open), (triya_vessel::commands::TAB, false));
+    assert_eq!(picked, [Picked::Sample]);
     let saved = prompts.take_saved().expect("closing is remembered");
     assert!(!Prompts::new(Some(&saved), "").welcome_open());
 }
