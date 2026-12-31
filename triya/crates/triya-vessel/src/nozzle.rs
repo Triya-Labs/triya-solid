@@ -1183,7 +1183,8 @@ pub fn expected_change(gl: &Global, host: &Station, g: &NozzleGeom, n: usize) ->
     Some(total - pad_cuts_volume(gl, host, g)?)
 }
 
-/// Where a pad's tell-tale holes are: their distance from the nozzle's axis, and how many.
+/// The tell-tale holes of pad `k` (counted up from the host): their diameter, their distance from
+/// the nozzle's axis, and how many.
 fn tell_tales(g: &NozzleGeom, pads: &[&PadGeom], k: usize) -> Option<(f64, f64, usize)> {
     let p = pads.get(k)?;
     let d = p.tell_tale?;

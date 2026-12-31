@@ -92,15 +92,15 @@ fn right_edge(shape: &egui::Shape) -> f32 {
     match shape {
         egui::Shape::Vec(v) => v.iter().map(right_edge).fold(0.0, f32::max),
         egui::Shape::Noop => 0.0,
-        s => s.visual_bounding_rect().right(),
+        // (an empty shape has no edge)
+        s => Some(s.visual_bounding_rect().right()).filter(|x| x.is_finite()).unwrap_or(0.0),
     }
 }
 
 /// Draw the attachment page `width` wide with `doc`'s nozzle `id` picked, and give the text painted
 /// and the right edge of the farthest thing in it.
-fn page_at(app: &mut SolveApp, id: &str, width: f32) -> (String, f32) {
+fn page_at(app: &mut SolveApp, page: Page, id: &str, width: f32) -> (String, f32) {
     let mut panel = VesselPanel::default();
-    panel.page = Page::Attachments;
     app.session.selection = vec![Sel::Body { name: format!("Vessel {id} neck") }];
     let ctx = egui::Context::default();
     solidcraft_ui_egui::fonts::setup_fonts(&ctx);
@@ -111,12 +111,15 @@ fn page_at(app: &mut SolveApp, id: &str, width: f32) -> (String, f32) {
         let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
             ui.set_max_width(width);
             panel.sync(app);
+            panel.select_attachment(id);
+            panel.page = page;
             panel.contents(app, ui);
         });
         out.textures_delta.clear();
         text.clear();
         out.shapes.iter().for_each(|c| collect(&c.shape, &mut text));
-        right = out.shapes.iter().map(|c| right_edge(&c.shape)).fold(0.0, f32::max);
+        // (the table of attachments above scrolls sideways in its own frame)
+        right = out.shapes.iter().map(|c| right_edge(&c.shape).min(c.clip_rect.right())).fold(0.0, f32::max);
     }
     assert_eq!(panel.selected_attachment.as_deref(), Some(id));
     assert!(panel.take_queued().is_empty(), "drawing alone changes nothing");
@@ -150,6 +153,7 @@ fn a_nozzles_rows_fit_the_panel() {
             "everything",
             full,
             &[
+                "NPS 6",
                 "Weld end",
                 "Reinforcing pad",
                 "davit",
@@ -178,8 +182,8 @@ fn a_nozzles_rows_fit_the_panel() {
     for (what, patch, wants) in cases {
         let mut app = app_with(VESSEL_A);
         app.run("vessel.set", json!({"patch": patch})).unwrap_or_else(|e| panic!("{what}: {e}"));
-        for width in [394.0, 304.0] {
-            let (text, right) = page_at(&mut app, "N1", width);
+        for (page, width) in [(Page::Inspector, 394.0), (Page::Inspector, 304.0), (Page::Attachments, 304.0)] {
+            let (text, right) = page_at(&mut app, page, "N1", width);
             for want in wants {
                 assert!(text.contains(want), "{what}: `{want}` not painted:\n{text}");
             }
@@ -191,7 +195,7 @@ fn a_nozzles_rows_fit_the_panel() {
     let mut app = app_with(VESSEL_A);
     let d = doc(&app.session);
     let on_head = d.attachments.iter().find(|a| a.frame.on_head()).unwrap().id.clone();
-    let (text, right) = page_at(&mut app, &on_head, 304.0);
+    let (text, right) = page_at(&mut app, Page::Inspector, &on_head, 304.0);
     assert!(text.contains("From centre") && text.contains("X") && text.contains("Y"), "{text}");
     assert!(right <= 304.5, "{on_head}: a row ends at {right}");
 }

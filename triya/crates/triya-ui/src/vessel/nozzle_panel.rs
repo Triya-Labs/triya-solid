@@ -21,8 +21,12 @@ use super::workspace::{publish, whole};
 
 const LABEL_W: f32 = 84.0;
 const FIELD_W: f32 = 56.0;
+/// A field with no name before it: it has the room for a decimal.
+const LONE_FIELD_W: f32 = 72.0;
 /// A drop-down that shares its line with others.
 const NARROW: f32 = 74.0;
+/// A row's height: the tallest control's, so that every one is centred on the same line.
+const ROW_H: f32 = 24.0;
 
 /// One row: `label` in the first column (it wraps), the controls beside it, wrapping within what
 /// is left of the panel's width.
@@ -31,7 +35,7 @@ pub(super) fn row(ui: &mut egui::Ui, label: &str, tip: &str, add: impl FnOnce(&m
         ui.spacing_mut().item_spacing.x = 6.0;
         ui.allocate_ui_with_layout(vec2(LABEL_W, 0.0), Layout::top_down(egui::Align::Min), |ui| {
             ui.set_width(LABEL_W);
-            ui.add_space(2.0);
+            ui.add_space(4.0);
             let r = ui.add(egui::Label::new(label).wrap());
             if !tip.is_empty() {
                 r.on_hover_text(tip);
@@ -40,6 +44,7 @@ pub(super) fn row(ui: &mut egui::Ui, label: &str, tip: &str, add: impl FnOnce(&m
         let w = ui.available_width();
         ui.vertical(|ui| {
             ui.set_max_width(w);
+            ui.spacing_mut().interact_size.y = ROW_H;
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
                 add(ui);
@@ -83,7 +88,7 @@ fn len(p: &mut VesselPanel, ui: &mut egui::Ui, id: &str, name: &str, field: &[&s
         if !name.is_empty() {
             ui.label(name);
         }
-        out = p.len_field(ui, &key, mm, hint, FIELD_W);
+        out = p.len_field(ui, &key, mm, hint, if name.is_empty() { LONE_FIELD_W } else { FIELD_W });
     });
     out
 }
@@ -513,11 +518,10 @@ fn cover_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx)
         None if *blind_cover => parts.push("blind cover"),
         None => {}
     }
-    if gasket.is_some() || covered {
-        parts.push("gasket");
-    }
-    if bolting.is_some() || *blind_cover {
-        parts.push("studs");
+    // (a cover says enough: its gasket and studs would run past a narrow panel)
+    if parts.is_empty() {
+        parts.extend(gasket.map(|_| "gasket"));
+        parts.extend(bolting.map(|_| "studs"));
     }
     let summary = if parts.is_empty() { "none".to_string() } else { parts.join(", ") };
     let id = ed.a.id.clone();
@@ -696,14 +700,14 @@ fn inside_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx
 /// Level the flange faces of the nozzles along the vessel's axis on this one's head.
 fn level_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx) {
     let group = edits::level_group(ed.doc, ed.a);
-    let Some(own) = cx.geom.as_ref().map(|g| edits::face_level(ed.doc, g)).filter(|_| group.len() > 1) else { return };
+    let Some(own) = cx.geom.as_ref().map(|g| round1(edits::face_level(ed.doc, g))).filter(|_| group.len() > 1) else { return };
     let id = ed.a.id.clone();
     fold(ui, &id, "Level flange faces", &format!("{} nozzles on {}", group.len(), ed.a.host), false, |ui| {
         let key = egui::Id::unique(("triya_level_off", &ed.a.host));
         let mut off: Vec<String> = ui.data(|d| d.get_temp(key)).unwrap_or_default();
         row(ui, "Nozzles", "Their faces, from the datum", |ui| {
             for b in &group {
-                let z = nozzle::resolve(ed.doc, &cx.r, b, &cx.tables).ok().map(|g| p.units.show(edits::face_level(ed.doc, &g)));
+                let z = nozzle::resolve(ed.doc, &cx.r, b, &cx.tables).ok().map(|g| p.units.show(round1(edits::face_level(ed.doc, &g))));
                 let label = format!("{} at {}", b.mark.as_deref().unwrap_or(&b.id), z.as_deref().unwrap_or("?"));
                 if let Some(on) = tick(ui, &format!("level:{}", b.id), !off.contains(&b.id), &label, "") {
                     if on { off.retain(|x| *x != b.id) } else { off.push(b.id.clone()) }

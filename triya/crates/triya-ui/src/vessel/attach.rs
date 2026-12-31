@@ -147,7 +147,7 @@ pub fn show(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui) {
         ui.checkbox(&mut snap, "Snap angles").on_hover_text("22.5° on shells, 5° on heads");
         p.no_snap = !snap;
     });
-    egui::ScrollArea::vertical().id_salt("triya_attach_rows").max_height(280.0).show(ui, |ui| {
+    egui::ScrollArea::both().id_salt("triya_attach_rows").max_height(280.0).show(ui, |ui| {
         egui::Grid::new("triya_attach_grid").striped(true).spacing([6.0, 3.0]).show(ui, |ui| {
             for h in ["id", "kind", "host", "axial", "angle", "flags"] {
                 ui.label(RichText::new(h).color(t.text_dim).size(11.0));

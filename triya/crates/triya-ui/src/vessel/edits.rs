@@ -359,7 +359,8 @@ pub fn level_faces(doc: &VesselDoc, r: &Resolved, tables: &TableSet, ids: &[Stri
             return Err(format!("{id} does not run along the vessel's axis"));
         }
         let moved = (level - face_level(doc, &g)) / along;
-        if moved.abs() < 1e-6 {
+        // (projections are kept to a thousandth)
+        if moved.abs() < 1e-3 {
             continue;
         }
         let AttachmentKind::Nozzle { projection, .. } = &mut a.kind else { continue };
@@ -743,7 +744,8 @@ mod tests {
             let a = d.attachment("N1").unwrap();
             assert_eq!(type_of(a), to);
             let g = nozzle::resolve(&d, &r, a, &tables).unwrap_or_else(|e| panic!("{to}: {e}"));
-            assert!(g.warnings.is_empty(), "{to}: {:?}", g.warnings);
+            // (a coupling's table has one source, and says so)
+            assert!(g.warnings.iter().all(|w| w.contains("SingleSource")), "{to}: {:?}", g.warnings);
             assert_eq!(g.fitting.is_some(), matches!(to, "coupling" | "weldolet"));
             // And back to a pipe neck, as a new nozzle has it.
             let d = applied(&d, &nozzle_type(&d, &r, &tables, "N1", "pipe").unwrap());

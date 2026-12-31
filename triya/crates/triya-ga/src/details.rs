@@ -403,6 +403,58 @@ pub(crate) fn nozzle_details(s: &mut Session, run: &mut Run, p: &Planned) -> sol
     Ok(())
 }
 
+/// Where a detail with no body to show is drawn: as [`section_into`] would stand it, its `middle`
+/// at `at`. The view it had when its nozzle was a body of its own goes.
+#[allow(clippy::too_many_arguments)]
+fn paper_frame(run: &mut Run, s: &mut Session, key: &str, a: V3, along: V3, middle: V3, scale: f64, at: P2) -> solidcraft_engine::Result<ViewFrame> {
+    let old: Vec<String> = [key.to_string(), format!("cut.{key}")].iter().filter_map(|k| run.reg.views.remove(k)).collect();
+    crate::registry::delete(s, &old)?;
+    let axis = run.m.axis();
+    let off = |v: V3| sub(v, mul(axis, dot(v, axis)));
+    let vertical = run.m.vertical();
+    let rd = unit(off(along)).or_else(|| unit(off(a))).unwrap_or(if vertical { [1.0, 0.0, 0.0] } else { [0.0, 0.0, 1.0] });
+    let (x, y) = if vertical { (rd, axis) } else { (axis, rd) };
+    Ok(ViewFrame { id: String::new(), x, y, dir: cross(y, x), centre: [dot(middle, x), dot(middle, y)], scale, at })
+}
+
+/// The cut faces of a nozzle joined to its host, and of its pads, hatched: `at(s, side)` is the
+/// paper point `s` along the nozzle and `side` across it.
+fn joined_section(notes: &mut Notes, g: &NozzleGeom, at: &dyn Fn(f64, f64) -> P2) {
+    use triya_drawing::plot::Plotter;
+    let f = &g.frame;
+    let (ri, end) = (g.neck_id() / 2.0, g.s_neck_end);
+    // The outside of the neck from its inner end out, then back along the bore.
+    let mut wall: Vec<[f64; 2]> = vec![[g.s_start, g.neck_od / 2.0]];
+    match &g.bevel {
+        Some(b) => wall.extend(b.outline.iter().rev().map(|p| [end - p[1], p[0]])),
+        None => wall.extend([[f.s_outer, g.neck_od / 2.0], [end, g.neck_r(end)]]),
+    }
+    if let Some((d, depth)) = g.socket {
+        wall.extend([[end, d / 2.0], [end - depth, d / 2.0], [end - depth, ri]]);
+    } else {
+        wall.push([end, ri]);
+    }
+    wall.push([g.s_start, ri]);
+    let mut faces = vec![wall];
+    let mut under = f.s_outer;
+    for p in g.pad.iter().chain(g.extra_pads.iter()) {
+        let (top, r0, r1) = (under + p.thickness, g.neck_od / 2.0, p.od / 2.0);
+        faces.push(vec![[under, r0], [under, r1], [top, r1], [top, r0]]);
+        under = top;
+    }
+    for (i, face) in faces.iter().enumerate() {
+        // (neighbours are hatched across each other)
+        let angle = if i % 2 == 0 { std::f64::consts::FRAC_PI_4 } else { -std::f64::consts::FRAC_PI_4 };
+        for side in [-1.0, 1.0] {
+            let pts: Vec<P2> = face.iter().map(|p| at(p[0], side * p[1])).collect();
+            notes.p.polyline(&pts, true);
+            for (a, b) in triya_drawing::hatch::lines(std::slice::from_ref(&pts), angle, 2.5).unwrap_or_default() {
+                notes.p.line(a, b);
+            }
+        }
+    }
+}
+
 fn nozzle_detail(
     s: &mut Session,
     run: &mut Run,
@@ -416,10 +468,11 @@ fn nozzle_detail(
     let f = &g.frame;
     // The nozzle's own bodies (neck, pad, flange, fitting): the host's wall is drawn across
     // them, a short piece of it, so the section stays the size of the nozzle.
+    // A neck that is joined to its host is no body of its own: its section is drawn from the same
+    // sizes instead, with its pads.
     let bodies = all_bodies_of(run, &g.id);
-    if bodies.is_empty() {
-        return Err(EngineError::Other("no bodies".into()));
-    }
+    let neck = format!("{BODY_PREFIX}{} neck", g.id);
+    let joined = !bodies.iter().any(|b| b.starts_with(&neck));
     // What the detail shows: from inside the host's wall to the flange face, the flange and pad
     // across.
     let s_lo = g.s_start.min(f.s_inner) - 30.0;
@@ -431,7 +484,20 @@ fn nozzle_detail(
     let reach = (2.0 * across + 40.0).max(s_hi - s_lo);
     let scale = fit_scale(P2::new(reach, reach), P2::new(room.x.min(room.y), room.x.min(room.y)));
     let key = format!("{role}.{}", g.id);
-    let Some(frame) = section_into(s, run, &key, &bodies, f.at(f.s_outer), f.at(g.s_face), scale, sheet, vc)? else { return Ok(()) };
+    let middle = f.at((s_lo + s_hi) / 2.0);
+    let frame = if bodies.is_empty() {
+        paper_frame(run, s, &key, f.at(f.s_outer), f.dir, middle, scale, vc)?
+    } else {
+        let fresh = !run.reg.views.contains_key(&key);
+        let Some(mut frame) = section_into(s, run, &key, &bodies, f.at(f.s_outer), f.at(g.s_face), scale, sheet, vc)? else { return Ok(()) };
+        if fresh && joined {
+            // The view shows the flange alone: it moves so that the whole nozzle is in the middle.
+            let to = vc.sub(frame.rel(middle));
+            crate::call(s, "drawing.view.move", json!({"view": frame.id, "to_mm": paper_xy(to)}))?;
+            frame.at = to;
+        }
+        frame
+    };
     let mut notes = Notes::new();
     // The axis and the paper's across direction.
     let pd = frame.paper_dir(f.dir);
@@ -457,6 +523,9 @@ fn nozzle_detail(
         let host_t = m.r.station(&g.host).map_or(f.s_outer - f.s_inner, |st| st.thickness);
         let wall = at((f.s_inner + f.s_outer) / 2.0, across);
         notes.leader(wall.add(n.mul(14.0)).sub(along.mul(10.0)), wall, &format!("{} {} THK", g.host, num(host_t)));
+    }
+    if joined {
+        joined_section(&mut notes, g, &at);
     }
     // Projection: the host's outside to the face, beside the flange.
     let side = across;
@@ -499,7 +568,11 @@ fn nozzle_detail(
             &format!("BEVEL {}, {} LAND", triya_drawing::fmt::deg(b.angle_deg), num(b.land)),
         );
     }
-    notes.draw(s, run, &frame, &format!("Detail {}", g.id));
+    if frame.id.is_empty() {
+        sheet_texts(s, run, notes, sheet);
+    } else {
+        notes.draw(s, run, &frame, &format!("Detail {}", g.id));
+    }
     // The title and what it is, under the cell's view.
     let mut t = Notes::new();
     let x = vc.x;

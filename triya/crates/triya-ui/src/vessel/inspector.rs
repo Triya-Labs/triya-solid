@@ -99,6 +99,10 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     };
     match p.focus {
         super::Focus::Attachment => {
+            // (what the size and schedule lists offer)
+            if p.pipe_sizes.is_empty() {
+                p.pipe_sizes = super::attach::pipe_sizes(app);
+            }
             if let Some(a) = p.selected_attachment.clone().and_then(|id| doc.attachments.iter().find(|a| a.id == id).cloned()) {
                 attachment(p, app, ui, &doc, &a);
             }
