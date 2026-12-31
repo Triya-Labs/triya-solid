@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-//! A nozzle's rows in the attachment panel: its type (a pipe neck, a long weld neck, a heavy
-//! barrel, a coupling, a weldolet), pipe, flange or bevelled weld end, projections, pads, cover,
+//! A nozzle's rows in the attachment panel: its type (a neck of pipe, rolled plate or pipe with a
+//! hub, a long weld neck, a heavy barrel, a studding outlet, a coupling, a weldolet), pipe, flange or bevelled weld end, projections, pads, cover,
 //! gasket and studs, and what it has inside the vessel. Every field of the document has a control
 //! here; what is seldom used folds away. A row's controls wrap, so they stay in the inspector at
 //! its narrow width too. Every edit is one [`edits`] action.
@@ -12,13 +12,14 @@ use solidcraft_theme::Tokens;
 use triya_stdlib::{FlangeKind, TableSet};
 use triya_vessel::eval::Resolved;
 use triya_vessel::model::{
-    AttachmentKind, Fitting, Frame, HolePosition, Lean, MAX_PADS, Manway, NeckType, NozzleAttach, NozzleFlange, Pad, VesselDoc,
+    AttachmentKind, Fitting, FlangeStandard, Frame, HolePosition, Lean, MAX_PADS, Manway, NeckType, NozzleAttach, NozzleFlange, Pad, VesselDoc,
 };
 use triya_vessel::nozzle::{self, NozzleGeom, TELL_TALE_MM};
 
 use super::VesselPanel;
 use super::attach::{Ed, pick, text};
 use super::edits::{self, fmt_num};
+use super::nozzle_parts;
 use super::workspace::{publish, whole};
 
 const LABEL_W: f32 = 84.0;
@@ -96,7 +97,7 @@ fn len(p: &mut VesselPanel, ui: &mut egui::Ui, id: &str, name: &str, field: &[&s
 }
 
 /// A [`len`] whose value goes to (or, emptied, leaves) `field` of the attachment.
-fn len_to(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, name: &str, field: &[&str], mm: Option<f64>, hint: &str) {
+pub(super) fn len_to(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, name: &str, field: &[&str], mm: Option<f64>, hint: &str) {
     if let Some(v) = len(p, ui, &ed.a.id, name, field, mm, hint) {
         // (a field that always has a value keeps it when emptied)
         if v.is_some() || (mm.is_some() && !hint.is_empty()) {
@@ -115,28 +116,36 @@ fn dim(ui: &mut egui::Ui, s: impl Into<String>) {
 }
 
 /// A part of the panel that folds away; open from the start when there is something in it.
-fn fold(ui: &mut egui::Ui, id: &str, name: &str, summary: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
+pub(super) fn fold(ui: &mut egui::Ui, id: &str, name: &str, summary: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
     let title = if summary.is_empty() { name.to_string() } else { format!("{name}: {summary}") };
     let r = egui::CollapsingHeader::new(title).id_salt(("triya_nozzle_fold", id, name)).default_open(open).show_unindented(ui, add);
     publish(&format!("nozzle:fold:{name}"), r.header_response.rect);
 }
 
 /// What the edits of several fields at once need.
-struct Ctx {
-    r: Resolved,
-    tables: std::rc::Rc<TableSet>,
-    geom: Option<NozzleGeom>,
+pub(super) struct Ctx {
+    pub r: Resolved,
+    pub tables: std::rc::Rc<TableSet>,
+    pub geom: Option<NozzleGeom>,
 }
 
 impl Ctx {
-    fn change(&self, ed: &mut Ed<'_>, f: impl FnOnce(&mut Map<String, Value>)) {
+    pub fn change(&self, ed: &mut Ed<'_>, f: impl FnOnce(&mut Map<String, Value>)) {
         ed.actions.push(edits::nozzle_change(ed.doc, &self.r, &self.tables, &ed.a.id, f));
     }
 }
 
 /// The nozzle types of the panel; `forged` only where the document has it.
-const TYPES: [(&str, &str); 5] =
-    [("pipe", "Pipe neck"), ("lwn", "Long weld neck"), ("heavy_barrel", "Heavy barrel"), ("coupling", "Coupling"), ("weldolet", "Weldolet")];
+const TYPES: [(&str, &str); 8] = [
+    ("pipe", "Pipe neck"),
+    ("rolled", "Rolled plate neck"),
+    ("hub", "Pipe with a hub"),
+    ("lwn", "Long weld neck"),
+    ("heavy_barrel", "Heavy barrel"),
+    ("studding", "Studding outlet"),
+    ("coupling", "Coupling"),
+    ("weldolet", "Weldolet"),
+];
 
 pub(super) fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     let AttachmentKind::Nozzle { flange, fitting, service, .. } = &ed.a.kind else { return };
@@ -173,6 +182,7 @@ pub(super) fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     row(ui, "Service", "What it is for, in the nozzle schedule", |ui| {
         text(p, ui, ed, &["service"], service.as_deref(), 140.0);
     });
+    nozzle_parts::material_rows(p, ui, ed);
     pad_rows(p, ui, ed, &cx);
     if flange.is_some() {
         cover_rows(p, ui, ed, &cx);
@@ -239,9 +249,20 @@ fn fitting_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ct
 
 fn neck_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx) {
     let AttachmentKind::Nozzle { nps, schedule, neck_thk_mm, neck_type, neck_od_mm, bore_mm, flange, .. } = &ed.a.kind else { return };
-    row(ui, "Pipe", "", |ui| {
+    // A rolled neck has its own diameter and wall: the size is what its flange goes by.
+    let rolled = *neck_type == NeckType::Rolled;
+    row(ui, if rolled { "Nominal size" } else { "Pipe" }, if rolled { "The size its flange goes by" } else { "" }, |ui| {
         if let Some(n) = size_pick(p, ui, nps, |_| true) {
-            ed.actions.push(edits::nozzle_size(ed.doc, &ed.a.id, &n));
+            if flange.as_ref().is_some_and(|f| f.kind == FlangeKind::Studding) {
+                cx.change(ed, |m| {
+                    m.insert("nps".into(), json!(n));
+                });
+            } else {
+                ed.actions.push(edits::nozzle_size(ed.doc, &ed.a.id, &n));
+            }
+        }
+        if rolled {
+            return;
         }
         let schedules: Vec<String> = p.pipe_sizes.iter().find(|(n, _)| n == nps).map(|(_, s)| s.clone()).unwrap_or_default();
         let opts: Vec<(&str, &str)> = schedules.iter().map(|s| (s.as_str(), s.as_str())).collect();
@@ -250,6 +271,7 @@ fn neck_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx) 
         }
         len_to(p, ui, ed, "or wall", &["neck_thk_mm"], *neck_thk_mm, "sch");
     });
+    nozzle_parts::neck_rows(p, ui, ed);
     let forged = matches!(neck_type, NeckType::Lwn | NeckType::HeavyBarrel) || flange.as_ref().is_some_and(|f| f.kind == FlangeKind::Lwn);
     if forged {
         row(ui, "Neck", "The forged neck's outside diameter and bore. Empty: the flange's hub, and the pipe's bore", |ui| {
@@ -266,11 +288,13 @@ fn neck_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx) 
 pub(super) const CLASSES: [(u32, &str); 7] =
     [(150, "Cl 150"), (300, "Cl 300"), (400, "Cl 400"), (600, "Cl 600"), (900, "Cl 900"), (1500, "Cl 1500"), (2500, "Cl 2500")];
 
-const FLANGE_TYPES: [(&str, &str, FlangeKind); 6] = [
+const FLANGE_TYPES: [(&str, &str, FlangeKind); 8] = [
     ("wn", "WN", FlangeKind::Wn),
     ("so", "SO", FlangeKind::So),
+    ("th", "Threaded", FlangeKind::Th),
     ("lwn", "LWN", FlangeKind::Lwn),
     ("blind", "Blind", FlangeKind::Blind),
+    ("studding", "Studding", FlangeKind::Studding),
     ("lj", "LJ", FlangeKind::Lj),
     ("sw", "SW", FlangeKind::Sw),
 ];
@@ -280,33 +304,40 @@ fn flange_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx
     row(ui, "Flange", "Only what the tables have for this size", |ui| {
         let std = code(serde_json::to_value(f.standard));
         let has = |std: &str, class: u32, kind: FlangeKind| edits::flange_in_tables(&cx.tables, std, nps, class, kind);
-        let standards = [("B16.5", "B16.5"), ("B16.47A", "B16.47 A"), ("B16.47B", "B16.47 B")];
-        let standards: Vec<_> = standards.into_iter().filter(|(s, _)| *s == std || CLASSES.iter().any(|(c, _)| has(s, *c, FlangeKind::Wn))).collect();
+        let made = |s: &str| nozzle_parts::ratings(s).iter().any(|(c, _)| has(s, *c, FlangeKind::Wn));
+        let standards: Vec<_> = nozzle_parts::STANDARDS.into_iter().filter(|(s, _)| *s == std || *s == "custom" || made(s)).collect();
         if let Some(s) = choose(ui, "triya_flange_std", NARROW, &std, &standards) {
-            ed.set(&["flange", "standard"], Some(json!(s)));
+            ed.actions.push(nozzle_parts::set_standard(ed.doc, &cx.r, &cx.tables, &ed.a.id, &s));
         }
         let classes: Vec<(String, &str)> =
-            CLASSES.iter().filter(|(c, _)| *c == f.class || has(&std, *c, f.kind)).map(|(c, l)| (c.to_string(), *l)).collect();
+            nozzle_parts::ratings(&std).iter().filter(|(c, _)| *c == f.class || has(&std, *c, f.kind)).map(|(c, l)| (c.to_string(), *l)).collect();
         let classes: Vec<(&str, &str)> = classes.iter().map(|(c, l)| (c.as_str(), *l)).collect();
-        if let Some(c) = choose(ui, "triya_flange_class", NARROW, &f.class.to_string(), &classes)
+        if f.standard != FlangeStandard::Custom
+            && let Some(c) = choose(ui, "triya_flange_class", NARROW, &f.class.to_string(), &classes)
             && let Ok(c) = c.parse::<u32>()
         {
-            ed.set(&["flange", "class"], Some(json!(c)));
+            cx.change(ed, |m| {
+                if let Some(f) = m.get_mut("flange") {
+                    f["class"] = json!(c);
+                }
+            });
         }
         let kinds: Vec<(&str, &str)> =
             FLANGE_TYPES.iter().filter(|(_, _, k)| *k == f.kind || has(&std, f.class, *k)).map(|(k, l, _)| (*k, *l)).collect();
         if let Some(k) = choose(ui, "triya_flange_type", NARROW, &code(serde_json::to_value(f.kind)), &kinds) {
-            ed.set(&["flange", "type"], Some(json!(k)));
+            ed.actions.push(nozzle_parts::set_kind(ed.doc, &cx.r, &cx.tables, &ed.a.id, &k));
         }
         if let Some(x) =
             choose(ui, "triya_flange_facing", NARROW, &code(serde_json::to_value(f.facing)), &[("rf", "RF"), ("ff", "FF"), ("rtj", "RTJ")])
         {
             ed.set(&["flange", "facing"], Some(json!(x)));
         }
-        if small(ui, "Weld end", "No flange: the pipe ends bevelled, to weld the piping to", "weld_end") {
+        // (a studding outlet has no pipe to leave)
+        if f.kind != FlangeKind::Studding && small(ui, "Weld end", "No flange: the pipe ends bevelled, to weld the piping to", "weld_end") {
             ed.actions.push(edits::weld_end(ed.doc, &ed.a.id));
         }
     });
+    nozzle_parts::flange_size_rows(p, ui, ed, f);
     row(ui, "Bolt holes", "Where the first hole is, from the centreline along the vessel (level, on a nozzle along the vessel's axis)", |ui| {
         let (current, deg) = match f.holes {
             HolePosition::Straddle => ("straddle", None),
@@ -639,7 +670,7 @@ fn inside_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx
     let neck_od = cx.geom.as_ref().map_or(100.0, |g| g.neck_od);
     fold(ui, &id, "Inside the vessel", &summary, !parts.is_empty(), |ui| {
         // Only a pipe neck carries on inside.
-        if internal.is_some() || (fitting.is_none() && *neck_type == NeckType::Pipe) {
+        if internal.is_some() || (fitting.is_none() && matches!(neck_type, NeckType::Pipe | NeckType::Rolled | NeckType::Hub)) {
             row(ui, "Internal pipe", "The nozzle's pipe carried on inside the vessel", |ui| {
                 if let Some(on) = tick(ui, "internal", internal.is_some(), "Pipe inside", "") {
                     ed.set(&["internal"], on.then(|| json!({"length_mm": (2.0 * neck_od).round()})));

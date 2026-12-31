@@ -30,14 +30,15 @@ use std::f64::consts::PI;
 
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
+use triya_stdlib::FlangeKind;
 
 use crate::bom::{self, Item, Stock};
 use crate::commands::sub;
 use crate::emit::CommandCall;
 use crate::eval::{Resolved, Station};
 use crate::ext::BomExtra;
-use crate::model::{AttachmentKind, ElementKind, Orientation, Side, VesselDoc};
-use crate::nozzle::{self, NozzleGeom, V3, vessel_axis};
+use crate::model::{AttachmentKind, ElementKind, NeckType, NozzlePart, Orientation, Side, VesselDoc};
+use crate::nozzle::{self, NozzleGeom, PadGeom, V3, vessel_axis};
 use crate::{presets, support};
 
 /// Mineral wool with its cladding, a typical figure (kg/m³).
@@ -104,17 +105,15 @@ fn json_word<T: serde::Serialize>(x: &T) -> String {
     serde_json::to_value(x).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
 }
 
-/// A nozzle flange's take-off line: `NPS 6 Cl 150 WN RF B16.5`.
+/// A nozzle flange's take-off line: `NPS 6 Cl 150 WN RF B16.5`, `DN 100 PN 16 WN RF EN 1092-1`,
+/// `NPS 24 custom SO RF OD 800 x 40`.
 pub fn flange_spec(nps: &str, f: &crate::model::NozzleFlange) -> String {
-    format!(
-        "NPS {nps} Cl {} {} {} {}",
-        f.class,
-        json_word(&f.kind).to_uppercase(),
-        json_word(&f.facing).to_uppercase(),
-        json_word(&f.standard).replace('_', " ").to_uppercase()
-    )
-    .trim()
-    .to_string()
+    let kind = if f.kind == FlangeKind::Studding { "STUDDING OUTLET".to_string() } else { f.kind.code().to_uppercase() };
+    let tail = match f.dims {
+        Some(d) => format!("OD {} x {}", d.od_mm, d.thickness_mm),
+        None => nozzle::standard_name(f.standard).to_string(),
+    };
+    format!("{} {} {kind} {} {tail}", f.size(nps), f.rating(), json_word(&f.facing).to_uppercase()).trim().to_string()
 }
 
 fn element_stock(e: &crate::model::Element, st: &Station) -> Stock {
@@ -162,9 +161,12 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
     let mut nozzle_items = Vec::new();
     let mut nozzles = Vec::new();
     for a in doc.attachments.iter() {
-        let AttachmentKind::Nozzle { nps, schedule, flange: fl, .. } = &a.kind else { continue };
-        let material = material_of(&a.material);
-        let density = bom::density(&material);
+        let AttachmentKind::Nozzle { nps, schedule, neck_type, flange: fl, .. } = &a.kind else { continue };
+        let part = |p: NozzlePart| {
+            let material = a.part_material(p).map_or_else(|| doc.global.default_material.clone(), str::to_string);
+            let density = bom::density(&material);
+            (material, density)
+        };
         let g = match nozzle::resolve(&doc, &r, a, &tables) {
             Ok(g) => g,
             Err(e) => {
@@ -172,34 +174,93 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
                 continue;
             }
         };
-        let pipe = |from: f64| PI / 4.0 * (g.neck_od.det_powi(2) - g.neck_id().det_powi(2)) * (g.s_neck_end - from).max(0.0);
+        let studding = g.flange.filter(|f| f.kind == FlangeKind::Studding);
         let separate = nozzle::body_name(&g.id, "neck (separate)");
         let host_body = format!("Vessel {}", g.host);
-        let what = format!("nozzle {} neck {} × {}", g.id, g.neck_od, g.neck_wall);
-        let rule = "pipe table: π/4·(OD²−ID²)·length";
+        let what = match (&g.fitting, g.hub) {
+            _ if studding.is_some() => format!("studding outlet {} OD {} bore {:.1}", g.id, g.neck_od, g.neck_id()),
+            (None, Some(_)) => {
+                format!(
+                    "nozzle {} hub neck {} × {}, pipe {} × {:.2}",
+                    g.id,
+                    bom::round2(g.neck_od),
+                    g.neck_wall,
+                    g.pipe_od,
+                    (g.pipe_od - g.neck_id()) / 2.0
+                )
+            }
+            _ => format!("nozzle {} neck {} × {}", g.id, g.neck_od, g.neck_wall),
+        };
+        let mut rule = "pipe table: π/4·(OD²−ID²)·length";
         // A joined share sits at the middle of the neck outside the shell.
         let share_at = g.frame.at((g.frame.s_outer + g.s_neck_end) / 2.0);
-        let (body, basis, volume, handbook, rule, cog) = if let Some((v, c)) = measured.get(&separate) {
+        let apart = measured.contains_key(&separate);
+        // The neck's share of a joined host, then what each pad adds to it, innermost first:
+        // (volume, closed form, plate). A nozzle kept apart is drawn without its pads; they weigh
+        // the same.
+        let mut bare = NozzleGeom { pad: None, extra_pads: Vec::new(), ..g.clone() };
+        let of = |g: &NozzleGeom| r.station(&g.host).and_then(|host| nozzle::expected_change(&doc.global, host, g, 64));
+        let plates: Vec<PadGeom> = g.pad.iter().chain(&g.extra_pads).copied().collect();
+        let built = apart || measured.contains_key(&host_body);
+        let share = if built && !(apart && plates.is_empty()) { of(&bare) } else { None };
+        let mut below = share;
+        let mut pads: Vec<(Option<f64>, f64, PadGeom)> = Vec::new();
+        for (k, p) in plates.iter().enumerate() {
+            if k == 0 {
+                bare.pad = Some(*p);
+            } else {
+                bare.extra_pads.push(*p);
+            }
+            let with = if built { of(&bare) } else { None };
+            let flat = PI / 4.0 * (p.od.det_powi(2) - g.neck_od.det_powi(2)).max(0.0) * p.thickness;
+            pads.push((with.zip(below).map(|(w, b)| w - b), flat, *p));
+            below = with;
+        }
+        let (mut body, mut basis, mut volume, mut handbook, mut cog) = if let Some((v, c)) = measured.get(&separate) {
             used.insert(separate.clone());
-            (Some(separate), "measured", Some(*v), Some(pipe(nozzle::separate_from(&g))), rule, *c)
-        } else if measured.contains_key(&host_body) {
-            let share = r.station(&g.host).and_then(|host| nozzle::expected_change(&doc.global, host, &g, 64));
-            if let Some(v) = share {
+            (Some(separate), "measured", Some(*v), Some(g.neck_volume(nozzle::separate_from(&g))), *c)
+        } else if built {
+            if let Some(v) = below {
                 joined.entry(g.host.clone()).or_default().push((v, Some(share_at)));
             }
-            (Some(host_body), "computed", share, None, "pipe table, joined: neck + pad − bore through the wall", Some(share_at))
+            rule = "pipe table, joined: neck − bore through the wall";
+            (Some(host_body), "computed", share, None, Some(share_at))
         } else {
-            (None, "not built", None, Some(pipe(g.frame.s_outer)), rule, None)
+            (None, "not built", None, Some(g.neck_volume(g.frame.s_outer)), None)
         };
+        // A studding outlet is one piece: its body and its tapped ring.
+        let ring = studding.map(|f| (bom::flange_volume(&f, g.neck_id()), nozzle::body_name(&g.id, "flange")));
+        if let Some((hb, name)) = &ring {
+            let m = measured.get(name).copied();
+            if let Some((v, c)) = m {
+                used.insert(name.clone());
+                cog = mean(&[(volume.unwrap_or(0.0), cog), (v, c)]);
+                volume = Some(volume.unwrap_or(0.0) + v);
+                body = body.or_else(|| Some(name.clone()));
+            } else {
+                basis = "not built";
+            }
+            handbook = handbook.map(|h| h + hb);
+            rule = "flange table: body and ring − tapped holes";
+        }
         let size = match schedule {
-            Some(sch) => format!("NPS {nps} sch {sch}"),
-            None => format!("NPS {nps} {:.2} wall", g.neck_wall),
+            Some(sch) if g.hub.is_none() => format!("NPS {nps} sch {sch}"),
+            _ if *neck_type == NeckType::Rolled => String::new(),
+            _ => format!("NPS {nps} {:.2} wall", g.neck_wall),
         };
+        let stock = match fl {
+            Some(fl) if studding.is_some() => Stock::Flange { spec: flange_spec(nps, fl) },
+            // Cut and rolled from plate; a hub neck is a forging, weighed as itself.
+            _ if *neck_type == NeckType::Rolled => Stock::Plate { thk: g.neck_wall },
+            _ if g.hub.is_some() => Stock::Other,
+            _ => Stock::Pipe { od: g.neck_od, wall: g.neck_wall, length: (g.s_neck_end - g.s_start).max(0.0), size: Some(size) },
+        };
+        let (material, density) = part(NozzlePart::Neck);
         nozzle_items.push(Item {
             id: g.id.clone(),
-            body,
-            description: if g.pad.is_some() { format!("{what} with pad") } else { what },
-            material: material.clone(),
+            body: body.clone(),
+            description: what,
+            material,
             qty: 1,
             basis,
             volume_mm3: volume,
@@ -208,19 +269,45 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
             density,
             cog,
             kind: "nozzle".into(),
-            stock: Stock::Pipe { od: g.neck_od, wall: g.neck_wall, length: (g.s_neck_end - g.s_start).max(0.0), size: Some(size) },
+            stock,
         });
-        if let Some(f) = &g.flange {
+        let (material, density) = part(NozzlePart::Pad);
+        for (v, closed, p) in pads {
+            nozzle_items.push(Item {
+                id: g.id.clone(),
+                body: v.and(body.clone()).filter(|_| !apart),
+                description: format!(
+                    "nozzle {} pad OD {} × {}{}",
+                    g.id,
+                    bom::round2(p.od),
+                    p.thickness,
+                    if p.halves { ", in two halves" } else { "" }
+                ),
+                material: material.clone(),
+                qty: if p.halves { 2 } else { 1 },
+                basis: if v.is_some() { "computed" } else { "not built" },
+                volume_mm3: v,
+                // (a pad joined to a round host is more than its flat ring)
+                handbook_mm3: if v.is_some() { None } else { Some(closed) },
+                handbook_rule: Some("flat ring: π/4·(OD²−ID²)·t".into()),
+                density,
+                cog: v.map(|_| g.frame.at(g.frame.s_outer)),
+                kind: "nozzle".into(),
+                stock: Stock::Plate { thk: p.thickness },
+            });
+        }
+        if let Some(f) = g.flange.as_ref().filter(|_| studding.is_none()) {
             let name = nozzle::body_name(&g.id, "flange");
             let m = measured.get(&name).copied();
             if m.is_some() {
                 used.insert(name.clone());
             }
+            let (material, density) = part(NozzlePart::Flange);
             nozzle_items.push(Item {
                 id: g.id.clone(),
                 body: m.map(|_| name),
                 description: format!("flange {} OD {}", f.kind.code(), f.od),
-                material: material.clone(),
+                material,
                 qty: 1,
                 basis: if m.is_some() { "measured" } else { "not built" },
                 volume_mm3: m.map(|m| m.0),
@@ -335,7 +422,12 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
                     }
                     // Studs and nuts are carbon or alloy steel bolting whatever the vessel is.
                     let bolting = matches!(p.stock, Stock::Stud { .. } | Stock::Nut { .. }) || p.name.contains(" stud") || p.name.contains(" nut");
-                    let material = if bolting { "bolting steel".to_string() } else { material.clone() };
+                    let cover = p.name.ends_with(" cover").then(|| doc.attachments.iter().find(|a| a.id == owner)).flatten();
+                    let material = match cover.and_then(|a| a.part_material(NozzlePart::Cover)) {
+                        _ if bolting => "bolting steel".to_string(),
+                        Some(m) => m.to_string(),
+                        None => material.clone(),
+                    };
                     let density = bom::density(&material);
                     let all = found.len() == names.len();
                     let stock = if p.name.ends_with(" gasket") { Stock::Gasket } else { p.stock.clone() };

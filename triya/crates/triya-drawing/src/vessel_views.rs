@@ -324,12 +324,8 @@ fn shell_outline(m: &VesselModel, view: &mut View, scale: f64, warnings: &mut Ve
 fn draw_nozzle(wire: &mut Wire, g: &NozzleGeom) {
     let (o, d) = (g.frame.origin, g.frame.dir);
     let at = |s: f64| add(o, mul(d, s));
-    let bevel = g.bevel.as_ref().map_or(0.0, |b| b.depth());
-    wire.frustum(at(g.s_start), d, g.s_neck_end - bevel - g.s_start, g.neck_od / 2.0, g.neck_od / 2.0, Layer::Visible);
-    for w in g.bevel.iter().flat_map(|b| b.outline.windows(2)) {
-        if let [a, b] = w {
-            wire.frustum(at(g.s_neck_end - b[1]), d, b[1] - a[1], b[0], a[0], Layer::Visible);
-        }
+    for (s0, s1, r0, r1) in g.neck_frusta(g.s_start) {
+        wire.frustum(at(s0), d, s1 - s0, r0, r1, Layer::Visible);
     }
     if let Some(p) = g.pad {
         wire.frustum(at(g.frame.s_outer), d, p.thickness, p.od / 2.0, p.od / 2.0, Layer::Visible);
@@ -611,6 +607,18 @@ fn strip(basis: &Basis, g: &NozzleGeom, s0: f64, s1: f64, w0: f64, w1: f64, side
     Some(vec![a0.add(n.mul(w0)), a1.add(n.mul(w0)), a1.add(n.mul(w1)), a0.add(n.mul(w1))])
 }
 
+/// A hub neck's wall in a section along its axis, on the side `side` = ±1.
+fn neck_section(basis: &Basis, g: &NozzleGeom, ri: f64, side: f64) -> Option<Vec<P2>> {
+    let (o, d) = (g.frame.origin, g.frame.dir);
+    let p = |s: f64| basis.p(add(o, mul(d, s)));
+    let n = p(g.s_neck_end).sub(p(g.s_start)).unit()?.perp().mul(side);
+    let parts = g.neck_frusta(g.s_start);
+    let mut out = vec![p(g.s_neck_end).add(n.mul(ri)), p(g.s_start).add(n.mul(ri))];
+    out.extend(parts.first().map(|(s0, _, r0, _)| p(*s0).add(n.mul(*r0))));
+    out.extend(parts.iter().map(|(_, s1, _, r1)| p(*s1).add(n.mul(*r1))));
+    Some(out)
+}
+
 /// Section A-A through the axis.
 pub fn section(m: &VesselModel, scale: f64) -> Result<View> {
     check_scale(scale)?;
@@ -648,7 +656,10 @@ pub fn section(m: &VesselModel, scale: f64) -> Result<View> {
         let (ro, ri) = (g.neck_od / 2.0, g.neck_id() / 2.0);
         let mut rects: Vec<Vec<P2>> = Vec::new();
         for side in [1.0, -1.0] {
-            rects.extend(strip(&basis, g, g.s_start, g.s_neck_end, ri, ro, side));
+            match g.hub {
+                Some(_) => rects.extend(neck_section(&basis, g, ri, side)),
+                None => rects.extend(strip(&basis, g, g.s_start, g.s_neck_end, ri, ro, side)),
+            }
             if let Some(f) = &g.flange {
                 let (face, back) = f.ring(g.s_face);
                 let hub_back = f.back(g.s_face);

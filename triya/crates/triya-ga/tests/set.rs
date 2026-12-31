@@ -148,7 +148,9 @@ fn joined_nozzles_have_whole_details() {
             noz("N3", 1500.0, json!({"nps": "2", "attach": "set_on", "projection": {"from": "od", "mm": 42}, "fitting": {"type": "coupling", "class": 3000}})),
             // It leans both ways: its wall slants across it.
             noz("N4", 1000.0, json!({"angle_deg": 180, "lean": {"tilt_deg": 35, "side_deg": 20}, "pad": {"width_mm": 60, "thickness_mm": 10},
-                "projection": {"from": "od", "mm": 350}}))]});
+                "projection": {"from": "od", "mm": 350}})),
+            // The same nozzle standing straight is a detail of its own.
+            noz("N5", 1000.0, json!({"angle_deg": 90, "pad": {"width_mm": 60, "thickness_mm": 10}, "projection": {"from": "od", "mm": 350}}))]});
     let mut s = Session::default();
     run(&mut s, "vessel.new", json!({ "doc": doc }));
     run(&mut s, "vessel.regenerate", json!({}));
@@ -166,6 +168,7 @@ fn joined_nozzles_have_whole_details() {
         "WELD END, NO FLANGE, PAD IN 2 HALVES, TELL-TALE HOLE DIA 11",
         "DETAIL N3",
         "DETAIL N4",
+        "DETAIL N5",
         "38.3° FROM SQUARE TO THE WALL",
     ] {
         assert!(have.iter().any(|t| t.contains(want)), "no `{want}` in {have:#?}");

@@ -14,7 +14,7 @@ use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
 use triya_vessel::datasheet::weld_end;
 use triya_vessel::eval::{Resolved, Seat, Station};
-use triya_vessel::model::{AttachmentKind, NozzleAttach, VesselDoc};
+use triya_vessel::model::{AttachmentKind, FlangeStandard, NozzleAttach, VesselDoc};
 use triya_vessel::nozzle::default_projection_mm;
 
 use super::edits::{self, Action, fmt_num};
@@ -87,6 +87,8 @@ pub struct Row {
     pub mark: String,
     pub size: Option<String>,
     pub class: Option<u32>,
+    /// `class` is a PN of EN 1092-1.
+    pub pn: bool,
     /// The table says the nozzle has no flange (`BW`, `weld end`).
     pub weld_end: bool,
     pub elevation_mm: Option<f64>,
@@ -130,8 +132,17 @@ pub fn size_of(text: &str) -> Option<String> {
 
 /// A rating as typed: `150`, `Cl 300`, `#600`, `300#`, `CL.150`.
 pub fn class_of(text: &str) -> Option<u32> {
+    if text.trim().to_lowercase().starts_with("pn") {
+        return None;
+    }
     let digits: String = text.chars().filter(char::is_ascii_digit).collect();
     digits.parse().ok().filter(|c| [150, 300, 400, 600, 900, 1500, 2500].contains(c))
+}
+
+/// An EN 1092-1 rating as typed: `PN16`, `pn 40`.
+pub fn pn_of(text: &str) -> Option<u32> {
+    let t = text.trim().to_lowercase();
+    t.strip_prefix("pn")?.trim().parse().ok().filter(|c| [6, 10, 16, 25, 40, 63, 100].contains(c))
 }
 
 /// An angle as typed: `90`, `90°`, `90 deg`.
@@ -173,7 +184,10 @@ pub fn parse(text: &str, units: Units) -> Result<Vec<Row>, String> {
                 Col::Mark => row.mark = cell.clone(),
                 Col::Size => row.size = Some(size_of(cell).ok_or_else(|| bad("a size"))?),
                 Col::Class if weld_end(cell) => row.weld_end = true,
-                Col::Class => row.class = Some(class_of(cell).ok_or_else(|| bad("a flange class"))?),
+                Col::Class => {
+                    row.pn = pn_of(cell).is_some();
+                    row.class = Some(pn_of(cell).or_else(|| class_of(cell)).ok_or_else(|| bad("a flange class"))?);
+                }
                 Col::Elevation => row.elevation_mm = Some(units.parse(cell).ok_or_else(|| bad("a length"))?),
                 Col::Angle => row.angle_deg = Some(angle_of(cell).ok_or_else(|| bad("an angle"))?.rem_euclid(360.0)),
                 Col::Projection => row.projection_mm = Some(units.parse(cell).ok_or_else(|| bad("a length"))?),
@@ -210,6 +224,15 @@ fn host_at(r: &Resolved, z: f64) -> Option<(String, bool)> {
     end.map(|s| (s.id.clone(), true))
 }
 
+/// The flange a rating asks for: a class of ASME, or a PN of EN 1092-1.
+fn new_flange(nps: &str, rating: u32, pn: bool) -> Value {
+    let mut f = edits::default_flange(nps, rating);
+    if pn {
+        f["standard"] = json!("EN1092-1");
+    }
+    f
+}
+
 /// The `vessel.set` patch that makes `rows` nozzles: new marks are added, known ones updated.
 pub fn paste_action(doc: &VesselDoc, r: &Resolved, rows: &[Row]) -> Result<Action, String> {
     let mut ops = Vec::new();
@@ -236,8 +259,12 @@ pub fn paste_action(doc: &VesselDoc, r: &Resolved, rows: &[Row]) -> Result<Actio
             }
             if let (Some(c), AttachmentKind::Nozzle { flange, nps, fitting: None, .. }) = (row.class, &a.kind) {
                 match flange {
+                    // A PN goes with EN 1092-1, a class with ASME.
+                    Some(f) if row.pn != (f.standard == FlangeStandard::En1092_1) => {
+                        set(&["flange"], new_flange(row.size.as_deref().unwrap_or(nps), c, row.pn));
+                    }
                     Some(_) => set(&["flange", "class"], json!(c)),
-                    None => set(&["flange"], edits::default_flange(row.size.as_deref().unwrap_or(nps), c)),
+                    None => set(&["flange"], new_flange(row.size.as_deref().unwrap_or(nps), c, row.pn)),
                 }
             }
             let on_head = r.station(&a.host).and_then(Station::takes) == Some(Seat::Head);
@@ -298,7 +325,7 @@ pub fn paste_action(doc: &VesselDoc, r: &Resolved, rows: &[Row]) -> Result<Actio
         let mut a = json!({
             "id": id, "kind": "nozzle", "host": host, "angle_deg": row.angle_deg.unwrap_or(0.0),
             "nps": nps, "schedule": "STD",
-            "flange": if row.weld_end { Value::Null } else { edits::default_flange(&nps, row.class.unwrap_or(150)) },
+            "flange": if row.weld_end { Value::Null } else { new_flange(&nps, row.class.unwrap_or(150), row.pn) },
             "projection": {"from": "od", "mm": row.projection_mm.unwrap_or_else(|| default_projection_mm(&nps))},
         });
         if row.weld_end {
@@ -520,6 +547,7 @@ mod tests {
         assert_eq!(class_of("Cl 300"), Some(300));
         assert_eq!(class_of("600#"), Some(600));
         assert_eq!(class_of("123"), None);
+        assert_eq!((class_of("PN 150"), pn_of("PN 16"), pn_of("pn40"), pn_of("16")), (None, Some(16), Some(40), None));
     }
 
     #[test]
@@ -533,6 +561,7 @@ mod tests {
                 mark: "N1".into(),
                 size: Some("6".into()),
                 class: Some(300),
+                pn: false,
                 weld_end: false,
                 elevation_mm: Some(2500.0),
                 angle_deg: Some(90.0),

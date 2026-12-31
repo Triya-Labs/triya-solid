@@ -59,7 +59,7 @@
               "description": "Studs and nuts through the flange (and a mating flange of the same thickness)."
             },
             "bore_mm": {
-              "description": "A forged neck's bore (default: the schedule's pipe bore).",
+              "description": "A forged neck's bore (default: the schedule's pipe bore), or a `rolled` neck's inside\ndiameter.",
               "format": "double",
               "type": [
                 "number",
@@ -105,6 +105,17 @@
               ],
               "description": "The gasket on the flange face."
             },
+            "hub": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NeckHub"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The reinforcing hub of a `hub` neck."
+            },
             "inside_projection_mm": {
               "default": 0.0,
               "format": "double",
@@ -146,8 +157,12 @@
                 }
               ]
             },
+            "materials": {
+              "$ref": "#/$defs/NozzleMaterials",
+              "description": "The material of each part, where it is not the attachment's `material`."
+            },
             "neck_od_mm": {
-              "description": "A forged neck's outside diameter (`heavy_barrel`; `lwn` defaults to the flange row's hub).",
+              "description": "A forged neck's outside diameter (`heavy_barrel`; `lwn` defaults to the flange row's hub),\nor a `rolled` neck's.",
               "format": "double",
               "type": [
                 "number",
@@ -2209,6 +2224,16 @@
           "const": "lwn",
           "description": "Long weld neck.",
           "type": "string"
+        },
+        {
+          "const": "th",
+          "description": "Threaded: a hub like a slip-on's, screwed onto the pipe.",
+          "type": "string"
+        },
+        {
+          "const": "studding",
+          "description": "Studding outlet: a flat pad on the shell with the weld neck's face and tapped holes for\nstuds, no neck. No table has rows of this kind; the weld neck's row gives its face.",
+          "type": "string"
         }
       ]
     },
@@ -2239,12 +2264,26 @@
       "type": "object"
     },
     "FlangeStandard": {
-      "enum": [
-        "B16.5",
-        "B16.47A",
-        "B16.47B"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "B16.5",
+            "B16.47A",
+            "B16.47B"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "EN1092-1",
+          "description": "EN 1092-1; `class` is the PN number.",
+          "type": "string"
+        },
+        {
+          "const": "custom",
+          "description": "No table: the flange's own `dims`.",
+          "type": "string"
+        }
+      ]
     },
     "Frame": {
       "description": "How an attachment's axis sits relative to the vessel (`vessel-schema.md` §4.1).",
@@ -2931,6 +2970,32 @@
       },
       "type": "object"
     },
+    "NeckHub": {
+      "description": "The reinforcing hub of a `hub` neck: the neck is `thk_mm` thick through the wall and\n`height_mm` beyond the host's outside, then tapers to the pipe. The bore stays the pipe's.",
+      "properties": {
+        "bevel_deg": {
+          "default": 30.0,
+          "description": "The taper's angle to the nozzle's axis.",
+          "format": "double",
+          "type": "number"
+        },
+        "height_mm": {
+          "description": "The straight part, from where the nozzle's axis leaves the host's outside.",
+          "format": "double",
+          "type": "number"
+        },
+        "thk_mm": {
+          "description": "Total wall at the shell.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "thk_mm",
+        "height_mm"
+      ],
+      "type": "object"
+    },
     "NeckType": {
       "oneOf": [
         {
@@ -2949,6 +3014,16 @@
           "const": "heavy_barrel",
           "description": "A forged heavy-wall neck of `neck_od_mm` and `bore_mm`.",
           "type": "string"
+        },
+        {
+          "const": "rolled",
+          "description": "Rolled from plate `neck_thk_mm` thick to `neck_od_mm` or `bore_mm`; `nps` is then only its\nnominal size (and the table size of its flange).",
+          "type": "string"
+        },
+        {
+          "const": "hub",
+          "description": "Pipe with a thick reinforcing hub at the shell (`hub`), tapering to the pipe.",
+          "type": "string"
         }
       ]
     },
@@ -2962,10 +3037,22 @@
     "NozzleFlange": {
       "properties": {
         "class": {
-          "description": "150, 300, 600, 900, 1500, 2500.",
+          "default": 0,
+          "description": "150, 300, 600, 900, 1500, 2500; the PN number (6 … 100) for `EN1092-1`; 0 when a `custom`\nflange has none.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "dims": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NozzleFlangeDims"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A `custom` flange's dimensions."
         },
         "facing": {
           "$ref": "#/$defs/Facing",
@@ -2984,9 +3071,122 @@
       },
       "required": [
         "standard",
-        "class",
         "type"
       ],
+      "type": "object"
+    },
+    "NozzleFlangeDims": {
+      "description": "A nozzle flange given by its dimensions (`flange.standard: custom`). A flange without a hub is\na plate ring.",
+      "properties": {
+        "bolt_circle_mm": {
+          "format": "double",
+          "type": "number"
+        },
+        "bolt_count": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "bolt_dia_mm": {
+          "description": "Stud diameter; default the hole less 3 mm.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bolt_hole_mm": {
+          "format": "double",
+          "type": "number"
+        },
+        "bore_mm": {
+          "description": "Bore of a slip-on, lap-joint or socket-weld flange; default the neck's OD plus 1.6 mm.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hub_len_mm": {
+          "description": "The hub's length behind the ring.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hub_od_mm": {
+          "description": "The hub's diameter where it meets the ring.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "od_mm": {
+          "format": "double",
+          "type": "number"
+        },
+        "rf_d_mm": {
+          "description": "Raised-face diameter and height; without them the face is flat.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rf_h_mm": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "thickness_mm": {
+          "description": "The ring, without the raised face.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "od_mm",
+        "bolt_circle_mm",
+        "bolt_count",
+        "bolt_hole_mm",
+        "thickness_mm"
+      ],
+      "type": "object"
+    },
+    "NozzleMaterials": {
+      "description": "A nozzle's materials part by part; a part without one has the attachment's `material`, else\n`global.default_material`.",
+      "properties": {
+        "cover": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flange": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "neck": {
+          "description": "The neck, or the coupling or outlet in its place.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pad": {
+          "description": "Every pad.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
       "type": "object"
     },
     "OpeningPurpose": {

@@ -178,12 +178,30 @@ How the frames are read (T3.3, `triya-vessel/src/nozzle.rs`):
 - `flange: null` (or left out) is a weld end: the pipe's end is at `projection`, for the piping
   to be welded to.
 - A pad follows its host's outside surface, on every host.
+- `neck_type: rolled`: a neck rolled from plate, `neck_thk_mm` thick, with its own `neck_od_mm` or
+  `bore_mm` (one of them). `nps` is then only its nominal size: the size its flange is looked up by,
+  and a weld neck's weld end is turned to the neck. The parts list shows the neck as plate.
+- `neck_type: hub` with `hub {thk_mm, height_mm, bevel_deg = 30}`: pipe with a reinforcing hub at the
+  shell. The neck is `thk_mm` thick through the wall and `height_mm` beyond the host's outside, then
+  tapers to the pipe at `bevel_deg` to the axis; the bore stays the pipe's. The hub and its taper
+  must end before the flange.
+- `materials {neck, flange, pad, cover}` name a part's material where it is not the attachment's
+  `material` (else `global.default_material`). A neck forged with its flange has the flange's.
 
 - Flanges (T3.4) are their own body (`Vessel <id> flange`), the B16.5/B16.47 row's section
   revolved about the nozzle axis with its bolt holes (straddling the centrelines). `projection`
   ends at the gasket face: the top of the raised face (RF; RTJ is modelled as RF, no groove) or
   the flat face (FF). The neck ends at a weld neck's weld end, one wall inside a slip-on
   (or lap-joint/socket-weld) ring face, or at a blind's back. LWN uses the WN row in the beta.
+  `type: th` is a threaded flange (the thread is not modelled: its bore is the pipe's OD).
+  `type: studding` is a studding outlet: a round pad as wide as the flange, forged with the nozzle,
+  its holes tapped 1.5 stud diameters deep with half a diameter of metal behind; no neck, so no
+  `neck_type`. Its stud length is worked out for the mating flange of the same row.
+- `flange.standard: EN1092-1` with `class` = the PN number (6, 10, 16, 25, 40, 63, 100), types `wn`,
+  `so`, `th`, `blind` (and `lwn`, `studding` from the weld-neck row). `nps` may be written `DN100`.
+- `flange.standard: custom` takes no table but `dims {od_mm, bolt_circle_mm, bolt_count,
+  bolt_hole_mm, thickness_mm, hub_od_mm?, hub_len_mm?, rf_d_mm?, rf_h_mm?, bore_mm?, bolt_dia_mm?}`:
+  without a hub it is a plate ring; `class` is then only a label and may be left out.
   A manway's `davit` is a reference for the drawing and BOM; no davit geometry in the beta.
 
 ### 4.1a Supports and details (Phase 4, `triya-vessel/src/support.rs`)
@@ -342,7 +360,7 @@ drawn dashed on the GA.
 ### 4.2 Kinds
 | kind | fields |
 |---|---|
-| `nozzle` | `nps` (e.g. `"4"`), `schedule` (`"STD"`, `"XS"`, `"80"`…) or `neck_thk_mm`, `neck_type` = `pipe`·`lwn`·`forged`, `flange {standard: "B16.5"|"B16.47A"|"B16.47B", class, type: wn|so|lwn|blind|lj, facing: rf|ff|rtj}`, `projection {from: cl|od|insulation, mm}`, `inside_projection_mm` (0), `attach` = `set_in`·`set_on`, `pad {width_mm, thickness_mm}?`, `manway {davit: bool}?`, `service` (text for the schedule). Plan-2 D1.4/D1.5: `neck_type: heavy_barrel` with `neck_od_mm`, `bore_mm`; `flange.type: lwn` (integral ring) and `lj` (behind a stub-end lap); `fitting {type: coupling, class: 3000·6000, full?} · {type: outlet, weight}` instead of a pipe neck and flange; `extra_pads [{width_mm, thickness_mm}]` stacked on `pad`; RTJ facing cuts the groove from the ring-groove table; `gasket {kind: spiral_wound·flat·ring_joint}`, `bolting {stud_dia_mm?, nuts}`; `internal {length_mm, elbow? {turn: down·up·clockwise·counterclockwise, leg_mm}, perforations? {count, dia_mm}, capped}` (internal pipe, sparger); `vortex_breaker {style: cross·plate}`; `manway {cover (true), davit·hinge, kind: manway·handhole}`. Details build as `<id>#detail`. Since 0.4: `blind_cover: true` (needs a `flange`) bolts the class's blind flange on, with a gasket (a ring joint on an `rtj` face, else spiral wound) and studs unless `gasket`/`bolting` say otherwise; `flange.holes {at: straddle (default)·on_centreline·turned, deg}` places the bolt holes (`deg` from the straddling position, counter-clockwise looking at the face); `weld_prep {angle_deg (37.5), land_mm (1.6)}` bevels the end of a nozzle without a `flange` or `fitting` (absent: cut square), with ASME B16.25's compound bevel on walls over 22 mm; `pad` and `extra_pads` take `halves: true` (two halves, 3 mm apart, parted across the vessel's axis) and `tell_tale_mm` (that hole on the vessel's axis, one in each half). A coupling or outlet with no `projection` stands as far out as its table row is long |
+| `nozzle` | `nps` (e.g. `"4"`), `schedule` (`"STD"`, `"XS"`, `"80"`…) or `neck_thk_mm`, `neck_type` = `pipe`·`lwn`·`forged`·`heavy_barrel`·`rolled`·`hub` (§4), `materials`, `hub`, `flange {standard: "B16.5"|"B16.47A"|"B16.47B"|"EN1092-1"|"custom", class, type: wn|so|lwn|blind|lj|sw|th|studding, facing: rf|ff|rtj, dims?}`, `projection {from: cl|od|insulation, mm}`, `inside_projection_mm` (0), `attach` = `set_in`·`set_on`, `pad {width_mm, thickness_mm}?`, `manway {davit: bool}?`, `service` (text for the schedule). Plan-2 D1.4/D1.5: `neck_type: heavy_barrel` with `neck_od_mm`, `bore_mm`; `flange.type: lwn` (integral ring) and `lj` (behind a stub-end lap); `fitting {type: coupling, class: 3000·6000, full?} · {type: outlet, weight}` instead of a pipe neck and flange; `extra_pads [{width_mm, thickness_mm}]` stacked on `pad`; RTJ facing cuts the groove from the ring-groove table; `gasket {kind: spiral_wound·flat·ring_joint}`, `bolting {stud_dia_mm?, nuts}`; `internal {length_mm, elbow? {turn: down·up·clockwise·counterclockwise, leg_mm}, perforations? {count, dia_mm}, capped}` (internal pipe, sparger); `vortex_breaker {style: cross·plate}`; `manway {cover (true), davit·hinge, kind: manway·handhole}`. Details build as `<id>#detail`. Since 0.4: `blind_cover: true` (needs a `flange`) bolts the class's blind flange on, with a gasket (a ring joint on an `rtj` face, else spiral wound) and studs unless `gasket`/`bolting` say otherwise; `flange.holes {at: straddle (default)·on_centreline·turned, deg}` places the bolt holes (`deg` from the straddling position, counter-clockwise looking at the face); `weld_prep {angle_deg (37.5), land_mm (1.6)}` bevels the end of a nozzle without a `flange` or `fitting` (absent: cut square), with ASME B16.25's compound bevel on walls over 22 mm; `pad` and `extra_pads` take `halves: true` (two halves, 3 mm apart, parted across the vessel's axis) and `tell_tale_mm` (that hole on the vessel's axis, one in each half). A coupling or outlet with no `projection` stands as far out as its table row is long |
 | `saddle` | `width_mm`, `height_mm` (base to vessel bottom), `contact_angle_deg` (120), `web_thk_mm`, `rib_count`, `rib_thk_mm`, `base_plate {len_mm, wid_mm, thk_mm}`, `wear_plate {thk_mm, width_mm, angle_deg}?`, `anchor_bolts {count, dia_mm}?` — host must be a cylinder on a horizontal vessel |
 | `leg` | `count` (pattern), `section` = `pipe {nps, schedule}` · `angle {size}` · `channel {size}` · `beam {height_mm, width_mm, web_mm, flange_mm, root_radius_mm?}`, `length_mm`, `attach` = `head`·`shell`, `base_plate?`, `start_angle_deg`, `pad?`, `bracing?` |
 | `bracket` | `count`, `gusset {height_mm, width_mm, thk_mm}`, `top_plate {len_mm, wid_mm, thk_mm}`, `bottom_plate?`, `bolt_holes?`, `pad {thk_mm, margin_mm?}?` |

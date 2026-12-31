@@ -70,14 +70,58 @@ impl Verified {
     }
 }
 
+/// The nominal diameters of EN 1092-1 and ISO 6708 with the NPS each one stands for.
+pub const DN_NPS: [(u32, &str); 25] = [
+    (10, "3/8"),
+    (15, "1/2"),
+    (20, "3/4"),
+    (25, "1"),
+    (32, "1-1/4"),
+    (40, "1-1/2"),
+    (50, "2"),
+    (65, "2-1/2"),
+    (80, "3"),
+    (100, "4"),
+    (125, "5"),
+    (150, "6"),
+    (200, "8"),
+    (250, "10"),
+    (300, "12"),
+    (350, "14"),
+    (400, "16"),
+    (450, "18"),
+    (500, "20"),
+    (600, "24"),
+    (700, "28"),
+    (800, "32"),
+    (900, "36"),
+    (1000, "40"),
+    (1200, "48"),
+];
+
+/// The NPS a DN stands for (`100` → `"4"`).
+pub fn nps_of_dn(dn: u32) -> Option<&'static str> {
+    DN_NPS.iter().find(|(d, _)| *d == dn).map(|(_, n)| *n)
+}
+
+/// The DN of a nominal pipe size in any spelling (`"4"` → `100`).
+pub fn dn_of_nps(nps: &str) -> Option<u32> {
+    let nps = canonical_nps(nps);
+    DN_NPS.iter().find(|(_, n)| *n == nps).map(|(d, _)| *d)
+}
+
 /// A nominal pipe size in the form the tables use: whole and fraction joined by `-`
-/// (`"1-1/4"`), from `"1 1/4"`, `"1.1/4"`, `"1-1/4"`, `"1¼"` or `"NPS 1 1/4"`. Whitespace-only or
-/// over-long input gives an empty string, which matches no row.
+/// (`"1-1/4"`), from `"1 1/4"`, `"1.1/4"`, `"1-1/4"`, `"1¼"` or `"NPS 1 1/4"`; a metric size
+/// (`"DN100"`, `"DN 100"`) gives the NPS it stands for (`"4"`). Whitespace-only or over-long input
+/// gives an empty string, which matches no row.
 pub fn canonical_nps(s: &str) -> String {
     if s.len() > 32 {
         return String::new();
     }
     let s = s.trim();
+    if let Some(dn) = s.get(..2).filter(|p| p.eq_ignore_ascii_case("dn")).and_then(|_| s.get(2..)) {
+        return dn.trim().parse().ok().and_then(nps_of_dn).unwrap_or_default().to_string();
+    }
     let s = s.strip_prefix("NPS").or_else(|| s.strip_prefix("nps")).unwrap_or(s);
     let mut t = String::new();
     for c in s.chars() {

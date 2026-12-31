@@ -214,12 +214,19 @@ fn measured(
 
 /// What makes two nozzles the same detail.
 fn nozzle_kind(m: &triya_drawing::vessel_views::VesselModel, g: &NozzleGeom) -> String {
-    let host = m.r.station(&g.host).map_or("", |st| st.kind);
+    let st = m.r.station(&g.host);
+    let host = st.map_or("", |st| st.kind);
+    // One that is not square to its wall shares its detail only with one that stands the same way.
+    let slant = st
+        .and_then(|st| triya_vessel::nozzle::from_square_deg(&m.doc.global, st, g))
+        .filter(|d| *d > 0.05)
+        .and_then(|_| m.attachment(&g.id))
+        .map(|a| format!("{}/{:?}/{:?}", g.host, a.frame, a.lean()));
     let f = g.flange.map(|f| format!("{:?}/{}/{}/{}/{}", f.kind, num(f.od), num(f.thickness), num(f.rf_d), f.lap));
     let pad = g.pad.map(|p| format!("{}/{}", num(p.od), num(p.thickness)));
     let extras = m.attachment(&g.id).map(|a| triya_drawing::tables::nozzle_extras(a, Some(g)));
     format!(
-        "{host}|{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}|{:?}",
+        "{host}|{slant:?}|{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}|{:?}|{:?}",
         num(g.s_face - g.frame.s_outer),
         num(g.neck_od),
         num(g.neck_wall),
@@ -231,6 +238,7 @@ fn nozzle_kind(m: &triya_drawing::vessel_views::VesselModel, g: &NozzleGeom) -> 
         g.fitting,
         g.socket.map(|(d, h)| (num(d), num(h))),
         g.lap.map(|(d, h)| (num(d), num(h))),
+        g.hub.map(|(a, b)| (num(a - g.frame.s_outer), num(b - a), num(g.pipe_od))),
         extras
     )
 }
@@ -435,11 +443,8 @@ fn joined_section(notes: &mut Notes, g: &NozzleGeom, t: f64, at: &dyn Fn(f64, f6
         };
         // The outside of the neck from its inner end out, then back along the bore.
         let s0 = start(g.neck_od / 2.0);
-        let mut neck: Vec<[f64; 2]> = vec![[s0, g.neck_r(s0)]];
-        match &g.bevel {
-            Some(b) => neck.extend(b.outline.iter().rev().map(|p| [end - p[1], p[0]])),
-            None => neck.push([end, g.neck_r(end)]),
-        }
+        let mut neck: Vec<[f64; 2]> = g.neck_frusta(s0).iter().flat_map(|(a, b, r0, r1)| [[*a, *r0], [*b, *r1]]).collect();
+        neck.dedup_by(|a, b| (a[0] - b[0]).abs() + (a[1] - b[1]).abs() < 1e-9);
         if let Some((d, depth)) = g.socket {
             neck.extend([[end, d / 2.0], [end - depth, d / 2.0], [end - depth, ri]]);
         } else {
@@ -487,7 +492,10 @@ fn nozzle_detail(
     // What the detail shows: from inside the host's wall to the flange face, the flange and pad
     // across.
     let s_lo = g.s_start.min(f.s_inner) - 30.0;
-    let covered = m.attachment(&g.id).is_some_and(|a| matches!(a.kind, triya_vessel::model::AttachmentKind::Nozzle { blind_cover: true, .. }));
+    let covered = m.attachment(&g.id).is_some_and(|a| match &a.kind {
+        triya_vessel::model::AttachmentKind::Nozzle { blind_cover, manway, .. } => *blind_cover || manway.is_some_and(|w| w.cover),
+        _ => false,
+    });
     // (a blind cover and its studs stand about two flanges past the face)
     let s_hi = g.s_face + 30.0 + if covered { g.flange.map_or(0.0, |fl| 2.0 * fl.thickness) } else { 0.0 };
     let across = g.flange.map_or(g.neck_od, |fl| fl.od).max(g.pad.map_or(0.0, |p| p.od)).max(g.neck_od) / 2.0 + 30.0;
@@ -524,6 +532,9 @@ fn nozzle_detail(
     let e = add(mul(frame.x, n.x), mul(frame.y, n.y));
     let wall = |side: f64, off: f64| host.and_then(|st| triya_vessel::nozzle::wall_beside(&m.doc.global, st, g, mul(e, side), off));
     let outside = |side: f64, off: f64| wall(side, off).unwrap_or(f.s_outer + off - host_t);
+    // How far a note reaches from its middle along `d`, on the paper.
+    let reaches = |t: &str, d: P2| (d.x.abs() * triya_drawing::plot::text_width(t, 2.5) * 1.25 + d.y.abs() * 2.5) / 2.0;
+    let half = |t: &str| reaches(t, along);
     // The host's wall: its two faces across the nozzle, broken off past the pad or flange.
     let mut label = at((f.s_inner + f.s_outer) / 2.0, across);
     {
@@ -570,7 +581,9 @@ fn nozzle_detail(
         let text = format!("{} FLANGE OD", mm(fl.od));
         // Level text ends at an upright line on its left: past a face to the right of the
         // nozzle, the line goes out by the text's width so the text clears the flange.
-        let push = if n.y.abs() > 0.7 && along.x > 0.3 { triya_drawing::plot::text_width(&text, 3.5) + 4.0 } else { 0.0 };
+        // (and the cover with its studs)
+        let cover = if covered { 2.0 * fl.thickness * frame.scale } else { 0.0 };
+        let push = if n.y.abs() > 0.7 && along.x > 0.3 { triya_drawing::plot::text_width(&text, 3.5) * 1.2 + 2.0 + cover } else { cover };
         notes.dim(a, b, a.add(along.mul(8.0 + push)), n, text);
     }
     if let Some(pad) = g.pad {
@@ -580,17 +593,52 @@ fn nozzle_detail(
         notes.dim(a, b, at(f.s_outer, 0.0).sub(along.mul(8.0)), n, format!("{} PAD OD", mm(pad.od)));
     }
     // Where the welds are, and the neck.
-    let neck = at((f.s_outer + g.s_neck_end) / 2.0, g.neck_od / 2.0);
-    notes.leader(neck.add(n.mul(30.0)).add(along.mul(4.0)), neck, &format!("NECK OD {} x {}", num(g.neck_od), num(g.neck_wall)));
+    let studding = g.flange.is_some_and(|f| f.kind.code() == "studding");
+    let neck_at = g.hub.map_or((f.s_outer + g.s_neck_end) / 2.0, |h| (f.s_outer + h.0) / 2.0);
+    let neck = at(neck_at, g.neck_od / 2.0);
+    let what = match (studding, g.hub) {
+        (true, _) => format!("STUDDING OUTLET, BORE {}", num(g.neck_id())),
+        (_, Some(_)) => format!("HUB OD {} x {}", num(g.neck_od), num(g.neck_wall)),
+        _ => format!("NECK OD {} x {}", num(g.neck_od), num(g.neck_wall)),
+    };
+    // Under the projection's line and clear of the host's wall; an outlet as wide as its flange
+    // has no room there, so its note stands past the face.
+    let (room, tall) = ((across - g.neck_od / 2.0) * frame.scale + 6.0, reaches(&what, n));
+    let past = if studding {
+        (g.s_face - neck_at) * frame.scale + half(&what) + 4.0
+    } else {
+        (half(&what) + 2.0 - (neck_at - f.s_outer) * frame.scale).max(4.0)
+    };
+    // (a level note beside an upright nozzle may be too wide for that: it stands past the line,
+    // off the middle, where the projection is written)
+    let (up, past) = if 2.0 * tall + 5.0 > room { (room + tall + 3.0, past - 16.0) } else { ((room - tall - 3.5).min(30.0), past) };
+    notes.leader(neck.add(n.mul(up)).add(along.mul(past)), neck, &what);
+    if let Some((_, s1)) = g.hub.filter(|h| h.1 < g.s_neck_end - 1.0) {
+        let pipe = at((s1 + g.s_neck_end) / 2.0, g.pipe_od / 2.0);
+        notes.leader(
+            pipe.add(n.mul(26.0)).add(along.mul(4.0)),
+            pipe,
+            &format!("PIPE OD {} x {}", num(g.pipe_od), num((g.pipe_od - g.neck_id()) / 2.0)),
+        );
+    }
     let root = at(outside(-g.neck_od / 2.0, host_t), -g.neck_od / 2.0);
-    notes.leader(root.sub(n.mul(22.0)).sub(along.mul(16.0)), root, "WELD: NECK TO HOST");
+    // Beside the wall, and under the pad's diameter where there is a pad.
+    let weld = "WELD: NECK TO HOST";
+    let down = g.pad.map_or(22.0, |p| ((p.od - g.neck_od) / 2.0 * frame.scale + 6.0).max(22.0));
+    let beside = (f.s_outer - f.s_inner) * frame.scale + half(weld) + 3.0;
+    notes.leader(root.sub(n.mul(down)).sub(along.mul(beside)), root, weld);
+    // The lowest of the flange and the pad: the notes under the nozzle stand below it.
+    let low = g.flange.map_or(0.0, |fl| fl.od).max(g.pad.map_or(0.0, |p| p.od)) / 2.0;
     if let Some(pad) = g.pad {
         let edge = at(outside(-pad.od / 2.0, host_t + pad.thickness), -pad.od / 2.0);
-        notes.leader(edge.sub(n.mul(18.0)).add(along.mul(10.0)), edge, "WELD: PAD");
+        let down = ((low - pad.od / 2.0) * frame.scale + 11.0).max(18.0);
+        notes.leader(edge.sub(n.mul(down)).add(along.mul(10.0)), edge, "WELD: PAD");
     }
-    if g.flange.is_some() && g.s_neck_end < g.s_face {
-        let joint = at(g.s_neck_end, -g.neck_od / 2.0);
-        notes.leader(joint.sub(n.mul(16.0)).sub(along.mul(4.0)), joint, "WELD: NECK TO FLANGE");
+    if g.flange.is_some_and(|f| !f.integral) && g.s_neck_end < g.s_face {
+        let joint = at(g.s_neck_end, -g.pipe_od / 2.0);
+        let text = if g.flange.is_some_and(|f| f.kind.code() == "th") { "THREADED" } else { "WELD: NECK TO FLANGE" };
+        let down = (low - g.pipe_od / 2.0) * frame.scale + 5.0;
+        notes.leader(joint.sub(n.mul(down)).sub(along.mul(4.0)), joint, text);
     }
     if let Some(b) = &g.bevel {
         let edge = at(g.s_neck_end - b.depth() / 2.0, -(g.neck_r(g.s_neck_end - b.depth() / 2.0)));

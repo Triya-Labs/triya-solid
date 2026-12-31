@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use solidcraft_engine::{Sel, Session};
 use solidcraft_ui_egui::{Services, SolveApp};
 use triya_ui::vessel::edits;
+use triya_ui::vessel::nozzle_parts as parts;
 use triya_ui::vessel::{Page, VesselPanel};
 
 const VESSEL_A: &str = include_str!("../../triya-vessel/tests/reference/vessel-a.json");
@@ -150,8 +151,45 @@ fn a_nozzles_rows_fit_the_panel() {
     let barrel = json!([{"op": "add", "path": "/attachments/0/neck_type", "value": "heavy_barrel"}, {"op": "add", "path": "/attachments/0/neck_od_mm", "value": 400}]);
     let leaning = json!([{"op": "add", "path": "/attachments/0/frame", "value": {"type": "tilted", "tilt_deg": 30}},
         {"op": "add", "path": "/attachments/0/lean", "value": {"side_deg": -20}}]);
-    let cases: [(&str, serde_json::Value, &[&str]); 6] = [
+    let set = |field: &str, v: Value| json!({"op": "add", "path": format!("/attachments/0/{field}"), "value": v});
+    let rolled = json!([
+        {"op": "remove", "path": "/attachments/0/schedule"},
+        set("neck_type", json!("rolled")), set("neck_od_mm", json!(168.275)), set("neck_thk_mm", json!(12.5)),
+        set("pad", json!({"width_mm": 100, "thickness_mm": 10})), set("blind_cover", json!(true)),
+        set("materials", json!({"neck": "SA-516 Gr 70N", "flange": "SA-105N", "cover": "SA-266 Gr 2"})),
+        set("flange", json!({"standard": "custom", "type": "wn", "facing": "rf", "dims": {"od_mm": 279.4, "bolt_circle_mm": 241.3, "bolt_count": 8,
+            "bolt_hole_mm": 22.2, "thickness_mm": 25.4, "hub_od_mm": 192.1, "hub_len_mm": 63.5, "rf_d_mm": 215.9, "rf_h_mm": 1.6, "bolt_dia_mm": 19.05}})),
+    ]);
+    let hub = json!([
+        set("neck_type", json!("hub")),
+        set("hub", json!({"thk_mm": 25.4, "height_mm": 60, "bevel_deg": 32.5})),
+        set("flange", json!({"standard": "EN1092-1", "class": 100, "type": "wn", "facing": "rf"}))
+    ]);
+    let studding = json!([
+        set("flange", json!({"standard": "B16.5", "class": 1500, "type": "studding", "facing": "rtj"})),
+        set("projection", json!({"from": "od", "mm": 150}))
+    ]);
+    let cases: [(&str, serde_json::Value, &[&str]); 9] = [
         ("a leaning nozzle", leaning, &["Tilt", "along", "sideways", "34.3° from square to the wall"]),
+        (
+            "rolled plate, a flange of its own size and materials",
+            rolled,
+            &[
+                "Rolled plate neck",
+                "Nominal size",
+                "wall",
+                "Own size",
+                "Flange ring",
+                "Bolting",
+                "Flange hub",
+                "Raised face",
+                "Materials: 3 of its own",
+                "Pad",
+                "Cover",
+            ],
+        ),
+        ("a hub", hub, &["Pipe with a hub", "Hub", "height", "taper", "EN 1092-1", "PN 100"]),
+        ("a studding outlet", studding, &["Studding outlet", "Cl 1500", "RTJ"]),
         (
             "everything",
             full,
@@ -201,6 +239,43 @@ fn a_nozzles_rows_fit_the_panel() {
     let (text, right) = page_at(&mut app, Page::Inspector, &on_head, 304.0);
     assert!(text.contains("From centre") && text.contains("X") && text.contains("Y"), "{text}");
     assert!(right <= 304.5, "{on_head}: a row ends at {right}");
+}
+
+/// The panel's edits of how a nozzle is made each leave one that resolves, starting from what it was.
+#[test]
+fn a_nozzles_parts_change_from_what_they_were() {
+    let mut app = app_with(VESSEL_A);
+    let tables = triya_stdlib::TableSet::embedded().unwrap();
+    // The panel's own edit of N1, as a click would make it.
+    type Edit<'a> = &'a dyn Fn(&triya_vessel::VesselDoc, &triya_vessel::eval::Resolved) -> Option<edits::Action>;
+    let edit = |app: &mut SolveApp, f: Edit<'_>| {
+        let d = doc(&app.session);
+        let action = f(&d, &triya_vessel::eval::resolve(&d).unwrap()).unwrap();
+        VesselPanel::default().run(app, action).unwrap();
+        let d = doc(&app.session);
+        let r = triya_vessel::eval::resolve(&d).unwrap();
+        triya_vessel::nozzle::resolve(&d, &r, d.attachment("N1").unwrap(), &tables).unwrap()
+    };
+    let hub = edit(&mut app, &|d, r| edits::nozzle_type(d, r, &tables, "N1", "hub"));
+    assert!(hub.hub.is_some() && hub.neck_od > hub.pipe_od, "{hub:?}");
+    let rolled = edit(&mut app, &|d, r| edits::nozzle_type(d, r, &tables, "N1", "rolled"));
+    assert!(rolled.hub.is_none() && (rolled.neck_od - hub.pipe_od).abs() < 0.01, "a rolled neck starts as the pipe it was: {rolled:?}");
+    // Its own size: the same flange as the table's, now with every dimension to type.
+    let was = rolled.flange.unwrap();
+    let own = edit(&mut app, &|d, r| parts::set_standard(d, r, &tables, "N1", "custom")).flange.unwrap();
+    assert_eq!(
+        (own.od, own.bolt_circle, own.bolt_count, own.thickness, own.hub_od),
+        (was.od, was.bolt_circle, was.bolt_count, was.thickness, was.hub_od)
+    );
+    // Metric, then a studding outlet, which has no neck of its own and stands low on the shell.
+    let en = edit(&mut app, &|d, r| parts::set_standard(d, r, &tables, "N1", "EN1092-1"));
+    assert!(en.flange.unwrap().od != own.od);
+    let outlet = edit(&mut app, &|d, r| parts::set_kind(d, r, &tables, "N1", "studding"));
+    assert!(outlet.flange.unwrap().tapped.is_some() && outlet.neck_od == outlet.flange.unwrap().od, "{outlet:?}");
+    assert!(outlet.frame.s_outer < outlet.s_face && outlet.s_face - outlet.frame.s_outer < 150.0, "{outlet:?}");
+    // And back: a neck again, at a new nozzle's projection.
+    let back = edit(&mut app, &|d, r| parts::set_kind(d, r, &tables, "N1", "wn"));
+    assert!(back.s_face - back.frame.s_outer >= 200.0 - 1e-6, "{back:?}");
 }
 
 /// An attachment's elevation from the datum.

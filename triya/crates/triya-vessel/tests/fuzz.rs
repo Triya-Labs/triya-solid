@@ -254,7 +254,7 @@ fn d1_fields(rng: &mut Rng, doc: &mut Value) {
         json!({"gasket": {"kind": "spiral_wound"}, "bolting": {"nuts": 2}, "gasket_gap_mm": 4.5}),
         json!({"preset": "ellipsoidal", "ratio": -1}),
     ];
-    let nozzle: [Value; 10] = [
+    let nozzle: [Value; 18] = [
         json!({"fitting": {"type": "coupling", "class": 3000}, "flange": null}),
         json!({"fitting": {"type": "outlet", "weight": "STD"}, "flange": null}),
         json!({"neck_type": "lwn"}),
@@ -265,6 +265,15 @@ fn d1_fields(rng: &mut Rng, doc: &mut Value) {
         json!({"gasket": {"kind": "ring_joint"}, "bolting": {}}),
         json!({"manway": {"davit": true, "hinge": true}}),
         json!({"internal": {"length_mm": 1e308, "perforations": {"count": 4_000_000_000u64, "dia_mm": 0}}}),
+        json!({"materials": {"neck": "SA-106 B", "flange": "SA-105", "pad": "", "cover": "SA-516 70"}}),
+        json!({"neck_type": "rolled", "neck_od_mm": 220, "neck_thk_mm": 12}),
+        json!({"neck_type": "rolled", "bore_mm": 1e308, "neck_thk_mm": 1e308}),
+        json!({"neck_type": "hub", "hub": {"thk_mm": 30, "height_mm": 40}}),
+        json!({"neck_type": "hub", "hub": {"thk_mm": 1e308, "height_mm": 0, "bevel_deg": 90}}),
+        json!({"flange": {"standard": "B16.5", "class": 150, "type": "studding", "facing": "rf"}}),
+        json!({"flange": {"standard": "EN1092-1", "class": 16, "type": "th", "facing": "rf"}}),
+        json!({"flange": {"standard": "custom", "type": "so", "facing": "rf",
+            "dims": {"od_mm": 400, "bolt_circle_mm": 340, "bolt_count": 4_000_000_000u64, "bolt_hole_mm": 1e-9, "thickness_mm": 25}}}),
     ];
     // Each field goes on the kind it belongs to, mostly valid: the editing commands still need
     // documents `vessel.new` accepts.

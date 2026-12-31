@@ -9,8 +9,9 @@ use egui::RichText;
 use serde_json::json;
 use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
-use triya_stdlib::{TableSet, Verified};
+use triya_stdlib::{FlangeKind, TableSet, Verified};
 use triya_vessel::model::{Attachment, AttachmentKind, Element, ElementKind, VesselDoc};
+use triya_vessel::nozzle::standard_name;
 
 use super::edits::{self, Action};
 use super::workspace::{button, publish};
@@ -71,14 +72,13 @@ pub fn badge(ui: &mut egui::Ui, s: &Source) {
 }
 
 /// The flange row a nozzle's flange comes from, and its source.
-pub fn flange_source(tables: &TableSet, private: bool, standard: &str, nps: &str, class: u32, kind: triya_stdlib::FlangeKind) -> Option<Source> {
+pub fn flange_source(tables: &TableSet, private: bool, standard: &str, nps: &str, class: &str, kind: triya_stdlib::FlangeKind) -> Option<Source> {
     let nps = triya_stdlib::canonical_nps(nps);
-    let class = class.to_string();
     for (i, t) in tables.flanges.iter().enumerate() {
         if !standard.is_empty() && !t.is_for(standard) && !(private && i == 0) {
             continue;
         }
-        if let Some(r) = t.rows.iter().find(|r| r.kind == kind && r.nps == nps && r.class.eq_ignore_ascii_case(&class)) {
+        if let Some(r) = t.rows.iter().find(|r| r.kind == kind && r.nps == nps && r.class.eq_ignore_ascii_case(class)) {
             return Some(Source { verified: r.verified, private: private && i == 0, from: t.source.clone() });
         }
     }
@@ -251,7 +251,7 @@ fn element(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, e: &Element)
     if let ElementKind::BodyFlange { flange_ref: Some(f), .. } = &e.kind {
         let private = p.private_flanges;
         if let Some(tables) = p.tables.clone()
-            && let Some(src) = flange_source(&tables, private, &f.standard, &f.nps_or_dn, rating(&f.class), f.kind)
+            && let Some(src) = flange_source(&tables, private, &f.standard, &f.nps_or_dn, &rating(&f.class), f.kind)
         {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Flange row").color(t.text_dim));
@@ -310,8 +310,9 @@ fn attachment(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui, doc: &
                     badge(ui, &s);
                 }
                 if let Some(f) = flange {
-                    let std = serde_json::to_value(f.standard).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-                    if let Some(s) = flange_source(&tables, p.private_flanges, &std, nps, f.class, f.kind) {
+                    // A long weld neck and a studding outlet have the weld neck's ring.
+                    let kind = if matches!(f.kind, FlangeKind::Lwn | FlangeKind::Studding) { FlangeKind::Wn } else { f.kind };
+                    if let Some(s) = flange_source(&tables, p.private_flanges, standard_name(f.standard), nps, &f.class_key(), kind) {
                         ui.label(RichText::new("Flange").color(t.text_dim).size(11.0));
                         badge(ui, &s);
                     }
@@ -366,9 +367,9 @@ pub fn applied(doc: &VesselDoc, tables: &TableSet, private: usize) -> std::colle
 }
 
 /// A body flange's class as a number (named ratings: 0, matching no B16 row).
-fn rating(r: &triya_vessel::model::Rating) -> u32 {
+fn rating(r: &triya_vessel::model::Rating) -> String {
     match r {
-        triya_vessel::model::Rating::Class(c) => *c,
-        _ => 0,
+        triya_vessel::model::Rating::Class(c) => c.to_string(),
+        triya_vessel::model::Rating::Named(s) => s.clone(),
     }
 }

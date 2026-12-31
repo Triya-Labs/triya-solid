@@ -164,17 +164,17 @@ pub fn inside_volume(r: &Resolved) -> f64 {
 }
 
 /// A nozzle flange's metal from its table row (ring less bolt holes, raised face, hub), bored
-/// to the neck's bore (weld neck), its own bore (slip-on, lap joint, socket weld) or not at all
-/// (blind).
+/// to the neck's bore (weld neck, studding outlet), its own bore (slip-on, lap joint, socket weld,
+/// threaded) or not at all (blind).
 pub fn flange_volume(f: &NozzleFlangeGeom, neck_id: f64) -> f64 {
     let bore = match f.kind {
         FlangeKind::Blind => 0.0,
         _ if f.integral => neck_id,
-        FlangeKind::Wn | FlangeKind::Lwn => neck_id,
+        FlangeKind::Wn | FlangeKind::Lwn | FlangeKind::Studding => neck_id,
         _ => f.bore,
     };
     let disc = |d: f64, h: f64| PI / 4.0 * d * d * h;
-    let ring = disc(f.od, f.thickness) - disc(bore, f.thickness) - f64::from(f.bolt_count) * disc(f.bolt_hole, f.thickness);
+    let ring = disc(f.od, f.thickness) - disc(bore, f.thickness) - f64::from(f.bolt_count) * disc(f.bolt_hole, f.tapped.unwrap_or(f.thickness));
     let rf = if f.rf_d > bore { disc(f.rf_d, f.rf_h) - disc(bore, f.rf_h) } else { 0.0 };
     let hub_len = (f.length_through_hub - f.thickness).max(0.0);
     let hub = if f.hub_od > 0.0 && hub_len > 0.0 {
@@ -368,6 +368,9 @@ mod tests {
             lap: false,
             groove: None,
             bolt_d: 16.0,
+            tapped: None,
+            mating_hole: 19.1,
+            mating_thk: 22.3,
             first_hole_deg: 22.5,
         };
         assert!((kg(flange_volume(&wn, 114.3 - 2.0 * 6.02), 7850.0) - 7.27).abs() < 0.01);

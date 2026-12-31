@@ -66,7 +66,7 @@ pub fn attachment_line(a: &Attachment) -> String {
     let angle = format!("{}°", fmt_num(a.angle_deg));
     match &a.kind {
         AttachmentKind::Nozzle { nps, flange, manway, service, .. } => {
-            let rating = flange.as_ref().map(|f| format!(" Cl{}", f.class)).unwrap_or_default();
+            let rating = flange.as_ref().map(|f| format!(" {}", f.rating().replace("Cl ", "Cl"))).unwrap_or_default();
             let what = if manway.is_some() { " manway" } else { "" };
             let svc = service.as_deref().map(|s| format!(" · {s}")).unwrap_or_default();
             format!("{nps}″{rating}{what} · {angle}{svc}")

@@ -215,7 +215,13 @@ fn cylinder(g: &NozzleGeom, s0: f64, s1: f64, r: f64) -> Solid {
 
 /// A nozzle's envelope: its neck from the host's outside to the neck end, its flange, its pad.
 pub fn nozzle_envelope(g: &NozzleGeom) -> Envelope {
-    let mut solids = vec![cylinder(g, g.frame.s_outer, g.s_neck_end.max(g.frame.s_outer), g.neck_od / 2.0)];
+    let mut solids = match g.hub {
+        // The hub to the end of its taper, then the pipe.
+        Some((_, s1)) if s1 < g.s_neck_end => {
+            vec![cylinder(g, g.frame.s_outer, s1, g.neck_od / 2.0), cylinder(g, s1, g.s_neck_end, g.pipe_od / 2.0)]
+        }
+        _ => vec![cylinder(g, g.frame.s_outer, g.s_neck_end.max(g.frame.s_outer), g.neck_od / 2.0)],
+    };
     if let Some(fl) = g.flange {
         solids.push(cylinder(g, fl.back(g.s_face), g.s_face, fl.od / 2.0));
     }

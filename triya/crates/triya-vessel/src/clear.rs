@@ -200,13 +200,13 @@ fn ends(gl: &Global, a: &Attachment, g: &NozzleGeom) -> Option<Ends> {
     match &g.flange {
         None => {
             let s = g.s_neck_end;
-            ring(End::WeldEnd, s - g.bevel.as_ref().map_or(0.0, |b| b.depth()), g.neck_od / 2.0, 48);
+            ring(End::WeldEnd, s - g.bevel.as_ref().map_or(0.0, |b| b.depth()), g.pipe_od / 2.0, 48);
             ring(End::WeldEnd, s, g.neck_r(s - 1e-6), 48);
         }
         Some(f) => {
             let ((face, back), hub) = (f.ring(g.s_face), f.back(g.s_face));
             let ro = f.od / 2.0;
-            ring(End::Flange, hub, f.hub_weld_d.max(g.neck_od) / 2.0, 48);
+            ring(End::Flange, hub, f.hub_weld_d.max(g.pipe_od) / 2.0, 48);
             let inner = f.hub_od.min(f.od) / 2.0;
             for k in 0..4 {
                 ring(End::Flange, back, inner + (ro - inner) * f64::from(k) / 3.0, 48);
@@ -214,14 +214,15 @@ fn ends(gl: &Global, a: &Attachment, g: &NozzleGeom) -> Option<Ends> {
             ring(End::Flange, face, ro, 48);
             if *blind_cover || manway.is_some_and(|m| m.cover) {
                 // (the gasket, a blind as thick as the flange and what stands past it)
-                ring(End::Cover, g.s_face + f.thickness + 5.0, ro, 48);
+                ring(End::Cover, g.s_face + f.mating_thk + 5.0, ro, 48);
             }
             let d = bolting.as_ref().and_then(|b| b.stud_dia_mm).unwrap_or(f.bolt_d);
             let (across, high) = nut_size(d);
             let corner = across / 3f64.sqrt();
             let x = flange_x(gl, g);
             let y = cross(g.frame.dir, x);
-            for i in 0..f.bolt_count.min(200) {
+            // (studs in tapped holes have nothing behind the ring)
+            for i in 0..if f.tapped.is_some() { 0 } else { f.bolt_count.min(200) } {
                 let th = (f.first_hole_deg + 360.0 * f64::from(i) / f64::from(f.bolt_count)).to_radians();
                 let (sn, co) = th.det_sin_cos();
                 let at = |s: f64| add(g.frame.at(s), add(mul(x, f.bolt_circle / 2.0 * co), mul(y, f.bolt_circle / 2.0 * sn)));
