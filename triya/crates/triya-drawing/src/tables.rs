@@ -183,11 +183,20 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
         let mut remarks: Vec<String> = Vec::new();
         match a.frame {
             Frame::Radial => {}
+            Frame::SquareToWall => remarks.push("SQUARE TO WALL".into()),
             Frame::Hillside { offset_mm } => remarks.push(format!("HILLSIDE {}", mm(offset_mm))),
             Frame::Tangential { offset_mm } => remarks.push(offset_mm.map_or("TANGENTIAL".into(), |o| format!("TANGENTIAL {}", mm(o)))),
-            Frame::Tilted { tilt_deg } => remarks.push(format!("TILTED {}", deg(tilt_deg))),
+            // (its tilt is said below, with what it leans besides)
+            Frame::Tilted { .. } => {}
             Frame::ParallelToAxis { radius_mm } => remarks.push(format!("AXIAL AT R {}", mm(radius_mm))),
             Frame::HeadRadialAtR { radius_mm } => remarks.push(format!("NORMAL AT R {}", mm(radius_mm))),
+        }
+        let lean = a.lean();
+        if lean.tilt_deg != 0.0 {
+            remarks.push(format!("{} {}", if a.frame.on_head() { "TILTED OUT" } else { "TILTED" }, deg(lean.tilt_deg)));
+        }
+        if lean.side_deg != 0.0 {
+            remarks.push(format!("SIDEWAYS {}", deg(lean.side_deg)));
         }
         if let Some(p) = pad {
             remarks.push(format!("PAD {} x {}", mm(p.width_mm), num(p.thickness_mm)));

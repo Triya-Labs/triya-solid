@@ -164,6 +164,11 @@ fn every_nozzle_that_resolves_has_a_section() {
         json!({"host": "H0", "frame": {"type": "parallel_to_axis", "radius_mm": 450}}),
         json!({"host": "H0", "frame": {"type": "head_radial_at_r", "radius_mm": 500}}),
         json!({"host": "F1", "frame": {"type": "parallel_to_axis", "radius_mm": 100}}),
+        json!({"lean": {"tilt_deg": 25, "side_deg": -30}}),
+        json!({"frame": {"type": "hillside", "offset_mm": -300}, "lean": {"side_deg": 30}}),
+        json!({"host": "C1", "axial": {"ref": "host_from", "mm": 400}, "frame": {"type": "square_to_wall"}}),
+        json!({"host": "H0", "frame": {"type": "head_radial_at_r", "radius_mm": 300}, "lean": {"tilt_deg": 20, "side_deg": 15}}),
+        json!({"host": "F1", "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "lean": {"tilt_deg": 20}}),
     ];
     let wn = |x: &str, class: u32, facing: &str| json!({"standard": "B16.5", "class": class, "type": x, "facing": facing});
     let kinds = [

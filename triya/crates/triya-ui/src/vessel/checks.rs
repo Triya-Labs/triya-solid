@@ -50,14 +50,14 @@ impl Checks {
     /// How many findings the last check has (the page tab shows it).
     pub fn count(&self) -> usize {
         let Some(v) = &self.reply else { return 0 };
-        ["clashes", "near", "seam_near", "errors"].iter().map(|k| list(v, k).count()).sum()
+        ["clashes", "near", "ends_near", "seam_near", "errors"].iter().map(|k| list(v, k).count()).sum()
     }
 
     /// The ids the last check named in a clash or a near miss.
     pub fn involves(&self, id: &str) -> bool {
         let Some(v) = &self.reply else { return false };
         list(v, "clashes").chain(list(v, "near")).any(|p| s(p, "a") == id || s(p, "b") == id)
-            || list(v, "seam_near").chain(list(v, "errors")).any(|p| s(p, "id") == id)
+            || ["seam_near", "ends_near", "errors"].iter().flat_map(|k| list(v, k)).any(|p| s(p, "id") == id)
     }
 }
 
@@ -131,7 +131,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
         }
     });
     ui.label(
-        RichText::new("Geometry checks only: parts touching, too close, or an opening near a weld seam. No strength calculations.")
+        RichText::new("Geometry checks only: parts touching, too close, a flange or its bolts at the shell, or an opening near a weld seam. No strength calculations.")
             .color(t.text_dim)
             .size(11.0),
     );
@@ -151,6 +151,10 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     for c in list(&v, "near") {
         let text = format!("{} and {} are {} apart", mark(p, s(c, "a")), mark(p, s(c, "b")), units.show_with(f(c, "distance_mm").max(0.0)));
         rows.push((t.warning, text, ids(c)));
+    }
+    for c in list(&v, "ends_near") {
+        let col = if f(c, "distance_mm") > 0.0 { t.warning } else { t.error };
+        rows.push((col, format!("{}: {}", mark(p, s(c, "id")), s(c, "text")), ids(c)));
     }
     for c in list(&v, "seam_near") {
         let seam =

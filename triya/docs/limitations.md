@@ -55,9 +55,9 @@ the browser.
   vessel, flange-to-neck welds, supports, welded flat covers, nozzles kept as separate bodies and the
   copies of stacked exchanger units. After an edit the changed parts' beads go until the vessel is
   regenerated.
-- **The Checks page compares attachments with each other and with weld seams**, not with the shell, and
-  leaves limpet coils out. Look yourself at nozzles where a coil passes. (A flange that sinks into the
-  shell of its own nozzle is a warning when the vessel is regenerated.)
+- **The Checks page compares attachments with each other and with weld seams**, and a nozzle's outer end
+  (flange, bolts, cover or weld end) with the vessel's walls and body flanges. It leaves limpet coils
+  out: look yourself at nozzles where a coil passes.
 - A nozzle whose boolean fails or measures wrong (more than 2 % off its reference volume) is
   kept as a separate body and flagged (`flags.boolean_failed`); the regeneration never fails as
   a whole. Every sample joins every nozzle (`triya-hx/src/sample_tests.rs`).

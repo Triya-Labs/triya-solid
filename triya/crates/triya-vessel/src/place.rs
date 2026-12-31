@@ -281,6 +281,10 @@ fn suit_frame(r: &Resolved, a: &mut Attachment) {
         && !nozzle::frame_fits(host, &a.frame)
     {
         a.frame = nozzle::seat_frame(host, 0.0);
+        // (what it leaned from is gone)
+        if let AttachmentKind::Nozzle { lean, .. } = &mut a.kind {
+            *lean = None;
+        }
     }
 }
 
@@ -350,8 +354,27 @@ fn pattern(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     reply(&CopiesReply { doc: doc.to_value()?, ids: made })
 }
 
+/// How far to the side a tangential nozzle without an offset of its own is.
+fn own_offset(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &triya_stdlib::TableSet) -> Option<f64> {
+    let mut a = a.clone();
+    if let AttachmentKind::Nozzle { lean, .. } = &mut a.kind {
+        *lean = None;
+    }
+    let g = nozzle::resolve(doc, r, &a, tables).ok()?;
+    let t = nozzle::cross(nozzle::vessel_axis(doc.global.orientation), nozzle::azimuth(&doc.global, a.angle_deg));
+    let from = r.station(&a.host).map_or([0.0; 3], |st| st.axis_offset);
+    Some((nozzle::dot(nozzle::sub(g.frame.origin, from), t) * 1e3).floor() / 1e3)
+}
+
 /// `a` mirrored in `plane` (its host found again when the mirror crosses into another element).
-fn mirrored(cmd: &str, doc: &VesselDoc, r: &Resolved, a: &Attachment, plane: &MirrorPlane) -> solidcraft_engine::Result<Attachment> {
+fn mirrored(
+    cmd: &str,
+    doc: &VesselDoc,
+    r: &Resolved,
+    tables: &triya_stdlib::TableSet,
+    a: &Attachment,
+    plane: &MirrorPlane,
+) -> solidcraft_engine::Result<Attachment> {
     let mut m = a.clone();
     match (plane.angle_deg, plane.axial_mm) {
         (Some(phi), None) => {
@@ -360,9 +383,15 @@ fn mirrored(cmd: &str, doc: &VesselDoc, r: &Resolved, a: &Attachment, plane: &Mi
             // Sideways offsets change side.
             m.frame = match a.frame {
                 Frame::Hillside { offset_mm } => Frame::Hillside { offset_mm: -offset_mm },
-                Frame::Tangential { offset_mm } => Frame::Tangential { offset_mm: offset_mm.map(|o| -o) },
+                Frame::Tangential { offset_mm } => {
+                    // (one flush with the shell by itself is on the one side only: its offset is written out)
+                    Frame::Tangential { offset_mm: offset_mm.or_else(|| own_offset(doc, r, a, tables)).map(|o| -o) }
+                }
                 f => f,
             };
+            if let AttachmentKind::Nozzle { lean: Some(l), .. } = &mut m.kind {
+                l.side_deg = -l.side_deg;
+            }
         }
         (None, Some(z0)) => {
             let z0 = finite(cmd, "about.axial_mm", z0)?;
@@ -386,6 +415,9 @@ fn mirrored(cmd: &str, doc: &VesselDoc, r: &Resolved, a: &Attachment, plane: &Mi
                 if let Frame::Tilted { tilt_deg } = a.frame {
                     m.frame = Frame::Tilted { tilt_deg: -tilt_deg };
                 }
+                if let AttachmentKind::Nozzle { lean: Some(l), .. } = &mut m.kind {
+                    l.tilt_deg = -l.tilt_deg;
+                }
                 suit_frame(r, &mut m);
             }
         }
@@ -401,10 +433,11 @@ fn mirror(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     let r = resolved(&doc)?;
     let ids = ids_of(CMD, &doc, &prm.ids)?;
     let copy = prm.copy.unwrap_or(true);
+    let tables = presets::tables(s)?;
     let mut out = Vec::new();
     for id in &ids {
         let Some(a) = doc.attachment(id).cloned() else { continue };
-        let mut m = mirrored(CMD, &doc, &r, &a, &prm.about)?;
+        let mut m = mirrored(CMD, &doc, &r, &tables, &a, &prm.about)?;
         if copy {
             if doc.attachments.len() >= crate::model::MAX_ATTACHMENTS {
                 return Err(bad(CMD, format!("at most {} attachments", crate::model::MAX_ATTACHMENTS)));
@@ -676,6 +709,20 @@ fn check(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     seams.extend(ring_seams);
     seams.sort_by(|a, b| a.z.total_cmp(&b.z));
     let axis = shapes::axis(doc.global.orientation);
+    let ends_near: Vec<EndNearReply> = nozzles
+        .iter()
+        .filter_map(|g| {
+            let t = crate::clear::touches(&doc, &r, doc.attachment(&g.id)?, g, clearance)?;
+            Some(EndNearReply {
+                id: g.id.clone(),
+                part: t.part.code().into(),
+                distance_mm: t.distance_mm,
+                projection_mm: t.projection_mm,
+                text: t.text(&t.element),
+                element: t.element,
+            })
+        })
+        .collect();
     let mut seam_near = Vec::new();
     for g in &nozzles {
         for seam in &seams {
@@ -706,7 +753,7 @@ fn check(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     }
     let clashes = to_reply(clashes);
     let near = to_reply(near);
-    let ok = clashes.is_empty() && near.is_empty() && seam_near.is_empty() && errors.is_empty();
+    let ok = clashes.is_empty() && near.is_empty() && seam_near.is_empty() && ends_near.is_empty() && errors.is_empty();
     reply(&CheckReply {
         ok,
         clashes,
@@ -724,6 +771,7 @@ fn check(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
             })
             .collect(),
         seam_near,
+        ends_near,
         errors,
         not_checked,
         warnings,
@@ -866,7 +914,8 @@ pub(crate) mod specs {
             "clearance_mm? (default 0: clashes only); seam_clearance_mm? (default 50) → ok, clashes: [{a, b, distance_mm}], near, seams: [{z_mm, \
              r_mm, between}] (between elements, and between the plate rings of an element with `plates`), plate_rings: [{element, ring, \
              z_from_mm, z_to_mm, plates, long_seams_deg}], seam_near: [{id, seam, z_mm, distance_mm, azimuth_deg?}] (girth and \
-             longitudinal seams), errors: [{id, error}], not_checked: [ids], warnings. Geometry only, \
+             longitudinal seams), ends_near: [{id, part: flange|bolts|cover|weld_end, element, distance_mm (0: they touch), projection_mm? (what \
+             clears it), text}], errors: [{id, error}], not_checked: [ids], warnings. Geometry only, \
              from the analytic envelopes (nozzles, rings, saddles): no design calculations",
         );
     pub const STORAGE_SPEC: CommandSpec =
