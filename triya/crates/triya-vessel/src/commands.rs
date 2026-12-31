@@ -698,16 +698,16 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
     pending.extend(detail_pending);
     // Every part and its fingerprint (see `regen`).
     let mut plans: Vec<crate::regen::PartPlan> = Vec::new();
-    let mut element_calls: std::collections::BTreeMap<String, Vec<CommandCall>> = std::collections::BTreeMap::new();
+    let mut element_plans: std::collections::BTreeMap<String, crate::regen::ElementPlan> = std::collections::BTreeMap::new();
     let mut steps_planned = 0usize;
     for st in &resolved.stations {
-        let (calls, fp) = crate::regen::element(&doc, &resolved, st)?;
-        steps_planned += calls.len();
+        let plan = crate::regen::element(&doc, &resolved, st)?;
+        steps_planned += plan.calls.len() + plan.extra.len();
         if steps_planned > emit::MAX_STEPS {
             return Err(VesselError::Invalid(format!("the plan exceeds {} steps", emit::MAX_STEPS)).into());
         }
-        plans.push(crate::regen::PartPlan { id: st.id.clone(), fp, host: None });
-        element_calls.insert(st.id.clone(), calls);
+        plans.push(crate::regen::PartPlan { id: st.id.clone(), fp: plan.fp, host: None });
+        element_plans.insert(st.id.clone(), plan);
     }
     let fp_of = |plans: &[crate::regen::PartPlan], id: &str| plans.iter().find(|p| p.id == id).map_or(0, |p| p.fp);
     for g in &nozzles {
@@ -791,6 +791,7 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
     for st in &resolved.stations {
         if !rebuild(&st.id) {
             if let Some(rec) = previous.parts.get(&st.id) {
+                warnings.extend(rec.report.get("warning").and_then(Value::as_str).map(str::to_string));
                 parts.insert(st.id.clone(), rec.clone());
             }
             continue;
@@ -799,12 +800,30 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
         stage += 1;
         progress::set(stage, stages, &format!("element {}", st.id));
         let mut f = Vec::new();
-        let calls = element_calls.get(&st.id).map(Vec::as_slice).unwrap_or_default();
-        run_calls(s, calls, &mut f, &mut steps)?;
+        let mut report = Value::Null;
+        if let Some(plan) = element_plans.get(&st.id) {
+            run_calls(s, &plan.calls, &mut f, &mut steps)?;
+            if !plan.extra.is_empty() {
+                let mut trial = s.scratch();
+                let (mut f2, mut st2) = (Vec::new(), Vec::new());
+                match run_calls(&mut trial, &plan.extra, &mut f2, &mut st2).and_then(|()| s.accept_computed(trial)) {
+                    Ok(()) => {
+                        f.extend(f2);
+                        steps.extend(st2);
+                    }
+                    // Kept with the element, so it is said again until the element changes.
+                    Err(e) => {
+                        let warning = format!("element `{}` stays without its holes: {e}", st.id);
+                        report = json!({"warning": warning});
+                        warnings.push(warning);
+                    }
+                }
+            }
+        }
         // A sketch left open by a failed plan would be odd; the plan closes its own.
         s.active_sketch = None;
         features.extend(f.iter().copied());
-        parts.insert(st.id.clone(), crate::storage::PartRecord { fp: fp_now(&st.id), features: f, joined_to: None, report: Value::Null });
+        parts.insert(st.id.clone(), crate::storage::PartRecord { fp: fp_now(&st.id), features: f, joined_to: None, report });
         rebuilt.push(st.id.clone());
     }
     // Nozzles, one at a time, each tried on a scratch copy and kept only when the kernel's
@@ -1122,8 +1141,13 @@ fn build_support(s: &mut Session, g: &support::SupportGeom, features: &mut Vec<u
         }
     }
     let mut parts = Vec::new();
+    // Each distinct body is measured once: a moved copy has the volume of the part it was made
+    // from (measuring a baffle with 2,000 holes takes the kernel seconds).
+    let mut volumes: std::collections::BTreeMap<&str, Option<f64>> = std::collections::BTreeMap::new();
     for p in &built {
-        let measured = volume(s, &p.name).ok();
+        let known = p.copy_of.as_deref().and_then(|of| volumes.get(of).copied());
+        let measured = known.unwrap_or_else(|| volume(s, &p.name).ok());
+        volumes.insert(&p.name, measured);
         if let Some(m) = measured
             && (m - p.volume).abs() > support::tolerance(p.volume)
         {

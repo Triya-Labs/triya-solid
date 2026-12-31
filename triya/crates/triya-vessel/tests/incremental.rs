@@ -252,3 +252,39 @@ fn phase_b_exit_vessel_a_one_nozzle_moved() {
     eprintln!("vessel A, nozzles separate: full {t_full:.2} s; N1 moved {t_moved:.2} s, rebuilt {:?}", list(&r, "rebuilt"));
     assert_eq!(list(&r, "rebuilt"), ["N1"]);
 }
+
+/// An element hook's commands belong to the element: run with it, not again while it is unchanged,
+/// and a failure is a warning (said again until the element changes) that leaves the element whole.
+#[test]
+fn element_hooks_run_with_their_element() {
+    registered();
+    // Other tests in this file share the registry: only this vessel's id is hooked.
+    triya_vessel::ext::register_element("incremental test", |doc, _, st| {
+        let radius = match (doc.id.as_str(), st.id.as_str()) {
+            ("HOOKED", "H0") => 50.0,
+            ("HOOKED", "H1") => -1.0,
+            _ => return Ok(Vec::new()),
+        };
+        Ok(vec![triya_vessel::emit::CommandCall {
+            id: "solid.cylinder".into(),
+            params: json!({"radius": radius, "height": 2000, "base": [0, 0, -1000], "axis": [0, 0, 1], "operation": "cut",
+                "targets": [format!("Vessel {}", st.id)], "name": format!("{} hook hole", st.id)}),
+        }])
+    });
+    let volume = |s: &Session, id: &str| volumes(s).into_iter().find(|(n, _)| *n == format!("Vessel {id}")).unwrap().1;
+    let mut plain = Session::default();
+    plain.execute("vessel.new", &json!({"doc": small()})).unwrap();
+    regenerate(&mut plain, json!({}));
+
+    let mut doc = small();
+    doc["id"] = json!("HOOKED");
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": doc})).unwrap();
+    let warned = |r: &Value| list(r, "warnings").iter().filter(|w| w.contains("`H1` stays without its holes")).count();
+    let (r, _) = regenerate(&mut s, json!({}));
+    assert_eq!(warned(&r), 1, "{:?}", r["warnings"]);
+    assert!(volume(&s, "H0") < volume(&plain, "H0") - 1e4, "the hole is cut");
+    assert!((volume(&s, "H1") - volume(&plain, "H1")).abs() < 1.0, "the failed one leaves the head as it was");
+    let (r, _) = regenerate(&mut s, json!({}));
+    assert_eq!((list(&r, "rebuilt").len(), warned(&r)), (0, 1), "nothing is built again and the warning stays");
+}

@@ -14,10 +14,14 @@
 //! - **Envelope** (default): the bundle as one solid cylinder at the OTL (E1's `TB envelope`), the
 //!   baffles and support plates as plain plates, the tie rods, the sealing strips and the
 //!   impingement plates. A few dozen bodies; instant.
-//! - **Outline**: every tube as a solid rod (one feature a row, patterned), the U-bends, the
-//!   dummy tubes and the spacers; the outer row's and the tie rods' holes cut through the
-//!   tubesheets and plates (after the build, by the post hook).
+//! - **Outline**: every tube as a solid rod (one tube modelled, copied to each row and patterned
+//!   along it), the U-bends, the dummy tubes and the spacers; the outer row's and the tie rods'
+//!   holes cut through the tubesheets and plates.
 //! - **Full**: every tube hollow, every hole cut. For STEP export and clash checks.
+//!
+//! Holes belong to the tubesheet or plate they are in and are drawn in its sketch, not cut; equal
+//! plates, tie rods and spacers are modelled once and copied. So a later regeneration repeats only
+//! what a change touched.
 //!
 //! Drawings, counts and the BOM always come from the layout, whatever the level.
 //!
@@ -133,16 +137,16 @@ pub struct BundleSpec {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub edits: Vec<HoleEdit>,
     /// At full detail, drill the baffles and support plates too (default: when the layout has at
-    /// most [`PLATE_DRILL_LIMIT`] holes; above that the kernel takes minutes a plate). The
-    /// tubesheets are always drilled, and the BOM always nets the plates' holes.
+    /// most [`PLATE_DRILL_LIMIT`] holes; above that the kernel takes minutes). The tubesheets are
+    /// always drilled, and the BOM always nets the plates' holes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drill_plates: Option<bool>,
 }
 
-/// At full detail the plates are drilled by default up to this many tube holes (a solidcore
-/// combine with n drills costs about 10 ms a drill and grows faster than n: 2,000 holes take
-/// about a minute a plate, so a 2,000-tube bundle's twelve plates would add a quarter of an hour).
-pub const PLATE_DRILL_LIMIT: u32 = 800;
+/// At full detail the plates are drilled by default up to this many tube holes. Only distinct
+/// plates are drilled, mostly two a bundle, but the kernel's time grows faster than the holes:
+/// about 2 s a plate at 400, 18 s at 2,500.
+pub const PLATE_DRILL_LIMIT: u32 = 3_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -646,7 +650,7 @@ pub fn resolve(hx: &Hx, doc: &VesselDoc, r: &Resolved) -> crate::Result<Bundle> 
         };
         if !b.drill_plates {
             warnings.push(format!(
-                "the baffles and support plates are not drilled ({holes} holes, over {PLATE_DRILL_LIMIT}: minutes a plate); `bundle.drill_plates: true` drills them"
+                "the baffles and support plates are not drilled ({holes} holes, over {PLATE_DRILL_LIMIT}: it can take minutes); `bundle.drill_plates: true` drills them"
             ));
         }
     }
@@ -813,6 +817,85 @@ fn along_u(p: &mut Part, n: u32, w: f64) {
     }
 }
 
+/// Rows of tubes (`rows`, the first tube of each at `at`) made from one modelled tube: `tube`, on
+/// the bundle's axis, is built before the first row of each group of parts ([`chunked`]), copied to
+/// where each row starts, and removed after the group's last. A long tube costs the kernel a tenth
+/// of a second or more, its copy a few milliseconds. A row that fails so is built on its own.
+fn model_one_tube(rows: &mut [Part], at: &[(f64, f64)], tube: &Part) {
+    let max = triya_vessel::support::MAX_PARTS;
+    for (rows, at) in rows.chunks_mut(max).zip(at.chunks(max)) {
+        let last = rows.len().saturating_sub(1);
+        if last == 0 {
+            continue;
+        }
+        for (k, (row, &(u, v))) in rows.iter_mut().zip(at).enumerate() {
+            let alone = row.clone();
+            let mut calls = if k == 0 { tube.calls.clone() } else { Vec::new() };
+            calls.push(CommandCall {
+                id: "solid.move".into(),
+                params: json!({"bodies": [tube.name], "translate": world(0.0, u, v), "copy": true, "name": row.name, "body_name": row.name}),
+            });
+            // The rest of the row's own steps: its pattern and join.
+            calls.extend(row.calls.drain(..).skip(tube.calls.len()));
+            if k == last {
+                calls.push(CommandCall {
+                    id: "solid.remove".into(),
+                    params: json!({"bodies": [tube.name], "name": format!("{} removed", tube.name)}),
+                });
+            }
+            row.calls = calls;
+            row.fallback = Some(Box::new(alone));
+        }
+    }
+}
+
+/// `part` made as a copy of `first`, moved by `by`; built on its own when that fails.
+fn copied(part: Part, first: &Part, by: V3) -> Part {
+    Part {
+        calls: vec![CommandCall {
+            id: "solid.move".into(),
+            params: json!({"bodies": [first.name], "translate": by, "copy": true, "name": part.name, "body_name": part.name}),
+        }],
+        volume: first.volume,
+        copy_of: Some(first.name.clone()),
+        fallback: Some(Box::new(part.clone())),
+        ..part
+    }
+}
+
+/// Whether parts `i` and `j` are built together ([`chunked`]): a copy is made from a part of its own
+/// group, so a group is kept or rebuilt as a whole.
+fn same_group(i: usize, j: usize) -> bool {
+    i / triya_vessel::support::MAX_PARTS == j / triya_vessel::support::MAX_PARTS
+}
+
+/// Bars and spacers cut to the same size (the same stock) are modelled once: the others become
+/// copies moved to their `places` (axial, u, v).
+fn copy_equal(parts: &mut [Part], places: &[[f64; 3]]) {
+    let mut first: Vec<usize> = Vec::new();
+    for i in 0..parts.len().min(places.len()) {
+        let like = first.iter().copied().find(|&j| same_group(i, j) && same_stock(&parts[i].stock, &parts[j].stock));
+        let Some(j) = like else {
+            first.push(i);
+            continue;
+        };
+        let (a, b) = (places[j], places[i]);
+        parts[i] = copied(parts[i].clone(), &parts[j], world(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
+    }
+}
+
+/// The same bar or pipe, its length to a thousandth of a millimetre.
+fn same_stock(a: &Stock, b: &Stock) -> bool {
+    let near = |x: f64, y: f64| (x - y).abs() < 1e-3;
+    match (a, b) {
+        (Stock::Bar { dia: d, length: l }, Stock::Bar { dia: e, length: m }) => near(*d, *e) && near(*l, *m),
+        (Stock::Pipe { od: d, wall: t, length: l, .. }, Stock::Pipe { od: e, wall: w, length: m, .. }) => {
+            near(*d, *e) && near(*t, *w) && near(*l, *m)
+        }
+        _ => false,
+    }
+}
+
 /// Runs of holes in one row, `w` apart, all passing `keep`: (first hole, count).
 pub fn runs(holes: &[ts::Hole], w: f64, keep: impl Fn(&ts::Hole) -> bool) -> Vec<(&ts::Hole, u32)> {
     let mut rows: std::collections::BTreeMap<u32, Vec<&ts::Hole>> = std::collections::BTreeMap::new();
@@ -866,11 +949,14 @@ pub fn parts(b: &Bundle, id: &dyn Fn(&str) -> String, envelope: SupportGeom) -> 
             let bore = if b.lod == Lod::Full { ro - b.wall } else { 0.0 };
             let mut tubes = Vec::new();
             let what = if bore > 0.0 { format!("tube OD {:.2} x {:.2}", b.od, b.wall) } else { format!("tube OD {:.2} (solid at outline)", b.od) };
+            let mut at = Vec::new();
             for (h, n) in runs(&b.layout.holes, w, |h| h.kind == HoleKind::Tube) {
                 let mut p = tube_at(&name_in("TB", &h.id), &what, z0, h.u, h.v, ro, bore, z1 - z0);
                 along_u(&mut p, n, w);
                 tubes.push(p);
+                at.push((h.u, h.v));
             }
+            model_one_tube(&mut tubes, &at, &tube_at(&name_in("TB", "tube"), &what, z0, 0.0, 0.0, ro, bore, z1 - z0));
             if let (Some(f), Some(l)) = (first_plate, last_plate) {
                 for (h, n) in runs(&b.layout.holes, w, |h| h.kind == HoleKind::Dummy) {
                     let mut p = rod_at(&name_in("TB", &format!("{} dummy", h.id)), &format!("dummy tube OD {:.2}", b.od), f, h.u, h.v, ro, l - f);
@@ -914,31 +1000,22 @@ pub fn parts(b: &Bundle, id: &dyn Fn(&str) -> String, envelope: SupportGeom) -> 
             out.extend(chunked(id, "TB", "hx_tubes", host, tubes));
         }
     }
-    // Baffles and support plates.
-    let mut plates = Vec::new();
-    for pl in &b.plates {
-        for pc in &pl.pieces {
-            let label = if pc.label.is_empty() { pl.mark.clone() } else { format!("{} {}", pl.mark, pc.label) };
-            let what = match pl.kind {
-                PlateKind::Baffle => format!("baffle {:.0} OD x {:.0} thk, cut {:.0} %", b.baffle_od, pl.thk, b.cut_pct),
-                PlateKind::Support => format!("support plate {:.0} OD x {:.0} thk", b.baffle_od, pl.thk),
-            };
-            // Sketched in (u, v) on the plate's mid-plane: x = u (world −Y), y = v (world +Z).
-            plates.push(triya_vessel::support::plate(&name_in("BF", &label), &what, [pl.z + pl.thk / 2.0, 0.0, 0.0], U, V, &pc.segs, pl.thk, true));
-        }
-    }
+    // Baffles and support plates, with their holes.
+    let plates = plate_parts(b, &|label: &str| name_in("BF", label));
     if !plates.is_empty() {
         out.extend(chunked(id, "BF", "hx_baffles", host, plates));
     }
     // Tie rods (from the stationary tubesheet's inner face to 1.5 diameters past the last plate)
     // and, below envelope level, the spacers between the plates.
-    let mut rods = Vec::new();
+    let (mut rods, mut places) = (Vec::new(), Vec::new());
     if let Some(l) = last_plate {
         let rr = b.tie_rod_d / 2.0;
         let len = l + 1.5 * b.tie_rod_d - za;
         let faces: Vec<(f64, f64)> = b.plates.iter().map(|p| (p.z, p.z + p.thk)).collect();
         for h in b.layout.holes.iter().filter(|h| h.kind == HoleKind::TieRod) {
-            rods.push(rod_at(&name_in("TR", &format!("{} rod", h.id)), &format!("tie rod {:.0} dia x {len:.0}", b.tie_rod_d), za, h.u, h.v, rr, len));
+            let name = name_in("TR", &format!("{} rod", h.id));
+            rods.push(rod_at(&name, &format!("tie rod {:.0} dia x {len:.0}", b.tie_rod_d), za, h.u, h.v, rr, len));
+            places.push([za, h.u, h.v]);
             if b.lod != Lod::Envelope {
                 let s_out = if b.od > b.tie_rod_d + 3.0 { ro } else { rr + 3.0 };
                 let s_in = rr + 0.5;
@@ -946,22 +1023,16 @@ pub fn parts(b: &Bundle, id: &dyn Fn(&str) -> String, envelope: SupportGeom) -> 
                 for (k, (f, t)) in faces.iter().enumerate() {
                     let len = f - from;
                     if len > 1.0 {
-                        rods.push(tube_at(
-                            &name_in("TR", &format!("{} spacer {}", h.id, k + 1)),
-                            &format!("spacer {:.1} OD x {len:.0}", 2.0 * s_out),
-                            from,
-                            h.u,
-                            h.v,
-                            s_out,
-                            s_in,
-                            len,
-                        ));
+                        let name = name_in("TR", &format!("{} spacer {}", h.id, k + 1));
+                        rods.push(tube_at(&name, &format!("spacer {:.1} OD x {len:.0}", 2.0 * s_out), from, h.u, h.v, s_out, s_in, len));
+                        places.push([from, h.u, h.v]);
                     }
                     from = *t;
                 }
             }
         }
     }
+    copy_equal(&mut rods, &places);
     if !rods.is_empty() {
         out.extend(chunked(id, "TR", "hx_tie_rods", host, rods));
     }
@@ -1016,84 +1087,182 @@ pub fn parts(b: &Bundle, id: &dyn Fn(&str) -> String, envelope: SupportGeom) -> 
     out
 }
 
-/// The holes the post hook cuts at outline and full level. The drills are bodies (one cylinder per
-/// run of holes in a row, copied along the row); each tubesheet, and each baffle or support plate
-/// piece, is cut by the drills that reach it in one `solid.combine` (the drills kept), and the
-/// drills are removed at the end. On solidcore a combine costs about 10 ms a drill (more with
-/// many), and a cylinder cut a hole many times that. Tubesheets take tube and plug holes; plates
-/// take tube, dummy and tie-rod holes. At outline level only the outer row's and the tie rods'.
-/// `plates` are the plate bodies' names (a piece is found by its mark and label at the end).
-pub fn hole_calls(b: &Bundle, tubesheets: &[String], plates: &[String]) -> Vec<CommandCall> {
-    if b.lod == Lod::Envelope {
-        return Vec::new();
+/// How far a hole's tool sticks out of the plate at each end, so that no two faces coincide.
+const OVER: f64 = 5.0;
+
+/// Circles (u, v, radius) for the sketch being drawn, in one step: a drawing handed to the sketch
+/// as text. A circle a step costs a look at the whole sketch each (2,000 holes: 40 s; so 0.04 s).
+fn circles(of: &[(f64, f64, f64)]) -> CommandCall {
+    // Units are mm (`$INSUNITS` 4).
+    let mut text = String::from("0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
+    for (u, v, r) in of {
+        text.push_str(&format!("0\nCIRCLE\n8\n0\n10\n{u}\n20\n{v}\n40\n{r}\n"));
     }
-    let w = b.layout.hole_pitch;
-    let (z0, z1) = b.z_tubes;
-    let outline = b.lod == Lod::Outline;
-    let mut out = Vec::new();
-    let mut all_drills: Vec<String> = Vec::new();
-    // Drill bodies for the holes `keep` picks: (body name, u, v, radius) each.
-    let mut drills = |label: &str, keep: &dyn Fn(&ts::Hole) -> bool, dia: f64, from: f64, to: f64| -> Vec<(String, f64, f64, f64)> {
-        let mut made = Vec::new();
-        for (k, (h, n)) in runs(&b.layout.holes, w, |h| keep(h) && (!outline || h.outer || h.kind == HoleKind::TieRod)).into_iter().enumerate() {
-            let name = format!("Vessel TB drill {label} {}", k + 1);
-            out.push(CommandCall {
-                id: "solid.cylinder".into(),
-                params: json!({"radius": dia / 2.0, "height": to - from, "base": world(from, h.u, h.v), "axis": AXIS, "operation": "new",
-                    "name": name, "body_name": name}),
-            });
-            made.push((name.clone(), h.u, h.v, dia / 2.0));
-            if n > 1 {
-                out.push(CommandCall {
-                    id: "solid.pattern.rectangular".into(),
-                    params: json!({"bodies": [name], "dir1": U, "count1": n, "spacing1": w,
-                        "body_name_template": format!("{name} {{i}}"), "name": format!("{name} pattern")}),
-                });
-                made.extend((1..n).map(|i| (format!("{name} {i}"), h.u + f64::from(i) * w, h.v, dia / 2.0)));
-            }
+    text.push_str("0\nENDSEC\n0\nEOF\n");
+    CommandCall { id: "sketch.insert_dxf".into(), params: json!({"text": text}) }
+}
+
+/// `circles` drawn on the plane across the axis at `x` and extruded `len` about it, as `out`'s next
+/// steps (`first`: how many steps ran before `out`'s): a body of its own, or a cut through `cut`.
+fn extrude_circles(out: &mut Vec<CommandCall>, first: usize, name: &str, x: f64, len: f64, of: &[(f64, f64, f64)], cut: Option<&str>) {
+    let sketch = format!("{}{}.sketch", triya_vessel::emit::REF, first + out.len());
+    out.push(CommandCall {
+        id: "sketch.create".into(),
+        params: json!({"name": format!("{name} sketch"), "plane": {"origin": [x, 0.0, 0.0], "x_dir": U, "y_dir": V}}),
+    });
+    out.push(circles(of));
+    out.push(CommandCall { id: "sketch.finish".into(), params: json!({}) });
+    let mut p = json!({"sketch": sketch, "distance": len, "direction": "symmetric", "name": name});
+    match cut {
+        Some(body) => {
+            p["operation"] = json!("cut");
+            p["targets"] = json!([body]);
         }
-        all_drills.extend(made.iter().map(|d| d.0.clone()));
-        made
-    };
-    let ts_end = if b.u_bend { b.run.0 + 1.0 } else { z1 + 1.0 };
-    let ts_drills = if tubesheets.is_empty() {
-        Vec::new()
-    } else {
-        drills("tubesheet", &|h| h.kind.in_tubesheet(), b.od + rules::TS_HOLE_CLEARANCE, z0 - 1.0, ts_end)
-    };
-    let mut plate_drills = Vec::new();
-    if !plates.is_empty() && b.drill_plates {
-        plate_drills = drills("plate", &|h| h.kind.in_baffles() && h.kind != HoleKind::TieRod, b.od + rules::BAFFLE_HOLE_CLEARANCE, b.run.0, b.run.1);
-        plate_drills.extend(drills("tie rod", &|h| h.kind == HoleKind::TieRod, b.tie_rod_d + 2.0, b.run.0, b.run.1));
-    }
-    let mut cut = |target: &str, tools: Vec<String>, k: usize| {
-        if !tools.is_empty() {
-            out.push(CommandCall {
-                id: "solid.combine".into(),
-                params: json!({"target": target, "tools": tools, "operation": "cut", "keep_tools": true, "name": format!("Vessel TB holes {}", k + 1)}),
-            });
+        None => {
+            p["operation"] = json!("new");
+            p["body_name"] = json!(name);
         }
-    };
-    let mut k = 0;
-    for t in tubesheets {
-        cut(t, ts_drills.iter().map(|d| d.0.clone()).collect(), k);
-        k += 1;
     }
+    out.push(CommandCall { id: "solid.extrude".into(), params: p });
+}
+
+/// A hole of a baffle or support plate: where it is and its radius (`None`: no hole there).
+fn plate_hole(b: &Bundle, h: &ts::Hole) -> Option<f64> {
+    match h.kind {
+        HoleKind::Tube | HoleKind::Dummy => Some((b.od + rules::BAFFLE_HOLE_CLEARANCE) / 2.0),
+        HoleKind::TieRod => Some((b.tie_rod_d + 2.0) / 2.0),
+        _ => None,
+    }
+}
+
+/// The baffles and support plates, `name` giving each piece's body name. At outline and full level
+/// they have their holes (outline: the outer row's and the tie rods'). A bundle has few distinct
+/// plates (single segmental baffles alternate between two), so each is drawn and drilled once and
+/// the plates like it are copies moved along the axis. A plate the kernel cannot drill, and one
+/// whose copy fails, is built plain.
+fn plate_parts(b: &Bundle, name: &dyn Fn(&str) -> String) -> Vec<Part> {
+    let mut parts: Vec<Part> = Vec::new();
+    // Each distinct piece: its place in `parts`, its shape and its axial position.
+    let mut made: Vec<(usize, &Piece, f64, f64)> = Vec::new();
     for pl in &b.plates {
         for pc in &pl.pieces {
             let label = if pc.label.is_empty() { pl.mark.clone() } else { format!("{} {}", pl.mark, pc.label) };
-            let suffix = format!(" {label}");
-            let Some(body) = plates.iter().find(|n| n.ends_with(&suffix)) else { continue };
-            let tools: Vec<String> =
-                plate_drills.iter().filter(|(_, u, v, r)| hole_area_in(&pc.cuts, *u, *v, *r) > 0.0).map(|d| d.0.clone()).collect();
-            cut(body, tools, k);
-            k += 1;
+            let body = name(&label);
+            let what = match pl.kind {
+                PlateKind::Baffle => format!("baffle {:.0} OD x {:.0} thk, cut {:.0} %", b.baffle_od, pl.thk, b.cut_pct),
+                PlateKind::Support => format!("support plate {:.0} OD x {:.0} thk", b.baffle_od, pl.thk),
+            };
+            // Sketched in (u, v) on the plate's mid-plane: x = u (world −Y), y = v (world +Z).
+            let plain = triya_vessel::support::plate(&body, &what, [pl.z + pl.thk / 2.0, 0.0, 0.0], U, V, &pc.segs, pl.thk, true);
+            let like = made
+                .iter()
+                .find(|(k, p, thk, _)| same_group(*k, parts.len()) && p.cuts == pc.cuts && p.segs == pc.segs && (thk - pl.thk).abs() < 1e-9);
+            let part = if let Some((k, _, _, z)) = like {
+                copied(plain, &parts[*k], [pl.z - z, 0.0, 0.0])
+            } else {
+                made.push((parts.len(), pc, pl.thk, pl.z));
+                drilled(b, pl, pc, plain)
+            };
+            parts.push(part);
         }
     }
-    if !all_drills.is_empty() {
-        out.push(CommandCall { id: "solid.remove".into(), params: json!({"bodies": all_drills, "name": "Vessel TB drills removed"}) });
+    parts
+}
+
+/// The plate piece `plain` with its holes, the piece without them its fallback. The holes inside it
+/// are drawn in its sketch, so they cost no cut; the few across its cut edge are cut together.
+fn drilled(b: &Bundle, pl: &Plate, pc: &Piece, plain: Part) -> Part {
+    if b.lod == Lod::Envelope || !b.drill_plates {
+        return plain;
     }
-    out
+    let mut part = Part { fallback: Some(Box::new(plain.clone())), ..plain };
+    let (mut inside, mut across) = (Vec::new(), Vec::new());
+    for h in b.layout.holes.iter().filter(|h| b.lod == Lod::Full || h.outer || h.kind == HoleKind::TieRod) {
+        let Some(r) = plate_hole(b, h) else { continue };
+        let area = hole_area_in(&pc.cuts, h.u, h.v, r);
+        if area <= 0.0 {
+            continue;
+        }
+        part.volume -= area * pl.thk;
+        // Not touching an edge either: loops of one sketch must not meet.
+        let clear = pc.cuts.iter().all(|c| c.n[0] * h.u + c.n[1] * h.v - c.d > r + 0.01);
+        if clear { inside.push((h.u, h.v, r)) } else { across.push((h.u, h.v, r)) }
+    }
+    if !inside.is_empty()
+        && let Some(end) = part.calls.iter().position(|c| c.id == "sketch.finish")
+    {
+        part.calls.insert(end, circles(&inside));
+    }
+    if !across.is_empty() {
+        let name = format!("{} edge holes", part.name);
+        let first = part.calls.len();
+        let mut cut = Vec::new();
+        extrude_circles(&mut cut, first, &name, pl.z + pl.thk / 2.0, pl.thk + 2.0 * OVER, &across, Some(&part.name));
+        part.calls.extend(cut);
+    }
+    part
+}
+
+/// The holes of the tubesheet body `sheet`, `z` to `z + thk` along the axis, as steps that follow
+/// `first` others, and the volume they take: every tube and plug hole at full level, the outer
+/// row's at outline level, none in the envelope.
+///
+/// The kernel's cut grows with the square of the holes, its extrusion of a sketch with holes does
+/// not: so the tubesheet's core is taken out and put back as a disc drawn with its holes.
+pub fn tubesheet_holes(b: &Bundle, sheet: &str, z: f64, thk: f64, first: usize) -> (Vec<CommandCall>, f64) {
+    let mut out = Vec::new();
+    if b.lod == Lod::Envelope {
+        return (out, 0.0);
+    }
+    let r = (b.od + rules::TS_HOLE_CLEARANCE) / 2.0;
+    let mut drawn: Vec<(f64, f64, f64)> =
+        b.layout.holes.iter().filter(|h| h.kind.in_tubesheet() && (b.lod == Lod::Full || h.outer)).map(|h| (h.u, h.v, r)).collect();
+    if drawn.is_empty() {
+        return (out, 0.0);
+    }
+    let volume = PI * r * r * thk * drawn.len() as f64;
+    // 1 mm of plate outside the outermost hole: every tubesheet reaches past the tubes' limit.
+    let core_r = drawn.iter().map(|h| h.0.det_hypot(h.1)).fold(0.0, f64::max) + r + 1.0;
+    drawn.push((0.0, 0.0, core_r));
+    let core = format!("{sheet} core");
+    extrude_circles(&mut out, first, &core, z + thk / 2.0, thk, &drawn, None);
+    out.push(CommandCall {
+        id: "solid.cylinder".into(),
+        params: json!({"radius": core_r, "height": thk + 2.0 * OVER, "base": world(z - OVER, 0.0, 0.0), "axis": AXIS, "operation": "cut",
+            "targets": [sheet], "name": format!("{sheet} bore")}),
+    });
+    out.push(CommandCall {
+        id: "solid.combine".into(),
+        params: json!({"target": sheet, "tools": [core], "operation": "join", "name": format!("{sheet} holes")}),
+    });
+    (out, volume)
+}
+
+/// `part`, a tubesheet that is no element of the stack (a floating one, a double tubesheet's inner
+/// plate), with its holes; without them when the kernel cannot cut them.
+pub fn drill_tubesheet(b: &Bundle, part: &mut Part, z: f64, thk: f64) {
+    let (calls, volume) = tubesheet_holes(b, &part.name, z, thk, part.calls.len());
+    if !calls.is_empty() {
+        part.fallback = Some(Box::new(part.clone()));
+        part.calls.extend(calls);
+        part.volume -= volume;
+    }
+}
+
+/// The element hook (`triya_vessel::ext::register_element`): the holes of the tubesheets in the
+/// stack, part of the element, so they are cut again only when the layout or the tubesheet changes.
+pub fn element_hook(doc: &VesselDoc, r: &Resolved, st: &triya_vessel::eval::Station) -> triya_vessel::Result<Vec<CommandCall>> {
+    if st.id != ids::TUBESHEET && st.id != ids::REAR_TUBESHEET {
+        return Ok(Vec::new());
+    }
+    let Some(read) = crate::model::HxSpec::of(doc) else { return Ok(Vec::new()) };
+    let (d, spec) = read?;
+    let hx = spec.resolve(d)?;
+    if hx.lod == Lod::Envelope {
+        return Ok(Vec::new());
+    }
+    let b = resolve(&hx, doc, r)?;
+    Ok(tubesheet_holes(&b, &format!("Vessel {}", st.id), st.z_from, st.z_to - st.z_from, 0).0)
 }
 
 /// The area of a hole of radius `r` at (u, v) that lies in a convex piece (exact for a hole
