@@ -15,7 +15,9 @@ needed most.
 Before choosing a task, check the [command inventory](docs/features.md) and
 [roadmap](docs/roadmap-detail.md) for implemented capabilities and current priorities.
 
-Questions, ideas or want to say what you're working on? Join the [Discord](https://discord.gg/FtU4NQNVDH).
+<!-- Modified by Triya Solid: questions come to this repository, not to the SolidCraft Discord -->
+Questions, ideas or want to say what you're working on? Open an [issue](https://github.com/Triya-Labs/triya-solid/issues).
+This page is SolidCraft's own guide, kept because Triya Solid is built on its code.
 
 ## New kernel work goes in scx
 

@@ -68,6 +68,11 @@ root, then `cargo update --workspace` (or let cargo regenerate the lock) instead
 | 54 | `crates/ui-egui/src/prefs/general.rs` | the `community` section | drawn only when `links::shown()` has links | Preferences ▸ General had *Show Donate button* and *Show Discord button*, which did nothing in Triya |
 | 55 | `crates/ui-egui/src/prefs/security.rs` | the `reports` section | drawn only when the app has `Services::tickets_http` | *Report a bug opens a public GitHub draft instead* chooses between GitHub and tickets.solidcraft.io; Triya's apps never use that server, so the switch did nothing |
 | 56 | `crates/ui-egui/src/plugins.rs` | `fn page_in_dir`, the guide link | `PRODUCT.plugins` when set | Preferences ▸ Plugins (desktop) opened the guide in SolidCraft's repository; Triya's carries the same file |
+| 57 | `.github/ISSUE_TEMPLATE/config.yml` | `contact_links` | removed | *New issue* offered "Questions and chat" on SolidCraft's Discord |
+| 58 | `.github/ISSUE_TEMPLATE/bug.yml` | description, reproduction note, version field | product name; the skills link goes to this repository | people who report a bug in Triya Solid fill in this form |
+| 59 | `.github/ISSUE_TEMPLATE/feature.yml` | description, first field | product name | same |
+| 60 | `SECURITY.md` | links and product name; the nightly row | this repository's releases, security tab and issues; no nightly builds here | a security problem in Triya Solid was sent to SolidCraft's maintainers |
+| 61 | `CONTRIBUTING.md` | the questions line under the introduction | this repository's issues instead of SolidCraft's Discord; says whose guide it is | same |
 
 ## Left out
 
@@ -78,6 +83,7 @@ are disabled in the repository's Actions settings.
 
 | | File | What it does upstream |
 |---|------|-----------------------|
+| left out | `.github/FUNDING.yml` | the Sponsor button on GitHub: SolidCraft's Ko-fi and sponsors page |
 | left out | `.github/workflows/apt.yml` | publishes SolidCraft's Debian package repository |
 | left out | `.github/workflows/feature-builds-nightly.yml` | nightly builds of optional features |
 | left out | `.github/workflows/kernel-loopback-nightly.yml` | nightly kernel-layer measurement |
