@@ -87,12 +87,17 @@ async function open(page, url, label) {
     say(errors.length === 0, 'Install', errors.length ? errors.join(', ') : 'the browser would offer it');
 
     const from = Date.now();
-    const kept = await page.waitForFunction(async () => {
-      const build = await (await fetch('build.json', { cache: 'no-store' })).json();
-      const name = `solidcraft-app ${new URL('./', location.href).pathname} ${build.version}`;
-      const whole = await caches.match(new URL('build-complete', location.href).href, { cacheName: name });
-      return whole && navigator.serviceWorker.controller ? `${build.version}, ${build.files.length} files` : false;
-    }, null, { timeout: STARTS_MS, polling: 1000 }).then((h) => h.jsonValue()).catch(() => null);
+    // Asked again and again here: waitForFunction takes an async function's promise for a yes.
+    let kept = null;
+    while (kept === null && Date.now() - from < STARTS_MS) {
+      kept = await page.evaluate(async () => {
+        const build = await (await fetch('build.json', { cache: 'no-store' })).json();
+        const name = `solidcraft-app ${new URL('./', location.href).pathname} ${build.version}`;
+        const whole = await caches.match(new URL('build-complete', location.href).href, { cacheName: name });
+        return whole && navigator.serviceWorker.controller ? `${build.version}, ${build.files.length} files` : null;
+      }).catch(() => null);
+      if (kept === null) await page.waitForTimeout(1000);
+    }
     say(kept !== null, 'Offline copy', kept === null ? 'never became whole' : `${kept}, whole ${seconds(from)} after the start`);
 
     await context.setOffline(true);

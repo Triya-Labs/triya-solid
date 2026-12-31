@@ -1,6 +1,6 @@
 # Upstream sync playbook
 
-Policy: ADR-0002. Base: v0.69.1 since 2026-12-22 (v0.55.0, v0.53.0, v0.25.1, v0.22.0 before it). Releases are merged by tag on request until `triya-v0.1.0-beta`; then daily.
+Policy: ADR-0002. Base: v0.78.0 since 2026-12-31 (v0.69.1, v0.55.0, v0.53.0, v0.25.1, v0.22.0 before it). Releases are merged by tag on request until `triya-v0.1.0-beta`; then daily.
 
 ## 1. Manual merge (what the bot does, by hand)
 ```bash
@@ -26,7 +26,11 @@ git checkout -B <branch> main && git read-tree -u --reset <tree>  # conflict mar
 # resolve, git add -A, then:
 git commit-tree "$(git write-tree)" -p main -p v0.55.0 -m "Merge SolidCraft v0.55.0" | xargs git reset --soft
 ```
-v0.69.1 (2026-12-22) went the same way with `--merge-base=v0.55.0`: 7 text conflicts.
+v0.69.1 (2026-12-22) went the same way with `--merge-base=v0.55.0`: 7 text conflicts; v0.78.0
+(2026-12-31) with `--merge-base=v0.69.1`: 7 as well. In a fresh cloud clone fetch the two tags alone
+for the trial (`git fetch --no-tags --depth 1 upstream refs/tags/<tag>:refs/tags/<tag>`) and the
+history between them (`--shallow-exclude=<old tag>` or no depth) before the push: GitHub refuses a
+merge commit whose parent's history is missing.
 
 **Drop the workflows upstream added** before the first push (`git diff --diff-filter=A --name-only
 <old tag> <new tag> -- .github/workflows`): a workflow file on main is an enabled workflow, and
@@ -101,6 +105,10 @@ script that counts the download, and `loading.css`, a copy of `assets/styles/web
 Clay themes' colours. Merge upstream's changes to both by hand and keep the ids `solidcraft_loading`,
 `solidcraft_progress` and `solidcraft_progress_text` (`src/main.rs` and `xtask web-offline-test` look
 the first one up). Upstream's logo file is under `LICENSE-BRAND`: never link it.
+v0.78.0 added `src/unnamed_keys.rs`, the message kinds 12 and 13 of `compute_protocol.rs` (Triya's own
+moved to 14 to 17: they always go after upstream's last), a `sw.js` that keeps the WebAssembly in
+16 MB parts, a download that tries again by itself, and `build.rs` stamping
+`SOLIDCRAFT_EVALUATION_SOURCE` (seam 52).
 
 v0.25.1 → v0.53.0 (2026-12-01) was one merge of the tag, not tag by tag: ~19,100 commits but
 only 10 text conflicts, because the overlay touches so few upstream lines.

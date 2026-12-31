@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0
    Copyright (c) 2026 SolidCraft contributors; Copyright (c) 2026 Triya Solid contributors */
-/* Triya Solid's loading screen (index.html): SolidCraft v0.69.1 assets/styles/web/loading.css with
+/* Triya Solid's loading screen (index.html): SolidCraft v0.78.0 assets/styles/web/loading.css with
    the colours of Triya's default theme, Clay, and of Clay Dark, the product's name, a line for the
    first visit, and movement while the app starts. The page's own script cannot run then, so what
    moves is a `transform` alone: the browser goes on drawing that without the page. */

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Style sharp edges</title>
+  <path d="M32 4L56.25 18L56.25 46L44.12 53L41.83 54.11L39.25 54.97L36.44 55.56L33.49 55.86L30.51 55.86L27.56 55.56L24.75 54.97L22.17 54.11L19.88 53L7.75 46L7.75 18Z" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M56.25 18L44.12 25L41.83 26.11L39.25 26.97L36.44 27.56L33.49 27.86L30.51 27.86L27.56 27.56L24.75 26.97L22.17 26.11L19.88 25L7.75 18" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
