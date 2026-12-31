@@ -6,7 +6,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#e8ebf0",
+  "background_color": "#f4eee3",
   "theme_color": "#e6dfd3",
   "categories": ["productivity", "utilities"],
   "icons": [

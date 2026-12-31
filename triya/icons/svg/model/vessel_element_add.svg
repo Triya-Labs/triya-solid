@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Add element</title>
+  <path d="M13 15.5A19 10.5 0 0 1 51 15.5Z" fill="#b8c3cf" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13 48.5A19 10.5 0 0 0 51 48.5Z" fill="#b8c3cf" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13 22.5L51 22.5L51 41.5L13 41.5Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.5 32L37.5 32" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 26.5L32 37.5" fill="none" stroke="#236ead" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
