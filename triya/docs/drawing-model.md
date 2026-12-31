@@ -121,6 +121,11 @@ summary (`sheet: true` adds the sheet) · `vessel.ga.export {format: svg|dxf|pdf
 a file on desktop, a download for `/downloads/<name>` in the browser, else the text (base64 for
 PDF, the sheet model for json). There is no `drawing.preview` command (programmatic calls never
 open dialogs): the preview is the Vessel panel's Drawing page.
+
+Making and writing a set hold the window (the browser has no thread to spare), so the app says so on
+a card before it starts (`triya_ui::vessel::wait`): the ribbon's button is `vessel.ga.generate.start`,
+which leaves the work to the window; `vessel.ga.generate` is the scripts' and returns when it is done.
+
 ## 9. The drawing set (Plan-2 F2, `triya-ga`)
 `vessel.ga.generate` makes the whole set as **one upstream drawing**, sheets in this order (each
 only when it applies; `sheets?: [roles]` picks them, `null` all, the choice is kept with the
