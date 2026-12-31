@@ -249,8 +249,7 @@ fn filled(pts: &[Pos2], colour: Color32) -> Mesh {
             }
         }
         across.sort_by(|a, b| a[0].total_cmp(&b[0]));
-        for pair in across.chunks_exact(2) {
-            let [l, r] = pair else { continue };
+        for [l, r] in across.as_chunks::<2>().0 {
             let i = mesh.vertices.len() as u32;
             for (x, y) in [(l[1], y0), (r[1], y0), (r[2], y1), (l[2], y1)] {
                 mesh.colored_vertex(pos2(x, *y), colour);
@@ -616,7 +615,9 @@ mod tests {
         let m = filled(&l, Color32::WHITE);
         let area: f32 = m
             .indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|t| {
                 let [a, b, c] = [0, 1, 2].map(|i| m.vertices[t[i] as usize].pos);
                 ((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)).abs() / 2.0
