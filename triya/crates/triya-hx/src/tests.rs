@@ -716,8 +716,8 @@ fn every_plate_and_lattice_is_drilled() {
     }
 }
 
-/// Fast by construction: each distinct plate is drilled once, with all its drills in one tool, and
-/// the plates like it are copies; one tube, one tie rod and one spacer a length are modelled.
+/// Fast by construction: holes are drawn, not cut; each distinct plate is made once and the plates
+/// like it are copies; one tube, one tie rod and one spacer a length are modelled.
 #[test]
 fn a_bundle_models_each_distinct_part_once() {
     let mut s = hx_session("BEM 300-1500");
@@ -729,16 +729,30 @@ fn a_bundle_models_each_distinct_part_once() {
     };
     let plates = s.model.state().bodies.iter().filter(|b| b.name.starts_with("Vessel BF ")).count();
     assert!(plates > 4, "{plates} plates");
-    // Two alternating windows: two plates drawn, the rest copies.
-    assert_eq!((named("solid.extrude", " BF ").len(), named("solid.move", " BF ").len()), (2, plates - 2));
-    let cuts = steps.iter().filter(|st| st["command"] == json!("solid.combine") && st["params"]["operation"] == json!("cut")).collect::<Vec<_>>();
-    assert_eq!(cuts.len(), 4, "two tubesheets and two baffles: {cuts:#?}");
-    assert!(cuts.iter().all(|c| c["params"]["tools"].as_array().unwrap().len() == 1), "one tool a cut");
+    // Two alternating windows: two plates drawn with their holes, the rest copies.
+    let drawn = named("solid.extrude", " BF ").iter().filter(|e| e["params"]["operation"] == json!("new")).count();
+    assert_eq!((drawn, named("solid.move", " BF ").len()), (2, plates - 2));
+    // Only the holes across a baffle's cut edge are cut, together; every other hole is drawn.
+    let cut: Vec<&str> = steps
+        .iter()
+        .filter(|st| st["params"]["operation"] == json!("cut"))
+        .filter_map(|st| st["params"]["name"].as_str())
+        .filter(|n| n.contains(" BF ") || n.contains(" TS"))
+        .collect();
+    assert_eq!(cut.iter().filter(|n| n.contains(" BF ") && n.ends_with(" edge holes")).count(), 2, "{cut:?}");
+    assert_eq!(cut.iter().filter(|n| n.ends_with(" bore")).count(), 2, "the two tubesheets' cores: {cut:?}");
+    assert!(cut.len() <= 6, "a cut each and the flanges' bolt holes: {cut:?}");
     let made = |part: &str| named("solid.cylinder", part).len();
     assert_eq!((made(" TB tube"), made(" TB R"), made(" rod")), (2, 0, 1), "one tube and its bore, one tie rod");
     // Nothing made on the way stays behind.
-    let left: Vec<String> =
-        s.model.state().bodies.iter().map(|b| b.name.clone()).filter(|n| n.contains("drill") || n.ends_with(" TB tube")).collect();
+    let left: Vec<String> = s
+        .model
+        .state()
+        .bodies
+        .iter()
+        .map(|b| b.name.clone())
+        .filter(|n| n.contains(" core") || n.contains("holes") || n.ends_with(" TB tube"))
+        .collect();
     assert!(left.is_empty(), "{left:?}");
     // The holes are part of their tubesheets and plates: a change elsewhere cuts none of them again.
     let saddle = json!({"id": "S9", "kind": "saddle", "host": "SH", "axial": {"ref": "host_from", "mm": 600}, "width_mm": 100, "height_mm": 400,
@@ -746,8 +760,12 @@ fn a_bundle_models_each_distinct_part_once() {
     run(&mut s, "vessel.set", json!({"attachment": saddle}));
     let again = run(&mut s, "vessel.regenerate", json!({}));
     assert!(again["rebuilt"].as_array().unwrap().contains(&json!("S9")), "the saddle is built: {}", again["rebuilt"]);
-    let drilled: Vec<&Value> =
-        again["steps"].as_array().unwrap().iter().filter(|st| st["params"]["name"].as_str().is_some_and(|n| n.contains(" drill"))).collect();
+    let drilled: Vec<&Value> = again["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|st| st["params"]["name"].as_str().is_some_and(|n| n.contains(" core") || n.contains(" edge holes")))
+        .collect();
     assert!(drilled.is_empty(), "{drilled:#?}");
 }
 
@@ -929,6 +947,7 @@ fn bundle_timing() {
         // Again, nothing changed: what a change elsewhere on the exchanger costs the bundle.
         let started = std::time::Instant::now();
         let reply = run(&mut s, "vessel.regenerate", json!({}));
+        eprintln!("  design {} KB", s.doc.to_json().len() / 1024);
         eprintln!("  again: {:.1} s, rebuilt {}", started.elapsed().as_secs_f64(), reply["rebuilt"]);
     }
 }

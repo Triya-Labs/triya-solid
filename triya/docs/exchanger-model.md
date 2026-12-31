@@ -184,20 +184,21 @@ modelled once and the rest are copies:
 - One tube is modelled, copied to the start of each row, patterned along the row and joined into
   one body of separate pieces. (Moving bodies into a component is a feature a body, each holding
   the model's body list, so 2,000 separate tubes ran out of memory there.)
-- A single segmental bundle has two distinct baffles however many it has: each is drawn and drilled
-  once, the others are copies moved along the axis. Tie rods and spacers are copied the same way.
+- A single segmental bundle has two distinct baffles however many it has: each is drawn once with its
+  holes, the others are copies moved along the axis. Tie rods and spacers are copied the same way.
   A copy's volume is its source's, so only distinct parts are measured. A row or plate whose copy
   fails is built on its own.
-- A plate's holes are one cut with one tool body: a drill patterned over the lattice (`grids` in
-  `bundle.rs`), the drills joined, one `solid.combine`, then the drills removed. SolidCraft cuts a
-  list of separate tools in groups of 32, each group paying for the whole plate again.
+- Holes are drawn, not cut: a baffle's sketch holds its outline and the holes inside it, and only
+  the holes across its cut edge are cut, together. A tubesheet's core is taken out and put back as
+  a disc drawn with its holes. A cut's time grows with the square of the holes (2,000 in a plate:
+  47 s with a tool each, 26 s with one joined tool, 8 s drawn). The circles go into the sketch in
+  one step, as a drawing (`sketch.insert_dxf` with `text`); a circle a step takes 40 s there.
 - Holes belong to the tubesheet or plate they are in: the element hook (`ext::register_element`)
-  drills the stack's tubesheets, and a floating or inner tubesheet is a part with its holes. So a
-  change elsewhere cuts none of them again. A cut that fails leaves the plate whole, with a warning.
+  makes the stack's tubesheets' holes, and a floating or inner tubesheet is a part with its holes. So a
+  change elsewhere makes none of them again. Holes that fail leave the plate whole, with a warning.
 
-Changing the level is one field
-(`hx.lod … regenerate: false`), so it is instant; the 3D rebuild runs off the window thread in the
-app.
+Changing the level is one field (`hx.lod … regenerate: false`), so it is instant; the 3D rebuild
+runs off the window thread in the app.
 
 **The bundle BOM** (`vessel.bom`, through the BOM hook in `triya_vessel::ext`) weighs the tubes
 (straight length, or legs and bend for each U-tube), dummy tubes, tie rods, spacers, baffles and

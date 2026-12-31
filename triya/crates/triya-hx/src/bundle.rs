@@ -19,7 +19,7 @@
 //!   holes cut through the tubesheets and plates.
 //! - **Full**: every tube hollow, every hole cut. For STEP export and clash checks.
 //!
-//! Holes belong to the tubesheet or plate they are in and are cut in one go (`drill_body`); equal
+//! Holes belong to the tubesheet or plate they are in and are drawn in its sketch, not cut; equal
 //! plates, tie rods and spacers are modelled once and copied. So a later regeneration repeats only
 //! what a change touched.
 //!
@@ -144,8 +144,8 @@ pub struct BundleSpec {
 }
 
 /// At full detail the plates are drilled by default up to this many tube holes. Only distinct
-/// plates are drilled, mostly two a bundle, but the kernel's cut grows with the square of the
-/// holes: about 3 s a plate at 500, half a minute at 2,000, over a minute from here.
+/// plates are drilled, mostly two a bundle, but the kernel's time grows faster than the holes:
+/// about 2 s a plate at 400, 18 s at 2,500.
 pub const PLATE_DRILL_LIMIT: u32 = 3_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -650,7 +650,7 @@ pub fn resolve(hx: &Hx, doc: &VesselDoc, r: &Resolved) -> crate::Result<Bundle> 
         };
         if !b.drill_plates {
             warnings.push(format!(
-                "the baffles and support plates are not drilled ({holes} holes, over {PLATE_DRILL_LIMIT}: over a minute for each kind of plate); `bundle.drill_plates: true` drills them"
+                "the baffles and support plates are not drilled ({holes} holes, over {PLATE_DRILL_LIMIT}: it can take minutes); `bundle.drill_plates: true` drills them"
             ));
         }
     }
@@ -1087,115 +1087,43 @@ pub fn parts(b: &Bundle, id: &dyn Fn(&str) -> String, envelope: SupportGeom) -> 
     out
 }
 
-/// Holes on one lattice: `cols` columns `w` apart from `u`, a row at each of `rows` (bottom up), and
-/// the cells without a hole (`skip`, numbered from 1, up each column, then along the columns).
-#[derive(Clone, Debug, PartialEq)]
-struct Grid {
-    u: f64,
-    rows: Vec<f64>,
-    cols: u32,
-    skip: Vec<u32>,
+/// How far a hole's tool sticks out of the plate at each end, so that no two faces coincide.
+const OVER: f64 = 5.0;
+
+/// Circles (u, v, radius) for the sketch being drawn, in one step: a drawing handed to the sketch
+/// as text. A circle a step costs a look at the whole sketch each (2,000 holes: 40 s; so 0.04 s).
+fn circles(of: &[(f64, f64, f64)]) -> CommandCall {
+    // Units are mm (`$INSUNITS` 4).
+    let mut text = String::from("0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
+    for (u, v, r) in of {
+        text.push_str(&format!("0\nCIRCLE\n8\n0\n10\n{u}\n20\n{v}\n40\n{r}\n"));
+    }
+    text.push_str("0\nENDSEC\n0\nEOF\n");
+    CommandCall { id: "sketch.insert_dxf".into(), params: json!({"text": text}) }
 }
 
-impl Grid {
-    fn cells(&self) -> u32 {
-        self.cols * self.rows.len() as u32
-    }
-}
-
-/// The most cells one pattern is given (SolidCraft refuses more than 10,000 instances).
-const GRID_CELLS: u32 = 8_000;
-
-/// Holes as few grids: staggered rows make two (each other row half a hole pitch along), so a
-/// bundle's thousands of holes are a pattern or two instead of one a row.
-fn grids(holes: &[(f64, f64)], w: f64) -> Vec<Grid> {
-    use std::collections::BTreeMap;
-    const PHASE: f64 = 1e6;
-    let mut phases: BTreeMap<i64, BTreeMap<i64, Vec<(f64, f64)>>> = BTreeMap::new();
-    for &(u, v) in holes {
-        let phase = ((u / w).rem_euclid(1.0) * PHASE).round() as i64 % PHASE as i64;
-        phases.entry(phase).or_default().entry((v * 1e4).round() as i64).or_default().push((u, v));
-    }
-    let mut out = Vec::new();
-    for rows in phases.into_values() {
-        let rows: Vec<Vec<(f64, f64)>> = rows.into_values().collect();
-        let us = || rows.iter().flatten().map(|h| h.0);
-        let (lo, hi) = (us().fold(f64::INFINITY, f64::min), us().fold(f64::NEG_INFINITY, f64::max));
-        let col = |u: f64| ((u - lo) / w).round() as u32;
-        let cols = col(hi) + 1;
-        for band in rows.chunks((GRID_CELLS / cols).max(1) as usize) {
-            let n = band.len() as u32;
-            let full: std::collections::BTreeSet<u32> =
-                band.iter().zip(0u32..).flat_map(|(row, j)| row.iter().map(move |h| col(h.0) * n + j + 1)).collect();
-            out.push(Grid {
-                u: lo,
-                rows: band.iter().filter_map(|r| r.first().map(|h| h.1)).collect(),
-                cols,
-                skip: (1..=cols * n).filter(|i| !full.contains(i)).collect(),
-            });
-        }
-    }
-    out
-}
-
-/// How far a drill sticks out of the plate at each end, so that no two faces coincide.
-const DRILL_OVER: f64 = 5.0;
-
-/// One body holding a drill of diameter `dia` at each of `holes`, from `from` to `to` along the
-/// axis, and the bodies made on the way that are not part of it. A plate is cut by it in one go: a
-/// cut costs a check of the whole plate, and SolidCraft cuts a longer list of tools in groups of 32,
-/// each group paying for the holes before it (2,000 holes, one plate: see `PROGRESS.md`,
-/// Measurements). One cylinder is modelled a grid; the rest are copies.
-fn drill_body(out: &mut Vec<CommandCall>, name: &str, holes: &[(f64, f64)], w: f64, dia: f64, from: f64, to: f64) -> (Vec<String>, Vec<String>) {
-    let (mut members, mut spare) = (Vec::new(), Vec::new());
-    for (k, g) in grids(holes, w).iter().enumerate() {
-        let Some(&v0) = g.rows.first() else { continue };
-        let seed = if k == 0 { name.to_string() } else { format!("{name} {}", (b'a' + (k % 26) as u8) as char) };
-        out.push(CommandCall {
-            id: "solid.cylinder".into(),
-            params: json!({"radius": dia / 2.0, "height": to - from, "base": world(from, g.u, v0), "axis": AXIS, "operation": "new",
-                "name": seed, "body_name": seed}),
-        });
-        // The first cell is the cylinder itself, which a pattern cannot skip.
-        if g.skip.first() == Some(&1) {
-            spare.push(seed.clone())
-        } else {
-            members.push(seed.clone())
-        }
-        if g.cells() < 2 {
-            continue;
-        }
-        let gaps: Vec<f64> = g.rows.windows(2).map(|r| r[1] - r[0]).collect();
-        let mut p = json!({"bodies": [seed], "dir1": U, "count1": g.cols, "spacing1": w, "body_name_template": format!("{seed} {{i}}"),
-            "skip": g.skip.iter().filter(|i| **i > 1).collect::<Vec<_>>(), "name": format!("{seed} pattern")});
-        if !gaps.is_empty() {
-            p["dir2"] = json!(V);
-            p["count2"] = json!(g.rows.len());
-            p["distance2"] = json!("count_list");
-            p["spacing_list2"] = json!(gaps);
-        }
-        out.push(CommandCall { id: "solid.pattern.rectangular".into(), params: p });
-        members.extend((2..=g.cells()).filter(|i| g.skip.binary_search(i).is_err()).map(|i| format!("{seed} {}", i - 1)));
-    }
-    (members, spare)
-}
-
-/// `plate` cut by one body with every drill (`members`, joined), which is then removed with the
-/// `spare` bodies.
-fn cut_once(out: &mut Vec<CommandCall>, plate: &str, (members, spare): (Vec<String>, Vec<String>)) {
-    let Some((tool, rest)) = members.split_first() else { return };
-    if !rest.is_empty() {
-        out.push(CommandCall {
-            id: "solid.combine".into(),
-            params: json!({"target": tool, "tools": rest, "operation": "join", "touching": "one_body", "name": format!("{plate} drills")}),
-        });
-    }
-    let gone: Vec<&String> = std::iter::once(tool).chain(&spare).collect();
+/// `circles` drawn on the plane across the axis at `x` and extruded `len` about it, as `out`'s next
+/// steps (`first`: how many steps ran before `out`'s): a body of its own, or a cut through `cut`.
+fn extrude_circles(out: &mut Vec<CommandCall>, first: usize, name: &str, x: f64, len: f64, of: &[(f64, f64, f64)], cut: Option<&str>) {
+    let sketch = format!("{}{}.sketch", triya_vessel::emit::REF, first + out.len());
     out.push(CommandCall {
-        id: "solid.combine".into(),
-        params: json!({"target": plate, "tools": [tool], "operation": "cut", "keep_tools": true, "name": format!("{plate} holes")}),
+        id: "sketch.create".into(),
+        params: json!({"name": format!("{name} sketch"), "plane": {"origin": [x, 0.0, 0.0], "x_dir": U, "y_dir": V}}),
     });
-    out.push(CommandCall { id: "solid.remove".into(), params: json!({"bodies": gone, "name": format!("{plate} drills removed")}) });
+    out.push(circles(of));
+    out.push(CommandCall { id: "sketch.finish".into(), params: json!({}) });
+    let mut p = json!({"sketch": sketch, "distance": len, "direction": "symmetric", "name": name});
+    match cut {
+        Some(body) => {
+            p["operation"] = json!("cut");
+            p["targets"] = json!([body]);
+        }
+        None => {
+            p["operation"] = json!("new");
+            p["body_name"] = json!(name);
+        }
+    }
+    out.push(CommandCall { id: "solid.extrude".into(), params: p });
 }
 
 /// A hole of a baffle or support plate: where it is and its radius (`None`: no hole there).
@@ -1241,14 +1169,14 @@ fn plate_parts(b: &Bundle, name: &dyn Fn(&str) -> String) -> Vec<Part> {
     parts
 }
 
-/// The plate piece `plain` with its holes, the piece without them its fallback.
+/// The plate piece `plain` with its holes, the piece without them its fallback. The holes inside it
+/// are drawn in its sketch, so they cost no cut; the few across its cut edge are cut together.
 fn drilled(b: &Bundle, pl: &Plate, pc: &Piece, plain: Part) -> Part {
     if b.lod == Lod::Envelope || !b.drill_plates {
         return plain;
     }
     let mut part = Part { fallback: Some(Box::new(plain.clone())), ..plain };
-    // Tube and tie-rod holes, by radius: a drill body has one diameter.
-    let mut sizes: Vec<(f64, Vec<(f64, f64)>)> = Vec::new();
+    let (mut inside, mut across) = (Vec::new(), Vec::new());
     for h in b.layout.holes.iter().filter(|h| b.lod == Lod::Full || h.outer || h.kind == HoleKind::TieRod) {
         let Some(r) = plate_hole(b, h) else { continue };
         let area = hole_area_in(&pc.cuts, h.u, h.v, r);
@@ -1256,42 +1184,64 @@ fn drilled(b: &Bundle, pl: &Plate, pc: &Piece, plain: Part) -> Part {
             continue;
         }
         part.volume -= area * pl.thk;
-        match sizes.iter_mut().find(|s| s.0 == r) {
-            Some(s) => s.1.push((h.u, h.v)),
-            None => sizes.push((r, vec![(h.u, h.v)])),
-        }
+        // Not touching an edge either: loops of one sketch must not meet.
+        let clear = pc.cuts.iter().all(|c| c.n[0] * h.u + c.n[1] * h.v - c.d > r + 0.01);
+        if clear { inside.push((h.u, h.v, r)) } else { across.push((h.u, h.v, r)) }
     }
-    let (mut members, mut spare) = (Vec::new(), Vec::new());
-    for (k, (r, holes)) in sizes.iter().enumerate() {
-        let name = format!("{} drill {}", part.name, k + 1);
-        let (m, s) = drill_body(&mut part.calls, &name, holes, b.layout.hole_pitch, 2.0 * r, pl.z - DRILL_OVER, pl.z + pl.thk + DRILL_OVER);
-        members.extend(m);
-        spare.extend(s);
+    if !inside.is_empty()
+        && let Some(end) = part.calls.iter().position(|c| c.id == "sketch.finish")
+    {
+        part.calls.insert(end, circles(&inside));
     }
-    cut_once(&mut part.calls, &part.name, (members, spare));
+    if !across.is_empty() {
+        let name = format!("{} edge holes", part.name);
+        let first = part.calls.len();
+        let mut cut = Vec::new();
+        extrude_circles(&mut cut, first, &name, pl.z + pl.thk / 2.0, pl.thk + 2.0 * OVER, &across, Some(&part.name));
+        part.calls.extend(cut);
+    }
     part
 }
 
-/// The holes of the tubesheet body `sheet`, `z` to `z + thk` along the axis, and the volume they
-/// take: every tube and plug hole at full level, the outer row's at outline level, none in the
-/// envelope.
-pub fn tubesheet_holes(b: &Bundle, sheet: &str, z: f64, thk: f64) -> (Vec<CommandCall>, f64) {
+/// The holes of the tubesheet body `sheet`, `z` to `z + thk` along the axis, as steps that follow
+/// `first` others, and the volume they take: every tube and plug hole at full level, the outer
+/// row's at outline level, none in the envelope.
+///
+/// The kernel's cut grows with the square of the holes, its extrusion of a sketch with holes does
+/// not: so the tubesheet's core is taken out and put back as a disc drawn with its holes.
+pub fn tubesheet_holes(b: &Bundle, sheet: &str, z: f64, thk: f64, first: usize) -> (Vec<CommandCall>, f64) {
     let mut out = Vec::new();
     if b.lod == Lod::Envelope {
         return (out, 0.0);
     }
-    let holes: Vec<(f64, f64)> =
-        b.layout.holes.iter().filter(|h| h.kind.in_tubesheet() && (b.lod == Lod::Full || h.outer)).map(|h| (h.u, h.v)).collect();
-    let dia = b.od + rules::TS_HOLE_CLEARANCE;
-    let drills = drill_body(&mut out, &format!("{sheet} drill"), &holes, b.layout.hole_pitch, dia, z - DRILL_OVER, z + thk + DRILL_OVER);
-    cut_once(&mut out, sheet, drills);
-    (out, PI / 4.0 * dia * dia * thk * holes.len() as f64)
+    let r = (b.od + rules::TS_HOLE_CLEARANCE) / 2.0;
+    let mut drawn: Vec<(f64, f64, f64)> =
+        b.layout.holes.iter().filter(|h| h.kind.in_tubesheet() && (b.lod == Lod::Full || h.outer)).map(|h| (h.u, h.v, r)).collect();
+    if drawn.is_empty() {
+        return (out, 0.0);
+    }
+    let volume = PI * r * r * thk * drawn.len() as f64;
+    // 1 mm of plate outside the outermost hole: every tubesheet reaches past the tubes' limit.
+    let core_r = drawn.iter().map(|h| h.0.det_hypot(h.1)).fold(0.0, f64::max) + r + 1.0;
+    drawn.push((0.0, 0.0, core_r));
+    let core = format!("{sheet} core");
+    extrude_circles(&mut out, first, &core, z + thk / 2.0, thk, &drawn, None);
+    out.push(CommandCall {
+        id: "solid.cylinder".into(),
+        params: json!({"radius": core_r, "height": thk + 2.0 * OVER, "base": world(z - OVER, 0.0, 0.0), "axis": AXIS, "operation": "cut",
+            "targets": [sheet], "name": format!("{sheet} bore")}),
+    });
+    out.push(CommandCall {
+        id: "solid.combine".into(),
+        params: json!({"target": sheet, "tools": [core], "operation": "join", "name": format!("{sheet} holes")}),
+    });
+    (out, volume)
 }
 
 /// `part`, a tubesheet that is no element of the stack (a floating one, a double tubesheet's inner
 /// plate), with its holes; without them when the kernel cannot cut them.
 pub fn drill_tubesheet(b: &Bundle, part: &mut Part, z: f64, thk: f64) {
-    let (calls, volume) = tubesheet_holes(b, &part.name, z, thk);
+    let (calls, volume) = tubesheet_holes(b, &part.name, z, thk, part.calls.len());
     if !calls.is_empty() {
         part.fallback = Some(Box::new(part.clone()));
         part.calls.extend(calls);
@@ -1312,7 +1262,7 @@ pub fn element_hook(doc: &VesselDoc, r: &Resolved, st: &triya_vessel::eval::Stat
         return Ok(Vec::new());
     }
     let b = resolve(&hx, doc, r)?;
-    Ok(tubesheet_holes(&b, &format!("Vessel {}", st.id), st.z_from, st.z_to - st.z_from).0)
+    Ok(tubesheet_holes(&b, &format!("Vessel {}", st.id), st.z_from, st.z_to - st.z_from, 0).0)
 }
 
 /// The area of a hole of radius `r` at (u, v) that lies in a convex piece (exact for a hole
@@ -1650,51 +1600,4 @@ pub fn bom_hook(doc: &VesselDoc, r: &Resolved) -> Option<triya_vessel::ext::BomE
         side_of: Some(Box::new(move |id: &str| crate::assembly::side(&hx_s, id))),
         side_volumes,
     })
-}
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::panic)]
-mod tests {
-    use super::*;
-
-    /// The holes the grids stand for, in order.
-    fn holes_of(grids: &[Grid], w: f64) -> Vec<(i64, i64)> {
-        let mut out = Vec::new();
-        for g in grids {
-            let n = g.rows.len() as u32;
-            for i in (1..=g.cells()).filter(|i| !g.skip.contains(i)) {
-                let (c, r) = ((i - 1) / n, (i - 1) % n);
-                out.push((((g.u + f64::from(c) * w) * 1e3).round() as i64, (g.rows[r as usize] * 1e3).round() as i64));
-            }
-        }
-        out.sort_unstable();
-        out
-    }
-
-    #[test]
-    fn grids_hold_every_hole_once() {
-        // A staggered lattice in a circle, a pass lane across it: two grids.
-        let (w, h) = (31.75, 27.5);
-        let mut holes: Vec<(f64, f64)> = Vec::new();
-        for j in -20i32..=20 {
-            for i in -20i32..=20 {
-                let u = (f64::from(i) + 0.5 * f64::from(j.rem_euclid(2))) * w;
-                let v = f64::from(j) * h + if j > 0 { 17.3 } else { 0.0 };
-                if u * u + v * v < 500.0 * 500.0 && (i, j) != (3, 4) {
-                    holes.push((u, v));
-                }
-            }
-        }
-        let g = grids(&holes, w);
-        assert_eq!(g.len(), 2, "{g:?}");
-        let mut want: Vec<(i64, i64)> = holes.iter().map(|h| ((h.0 * 1e3).round() as i64, (h.1 * 1e3).round() as i64)).collect();
-        want.sort_unstable();
-        assert_eq!(holes_of(&g, w), want);
-        // No pattern is asked for more instances than SolidCraft takes.
-        let many: Vec<(f64, f64)> = (0..200).flat_map(|i| (0..150).map(move |j| (f64::from(i) * w, f64::from(j) * w))).collect();
-        let g = grids(&many, w);
-        assert!(g.len() > 1 && g.iter().all(|g| g.cells() <= GRID_CELLS));
-        assert_eq!(holes_of(&g, w).len(), many.len());
-        assert!(grids(&[], w).is_empty());
-    }
 }
