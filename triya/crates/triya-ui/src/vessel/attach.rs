@@ -262,9 +262,10 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
         });
         row(ui, "Axial", "", |ui| {
             let current = if a.axial.reference == AxialRef::Datum { "datum" } else { "host_from" };
-            if let (Some(to), Some(r)) =
-                (choose(ui, "triya_attach_ref", 130.0, current, &[("datum", "from the datum"), ("host_from", "from the host's start")]), resolved.as_ref())
-            {
+            if let (Some(to), Some(r)) = (
+                choose(ui, "triya_attach_ref", 130.0, current, &[("datum", "from the datum"), ("host_from", "from the host's start")]),
+                resolved.as_ref(),
+            ) {
                 let to = if to == "datum" { AxialRef::Datum } else { AxialRef::HostFrom };
                 ed.actions.push(edits::axial_ref(doc, r, &a.id, to));
             }

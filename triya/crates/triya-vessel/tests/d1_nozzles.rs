@@ -250,16 +250,45 @@ fn covers_bevels_and_split_pads_build() {
     };
     let mut doc = vessel();
     doc["attachments"] = json!([
-        radial("N1", 0.0, 600.0, "4", json!({"schedule": "40", "blind_cover": true,
-            "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf", "holes": {"at": "on_centreline"}}})),
-        radial("N2", 90.0, 600.0, "4", json!({"schedule": "160", "blind_cover": true,
-            "flange": {"standard": "B16.5", "class": 600, "type": "wn", "facing": "rtj", "holes": {"at": "turned", "deg": 10}}})),
+        radial(
+            "N1",
+            0.0,
+            600.0,
+            "4",
+            json!({"schedule": "40", "blind_cover": true,
+            "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf", "holes": {"at": "on_centreline"}}})
+        ),
+        radial(
+            "N2",
+            90.0,
+            600.0,
+            "4",
+            json!({"schedule": "160", "blind_cover": true,
+            "flange": {"standard": "B16.5", "class": 600, "type": "wn", "facing": "rtj", "holes": {"at": "turned", "deg": 10}}})
+        ),
         radial("N3", 180.0, 600.0, "6", json!({"schedule": "40", "weld_prep": {}, "pad": split(100.0)})),
-        radial("N4", 270.0, 600.0, "8", json!({"neck_thk_mm": 30, "weld_prep": {}, "pad": {"width_mm": 120, "thickness_mm": 12, "tell_tale_mm": 11},
-            "extra_pads": [split(60.0)]})),
-        radial("N5", 45.0, 1600.0, "3", json!({"schedule": "80", "frame": {"type": "tilted", "tilt_deg": 30}, "weld_prep": {"angle_deg": 30, "land_mm": 2},
-            "pad": split(60.0), "projection": {"from": "od", "mm": 300}})),
-        on_head("N6", "H1", json!({"type": "parallel_to_axis", "radius_mm": 350}), json!({"weld_prep": {}, "pad": split(60.0), "projection": {"from": "od", "mm": 300}})),
+        radial(
+            "N4",
+            270.0,
+            600.0,
+            "8",
+            json!({"neck_thk_mm": 30, "weld_prep": {}, "pad": {"width_mm": 120, "thickness_mm": 12, "tell_tale_mm": 11},
+            "extra_pads": [split(60.0)]})
+        ),
+        radial(
+            "N5",
+            45.0,
+            1600.0,
+            "3",
+            json!({"schedule": "80", "frame": {"type": "tilted", "tilt_deg": 30}, "weld_prep": {"angle_deg": 30, "land_mm": 2},
+            "pad": split(60.0), "projection": {"from": "od", "mm": 300}})
+        ),
+        on_head(
+            "N6",
+            "H1",
+            json!({"type": "parallel_to_axis", "radius_mm": 350}),
+            json!({"weld_prep": {}, "pad": split(60.0), "projection": {"from": "od", "mm": 300}})
+        ),
         on_head("N7", "H0", json!({"type": "head_radial_at_r", "radius_mm": 300}), json!({"weld_prep": {}, "pad": split(60.0)})),
     ]);
     let mut s = Session::default();

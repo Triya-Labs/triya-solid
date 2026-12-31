@@ -5,7 +5,9 @@
 //! document, its resolved geometry or the BOM; nothing is typed into the drawing.
 
 use serde_json::Value;
-use triya_vessel::model::{AngleSense, AngleZero, AttachmentKind, Facing, Frame, NeckType, Orientation, ProjectionFrom, Rating};
+use triya_vessel::model::{AngleSense, AngleZero, Attachment, AttachmentKind, Facing, Frame, NeckType, Orientation, ProjectionFrom, Rating};
+
+use triya_vessel::nozzle::NozzleGeom;
 
 use crate::fmt::{deg, mm, num};
 use crate::model::{Table, TableKind};

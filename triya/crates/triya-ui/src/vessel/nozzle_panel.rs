@@ -11,9 +11,7 @@ use serde_json::{Map, Value, json};
 use solidcraft_theme::Tokens;
 use triya_stdlib::{FlangeKind, TableSet};
 use triya_vessel::eval::Resolved;
-use triya_vessel::model::{
-    Attachment, AttachmentKind, ElbowTurn, Fitting, Frame, HolePosition, MAX_PADS, Manway, NeckType, NozzleAttach, NozzleFlange, Pad, VesselDoc,
-};
+use triya_vessel::model::{AttachmentKind, Fitting, Frame, HolePosition, MAX_PADS, Manway, NeckType, NozzleAttach, NozzleFlange, Pad, VesselDoc};
 use triya_vessel::nozzle::{self, NozzleGeom, TELL_TALE_MM};
 
 use super::VesselPanel;
@@ -101,8 +99,8 @@ fn len_to(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, name: &str, f
 }
 
 /// A serde name as the document writes it.
-fn code<T: serde::Serialize>(x: &T) -> String {
-    serde_json::to_value(x).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
+fn code(x: serde_json::Result<Value>) -> String {
+    x.ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
 }
 
 fn dim(ui: &mut egui::Ui, s: impl Into<String>) {
@@ -267,7 +265,7 @@ const FLANGE_TYPES: [(&str, &str, FlangeKind); 6] = [
 fn flange_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx, f: &NozzleFlange) {
     let AttachmentKind::Nozzle { nps, .. } = &ed.a.kind else { return };
     row(ui, "Flange", "Only what the tables have for this size", |ui| {
-        let std = code(&f.standard);
+        let std = code(serde_json::to_value(f.standard));
         let has = |std: &str, class: u32, kind: FlangeKind| edits::flange_in_tables(&cx.tables, std, nps, class, kind);
         let standards = [("B16.5", "B16.5"), ("B16.47A", "B16.47 A"), ("B16.47B", "B16.47 B")];
         let standards: Vec<_> = standards.into_iter().filter(|(s, _)| *s == std || CLASSES.iter().any(|(c, _)| has(s, *c, FlangeKind::Wn))).collect();
@@ -284,10 +282,12 @@ fn flange_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx
         }
         let kinds: Vec<(&str, &str)> =
             FLANGE_TYPES.iter().filter(|(_, _, k)| *k == f.kind || has(&std, f.class, *k)).map(|(k, l, _)| (*k, *l)).collect();
-        if let Some(k) = choose(ui, "triya_flange_type", NARROW, &code(&f.kind), &kinds) {
+        if let Some(k) = choose(ui, "triya_flange_type", NARROW, &code(serde_json::to_value(f.kind)), &kinds) {
             ed.set(&["flange", "type"], Some(json!(k)));
         }
-        if let Some(x) = choose(ui, "triya_flange_facing", NARROW, &code(&f.facing), &[("rf", "RF"), ("ff", "FF"), ("rtj", "RTJ")]) {
+        if let Some(x) =
+            choose(ui, "triya_flange_facing", NARROW, &code(serde_json::to_value(f.facing)), &[("rf", "RF"), ("ff", "FF"), ("rtj", "RTJ")])
+        {
             ed.set(&["flange", "facing"], Some(json!(x)));
         }
         if small(ui, "Weld end", "No flange: the pipe ends bevelled, to weld the piping to", "weld_end") {
@@ -340,27 +340,32 @@ fn weld_end_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
             ed.actions.push(edits::add_flange(ed.doc, &ed.a.id, edits::default_flange(nps, 150)));
         }
     });
-    row(ui, "Weld bevel", "The angle from the plane of the pipe's end, and the flat (land) left at the bore. A wall over 22 mm gets the compound bevel", |ui| {
-        if let Some(on) = tick(ui, "bevel", weld_prep.is_some(), "Bevelled end", "") {
-            ed.set(&["weld_prep"], on.then(edits::default_weld_prep));
-        }
-        if let Some(w) = weld_prep {
-            let key = format!("{}/weld_prep/angle_deg", ed.a.id);
-            whole(ui, &key, |ui| {
-                if let Some(Some(x)) = p.num_field(ui, &key, Some(w.angle_deg), "deg", 40.0) {
-                    ed.set(&["weld_prep", "angle_deg"], Some(json!(x)));
-                }
-                ui.label("°");
-            });
-            len_to(p, ui, ed, "land", &["weld_prep", "land_mm"], Some(w.land_mm), "");
-        }
-    });
+    row(
+        ui,
+        "Weld bevel",
+        "The angle from the plane of the pipe's end, and the flat (land) left at the bore. A wall over 22 mm gets the compound bevel",
+        |ui| {
+            if let Some(on) = tick(ui, "bevel", weld_prep.is_some(), "Bevelled end", "") {
+                ed.set(&["weld_prep"], on.then(edits::default_weld_prep));
+            }
+            if let Some(w) = weld_prep {
+                let key = format!("{}/weld_prep/angle_deg", ed.a.id);
+                whole(ui, &key, |ui| {
+                    if let Some(Some(x)) = p.num_field(ui, &key, Some(w.angle_deg), "deg", 40.0) {
+                        ed.set(&["weld_prep", "angle_deg"], Some(json!(x)));
+                    }
+                    ui.label("°");
+                });
+                len_to(p, ui, ed, "land", &["weld_prep", "land_mm"], Some(w.land_mm), "");
+            }
+        },
+    );
 }
 
 fn projection_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     let AttachmentKind::Nozzle { projection, inside_projection_mm, attach, .. } = &ed.a.kind else { return };
     row(ui, "Outside projection", "Along the nozzle to its flange face, or to the pipe's end on a weld end.", |ui| {
-        let from = code(&projection.from);
+        let from = code(serde_json::to_value(projection.from));
         // What the frame measures `cl` from: a head has no centreline to start at.
         let (cl, od) = match ed.a.frame {
             Frame::ParallelToAxis { .. } => ("from the tangent line", "from the head's outside"),
@@ -391,7 +396,8 @@ fn projection_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
 fn attach_row(ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx) {
     let AttachmentKind::Nozzle { attach, .. } = &ed.a.kind else { return };
     row(ui, "Attach", "Set in: through the wall. Set on: standing on it", |ui| {
-        if let Some(x) = choose(ui, "triya_nozzle_attach", NARROW, &code(attach), &[("set_in", "Set in"), ("set_on", "Set on")]) {
+        if let Some(x) = choose(ui, "triya_nozzle_attach", NARROW, &code(serde_json::to_value(attach)), &[("set_in", "Set in"), ("set_on", "Set on")])
+        {
             cx.change(ed, |m| {
                 if x == "set_on" {
                     // Nothing of a set-on pipe is inside.
@@ -436,7 +442,11 @@ fn pad_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx) {
             if let Some(on) = tick(ui, "pad", pad.is_some(), "Reinforcing pad", "") {
                 cx.change(ed, |m| {
                     m.remove("extra_pads");
-                    if on { m.insert("pad".into(), edits::default_pad()) } else { m.remove("pad") };
+                    if on {
+                        m.insert("pad".into(), edits::default_pad())
+                    } else {
+                        m.remove("pad")
+                    };
                 });
             }
         });
@@ -445,7 +455,9 @@ fn pad_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx) {
             pad_size(p, ui, ed, &["pad"], pd, neck_od);
         });
         row(ui, "Made as", "", |ui| {
-            if let Some(on) = tick(ui, "pad_halves", pd.halves, "Two halves", "Split across the vessel's axis, to fit round a nozzle that is already in") {
+            if let Some(on) =
+                tick(ui, "pad_halves", pd.halves, "Two halves", "Split across the vessel's axis, to fit round a nozzle that is already in")
+            {
                 ed.set(&["pad", "halves"], on.then_some(json!(true)));
             }
             let tip = "The hole that shows a leak behind the pad: on the vessel's axis, one in each half";
@@ -520,7 +532,11 @@ fn cover_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx)
             if let Some(on) = tick(ui, "manway", manway.is_some(), "Manway", "A manway, handhole or inspection opening") {
                 cx.change(ed, |m| {
                     m.remove("blind_cover");
-                    if on { m.insert("manway".into(), json!({"davit": false})) } else { m.remove("manway") };
+                    if on {
+                        m.insert("manway".into(), json!({"davit": false}))
+                    } else {
+                        m.remove("manway")
+                    };
                 });
             }
         });
@@ -534,7 +550,7 @@ fn cover_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx)
             if f.facing != triya_vessel::model::Facing::Rtj {
                 kinds.pop();
             }
-            let current = gasket.map(|g| code(&g.kind)).unwrap_or_default();
+            let current = gasket.map(|g| code(serde_json::to_value(g.kind))).unwrap_or_default();
             if let Some(k) = choose(ui, "triya_gasket_kind", 110.0, &current, &kinds) {
                 ed.set(&["gasket"], (!k.is_empty()).then(|| json!({"kind": k})));
             }
@@ -568,7 +584,7 @@ fn cover_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx)
 fn manway_row(ui: &mut egui::Ui, ed: &mut Ed<'_>, m: &Manway) {
     row(ui, "Opening", "", |ui| {
         let kinds = [("manway", "Manway"), ("handhole", "Handhole"), ("inspection", "Inspection")];
-        if let Some(k) = choose(ui, "triya_manway_kind", 90.0, &code(&m.kind), &kinds) {
+        if let Some(k) = choose(ui, "triya_manway_kind", 90.0, &code(serde_json::to_value(m.kind)), &kinds) {
             ed.set(&["manway", "kind"], Some(json!(k)));
         }
         if let Some(on) = tick(ui, "manway_cover", m.cover, "cover", "A blind cover on the flange") {
@@ -624,7 +640,7 @@ fn inside_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx
         if let Some(i) = internal {
             row(ui, "Elbow", "", |ui| {
                 let options = turns(ed.doc, cx.geom.as_ref().map_or([1.0, 0.0, 0.0], |g| g.frame.dir));
-                let current = i.elbow.map(|e| code::<ElbowTurn>(&e.turn)).unwrap_or_default();
+                let current = i.elbow.map(|e| code(serde_json::to_value(e.turn))).unwrap_or_default();
                 if let Some(t) = choose(ui, "triya_internal_elbow", 130.0, &current, &options) {
                     let leg = i.elbow.map_or((2.0 * neck_od).round(), |e| e.leg_mm);
                     let short = i.elbow.is_some_and(|e| e.short_radius);
@@ -658,7 +674,7 @@ fn inside_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx
             });
         }
         row(ui, "Vortex breaker", "Over an outlet, inside the vessel", |ui| {
-            let current = vortex_breaker.map(|v| code(&v.style)).unwrap_or_default();
+            let current = vortex_breaker.map(|v| code(serde_json::to_value(v.style))).unwrap_or_default();
             if let Some(k) = choose(ui, "triya_vortex", 110.0, &current, &[("", "None"), ("cross", "Crossed plates"), ("plate", "Flat plate")]) {
                 match (k.is_empty(), vortex_breaker) {
                     (true, _) => ed.set(&["vortex_breaker"], None),

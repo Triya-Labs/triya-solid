@@ -341,13 +341,13 @@ fn a_weld_bevel_follows_b16_25() {
     let prep = crate::model::WeldPrep::default();
     // 6 in Sch 40: 7.11 wall, a plain 37.5° V down to a 1.6 land.
     let b = crate::nozzle::Bevel::new(&prep, 77.03, 84.14).unwrap();
-    assert!(close(b.depth(), (7.11 - 1.6) * 37.5f64.to_radians().tan(), 1e-9), "{b:?}");
+    assert!(close(b.depth(), (7.11 - 1.6) * 37.5f64.to_radians().det_tan(), 1e-9), "{b:?}");
     assert!(close(b.radius(0.0).unwrap(), 78.63, 1e-9));
     assert_eq!(b.radius(b.depth() + 0.1), None);
     // A 30 wall: 37.5° to 19 from the bore, then 10°.
     let b = crate::nozzle::Bevel::new(&prep, 80.0, 110.0).unwrap();
     assert_eq!(b.outline.len(), 3);
-    assert!(close(b.depth(), 17.4 * 37.5f64.to_radians().tan() + 11.0 * 10f64.to_radians().tan(), 1e-9), "{b:?}");
+    assert!(close(b.depth(), 17.4 * 37.5f64.to_radians().det_tan() + 11.0 * 10f64.to_radians().det_tan(), 1e-9), "{b:?}");
     assert!(crate::nozzle::Bevel::new(&prep, 80.0, 82.0).is_none());
 }
 
@@ -360,12 +360,13 @@ fn the_bolt_holes_are_where_the_flange_says() {
         let doc = doc_with(vec![n], "vertical");
         let g = resolved(&doc).remove(0);
         let calls = crate::nozzle::flange_calls(&doc.global, &g, crate::nozzle::BoltHoles::Each);
-        let bases: Vec<V3> = calls.iter().filter(|c| c.id == "solid.cylinder").map(|c| serde_json::from_value(c.params["base"].clone()).unwrap()).collect();
+        let bases: Vec<V3> =
+            calls.iter().filter(|c| c.id == "solid.cylinder").map(|c| serde_json::from_value(c.params["base"].clone()).unwrap()).collect();
         assert_eq!(bases.len(), 8);
         let up = bases[0][2] - g.frame.origin[2];
         let left = g.frame.origin[1] - bases[0][1];
         // From straight up, counter-clockwise seen from outside: to the left, south.
-        (left.atan2(up).to_degrees(), up.hypot(left))
+        (left.det_atan2(up).to_degrees(), up.det_hypot(left))
     };
     for (holes, deg) in [(json!({"at": "straddle"}), 22.5), (json!({"at": "on_centreline"}), 0.0), (json!({"at": "turned", "deg": -10}), 12.5)] {
         let (a, r) = first(holes.clone());

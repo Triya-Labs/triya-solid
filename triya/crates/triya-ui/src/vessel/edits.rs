@@ -8,7 +8,9 @@
 use serde_json::{Map, Value, json};
 use triya_stdlib::{FlangeKind, TableSet};
 use triya_vessel::eval::{Resolved, Seat};
-use triya_vessel::model::{Attachment, AttachmentKind, AxialRef, ElementKind, Fitting, Frame, Global, NeckType, Orientation, ProjectionFrom, VesselDoc};
+use triya_vessel::model::{
+    Attachment, AttachmentKind, AxialRef, ElementKind, Fitting, Frame, Global, NeckType, Orientation, ProjectionFrom, VesselDoc,
+};
 use triya_vessel::nozzle::{self, NozzleGeom, V3, default_projection_mm, frame_fits, seat_frame};
 use triya_vessel::patch::escape;
 
@@ -137,8 +139,13 @@ pub fn default_weld_prep() -> Value {
 /// nothing that only a flange has; the pipe's end bevelled. One that is a weld end stays as it is.
 pub fn weld_end_ops(a: &Attachment, j: &str) -> Vec<Value> {
     let AttachmentKind::Nozzle { flange, gasket, bolting, neck_type, blind_cover, manway, fitting, .. } = &a.kind else { return Vec::new() };
-    let gone =
-        [("flange", flange.is_some()), ("gasket", gasket.is_some()), ("bolting", bolting.is_some()), ("blind_cover", *blind_cover), ("manway", manway.is_some())];
+    let gone = [
+        ("flange", flange.is_some()),
+        ("gasket", gasket.is_some()),
+        ("bolting", bolting.is_some()),
+        ("blind_cover", *blind_cover),
+        ("manway", manway.is_some()),
+    ];
     let mut ops: Vec<Value> =
         gone.iter().filter(|(_, there)| *there).map(|(f, _)| json!({"op": "remove", "path": pointer(&["attachments", j, f])})).collect();
     if *neck_type == NeckType::Lwn {
@@ -195,7 +202,9 @@ pub fn type_of(a: &Attachment) -> String {
         AttachmentKind::Nozzle { fitting: Some(Fitting::Coupling { .. }), .. } => "coupling".into(),
         AttachmentKind::Nozzle { fitting: Some(Fitting::Outlet { .. }), .. } => "weldolet".into(),
         AttachmentKind::Nozzle { flange: Some(f), neck_type: NeckType::Pipe, .. } if f.kind == FlangeKind::Lwn => "lwn".into(),
-        AttachmentKind::Nozzle { neck_type, .. } => serde_json::to_value(neck_type).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
+        AttachmentKind::Nozzle { neck_type, .. } => {
+            serde_json::to_value(neck_type).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
+        }
         _ => String::new(),
     }
 }
@@ -267,9 +276,20 @@ pub fn nozzle_type(doc: &VesselDoc, r: &Resolved, tables: &TableSet, id: &str, t
         m.insert("neck_type".into(), json!("pipe"));
         let nps = m.get("nps").and_then(Value::as_str).unwrap_or("2").to_string();
         if let Some(f) = default_fitting(to) {
-            for k in
-                ["flange", "manway", "gasket", "bolting", "blind_cover", "weld_prep", "internal", "pad", "extra_pads", "schedule", "neck_thk_mm", "inside_projection_mm"]
-            {
+            for k in [
+                "flange",
+                "manway",
+                "gasket",
+                "bolting",
+                "blind_cover",
+                "weld_prep",
+                "internal",
+                "pad",
+                "extra_pads",
+                "schedule",
+                "neck_thk_mm",
+                "inside_projection_mm",
+            ] {
                 m.remove(k);
             }
             if let Some(n) = nearest_size(&sizes(tables), &nps, |n| fitting_in_tables(tables, &f, n)) {
@@ -342,11 +362,11 @@ pub fn level_faces(doc: &VesselDoc, r: &Resolved, tables: &TableSet, ids: &[Stri
         if moved.abs() < 1e-6 {
             continue;
         }
-        if let AttachmentKind::Nozzle { projection, .. } = &mut a.kind {
-            projection.mm = round3(projection.mm + moved);
-            nozzle::resolve(doc, r, &a, tables).map_err(|_| format!("{id}'s flange would sink into the head at that level"))?;
-            ops.push(json!({"op": "add", "path": pointer(&["attachments", &j.to_string(), "projection", "mm"]), "value": projection.mm}));
-        }
+        let AttachmentKind::Nozzle { projection, .. } = &mut a.kind else { continue };
+        projection.mm = round3(projection.mm + moved);
+        let mm = projection.mm;
+        nozzle::resolve(doc, r, &a, tables).map_err(|_| format!("{id}'s flange would sink into the head at that level"))?;
+        ops.push(json!({"op": "add", "path": pointer(&["attachments", &j.to_string(), "projection", "mm"]), "value": mm}));
     }
     Ok((!ops.is_empty()).then(|| Action::set(ops)))
 }

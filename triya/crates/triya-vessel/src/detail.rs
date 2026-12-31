@@ -248,7 +248,21 @@ fn gasket_segs(gk: &GasketGeom, s0: f64) -> Vec<Seg> {
 /// Bolting of a joint about an axis (`origin`, `dir`): `n` studs on the bolt circle (the first
 /// `first_deg` from `x` toward `z`) from `back` (the near ring's back) to `far` (the far side of the joint).
 #[allow(clippy::too_many_arguments)]
-pub fn bolting(id: &str, origin: V3, dir: V3, x: V3, z: V3, circle: f64, n: u32, first_deg: f64, d: f64, back: f64, far: f64, nuts: bool, parts: &mut Vec<Part>) {
+pub fn bolting(
+    id: &str,
+    origin: V3,
+    dir: V3,
+    x: V3,
+    z: V3,
+    circle: f64,
+    n: u32,
+    first_deg: f64,
+    d: f64,
+    back: f64,
+    far: f64,
+    nuts: bool,
+    parts: &mut Vec<Part>,
+) {
     let a = first_deg.to_radians();
     let at = |s: f64| add(add(origin, mul(dir, s)), add(mul(x, circle / 2.0 * a.det_cos()), mul(z, circle / 2.0 * a.det_sin())));
     let (_, h) = nut_size(d);
@@ -268,7 +282,9 @@ pub fn bolting(id: &str, origin: V3, dir: V3, x: V3, z: V3, circle: f64, n: u32,
 
 /// A nozzle's details.
 fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom, tables: &TableSet) -> Result<Option<SupportGeom>> {
-    let AttachmentKind::Nozzle { nps, flange: fl, manway, internal, vortex_breaker, gasket, bolting: bolts, neck_type, fitting, blind_cover, .. } = &a.kind else {
+    let AttachmentKind::Nozzle { nps, flange: fl, manway, internal, vortex_breaker, gasket, bolting: bolts, neck_type, fitting, blind_cover, .. } =
+        &a.kind
+    else {
         return Ok(None);
     };
     let host = r.station(&g.host).ok_or_else(|| invalid(&a.id, "no host"))?;
@@ -313,7 +329,14 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
         let thk = blind.map_or(f.thickness, |b| b.thickness);
         let s0 = g.s_face + gap;
         let body = name(id, "cover");
-        let mut p = rod(&body, &format!("{} cover OD {} x {thk}", of_manway.as_ref().map_or("blind", kind_word), f.od), g.frame.at(s0), g.frame.dir, f.od / 2.0, thk);
+        let mut p = rod(
+            &body,
+            &format!("{} cover OD {} x {thk}", of_manway.as_ref().map_or("blind", kind_word), f.od),
+            g.frame.at(s0),
+            g.frame.dir,
+            f.od / 2.0,
+            thk,
+        );
         let z = cross(g.frame.dir, x);
         let n = f.bolt_count.max(1);
         let ang = f.first_hole_deg.to_radians();
@@ -347,7 +370,21 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
         }
         let (_, back) = f.ring(g.s_face);
         let far = g.s_face + gap + far_thk.unwrap_or(f.thickness + f.rf_h);
-        bolting(id, g.frame.origin, g.frame.dir, x, cross(g.frame.dir, x), f.bolt_circle, f.bolt_count.max(1), f.first_hole_deg, d, back, far, b.nuts, &mut out.parts);
+        bolting(
+            id,
+            g.frame.origin,
+            g.frame.dir,
+            x,
+            cross(g.frame.dir, x),
+            f.bolt_circle,
+            f.bolt_count.max(1),
+            f.first_hole_deg,
+            d,
+            back,
+            far,
+            b.nuts,
+            &mut out.parts,
+        );
     }
     if let Some(ip) = internal {
         if fitting.is_some() || *neck_type != NeckType::Pipe {
