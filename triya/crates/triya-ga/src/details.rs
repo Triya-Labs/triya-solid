@@ -195,6 +195,7 @@ fn measured(
             });
             let mut refused = false;
             run.keyed(s, key, "dimension", |s, run| {
+                run.draw_once(s, &frame.id);
                 let r = crate::call(s, "drawing.dimension.add", p).inspect_err(|_| refused = true)?;
                 run.report.dimensions += 1;
                 Ok(crate::text(&r, "dimension"))

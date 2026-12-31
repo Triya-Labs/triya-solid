@@ -29,6 +29,20 @@ merge commit against base v0.69.1 (7 text conflicts). No command, parameter or a
 - **Icons**: 15 new ids (view cube faces, visible tangents, T-spline split, weld check, …). The icon
   lint refuses two masters with one picture; `check-brand-assets.py` lists the 19 Triya repeats on purpose.
 - **Workflows**: four new ones left out (`patches/PATCHES.md` "Left out").
+- **Drawing dimensions read their view's lines**: `drawing.dimension.add` keeps clear of them, and
+  draws the whole view (twice) when the drawing cache does not hold it. `triya-ga` draws each view once
+  first (`Run::draw_once`, `drawing_scene::as_shown`). In a design with components every edit makes a
+  new world state, so the kept view looks out of date: `drawing_scene::standing` catches it up without
+  drawing, before each dimension in `triya-ga` and inside the command (seam 53). Without both, vessel A's
+  set took 57 s and an AES's over 8 minutes.
+- **Sheet sketches**: each `sketch.*` command checks and solves the whole sketch, so `triya-ga` adds a
+  plot's curves as one `edit_drawing` + `edit_sheet_sketch` (`Strokes::draw_curves`).
+- **Face names of a coil**: faces are named by the sketch curve they come from, and ties are numbered by
+  place on a mesh of the whole body at 0.01 mm (`naming::PieceCentres`): 14 s in the browser for vessel
+  A's limpet coil. Triya sets the saved flag `kernel_piece_order` on the coils it makes.
+- **cadmpeg codecs**: `StoredShapes::after` and `::hidden` are new ways into the codecs; without seam
+  41's two new lines they come back into the web app (+19 MB of download). The Cloudflare workflow
+  fails when a codec's name is in the WebAssembly.
 
 ## v0.69.1 delta (base from 2026-12-22 to 2026-12-31)
 

@@ -173,6 +173,13 @@ jobs:
       - name: Build the web app
         working-directory: triya/apps/triya-web
         run: trunk build --release
+      - name: No foreign CAD codec in the download (seams 39 to 43)
+        # One new way into cadmpeg brings every codec back: v0.78's did, and 54 MB became 73 MB.
+        # Code that is linked in leaves its source paths; the bare names stand in the licence notices.
+        run: |
+          if grep -aohE 'cadmpeg-codec-[a-z]+-[0-9.]+/src' triya/apps/triya-web/dist/*.wasm dist/triya-web/*.wasm 2>/dev/null | sort | uniq -c | grep .; then
+            echo "::error::the web app holds cadmpeg's codecs again: find the way in that does not ask CODECS (triya/patches/PATCHES.md, rows 41 and 42)"; exit 1
+          fi
       - name: Offline/update test (headless Chrome)
         # The test regenerates sw.js to compare it with the build's; outside Trunk's hook it needs to
         # be told which template the build used (xtask/src/web_offline.rs seam, PATCHES.md row 12).
