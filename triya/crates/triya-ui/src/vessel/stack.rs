@@ -275,93 +275,91 @@ pub(super) fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel:
         }
     });
     let mut ed = Ed { doc, e, actions };
-    egui::Grid::new("triya_detail_grid").spacing([6.0, 3.0]).show(ui, |ui| {
-        match &e.kind {
-            ElementKind::Head { preset, straight_flange_mm, crown_radius_mm, knuckle_radius_mm, .. } => {
-                ui.label("Preset");
-                let mut x = *preset;
-                egui::ComboBox::from_id_salt("triya_head_preset").selected_text(preset_label(x)).show_ui(ui, |ui| {
-                    for p in HeadPresetId::ALL {
-                        ui.selectable_value(&mut x, p, preset_label(p));
-                    }
-                });
-                if x != *preset {
-                    ed.actions.push(edits::element_field(doc, &e.id, &["preset"], Some(json!(x))));
+    egui::Grid::new("triya_detail_grid").spacing([6.0, 3.0]).show(ui, |ui| match &e.kind {
+        ElementKind::Head { preset, straight_flange_mm, crown_radius_mm, knuckle_radius_mm, .. } => {
+            ui.label("Preset");
+            let mut x = *preset;
+            egui::ComboBox::from_id_salt("triya_head_preset").selected_text(preset_label(x)).show_ui(ui, |ui| {
+                for p in HeadPresetId::ALL {
+                    ui.selectable_value(&mut x, p, preset_label(p));
                 }
-                ui.end_row();
-                let sf = preset.default_straight_flange(e.thickness_mm);
-                let sf = p.units.show(sf);
-                opt_num(p, ui, &mut ed, "Straight flange", &["straight_flange_mm"], *straight_flange_mm, &sf);
-                ui.end_row();
-                if *preset == HeadPresetId::CustomTorispherical || crown_radius_mm.is_some() || knuckle_radius_mm.is_some() {
-                    opt_num(p, ui, &mut ed, "Crown radius", &["crown_radius_mm"], *crown_radius_mm, "inside");
-                    ui.end_row();
-                    opt_num(p, ui, &mut ed, "Knuckle radius", &["knuckle_radius_mm"], *knuckle_radius_mm, "inside");
-                    ui.end_row();
-                }
+            });
+            if x != *preset {
+                ed.actions.push(edits::element_field(doc, &e.id, &["preset"], Some(json!(x))));
             }
-            ElementKind::Cone { knuckle_large_mm, knuckle_small_mm, .. } => {
-                opt_num(p, ui, &mut ed, "Knuckle (large)", &["knuckle_large_mm"], *knuckle_large_mm, "none");
+            ui.end_row();
+            let sf = preset.default_straight_flange(e.thickness_mm);
+            let sf = p.units.show(sf);
+            opt_num(p, ui, &mut ed, "Straight flange", &["straight_flange_mm"], *straight_flange_mm, &sf);
+            ui.end_row();
+            if *preset == HeadPresetId::CustomTorispherical || crown_radius_mm.is_some() || knuckle_radius_mm.is_some() {
+                opt_num(p, ui, &mut ed, "Crown radius", &["crown_radius_mm"], *crown_radius_mm, "inside");
                 ui.end_row();
-                opt_num(p, ui, &mut ed, "Knuckle (small)", &["knuckle_small_mm"], *knuckle_small_mm, "none");
+                opt_num(p, ui, &mut ed, "Knuckle radius", &["knuckle_radius_mm"], *knuckle_radius_mm, "inside");
                 ui.end_row();
             }
-            ElementKind::Skirt { base_ring, top_offset_mm, .. } => {
-                opt_num(p, ui, &mut ed, "Base ring OD", &["base_ring", "od_mm"], Some(base_ring.od_mm), "");
-                ui.end_row();
-                opt_num(p, ui, &mut ed, "Base ring ID", &["base_ring", "id_mm"], Some(base_ring.id_mm), "");
-                ui.end_row();
-                opt_num(p, ui, &mut ed, "Base ring t", &["base_ring", "thickness_mm"], Some(base_ring.thickness_mm), "");
-                ui.end_row();
-                opt_num(p, ui, &mut ed, "Top below TL", &["top_offset_mm"], *top_offset_mm, "auto");
-                ui.end_row();
-            }
-            ElementKind::FlatCover { bolted, .. } => {
-                ui.label("Bolted");
-                let mut b = *bolted;
-                if ui.checkbox(&mut b, "").changed() {
-                    ed.actions.push(edits::element_field(doc, &e.id, &["bolted"], Some(json!(b))));
-                }
-                ui.end_row();
-            }
-            ElementKind::BodyFlange { flange_ref, explicit, gasket_gap_mm, .. } => {
-                if let Some(f) = flange_ref {
-                    ui.label("Table row");
-                    ui.label(format!("{} NPS {} Cl {:?} {:?}", f.standard, f.nps_or_dn, f.class, f.kind));
-                    ui.end_row();
-                    ui.label("NPS / DN");
-                    if let Some(v) = p.text_field(ui, &format!("{}/flange_nps", e.id), &f.nps_or_dn, "", FIELD_W) {
-                        ed.actions.push(edits::element_field(doc, &e.id, &["flange_ref", "nps_or_dn"], Some(json!(v))));
-                    }
-                    ui.end_row();
-                }
-                if let Some(x) = explicit {
-                    opt_num(p, ui, &mut ed, "Flange OD", &["explicit", "od_mm"], Some(x.od_mm), "");
-                    ui.end_row();
-                    opt_num(p, ui, &mut ed, "Bolt circle", &["explicit", "bolt_circle_mm"], Some(x.bolt_circle_mm), "");
-                    ui.end_row();
-                    opt_num(p, ui, &mut ed, "Flange t", &["explicit", "thickness_mm"], Some(x.thickness_mm), "");
-                    ui.end_row();
-                }
-                opt_num(p, ui, &mut ed, "Gasket gap", &["gasket_gap_mm"], Some(*gasket_gap_mm), "");
-                ui.end_row();
-            }
-            _ => {}
         }
-        ui.label("Material");
-        let current = e.material.clone().unwrap_or_default();
-        if let Some(m) = p.text_field(ui, &format!("{}/material", e.id), &current, &doc.global.default_material, 140.0) {
-            let v = if m.trim().is_empty() { None } else { Some(Value::from(m)) };
-            ed.actions.push(edits::element_field(doc, &e.id, &["material"], v));
+        ElementKind::Cone { knuckle_large_mm, knuckle_small_mm, .. } => {
+            opt_num(p, ui, &mut ed, "Knuckle (large)", &["knuckle_large_mm"], *knuckle_large_mm, "none");
+            ui.end_row();
+            opt_num(p, ui, &mut ed, "Knuckle (small)", &["knuckle_small_mm"], *knuckle_small_mm, "none");
+            ui.end_row();
         }
-        ui.end_row();
-        ui.label("Description");
-        let current = e.description.clone().unwrap_or_default();
-        if let Some(m) = p.text_field(ui, &format!("{}/description", e.id), &current, "", 180.0) {
-            let v = if m.trim().is_empty() { None } else { Some(Value::from(m)) };
-            ed.actions.push(edits::element_field(doc, &e.id, &["description"], v));
+        ElementKind::Skirt { base_ring, top_offset_mm, .. } => {
+            opt_num(p, ui, &mut ed, "Base ring OD", &["base_ring", "od_mm"], Some(base_ring.od_mm), "");
+            ui.end_row();
+            opt_num(p, ui, &mut ed, "Base ring ID", &["base_ring", "id_mm"], Some(base_ring.id_mm), "");
+            ui.end_row();
+            opt_num(p, ui, &mut ed, "Base ring t", &["base_ring", "thickness_mm"], Some(base_ring.thickness_mm), "");
+            ui.end_row();
+            opt_num(p, ui, &mut ed, "Top below TL", &["top_offset_mm"], *top_offset_mm, "auto");
+            ui.end_row();
         }
-        ui.end_row();
+        ElementKind::FlatCover { bolted, .. } => {
+            ui.label("Bolted");
+            let mut b = *bolted;
+            if ui.checkbox(&mut b, "").changed() {
+                ed.actions.push(edits::element_field(doc, &e.id, &["bolted"], Some(json!(b))));
+            }
+            ui.end_row();
+        }
+        ElementKind::BodyFlange { flange_ref, explicit, gasket_gap_mm, .. } => {
+            if let Some(f) = flange_ref {
+                ui.label("Table row");
+                ui.label(format!("{} NPS {} Cl {:?} {:?}", f.standard, f.nps_or_dn, f.class, f.kind));
+                ui.end_row();
+                ui.label("NPS / DN");
+                if let Some(v) = p.text_field(ui, &format!("{}/flange_nps", e.id), &f.nps_or_dn, "", FIELD_W) {
+                    ed.actions.push(edits::element_field(doc, &e.id, &["flange_ref", "nps_or_dn"], Some(json!(v))));
+                }
+                ui.end_row();
+            }
+            if let Some(x) = explicit {
+                opt_num(p, ui, &mut ed, "Flange OD", &["explicit", "od_mm"], Some(x.od_mm), "");
+                ui.end_row();
+                opt_num(p, ui, &mut ed, "Bolt circle", &["explicit", "bolt_circle_mm"], Some(x.bolt_circle_mm), "");
+                ui.end_row();
+                opt_num(p, ui, &mut ed, "Flange t", &["explicit", "thickness_mm"], Some(x.thickness_mm), "");
+                ui.end_row();
+            }
+            opt_num(p, ui, &mut ed, "Gasket gap", &["gasket_gap_mm"], Some(*gasket_gap_mm), "");
+            ui.end_row();
+        }
+        _ => {}
     });
+    // Below the grid, whose columns are as wide as its narrow number fields.
+    for (label, field, current, hint) in [
+        ("Material", "material", e.material.clone(), doc.global.default_material.as_str()),
+        ("Description", "description", e.description.clone(), ""),
+    ] {
+        ui.horizontal(|ui| {
+            ui.add_sized([80.0, ui.spacing().interact_size.y], egui::Label::new(label).halign(egui::Align::Min));
+            let width = (ui.available_width() - 12.0).clamp(80.0, 280.0);
+            if let Some(m) = p.text_field(ui, &format!("{}/{field}", e.id), &current.unwrap_or_default(), hint, width) {
+                let v = if m.trim().is_empty() { None } else { Some(Value::from(m)) };
+                ed.actions.push(edits::element_field(doc, &e.id, &[field], v));
+            }
+        });
+    }
     ui.label(RichText::new("Empty D inherits the previous element's; every change is one undo step.").color(t.text_dim).size(11.0));
 }

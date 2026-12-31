@@ -434,3 +434,119 @@ fn the_docks_keep_to_their_places_at_1440() {
     assert!(toolbar.right() <= 1440.0 - 110.0 && toolbar.bottom() < inspector.top(), "{toolbar:?} {inspector:?}");
     assert!(rect_of("triya:view").unwrap().top() >= toolbar.bottom());
 }
+
+/// The vessel workspace in a `w` by `h` window, showing `sample`, nothing regenerated.
+fn workspace(sample: &str, w: f32, h: f32) -> Run {
+    let mut run = Run::new();
+    run.panel.no_auto_regen = true;
+    run.window = vec2(w, h);
+    run.app.run("vessel.sample.open", serde_json::json!({"id": sample, "replace": true})).unwrap();
+    run.app.ui.tab = triya_vessel::commands::TAB.to_string();
+    run.frames(8);
+    run
+}
+
+/// In a laptop's window the docks end above the History bar and below the ribbon, and the tree
+/// covers the Browser behind it.
+#[test]
+fn the_docks_leave_the_history_bar_free_on_a_laptop() {
+    for (w, h) in [(1440.0, 900.0), (1536.0, 730.0), (1280.0, 585.0)] {
+        let run = workspace("vessel-a", w, h);
+        let frame = run.app.universal_panel_frame().expect("upstream's panels are laid out");
+        let of = |id: &str| {
+            let s = frame.layout.sections.iter().find(|s| s.instance.0 == id);
+            s.map(|s| solidcraft_ui_egui::panel_runtime::egui_rect(s.outer))
+        };
+        let history = of("history").expect("the History bar");
+        let area = |name: &str| run.ctx.memory(|m| m.area_rect(egui::Id::unique(name))).unwrap_or_else(|| panic!("no area {name}"));
+        for dock in ["triya_tree", "triya_inspector", "triya_strip"] {
+            let r = area(dock);
+            assert!(r.bottom() <= history.top() + 0.5, "{w}x{h}: {dock} {r:?} over the History bar {history:?}");
+            assert!(r.height() > 60.0, "{w}x{h}: {dock} {r:?}");
+        }
+        if let Some(browser) = of("browser") {
+            assert!(area("triya_tree").right() >= browser.right() - 0.5, "{w}x{h}: the Browser {browser:?} shows beside the tree");
+        }
+    }
+}
+
+/// Press on `from`, drag to `to` and let go, a frame each as the mouse does it.
+fn drag(run: &mut Run, from: Pos2, to: Pos2) {
+    let button = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    run.frame(vec![Event::PointerMoved(from)]);
+    run.frame(vec![button(from, true)]);
+    for k in [0.3_f32, 0.7, 1.0] {
+        run.frame(vec![Event::PointerMoved(from + (to - from) * k)]);
+    }
+    run.frames(2);
+    run.frame(vec![button(to, false)]);
+    run.frames(3);
+}
+
+/// A nozzle and a seam dragged on the elevation strip stay where they are let go (the release
+/// frame has no press position any more, and both jumped back), in one undo step each.
+#[test]
+fn a_drag_on_the_strip_is_kept() {
+    let mut run = workspace("vessel-a", 1600.0, 1000.0);
+    let level = |run: &Run, id: &str| spot(&run.doc(), id).1;
+    let (was, undo) = (level(&run, "N1"), run.app.session.undo.len());
+    let at = run.handle("strip:nozzle:N1");
+    drag(&mut run, at, at + vec2(-40.0, 0.0));
+    let now = level(&run, "N1");
+    assert!((now - was).abs() > 20.0, "N1 stayed at {was} (now {now})");
+    assert_eq!(run.app.session.undo.len(), undo + 1, "one undo step");
+
+    let length = |run: &Run| match run.doc().element("E2").map(|e| e.kind.clone()) {
+        Some(triya_vessel::model::ElementKind::Cylinder { length_mm }) => length_mm,
+        _ => 0.0,
+    };
+    let was = length(&run);
+    let at = run.handle("strip:seam:E2");
+    drag(&mut run, at, at + vec2(30.0, 0.0));
+    assert!((length(&run) - was).abs() > 20.0, "E2 stayed {was} long");
+}
+
+/// Delete takes away the part selected in the workspace, and leaves a text field's keys alone.
+#[test]
+fn delete_takes_away_the_selected_part() {
+    let mut run = workspace("vessel-a", 1600.0, 1000.0);
+    let key = |key| Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE };
+    let has = |run: &Run, id: &str| run.doc().attachments.iter().any(|a| a.id == id);
+    run.click("tree:N2", "select N2");
+    run.frame(vec![key(Key::Delete)]);
+    run.frames(2);
+    assert!(!has(&run, "N2") && has(&run, "N1"));
+    run.app.run("edit.undo", serde_json::json!({})).unwrap();
+    run.frames(2);
+    assert!(has(&run, "N2"), "one undo brings it back");
+    // In a field the key is the field's.
+    run.click("tree:E2", "select E2");
+    let field = rect_of("triya:field:E2/length_mm").unwrap().center();
+    run.press(field, PointerButton::Primary);
+    run.frame(vec![key(Key::Delete)]);
+    run.frames(2);
+    assert!(run.doc().element("E2").is_some());
+}
+
+/// The ribbon's buttons do something in the window: *Change Datum* opens the vessel's settings,
+/// *Add Nozzle* adds one to the selected element where there is room for it.
+#[test]
+fn the_ribbons_buttons_are_answered_by_the_window() {
+    let mut run = workspace("vessel-a", 1600.0, 1000.0);
+    run.click("tree:E2", "select E2");
+    run.app.run("vessel.datum.start", serde_json::json!({})).unwrap();
+    run.frames(2);
+    assert!(run.panel.selected_element.is_none() || run.panel.page == triya_ui::vessel::Page::Inspector);
+    run.click("tree:E3", "select E3");
+    let before = run.doc().attachments.len();
+    for _ in 0..2 {
+        run.app.run("vessel.attachment.add.start", serde_json::json!({})).unwrap();
+        run.frames(3);
+        run.click("tree:E3", "select E3 again");
+    }
+    let doc = run.doc();
+    assert_eq!(doc.attachments.len(), before + 2);
+    let (a, b) = (&doc.attachments[before], &doc.attachments[before + 1]);
+    assert_eq!((a.host.as_str(), b.host.as_str()), ("E3", "E3"), "on the selected element");
+    assert!(a.angle_deg != b.angle_deg || a.axial.mm != b.axial.mm, "one inside the other: {a:?} {b:?}");
+}

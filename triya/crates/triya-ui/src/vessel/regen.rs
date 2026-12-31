@@ -108,6 +108,8 @@ pub struct Regen {
     host: Option<Rc<dyn Background>>,
     /// The design as the worker's last result left it: the worker knows its model.
     known: Option<Arc<Document>>,
+    /// The designs whose solids are their models', as the undo steps hold them (newest last).
+    clean: Vec<std::sync::Weak<Document>>,
     started: f64,
     /// Fold the result into the edit it follows.
     merge: bool,
@@ -117,6 +119,8 @@ pub struct Regen {
     pub last_s: f64,
     /// The model changed since the last regeneration started.
     pub stale: bool,
+    /// The last one ended in an error: the solid is not the model's.
+    pub failed: bool,
     /// When the workspace last changed the model (ms) and the design revision that change left.
     changed_at: f64,
     changed_rev: Option<u64>,
@@ -161,6 +165,20 @@ impl Regen {
         }
     }
 
+    /// The design was changed by something other than the workspace. An undo back to a design whose
+    /// solid was built takes the owed regeneration back with the edit: run anyway, it changed
+    /// nothing, and left one more undo step to press Ctrl+Z for (and nothing to redo).
+    pub fn design_changed(&mut self, app: &SolveApp) {
+        if self.stale && self.changed_rev != Some(app.session.revision) && self.is_clean(&app.session.doc) {
+            self.stale = false;
+            self.changed_rev = None;
+        }
+    }
+
+    fn is_clean(&self, doc: &Arc<Document>) -> bool {
+        self.clean.iter().filter_map(std::sync::Weak::upgrade).any(|c| Arc::ptr_eq(&c, doc) || *c == **doc)
+    }
+
     /// An automatic one is due: owed, nothing running, the model has rested and the person is
     /// not in the middle of something (see [`held`]).
     pub fn due(&self, app: &SolveApp, ctx: &egui::Context) -> bool {
@@ -179,6 +197,7 @@ impl Regen {
         }
         self.started = solidcraft_ui_egui::now_ms();
         self.stale = false;
+        self.failed = false;
         self.auto = auto;
         // Fold into the edit only when nothing else changed the design since.
         self.merge = auto && self.changed_rev == Some(app.session.revision);
@@ -241,6 +260,11 @@ impl Regen {
         if self.running.is_none() {
             self.last_s = self.elapsed_s();
         }
+        self.failed |= matches!(finished, Some(Finished::Failed(_)));
+        if !self.stale && matches!(finished, Some(Finished::Done(_))) {
+            self.clean.retain(|d| d.strong_count() > 0);
+            self.clean.push(Arc::downgrade(&app.session.doc));
+        }
         finished
     }
 
@@ -267,6 +291,7 @@ impl Regen {
             }
             // Changed meanwhile: the next one is already owed.
             _ if self.stale => None,
+            _ if app.session.uid == job.session && self.is_clean(&app.session.doc) => Some(Finished::Stopped),
             Ok(_) => Some(Finished::Failed("the design changed while the vessel regenerated; Regenerate again".into())),
             Err(e) => Some(Finished::Failed(e)),
         }

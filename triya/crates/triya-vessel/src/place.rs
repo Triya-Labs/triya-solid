@@ -274,6 +274,18 @@ fn move_(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     reply(&MoveReply { doc: doc.to_value()?, moved: ids })
 }
 
+/// `a` at datum elevation `z`, on the element there: what `vessel.move {to: {axial_mm}}` does to it
+/// (for a view that previews the move). Nothing changes where the vessel has no element.
+pub fn move_along(doc: &VesselDoc, r: &Resolved, a: &mut Attachment, z: f64) {
+    let Some(host) = host_at(doc, r, z) else { return };
+    let Some(st) = r.station(&host) else { return };
+    let on_head = a.kind.name() == "nozzle" && st.takes() == Some(Seat::Head);
+    a.axial.reference = AxialRef::HostFrom;
+    a.axial.mm = if on_head { 0.0 } else { ((z - st.z_from) * 1e3).round() / 1e3 };
+    a.host = host;
+    suit_frame(r, a);
+}
+
 /// A nozzle moved from a shell to a head, or back, takes the frame its new host starts with.
 fn suit_frame(r: &Resolved, a: &mut Attachment) {
     if matches!(a.kind, AttachmentKind::Nozzle { .. })
@@ -756,6 +768,11 @@ fn storage_cmd(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
 // ---------------------------------------------------------------------------------------------
 // specs
 
+/// `vessel.place` as its spec runs it (parameters checked), for the ribbon's button.
+pub(crate) fn place_cmd(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+    solidcraft_engine::schema::run_checked_as(s, p, "vessel.place", place)
+}
+
 const PLACE: TypedContract<PlaceParams> = TypedContract::new();
 const MOVE: TypedContract<MoveParams> = TypedContract::new();
 const COPY: TypedContract<CopyParams> = TypedContract::new();
@@ -770,8 +787,7 @@ const STORAGE: TypedContract<StorageParams> = TypedContract::new();
 pub(crate) mod specs {
     use super::*;
 
-    pub const PLACE_SPEC: CommandSpec = CommandSpec::new("vessel.place", "Place", solidcraft_engine::checked!("vessel.place", place))
-        .at(TAB, "INSERT")
+    pub const PLACE_SPEC: CommandSpec = CommandSpec::new("vessel.place", "Place by Data", place_cmd)
         .icon("vessel_place")
         .enabled(has_vessel)
         .doc_only()

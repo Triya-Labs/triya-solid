@@ -386,8 +386,9 @@ fn registry_sees_the_vessel_commands_once() {
     let all = solidcraft_engine::command_specs();
     for spec in commands::COMMANDS {
         assert_eq!(all.iter().filter(|c| c.id == spec.id).count(), 1, "{}", spec.id);
-        // `vessel.regenerate` is the scripts': the ribbon has `vessel.regenerate.start`.
-        let tab = if spec.id == "vessel.regenerate" { "" } else { commands::TAB };
+        // A command with a `.start` is the scripts': the ribbon has its `.start`.
+        let scripts = commands::COMMANDS.iter().any(|c| c.id.strip_suffix(".start") == Some(spec.id));
+        let tab = if scripts { "" } else { commands::TAB };
         assert_eq!(all.iter().find(|c| c.id == spec.id).map(|c| c.tab), Some(tab), "{}", spec.id);
     }
     assert_eq!(solidcraft_engine::find_command("vessel.new").map(|c| c.label), Some("New Vessel"));

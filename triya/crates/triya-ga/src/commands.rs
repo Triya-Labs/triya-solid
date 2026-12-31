@@ -49,7 +49,11 @@ pub static COMMANDS: &[CommandSpec] = &[
          never touched; the tables, the coil bands and the orientation diagram are drawn again. One undo step of the drawing. Same parameters as \
          vessel.ga.generate (but fresh) → drawing, sheets, views, made, replaced, kept, left_out, warnings",
     ),
-    CommandSpec::new("vessel.ga.export", "Export GA Drawing", export).at(TAB, "INSPECT").icon("vessel_ga_export").noundo().enabled(has_drawing).params(
+    CommandSpec::new("vessel.ga.export.start", "Export GA Drawing", export_start).at(TAB, "INSPECT").icon("vessel_ga_export").noundo().enabled(has_drawing).params(
+        "In the app window, without parameters: the window asks where to write the drawing set's PDF → started: true. With parameters, or \
+         without a window (a script, MCP): vessel.ga.export, with its reply",
+    ),
+    CommandSpec::new("vessel.ga.export", "Export GA Drawing to a File", export).icon("vessel_ga_export").noundo().enabled(has_drawing).params(
         "format?: pdf|dxf|svg|png|json (default: from the path's extension, else pdf; json = the analytic sheet the layout comes \
          from); path?: where to write it (desktop path; in the browser `/downloads/<name>` becomes a download; required for pdf and \
          png); sheet?: ga|orientation|setting|tubesheet|baffles|bundle|nozzles|supports|a sheet's id or name (default ga; a pdf without one \
@@ -184,6 +188,11 @@ fn generate_start(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value
     if plain && window::ask() { Ok(json!({"started": true})) } else { compose_cmd(s, p, "vessel.ga.generate.start", false) }
 }
 
+fn export_start(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+    use triya_vessel::commands::window;
+    if window::leave(window::Ask::ExportDrawing, p) { Ok(json!({"started": true})) } else { export(s, p) }
+}
+
 fn update(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     let cmd = "vessel.ga.update";
     if p.get("fresh").is_some_and(|v| v.as_bool() == Some(true)) {
@@ -313,7 +322,10 @@ mod tests {
     #[test]
     fn commands_are_named_and_on_the_vessel_tab() {
         let ids: Vec<&str> = COMMANDS.iter().map(|c| c.id).collect();
-        assert_eq!(ids, ["vessel.ga.generate.start", "vessel.ga.generate", "vessel.ga.update", "vessel.ga.export", "vessel.ga.preview"]);
+        assert_eq!(
+            ids,
+            ["vessel.ga.generate.start", "vessel.ga.generate", "vessel.ga.update", "vessel.ga.export.start", "vessel.ga.export", "vessel.ga.preview"]
+        );
         assert!(triya_drawing::commands::SHEET_KEY.starts_with("in.openengtools.triya."));
     }
 }

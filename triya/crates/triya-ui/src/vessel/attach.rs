@@ -29,7 +29,7 @@ pub fn owner_of(body: &str) -> Option<&str> {
 }
 
 /// The body the 3D selection names first, if any.
-fn selected_body(app: &SolveApp) -> Option<String> {
+pub(super) fn selected_body(app: &SolveApp) -> Option<String> {
     use solidcraft_engine::Sel;
     app.session.selection.iter().find_map(|s| match s {
         Sel::Body { name } => Some(name.clone()),
@@ -146,7 +146,8 @@ pub fn show(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui) {
         ui.checkbox(&mut follow, "Follow 3D selection").on_hover_text("Picking a vessel body in the view selects its element or attachment here");
         p.no_follow = !follow;
         let mut snap = !p.no_snap;
-        ui.checkbox(&mut snap, "Snap angles").on_hover_text("22.5° on shells, 5° on heads");
+        ui.checkbox(&mut snap, "Snap angles")
+            .on_hover_text("The arrows beside an angle step 22.5° on shells and 5° on heads (a typed angle is kept as typed)");
         p.no_snap = !snap;
     });
     egui::ScrollArea::both().id_salt("triya_attach_rows").max_height(280.0).show(ui, |ui| {
@@ -279,7 +280,7 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
         row(ui, "Angle", "", |ui| {
             let key = format!("{}/angle_deg", a.id);
             if let Some(Some(x)) = p.num_field(ui, &key, Some(a.angle_deg), "deg", 52.0) {
-                ed.set(&["angle_deg"], Some(json!(edits::snap(x, step))));
+                ed.set(&["angle_deg"], Some(json!(x.rem_euclid(360.0))));
             }
             let by = if step > 0.0 { step } else { 1.0 };
             if ui.small_button("<").on_hover_text(format!("−{}°", fmt_num(by))).clicked() {
@@ -289,7 +290,7 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
                 ed.set(&["angle_deg"], Some(json!(edits::snap(a.angle_deg + by, step))));
             }
             if step > 0.0 {
-                ui.label(RichText::new(format!("snaps to {}°", fmt_num(step))).color(t.text_dim).size(11.0));
+                ui.label(RichText::new(format!("< > step {}°", fmt_num(step))).color(t.text_dim).size(11.0));
             }
         });
         row(ui, "Frame", "", |ui| {

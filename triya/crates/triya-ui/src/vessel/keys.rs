@@ -168,6 +168,9 @@ pub fn show_map(p: &mut VesselPanel, app: &SolveApp, ctx: &egui::Context) {
             ui.label(RichText::new("Esc").strong());
             ui.label("End the place tool or a drag");
             ui.end_row();
+            ui.label(RichText::new("Delete").strong());
+            ui.label("Delete the selected element or attachment");
+            ui.end_row();
             for b in &BINDINGS {
                 let taken = taken(app, b);
                 ui.label(RichText::new(b.keys).strong());
