@@ -171,12 +171,14 @@ fn no_screen_offers_solidcraft_community_links() {
     };
     let offered = || {
         let all = ["prefs:show_", "appbar:tile:", "home:", "about:", "titlebar:"].iter().flat_map(|p| scenario::handles(p));
-        all.filter(|h| ["donate", "kofi", "discord"].iter().any(|w| h.contains(w))).collect::<Vec<_>>()
+        all.map(|(h, _)| h).filter(|h| ["donate", "kofi", "discord"].iter().any(|w| h.contains(w))).collect::<Vec<_>>()
     };
 
     // The start page, then Preferences ▸ General with the section after the one that is gone.
+    app.home.open = true;
     let home = draw(&mut app);
     assert!(home.contains("About Triya Solid"), "the start page's list: {home}");
+    app.home.open = false;
     prefs::control(&mut app, &json!({"open": "General"})).unwrap();
     draw(&mut app);
     assert!(scenario::rect_of("prefs:check_now").is_some(), "the page is drawn to its end");
