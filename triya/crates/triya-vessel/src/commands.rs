@@ -263,7 +263,7 @@ fn set(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
             let on_it = a.host == id
                 && matches!(a.kind, AttachmentKind::Nozzle { .. })
                 && !doc.elements.iter().any(|e| e.id == a.host)
-                && nozzle_ids.contains(id);
+                && nozzle_ids.iter().any(|n| n == id);
             let follows = matches!(&a.kind, AttachmentKind::SkirtOpening { nozzle: Some(n), .. } if n == id);
             a.id != id && !on_it && !follows
         });

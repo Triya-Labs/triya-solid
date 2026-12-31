@@ -37,7 +37,7 @@ use crate::commands::sub;
 use crate::emit::CommandCall;
 use crate::eval::{Resolved, Station};
 use crate::ext::BomExtra;
-use crate::model::{AttachmentKind, ElementKind, NeckType, NozzlePart, Orientation, Side, VesselDoc};
+use crate::model::{Attachment, AttachmentKind, ElementKind, NeckType, NozzlePart, Orientation, Side, VesselDoc};
 use crate::nozzle::{self, NozzleGeom, PadGeom, V3, vessel_axis};
 use crate::{presets, support};
 

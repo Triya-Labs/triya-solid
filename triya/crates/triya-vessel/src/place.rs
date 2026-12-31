@@ -358,7 +358,7 @@ fn mirror_carried(g: &crate::model::Global, r: &Resolved, plane: &MirrorPlane, a
         Some(phi) => nozzle::cross(ax, nozzle::azimuth(g, phi)),
         None => ax,
     };
-    let flip = |v: V3| nozzle::sub(v, nozzle::mul(across, 2.0 * nozzle::dot(v, across)));
+    let flip = |v: nozzle::V3| nozzle::sub(v, nozzle::mul(across, 2.0 * nozzle::dot(v, across)));
     let u = flip(nozzle::neck_azimuth(g, &old, a.angle_deg));
     a.angle_deg = norm_angle(nozzle::neck_angle(g, &new, u));
     a.frame = match a.frame {
