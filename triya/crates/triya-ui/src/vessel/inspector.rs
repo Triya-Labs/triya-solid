@@ -118,22 +118,24 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
 
 fn vessel(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui, doc: &VesselDoc) {
     let t = Tokens::get();
-    egui::Grid::new("triya_vessel_head").spacing([6.0, 4.0]).show(ui, |ui| {
-        ui.label("Tag");
+    // Not a grid: its column would be as narrow as its first frame.
+    ui.horizontal(|ui| {
+        stack::row_label(ui, "Tag");
         if let Some(v) = p.text_field(ui, "vessel/id", &doc.id, "V-101", 120.0) {
             let v = v.trim().to_string();
             if !v.is_empty() {
                 p.queue(Some(Action { id: "vessel.set", params: json!({"patch": [{"op": "replace", "path": "/id", "value": v}]}) }));
             }
         }
-        ui.end_row();
-        ui.label("Title");
-        if let Some(v) = p.text_field(ui, "vessel/title", doc.title.as_deref().unwrap_or(""), "", 220.0) {
+    });
+    ui.horizontal(|ui| {
+        stack::row_label(ui, "Title");
+        let width = (ui.available_width() - 12.0).clamp(80.0, 280.0);
+        if let Some(v) = p.text_field(ui, "vessel/title", doc.title.as_deref().unwrap_or(""), "", width) {
             let v = v.trim().to_string();
             let op = if v.is_empty() { json!({"op": "remove", "path": "/title"}) } else { json!({"op": "add", "path": "/title", "value": v}) };
             p.queue(Some(Action { id: "vessel.set", params: json!({"patch": [op]}) }));
         }
-        ui.end_row();
     });
     ui.add_space(4.0);
     stack::settings(p, ui, doc);

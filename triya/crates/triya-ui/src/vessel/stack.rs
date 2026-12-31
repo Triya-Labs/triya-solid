@@ -260,6 +260,15 @@ fn opt_num(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, label: &str,
     }
 }
 
+/// The label of a row laid out without a grid, as wide on every such row.
+pub(super) fn row_label(ui: &mut egui::Ui, label: &str) {
+    let size = egui::vec2(80.0, ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.set_min_width(size.x);
+        ui.label(label);
+    });
+}
+
 pub(super) fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc, e: &Element, actions: &mut Vec<Option<Action>>) {
     let t = Tokens::get();
     ui.horizontal(|ui| {
@@ -353,7 +362,7 @@ pub(super) fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel:
         ("Description", "description", e.description.clone(), ""),
     ] {
         ui.horizontal(|ui| {
-            ui.add_sized([80.0, ui.spacing().interact_size.y], egui::Label::new(label).halign(egui::Align::Min));
+            row_label(ui, label);
             let width = (ui.available_width() - 12.0).clamp(80.0, 280.0);
             if let Some(m) = p.text_field(ui, &format!("{}/{field}", e.id), &current.unwrap_or_default(), hint, width) {
                 let v = if m.trim().is_empty() { None } else { Some(Value::from(m)) };

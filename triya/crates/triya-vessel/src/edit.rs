@@ -510,7 +510,8 @@ pub(crate) fn resolved(doc: &VesselDoc) -> solidcraft_engine::Result<Resolved> {
 /// Clear distance a new nozzle keeps from the pads and flanges of the others.
 const ROOM: f64 = 50.0;
 
-/// Move the new nozzle `a` to the first place on its host clear of the vessel's other nozzles,
+/// Move the new nozzle `a` to the first place on its host clear of the vessel's other nozzles and
+/// of the host's stiffening rings,
 /// starting where it is: round the shell at mid-length (a horizontal vessel: along its top), then
 /// at other lengths; on a head the centre, then round it, from half the radius. It stays where it is
 /// when nothing is free.
@@ -523,6 +524,12 @@ fn free_place(doc: &VesselDoc, r: &Resolved, tables: &triya_stdlib::TableSet, a:
         .filter(|x| matches!(x.kind, AttachmentKind::Nozzle { .. }))
         .filter_map(|x| nozzle::resolve(doc, r, x, tables).ok())
         .map(|g| (g.frame.at(g.frame.s_outer), reach(&g)))
+        .collect();
+    let rings: Vec<f64> = doc
+        .attachments
+        .iter()
+        .filter(|x| x.host == a.host && matches!(x.kind, AttachmentKind::StiffeningRing { .. }))
+        .map(|x| crate::support::axial_z(x, st))
         .collect();
     let mut places: Vec<Attachment> = vec![a.clone()];
     let at = |mm: f64, deg: f64, frame: Frame| {
@@ -552,7 +559,8 @@ fn free_place(doc: &VesselDoc, r: &Resolved, tables: &triya_stdlib::TableSet, a:
         }
         let g = nozzle::resolve(doc, r, &b, tables).ok()?;
         let root = g.frame.at(g.frame.s_outer);
-        others.iter().all(|(o, near)| nozzle::norm(nozzle::sub(root, *o)) >= near + reach(&g) + ROOM).then_some(b)
+        let clear_of_rings = b.frame.on_head() || rings.iter().all(|z| (crate::support::axial_z(&b, st) - z).abs() >= reach(&g) + ROOM);
+        (clear_of_rings && others.iter().all(|(o, near)| nozzle::norm(nozzle::sub(root, *o)) >= near + reach(&g) + ROOM)).then_some(b)
     });
     if let Some(b) = clear {
         *a = b;

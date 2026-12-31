@@ -265,7 +265,12 @@ fn move_(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
                     o.insert(k, x);
                 }
             }
+            let was = a.axial.reference;
             *a = serde_json::from_value(v).map_err(|e| bad(CMD, e.to_string()))?;
+            // (`from_host_mm` asks for the host's start)
+            if prm.to.as_ref().is_none_or(|t| t.from_host_mm.is_none()) {
+                keep_reference(&r, a, was);
+            }
         }
         suit_frame(&r, a);
     }
@@ -280,10 +285,23 @@ pub fn move_along(doc: &VesselDoc, r: &Resolved, a: &mut Attachment, z: f64) {
     let Some(host) = host_at(doc, r, z) else { return };
     let Some(st) = r.station(&host) else { return };
     let on_head = a.kind.name() == "nozzle" && st.takes() == Some(Seat::Head);
+    let was = a.axial.reference;
     a.axial.reference = AxialRef::HostFrom;
     a.axial.mm = if on_head { 0.0 } else { ((z - st.z_from) * 1e3).round() / 1e3 };
     a.host = host;
+    keep_reference(r, a, was);
     suit_frame(r, a);
+}
+
+/// An attachment moved to a place on a shell keeps measuring its elevation from the datum, if it did.
+fn keep_reference(r: &Resolved, a: &mut Attachment, was: AxialRef) {
+    if was == AxialRef::Datum
+        && a.axial.reference == AxialRef::HostFrom
+        && let Some(st) = r.station(&a.host).filter(|st| st.takes() != Some(Seat::Head))
+    {
+        a.axial.reference = AxialRef::Datum;
+        a.axial.mm = ((st.z_from + a.axial.mm) * 1e3).round() / 1e3;
+    }
 }
 
 /// A nozzle moved from a shell to a head, or back, takes the frame its new host starts with.

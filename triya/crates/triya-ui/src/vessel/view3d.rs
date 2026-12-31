@@ -662,6 +662,12 @@ fn screen_axis(proj: &Proj, at: V3, dir: V3) -> Option<(f32, egui::Vec2)> {
     (len > 1e-3).then(|| (len / 100.0, d / len))
 }
 
+/// Screen pixels per mm at `at` across the line of sight. A nozzle that points at the viewer shows a
+/// small part of it: a few pixels would drag its face a metre.
+fn full_scale(proj: &Proj, at: V3) -> f32 {
+    [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].iter().filter_map(|d| screen_axis(proj, at, *d)).map(|(p, _)| p).fold(0.0, f32::max)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn handles(
     p: &mut VesselPanel,
@@ -693,7 +699,8 @@ fn handles(
         if let Some(at) = side.filter(|s| view.contains(*s)) {
             painter.arrow(at, dir * 36.0, Stroke::new(2.0, t.accent));
             painter.arrow(at, -dir * 36.0, Stroke::new(2.0, t.accent));
-            let resp = knob(ctx, "elevation", at, t.accent);
+            // At the arrow's tip: its middle is where a radial nozzle's azimuth knob is.
+            let resp = knob(ctx, "elevation", at - dir * 36.0, t.accent);
             let z = elevation(r, a);
             drag(p, &resp, &sel, DragWhat::Axial, z, ctrl, |start, d| snap_to(start + f64::from(d.dot(dir)) / f64::from(ppmm), lstep));
         }
@@ -731,6 +738,7 @@ fn handles(
     // Projection arrow: along the nozzle at its face.
     if let AttachmentKind::Nozzle { projection, .. } = &a.kind
         && let Some((ppmm, dir)) = screen_axis(proj, g.frame.at(g.s_face), g.frame.dir)
+        && ppmm > 0.35 * full_scale(proj, base)
         && let Some(at) = proj.to_screen(v3(g.frame.at(g.s_face + 30.0))).filter(|s| view.contains(*s))
     {
         painter.arrow(at, dir * 30.0, Stroke::new(2.0, t.warning));

@@ -140,6 +140,18 @@ fn nozzles_added_without_a_place_do_not_run_into_each_other() {
     }
 }
 
+/// Vessel A's stiffening ring runs round the middle of E3, where a nozzle nobody placed would start.
+#[test]
+fn a_nozzle_added_without_a_place_stands_clear_of_a_stiffening_ring() {
+    let mut s = session_with(include_str!("reference/vessel-a.json"));
+    let r = run(&mut s, "vessel.attachment.add", json!({"attachment": {"kind": "nozzle", "host": "E3"}}));
+    let mm = |id: &str| find(&r["doc"], "attachments", id)["axial"]["mm"].as_f64().unwrap();
+    let ring = find(&r["doc"], "attachments", "R1");
+    assert_eq!((ring["host"].as_str(), ring["axial"]["ref"].as_str()), (Some("E3"), Some("host_from")));
+    let (nozzle, ring) = (mm(r["id"].as_str().unwrap()), mm("R1"));
+    assert!((nozzle - ring).abs() > 150.0, "nozzle at {nozzle}, ring at {ring}");
+}
+
 #[test]
 fn add_support_sizes_from_the_presets() {
     // Vessel B without its saddles: two saddles at a fifth of the TL–TL from each TL.
