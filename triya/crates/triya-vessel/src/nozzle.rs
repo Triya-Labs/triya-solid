@@ -1214,7 +1214,7 @@ fn check_flange(a: &Attachment, mut g: NozzleFlangeGeom, neck_od: f64, wall: f64
 
 /// Where the line `o + s·dir` leaves the host's surface `off`, from `from` inside it (`from` where
 /// it is outside already): by halving, as what is inside a wall has no hollows.
-pub(crate) fn leaves(host: &Station, ax: V3, o: V3, dir: V3, from: f64, off: f64) -> Option<f64> {
+fn leaves(host: &Station, ax: V3, o: V3, dir: V3, from: f64, off: f64) -> Option<f64> {
     let outside = |s: f64| surface_at(host, ax, add(o, mul(dir, s)), off).map(|v| v >= 0.0);
     if outside(from)? {
         return Some(from);

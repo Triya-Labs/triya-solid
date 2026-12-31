@@ -20,7 +20,8 @@ use super::units::Units;
 use super::workspace::{publish, toggle};
 
 /// Room beside the drawing for the sizes, above it for the flange's and under it for a caption.
-const SIDE: f32 = 70.0;
+const LEFT: f32 = 82.0;
+const RIGHT: f32 = 70.0;
 const TOP: f32 = 20.0;
 const BOTTOM: f32 = 16.0;
 /// A size and the word under it.
@@ -288,7 +289,7 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
     let (text, dim, accent) = (ink(t.text), ink(t.text_dim), ink(t.accent));
     let (g, s) = (&d.g, &d.s);
     let f = &g.frame;
-    let inner = Rect::from_min_max(rect.min + vec2(SIDE, TOP), rect.max - vec2(SIDE, BOTTOM));
+    let inner = Rect::from_min_max(rect.min + vec2(LEFT, TOP), rect.max - vec2(RIGHT, BOTTOM));
     let v = View::fit(inner, s);
     let typed = |names: &[&str]| typing.is_some_and(|k| names.iter().any(|n| k.starts_with(n)));
 
@@ -430,7 +431,7 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
     let (lo, hi) = (rect.top() + 2.0, rect.bottom() - 2.0);
     spread(&mut left, lo, hi);
     spread(&mut right, lo, hi);
-    for (sizes, x, align) in [(&left, rect.left() + SIDE - 14.0, Align2::RIGHT_CENTER), (&right, line_x + 6.0, Align2::LEFT_CENTER)] {
+    for (sizes, x, align) in [(&left, rect.left() + LEFT - 14.0, Align2::RIGHT_CENTER), (&right, line_x + 6.0, Align2::LEFT_CENTER)] {
         for z in sizes {
             let c = if z.on { accent } else { text };
             let mut y = z.y - z.height() / 2.0 + VALUE / 2.0 + 1.0;

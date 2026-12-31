@@ -20,7 +20,8 @@ use crate::detail::{self, nut_size, stud_protrusion};
 use crate::eval::{Resolved, Station};
 use crate::model::{Attachment, AttachmentKind, NozzleAttach, VesselDoc};
 use crate::nozzle::{
-    self, NozzleGeom, PadGeom, V3, add, cross, dot, flange_x, leaves, mul, perpendiculars, sub, surface_at, tell_tales, unit, vessel_axis,
+    self, NozzleFrame, NozzleGeom, PadGeom, V3, add, cross, dot, flange_x, mul, perpendiculars, sub, surface_at, tell_tales, unit, vessel_axis,
+    wall_beside,
 };
 use crate::{Result, VesselError};
 
@@ -278,6 +279,47 @@ impl Plane<'_> {
     }
 }
 
+/// Where the line through `o` along the nozzle leaves the surface `off`, sought all the way down to
+/// where the nozzle is cut from, or where it comes nearest it, `near` it at most (a tangential
+/// neck's side touches it).
+fn touches(host: &Station, ax: V3, o: V3, f: &NozzleFrame, off: f64, near: f64) -> Option<f64> {
+    let v = |s: f64| surface_at(host, ax, add(o, mul(f.dir, s)), off).filter(|v| v.is_finite());
+    let low = f.s_cavity.min(0.0);
+    let step = (f.s_outer - low) / 256.0;
+    let mut least: Option<(f64, f64)> = None;
+    for i in 0..=256 {
+        let s = f.s_outer - step * f64::from(i);
+        if let Some(v) = v(s)
+            && least.is_none_or(|(least, _)| v < least)
+        {
+            least = Some((v, s));
+        }
+        if least.is_some_and(|(v, _)| v < 0.0) {
+            break;
+        }
+    }
+    let (mut at, mut s) = least?;
+    if at >= 0.0 {
+        // The least of it between the samples beside.
+        let (mut a, mut b) = (s - step, s + step);
+        for _ in 0..60 {
+            let (m, n) = (a + (b - a) / 3.0, b - (b - a) / 3.0);
+            if v(m)? < v(n)? { b = n } else { a = m }
+        }
+        s = 0.5 * (a + b);
+        at = v(s)?;
+        if at >= 0.0 {
+            return (at < near).then_some(s);
+        }
+    }
+    let (mut inside, mut outside) = (s, s + step);
+    for _ in 0..50 {
+        let m = 0.5 * (inside + outside);
+        if v(m)? < 0.0 { inside = m } else { outside = m }
+    }
+    Some(outside)
+}
+
 /// `outline` with the part between the radii `r0` and `r1` taken out, as two outlines.
 fn without(outline: &[P2], r0: f64, r1: f64) -> [Vec<P2>; 2] {
     let keep = |inside: &dyn Fn(f64) -> bool, r: f64| {
@@ -348,14 +390,21 @@ pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleG
     let f = &g.frame;
     let plane = Plane { ax, o: f.origin, d: f.dir, e, stations: &r.stations };
     // Where the line `x` from the nozzle's axis leaves the surface `off`.
-    let level = |x: f64, off: f64| leaves(host, ax, add(f.origin, mul(e, x)), f.dir, f.s_cavity, off);
+    let level = |x: f64, off: f64| {
+        let beside = mul(e, x);
+        wall_beside(&doc.global, host, g, beside, off).or_else(|| touches(host, ax, add(f.origin, beside), f, off, 0.01))
+    };
     let (ri, t) = (g.neck_id() / 2.0, host.thickness);
     // The neck's inner end at `x`: on the outside, or in line with the inside, or square further
     // in, but never short of the wall.
-    let foot = |x: f64| match g.attach {
-        NozzleAttach::SetOn => level(x, t),
-        NozzleAttach::SetIn if g.inside_projection > 0.0 => level(x, 0.0).map(|s| s.min(g.s_start)),
-        NozzleAttach::SetIn => level(x, 0.0),
+    // (the wide foot of an outlet on a tangential one hangs over the shell's side)
+    let foot = |x: f64| {
+        let wall = |off: f64| level(x, off).or_else(|| touches(host, ax, add(f.origin, mul(e, x)), f, off, g.neck_od));
+        match g.attach {
+            NozzleAttach::SetOn => wall(t),
+            NozzleAttach::SetIn if g.inside_projection > 0.0 => wall(0.0).map(|s| s.min(g.s_start)),
+            NozzleAttach::SetIn => wall(0.0),
+        }
     };
 
     let mut areas: Vec<Area> = Vec::new();
@@ -426,6 +475,21 @@ pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleG
                 runs = vec![(from, rr - d / 2.0), (rr + d / 2.0, od / 2.0)];
             }
             for (x0, x1) in runs {
+                // (one wider than its shell ends where the shell does)
+                let on = |x: f64| level(side * x, under).is_some() && level(side * x, over).is_some();
+                let x1 = if on(x1) {
+                    x1
+                } else {
+                    let (mut a, mut b) = (x0, x1);
+                    for _ in 0..40 {
+                        let m = 0.5 * (a + b);
+                        if on(m) { a = m } else { b = m }
+                    }
+                    a
+                };
+                if x1 - x0 < 0.1 {
+                    continue;
+                }
                 let xs = (0..=12).map(|i| side * (x0 + (x1 - x0) * f64::from(i) / 12.0));
                 let edge = |off: f64| xs.clone().map(|x| level(x, off).map(|s| [x, s])).collect::<Option<Vec<P2>>>();
                 let (mut outline, up) = edge(under).zip(edge(over)).ok_or_else(|| lost("its pad"))?;
