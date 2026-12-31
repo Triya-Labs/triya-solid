@@ -69,6 +69,10 @@ the browser.
   A nozzle on a nozzle carries no more nozzles. The sleeve in the skirt follows a run that leaves square to the
   skirt. The welds at the elbow's ends have no beads. An elliptical manway's yokes, studs and gasket are typical
   proportions of its opening, not a design.
+- The section picture under a nozzle's fields cuts through the bolt holes wherever they are, and leaves
+  out a manway's davit or hinge, a vortex breaker, the welds, and an internal pipe past its first
+  straight run. The model and the detail sheet have the davit, hinge, breaker and whole pipe. A long run
+  past an elbow is drawn shorter, between break lines.
 - *Level flange faces* works on the nozzles that run along the vessel's axis on one head; couplings and
   weldolets keep their table's length.
 - Baffle and support plate holes are not drilled above 3,000 holes a plate by default (2,500 take

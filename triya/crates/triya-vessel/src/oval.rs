@@ -68,6 +68,11 @@ pub fn seat_depth(gl: &Global, host: &Station, g: &NozzleGeom) -> Option<f64> {
     Some((g.frame.s_inner - deepest).max(0.0))
 }
 
+/// Whether the neck's inner end is flat all round, for a cover.
+pub fn seated(gl: &Global, host: &Station, g: &NozzleGeom) -> bool {
+    seat_depth(gl, host, g).is_some_and(|need| (g.inside_projection + 1e-6 >= need && need > 0.0) || host.cover.is_some())
+}
+
 /// The inside projection the elliptical manway `a` starts with: its end clear of the wall all
 /// round, by 10 mm or more, so its cover seats flat (whole 5 mm).
 pub fn start_inside(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet) -> Option<f64> {
@@ -110,7 +115,7 @@ pub(crate) fn cover(gl: &Global, host: &Station, id: &str, g: &NozzleGeom, m: &M
         out.warnings.push(format!("nozzle `{id}`: an elliptical manway's cover is inside, held by its yokes; no davit or hinge"));
     }
     match seat_depth(gl, host, g) {
-        Some(need) if g.inside_projection + 1e-6 >= need && need > 0.0 || host.cover.is_some() => {}
+        _ if seated(gl, host, g) => {}
         need => {
             let need = need.map_or(String::new(), |n| format!(" ({:.0} mm or more)", (n + 0.5).ceil()));
             out.warnings

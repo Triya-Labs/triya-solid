@@ -44,6 +44,7 @@ pub mod presets;
 pub mod regen;
 pub mod samples;
 pub mod schema;
+pub mod section;
 pub mod shapes;
 pub mod step;
 pub mod storage;
@@ -85,6 +86,8 @@ impl From<VesselError> for solidcraft_engine::EngineError {
 
 #[cfg(test)]
 mod nozzle_tests;
+#[cfg(test)]
+mod section_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

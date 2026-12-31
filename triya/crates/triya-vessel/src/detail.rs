@@ -232,13 +232,18 @@ fn nozzle_gasket(a: &Attachment, g: &NozzleGeom, spec: &GasketSpec, tables: &Tab
 
 /// The gasket's section in (radius, `s`) about the nozzle axis, its sealing face at `s0`.
 fn gasket_segs(gk: &GasketGeom, s0: f64) -> Vec<Seg> {
+    polygon(&gasket_outline(gk, s0))
+}
+
+/// The corners of [`gasket_segs`].
+pub(crate) fn gasket_outline(gk: &GasketGeom, s0: f64) -> Vec<[f64; 2]> {
     if let Some((p, w, h)) = gk.ring {
         // The hexagonal envelope: widest (w) at the face, its sides at 23° toward both flat ends.
         let c = (h / 2.0) * crate::nozzle::GROOVE_SIDE_DEG.to_radians().det_tan();
         let (r, top, bot) = (p / 2.0, s0 + h / 2.0, s0 - h / 2.0);
         let half = w / 2.0;
         let flat = (half - c).max(0.2 * half);
-        return polygon(&[[r - flat, bot], [r + flat, bot], [r + half, s0], [r + flat, top], [r - flat, top], [r - half, s0]]);
+        return vec![[r - flat, bot], [r + flat, bot], [r + half, s0], [r + flat, top], [r - flat, top], [r - half, s0]];
     }
     // Stepped: each band centred on the winding's mid-plane.
     let mid = s0 + gk.thickness / 2.0;
@@ -254,7 +259,7 @@ fn gasket_segs(gk: &GasketGeom, s0: f64) -> Vec<Seg> {
     let mut pts = lower;
     pts.extend(upper);
     pts.dedup();
-    polygon(&pts)
+    pts
 }
 
 /// Bolting of a joint about an axis (`origin`, `dir`): `n` studs on the bolt circle (the first
@@ -322,13 +327,77 @@ fn tapped_bolting(
     }
 }
 
+/// The studs of a joint: their diameter, the near ring's back (the bottom of a tapped hole), the
+/// far side of the joint, and whether they have nuts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Studs {
+    pub d: f64,
+    pub back: f64,
+    pub far: f64,
+    pub nuts: bool,
+}
+
+/// What is bolted to a nozzle's flange: the gasket and what it adds to the stack (a ring joint's
+/// ring stands half its height proud of the groove), a cover's thickness, the studs.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Joint {
+    pub gasket: Option<GasketGeom>,
+    pub gap: f64,
+    pub cover: Option<f64>,
+    pub studs: Option<Studs>,
+}
+
+/// The manway whose cover closes the nozzle, if it has one.
+fn covering<'a>(manway: Option<&'a Manway>, g: &NozzleGeom) -> Option<&'a Manway> {
+    manway.filter(|m| m.cover && g.flange.is_some_and(|f| f.kind != FlangeKind::Blind))
+}
+
+/// What nozzle `a` carries on its flange.
+pub fn joint(a: &Attachment, g: &NozzleGeom, tables: &TableSet, warnings: &mut Vec<String>) -> Result<Joint> {
+    let id = a.id.as_str();
+    let AttachmentKind::Nozzle { nps, flange, manway, gasket, bolting, blind_cover, .. } = &a.kind else { return Ok(Joint::default()) };
+    let (Some(fl), Some(f)) = (flange, g.flange) else {
+        if *blind_cover {
+            warnings.push(format!("nozzle `{id}`: a blind cover needs a flange"));
+        }
+        return Ok(Joint::default());
+    };
+    // The cover: a manway's, or the blind bolted to any nozzle. It always sits on a gasket.
+    let open = f.kind != FlangeKind::Blind;
+    let covered = covering(manway.as_ref(), g).is_some() || (*blind_cover && open);
+    if *blind_cover && !open {
+        warnings.push(format!("nozzle `{id}`: its flange is a blind already; no second cover"));
+    }
+    let ring = || fl.facing == Facing::Rtj && fl.standard != FlangeStandard::En1092_1 && tables.ring_groove(nps, &fl.class.to_string()).is_some();
+    let spec = gasket.or_else(|| {
+        let kind = if ring() { GasketKind::RingJoint } else { GasketKind::SpiralWound };
+        covered.then(|| GasketSpec { kind, ..GasketSpec::default() })
+    });
+    let gasket = spec.map(|sp| nozzle_gasket(a, g, &sp, tables, warnings)).transpose()?;
+    let gap = gasket.as_ref().map_or(0.0, |k| k.thickness);
+    // (a cover is the blind of the flange's own size)
+    let cover = covered.then(|| {
+        let blind = tables.flange_in(crate::nozzle::standard_name(fl.standard), nps, &fl.class_key(), FlangeKind::Blind);
+        blind.map_or(f.mating_thk, |b| b.thickness)
+    });
+    let studs = match bolting.or_else(|| (*blind_cover && open).then(crate::model::Bolting::default)) {
+        Some(b) => {
+            let d = b.stud_dia_mm.unwrap_or(f.bolt_d);
+            if !(d < f.mating_hole) || (f.tapped.is_some() && d > f.bolt_hole) {
+                return Err(invalid(id, format!("studs of {d} mm do not go in the {} mm holes", f.bolt_hole)));
+            }
+            let (face, back) = f.ring(g.s_face);
+            let far = g.s_face + gap + cover.unwrap_or(f.mating_thk + f.rf_h);
+            Some(Studs { d, back: f.tapped.map_or(back, |deep| face - deep), far, nuts: b.nuts })
+        }
+        None => None,
+    };
+    Ok(Joint { gasket, gap, cover, studs })
+}
+
 /// A nozzle's details.
 fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom, tables: &TableSet) -> Result<Option<SupportGeom>> {
-    let AttachmentKind::Nozzle { nps, flange: fl, manway, internal, vortex_breaker, gasket, bolting: bolts, neck_type, fitting, blind_cover, .. } =
-        &a.kind
-    else {
-        return Ok(None);
-    };
+    let AttachmentKind::Nozzle { manway, internal, vortex_breaker, neck_type, fitting, gasket, .. } = &a.kind else { return Ok(None) };
     let host = r.station(&g.host).ok_or_else(|| invalid(&a.id, "no host"))?;
     let mut out = SupportGeom {
         id: detail_id(&a.id),
@@ -350,48 +419,17 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
     let neck = g;
     let g = neck.tip();
     let x = flange_x(doc, g);
-    // The cover: a manway's, or the blind bolted to any nozzle. It always sits on a gasket.
-    let open = g.flange.is_some_and(|f| f.kind != FlangeKind::Blind);
-    let of_manway = manway.filter(|m| m.cover && open);
-    let covered = of_manway.is_some() || (*blind_cover && open);
-    if *blind_cover && !open {
-        out.warnings.push(format!("nozzle `{id}`: its flange is a blind already; no second cover"));
-    }
-    let ring = || {
-        fl.as_ref().is_some_and(|f| {
-            f.facing == Facing::Rtj && f.standard != FlangeStandard::En1092_1 && tables.ring_groove(nps, &f.class.to_string()).is_some()
-        })
-    };
-    let spec = gasket.or_else(|| {
-        let kind = if ring() { GasketKind::RingJoint } else { GasketKind::SpiralWound };
-        covered.then(|| GasketSpec { kind, ..GasketSpec::default() })
-    });
-    let bolts = bolts.or_else(|| (*blind_cover && open).then(crate::model::Bolting::default));
-    let gk = match spec {
-        Some(sp) if g.flange.is_some() => Some(nozzle_gasket(a, g, &sp, tables, &mut out.warnings)?),
-        _ => None,
-    };
-    // What the joint stacks on the face: the gasket's thickness (a ring joint's ring stands half
-    // its height proud of the groove).
-    let gap = gk.as_ref().map_or(0.0, |k| k.thickness);
+    let of_manway = covering(manway.as_ref(), g);
+    let Joint { gasket: gk, gap, cover: far_thk, studs } = joint(a, g, tables, &mut out.warnings)?;
     if let Some(k) = &gk {
         out.parts.push(axis_ring(&name(id, "gasket"), &k.what, g, x, &gasket_segs(k, g.s_face)));
     }
     // The cover (a blind on the gasket).
-    let mut far_thk = None;
-    if let (true, Some(f), Some(fl)) = (covered, g.flange, fl.as_ref()) {
-        let blind = tables.flange_in(crate::nozzle::standard_name(fl.standard), nps, &fl.class_key(), FlangeKind::Blind);
-        let thk = blind.map_or(f.mating_thk, |b| b.thickness);
+    if let (Some(thk), Some(f)) = (far_thk, g.flange) {
         let s0 = g.s_face + gap;
         let body = name(id, "cover");
-        let mut p = rod(
-            &body,
-            &format!("{} cover OD {} x {thk}", of_manway.as_ref().map_or("blind", kind_word), f.od),
-            g.frame.at(s0),
-            g.frame.dir,
-            f.od / 2.0,
-            thk,
-        );
+        let mut p =
+            rod(&body, &format!("{} cover OD {} x {thk}", of_manway.map_or("blind", kind_word), f.od), g.frame.at(s0), g.frame.dir, f.od / 2.0, thk);
         let z = cross(g.frame.dir, x);
         let n = f.bolt_count.max(1);
         let ang = f.first_hole_deg.to_radians();
@@ -406,8 +444,7 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
             p.volume -= f64::from(n - 1) * PI * f.mating_hole * f.mating_hole / 4.0 * thk;
         }
         out.parts.push(p);
-        far_thk = Some(thk);
-        if let Some(m) = &of_manway {
+        if let Some(m) = of_manway {
             manway_gear(id, g, up_across(doc, g), m, s0, thk, &mut out.parts);
         }
     }
@@ -418,21 +455,13 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
         out.warnings.push(format!("nozzle `{id}`: a davit or hinge carries a cover: give the manway `cover: true` and a flange"));
     }
     // Studs and nuts through the flange, the gasket and the cover (or a mating flange).
-    if let (Some(b), Some(f)) = (bolts, g.flange) {
-        let d = b.stud_dia_mm.unwrap_or(f.bolt_d);
-        if !(d < f.mating_hole) || (f.tapped.is_some() && d > f.bolt_hole) {
-            return Err(invalid(id, format!("studs of {d} mm do not go in the {} mm holes", f.bolt_hole)));
-        }
-        let (face, back) = f.ring(g.s_face);
-        let far = g.s_face + gap + far_thk.unwrap_or(f.mating_thk + f.rf_h);
+    if let (Some(Studs { d, back, far, nuts }), Some(f)) = (studs, g.flange) {
         let (circle, n) = (f.bolt_circle, f.bolt_count.max(1));
         let across = cross(g.frame.dir, x);
         match f.tapped {
             // Screwed into the tapped holes, a nut on the far side only.
-            Some(deep) => {
-                tapped_bolting(id, g.frame.origin, g.frame.dir, x, across, circle, n, f.first_hole_deg, d, face - deep, far, b.nuts, &mut out.parts)
-            }
-            None => bolting(id, g.frame.origin, g.frame.dir, x, across, circle, n, f.first_hole_deg, d, back, far, b.nuts, &mut out.parts),
+            Some(_) => tapped_bolting(id, g.frame.origin, g.frame.dir, x, across, circle, n, f.first_hole_deg, d, back, far, nuts, &mut out.parts),
+            None => bolting(id, g.frame.origin, g.frame.dir, x, across, circle, n, f.first_hole_deg, d, back, far, nuts, &mut out.parts),
         }
     }
     if let Some(ip) = internal {
