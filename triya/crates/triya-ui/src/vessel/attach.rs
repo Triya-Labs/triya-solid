@@ -18,6 +18,8 @@ use super::VesselPanel;
 use super::edits::{self, Action, fmt_num};
 
 const FIELD_W: f32 = 64.0;
+/// A drop-down that shares its line with others.
+const NARROW: f32 = 74.0;
 
 /// The element or attachment id a vessel body belongs to: `Vessel E2`, `Vessel N1 flange`,
 /// `Vessel SD1 base plate` → `E2`, `N1`, `SD1`.
@@ -403,6 +405,7 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     };
     ui.label("Pipe");
     ui.horizontal(|ui| {
+        ui.spacing_mut().combo_width = NARROW;
         let sizes: Vec<(String, String)> = p.pipe_sizes.iter().map(|(n, _)| (n.clone(), format!("NPS {n}"))).collect();
         let opts: Vec<(&str, &str)> = sizes.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
         if let Some(n) = pick(ui, "triya_nozzle_nps", nps, &opts) {
@@ -424,45 +427,53 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     });
     ui.end_row();
     ui.label("Flange");
-    ui.horizontal(|ui| match flange {
+    // Two lines: five controls in one run off the panel's edge on a laptop.
+    ui.vertical(|ui| match flange {
         Some(f) => {
-            let std = serde_json::to_value(f.standard).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-            if let Some(s) = pick(ui, "triya_flange_std", &std, &[("B16.5", "B16.5"), ("B16.47A", "B16.47 A"), ("B16.47B", "B16.47 B")]) {
-                ed.set(&["flange", "standard"], Some(json!(s)));
-            }
-            let class = f.class.to_string();
-            let classes = [
-                ("150", "Cl 150"),
-                ("300", "Cl 300"),
-                ("400", "Cl 400"),
-                ("600", "Cl 600"),
-                ("900", "Cl 900"),
-                ("1500", "Cl 1500"),
-                ("2500", "Cl 2500"),
-            ];
-            if let Some(c) = pick(ui, "triya_flange_class", &class, &classes)
-                && let Ok(c) = c.parse::<u32>()
-            {
-                ed.set(&["flange", "class"], Some(json!(c)));
-            }
-            let kind = serde_json::to_value(f.kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-            let kinds = [("wn", "WN"), ("so", "SO"), ("lwn", "LWN"), ("blind", "Blind"), ("lj", "LJ"), ("sw", "SW")];
-            if let Some(k) = pick(ui, "triya_flange_type", &kind, &kinds) {
-                ed.set(&["flange", "type"], Some(json!(k)));
-            }
-            let facing = serde_json::to_value(f.facing).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-            if let Some(x) = pick(ui, "triya_flange_facing", &facing, &[("rf", "RF"), ("ff", "FF"), ("rtj", "RTJ")]) {
-                ed.set(&["flange", "facing"], Some(json!(x)));
-            }
-            if ui.small_button("Weld end").on_hover_text("No flange: the pipe ends plain, to weld the piping to").clicked() {
-                ed.actions.push(edits::weld_end(ed.doc, &ed.a.id));
-            }
+            ui.spacing_mut().combo_width = NARROW;
+            ui.horizontal(|ui| {
+                let std = serde_json::to_value(f.standard).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                if let Some(s) = pick(ui, "triya_flange_std", &std, &[("B16.5", "B16.5"), ("B16.47A", "B16.47 A"), ("B16.47B", "B16.47 B")]) {
+                    ed.set(&["flange", "standard"], Some(json!(s)));
+                }
+                let class = f.class.to_string();
+                let classes = [
+                    ("150", "Cl 150"),
+                    ("300", "Cl 300"),
+                    ("400", "Cl 400"),
+                    ("600", "Cl 600"),
+                    ("900", "Cl 900"),
+                    ("1500", "Cl 1500"),
+                    ("2500", "Cl 2500"),
+                ];
+                if let Some(c) = pick(ui, "triya_flange_class", &class, &classes)
+                    && let Ok(c) = c.parse::<u32>()
+                {
+                    ed.set(&["flange", "class"], Some(json!(c)));
+                }
+                let kind = serde_json::to_value(f.kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                let kinds = [("wn", "WN"), ("so", "SO"), ("lwn", "LWN"), ("blind", "Blind"), ("lj", "LJ"), ("sw", "SW")];
+                if let Some(k) = pick(ui, "triya_flange_type", &kind, &kinds) {
+                    ed.set(&["flange", "type"], Some(json!(k)));
+                }
+            });
+            ui.horizontal(|ui| {
+                let facing = serde_json::to_value(f.facing).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                if let Some(x) = pick(ui, "triya_flange_facing", &facing, &[("rf", "RF"), ("ff", "FF"), ("rtj", "RTJ")]) {
+                    ed.set(&["flange", "facing"], Some(json!(x)));
+                }
+                if ui.small_button("Weld end").on_hover_text("No flange: the pipe ends plain, to weld the piping to").clicked() {
+                    ed.actions.push(edits::weld_end(ed.doc, &ed.a.id));
+                }
+            });
         }
         None => {
-            ui.label(if fitting.is_some() { "none (a fitting)" } else { "none: weld end" });
-            if fitting.is_none() && ui.small_button("Add flange").clicked() {
-                ed.set(&["flange"], Some(edits::default_flange(nps, 150)));
-            }
+            ui.horizontal(|ui| {
+                ui.label(if fitting.is_some() { "none (a fitting)" } else { "none: weld end" });
+                if fitting.is_none() && ui.small_button("Add flange").clicked() {
+                    ed.set(&["flange"], Some(edits::default_flange(nps, 150)));
+                }
+            });
         }
     });
     ui.end_row();
@@ -513,8 +524,22 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
             }
             ed.set(&["attach"], Some(json!(x)));
         }
+        let mut is_manway = manway.is_some();
+        if ui.checkbox(&mut is_manway, "Manway").changed() {
+            ed.set(&["manway"], is_manway.then(|| json!({"davit": false})));
+        }
+        if let Some(m) = manway {
+            let mut davit = m.davit;
+            if ui.checkbox(&mut davit, "davit").changed() {
+                ed.set(&["manway", "davit"], Some(json!(davit)));
+            }
+        }
+    });
+    ui.end_row();
+    ui.label("Pad").on_hover_text("Its width beyond the pipe, and its thickness");
+    ui.horizontal(|ui| {
         let mut has_pad = pad.is_some();
-        if ui.checkbox(&mut has_pad, "Pad").changed() {
+        if ui.checkbox(&mut has_pad, "Reinforcing pad").changed() {
             ed.set(&["pad"], has_pad.then(edits::default_pad));
         }
         if let Some(pd) = pad {
@@ -525,16 +550,6 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
             let key = format!("{}/pad/thickness_mm", ed.a.id);
             if let Some(Some(x)) = p.len_field(ui, &key, Some(pd.thickness_mm), "t", 36.0) {
                 ed.set(&["pad", "thickness_mm"], Some(json!(x)));
-            }
-        }
-        let mut is_manway = manway.is_some();
-        if ui.checkbox(&mut is_manway, "Manway").changed() {
-            ed.set(&["manway"], is_manway.then(|| json!({"davit": false})));
-        }
-        if let Some(m) = manway {
-            let mut davit = m.davit;
-            if ui.checkbox(&mut davit, "davit").changed() {
-                ed.set(&["manway", "davit"], Some(json!(davit)));
             }
         }
     });
