@@ -1,0 +1,20 @@
+{
+  "en": {
+    "ui.tab_vessel_exchanger": "Vessel / Exchanger"
+  },
+  "ar": {
+    "ui.tab_vessel_exchanger": "الأوعية / المبادلات الحرارية"
+  },
+  "he": {
+    "ui.tab_vessel_exchanger": "מכלים / מחליפי חום"
+  },
+  "ja": {
+    "ui.tab_vessel_exchanger": "容器 / 熱交換器"
+  },
+  "vi": {
+    "ui.tab_vessel_exchanger": "Bình Chứa / Trao Đổi Nhiệt"
+  },
+  "zh": {
+    "ui.tab_vessel_exchanger": "容器 / 换热器"
+  }
+}
