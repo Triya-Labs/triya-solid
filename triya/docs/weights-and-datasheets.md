@@ -134,7 +134,7 @@ browser `dir: "/downloads"` makes each file a download.
 
 ## 5. In the Vessel workspace
 
-The commands are on the VESSEL tab's INSPECT panel (import on CREATE). In the workspace
+The commands are on the Vessel / Exchanger tab's INSPECT panel (import on CREATE). In the workspace
 (`triya-ui`): the toolbar's **Export ▾** menu has BOM, material take-off (Excel, CSV), datasheet
 (CSV, Excel), STEP per component (a folder on the desktop, downloads in the browser) and
 *Import datasheet…*; **Tables ▾ → Weights and CoG** lists every case with its handbook delta

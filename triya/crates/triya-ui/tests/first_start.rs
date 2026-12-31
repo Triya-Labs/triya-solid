@@ -73,6 +73,9 @@ fn the_welcome_card_starts_the_vessel_workspace_and_stays_closed() {
     solidcraft_ui_egui::fonts::setup_bundled_fonts(&ctx);
     let mut a = app();
     triya_ui::load_prefs_or_defaults(&mut a, None);
+    // As the shells start: SolidCraft's Start page over its Model tab.
+    a.home.show(0);
+    assert_eq!(a.ui.tab, "MODEL");
     let mut panel = triya_ui::VesselPanel::default();
     let mut prompts = Prompts::new(None, "");
     assert!(prompts.welcome_open());
@@ -136,6 +139,11 @@ fn the_welcome_card_starts_the_vessel_workspace_and_stays_closed() {
     assert!(!prompts.welcome_open());
     assert_eq!(a.ui.tab, triya_vessel::commands::TAB);
     assert!(panel.gallery.open && panel.gallery.mode == triya_ui::vessel::gallery::Mode::Samples);
+    // Closing the gallery with nothing opened goes back to where the card was: the start is
+    // SolidCraft's (Start page, Model tab), not an empty Vessel tab.
+    panel.gallery.open = false;
+    frame(&mut a, &mut panel, &mut prompts, Vec::new(), &mut text);
+    assert_eq!((a.ui.tab.as_str(), a.home.open), ("MODEL", true));
     let saved = prompts.take_saved().expect("closing is remembered");
     assert!(!Prompts::new(Some(&saved), "").welcome_open());
 }
