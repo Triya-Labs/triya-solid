@@ -17,6 +17,8 @@ const REGENERATE: &str = "vessel.regenerate";
 /// A 1000 ID shell between two heads, a nozzle on the shell and one on the top head.
 fn vessel() -> Session {
     solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    // As the apps do at start: a program that doesn't say which source it evaluates with keeps no model.
+    solidcraft_engine::io::set_evaluation_source("triya-tests");
     let nozzle = |id: &str, host: &str, mm: f64, angle: f64, frame: Value| {
         json!({"id": id, "kind": "nozzle", "host": host, "axial": {"ref": "host_from", "mm": mm}, "angle_deg": angle,
             "frame": frame, "nps": "2", "schedule": "STD", "projection": {"from": "od", "mm": 150}})

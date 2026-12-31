@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-// Copied from SolidCraft v0.69.1 apps/solidcraft-cli/build_stamp.rs (MIT OR Apache-2.0, © SolidCraft contributors). Modified by Triya Solid: the repository's root is three folders up.
+// Copied from SolidCraft v0.78.0 apps/solidcraft-cli/build_stamp.rs (MIT OR Apache-2.0, © SolidCraft contributors). Modified by Triya Solid: the repository's root is three folders up.
 //! The commit and the UTC build date a program reports (Help › About, crash reports, `version`,
 //! the import caches' key), stamped into the program's own crate. The library crates below it
 //! (io, ui-egui) take them at start-up (`set_source_commit`, `help::set_build`), so a new commit

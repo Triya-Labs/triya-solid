@@ -90,7 +90,7 @@ extension slot is the one exception and is named for greppability).
 - Tests first per task: the acceptance test named in PLAN.md exists and fails before the
   implementation lands.
 - `cargo xtask ci` green; `cargo test -p triya-stdlib -p triya-vessel -p triya-drawing -p triya-ui`
-  green; `bash triya/ci/check-patch-whitelist.sh v0.69.1` green; wasm builds
+  green; `bash triya/ci/check-patch-whitelist.sh v0.78.0` green; wasm builds
   (`cargo xtask wasm`); the web app serves (`trunk serve` in `triya/apps/triya-web`) and the
   vessel regenerates in the browser for UI tasks (take a screenshot via `solidcraft-cli snapshot`
   or the control channel and look at it).
@@ -109,7 +109,7 @@ extension slot is the one exception and is named for greppability).
   `gh pr merge --squash --delete-branch`. Never push to `main` directly; never force-push `main`.
 - Commit messages: `triya(<crate>): <what>` for overlay code, `seam: <file> — <why>` for the
   rare upstream touch, `plan: …` / `docs: …` for documents. Reference PLAN task ids (`T2.3`).
-- **Upstream base: v0.69.1** (merged 2026-12-22, ADR-0002 amendment 5; v0.55.0 from 2026-12-05, v0.53.0 from 2026-12-01, v0.25.1 from 2026-10-28, v0.22.0 from 2026-10-25). The Triya 2.0 plan is `triya/PLAN-2.md`. Until the tag
+- **Upstream base: v0.78.0** (merged 2026-12-31, ADR-0002 amendment 6; v0.69.1 from 2026-12-22, v0.55.0 from 2026-12-05, v0.53.0 from 2026-12-01, v0.25.1 from 2026-10-28, v0.22.0 from 2026-10-25). The Triya 2.0 plan is `triya/PLAN-2.md`. Until the tag
   `triya-v0.1.0-beta` exists, merge an upstream release tag only when the owner asks; never
   `upstream/main` between releases. The `upstream-sync` workflow is manual-only until then.
   Recipe: `docs/sync-playbook.md` (incl. §5, re-merging the copied web shell).
@@ -124,7 +124,11 @@ extension slot is the one exception and is named for greppability).
   (the Triya CLI wrapper registers `vessel.*` then delegates to upstream's CLI; plain
   `solidcraft-cli` does not know the vessel commands); MCP: `cargo run -p triya-cli -- mcp`.
 
-## 8a. Upstream facts you will trip over (verified in v0.22.0, re-checked in v0.25.1, v0.53.0, v0.55.0 and v0.69.1; details in `docs/upstream-map.md`, newest delta first)
+## 8a. Upstream facts you will trip over (verified in v0.22.0, re-checked in v0.25.1, v0.53.0, v0.55.0, v0.69.1 and v0.78.0; details in `docs/upstream-map.md`, newest delta first)
+- v0.78.0: format `solidcraft/108`; the ribbon's `SECTIONS`/`PLACEMENTS` are in `engine/src/ribbon.rs`;
+  every app calls `io::set_evaluation_source(env!("SOLIDCRAFT_EVALUATION_SOURCE"))` (stamped by its
+  build script) or saved models are not reused; Triya's web worker messages are kinds 14 to 17; the
+  vendored `eframe` lost upstream's own hooks, and `triya` runs on plain eframe.
 - v0.69.1: format `solidcraft/98`; every app and test binary needs `solidcraft_engine_app::install()`
   before the first command lookup (a deliberate panic otherwise; `triya_ui::register` calls it, tests
   get it from the `test-support` dev-dependency); workspace dependencies are `default-features =
