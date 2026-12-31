@@ -219,7 +219,7 @@ fn nozzle_kind(m: &triya_drawing::vessel_views::VesselModel, g: &NozzleGeom) -> 
     let pad = g.pad.map(|p| format!("{}/{}", num(p.od), num(p.thickness)));
     let extras = m.attachment(&g.id).map(|a| triya_drawing::tables::nozzle_extras(a, Some(g)));
     format!(
-        "{host}|{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}|{:?}",
+        "{host}|{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}|{:?}|{:?}",
         num(g.s_face - g.frame.s_outer),
         num(g.neck_od),
         num(g.neck_wall),
