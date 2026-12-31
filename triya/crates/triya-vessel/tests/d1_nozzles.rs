@@ -131,7 +131,7 @@ fn parts_vessel() -> Value {
             {"id": "H1", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 12, "straight_flange_mm": 40}],
         "attachments": [
             radial("N1", 0.0, 700.0, "24", json!({"neck_type": "rolled", "neck_od_mm": 610, "neck_thk_mm": 12, "flange": en(10, "wn"),
-                "pad": {"width_mm": 100, "thickness_mm": 12},
+                "pad": {"width_mm": 100, "thickness_mm": 12, "halves": true},
                 "materials": {"neck": "SA-516 70", "flange": "SA-105", "pad": "SA-36", "cover": "SA-240 304"}, "manway": {"davit": true}, "bolting": {}})),
             radial("N2", 90.0, 700.0, "6", json!({"schedule": "40", "neck_type": "hub", "hub": {"thk_mm": 30, "height_mm": 40}, "flange": flange(300, "wn", "rf")})),
             radial("N3", 180.0, 700.0, "4", json!({"schedule": "80", "flange": on_lines, "blind_cover": true,
@@ -180,7 +180,7 @@ fn rolled_hub_studding_threaded_metric_and_custom_nozzles_build() {
     assert_eq!(line("N1", "neck")["material"], "SA-516 70");
     assert_eq!(line("N1", "flange wn")["material"], "SA-105");
     let pad = line("N1", "pad");
-    assert_eq!(pad["material"], "SA-36");
+    assert_eq!((&pad["material"], &pad["qty"]), (&json!("SA-36"), &json!(2)));
     // On the round shell the pad is a little more than its flat ring.
     let flat = std::f64::consts::PI / 4.0 * (810.0 * 810.0 - 610.0 * 610.0) * 12.0 * 7.85e-6;
     let kg = pad["weight_kg"].as_f64().unwrap();

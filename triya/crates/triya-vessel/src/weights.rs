@@ -276,9 +276,15 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
             nozzle_items.push(Item {
                 id: g.id.clone(),
                 body: v.and(body.clone()).filter(|_| !apart),
-                description: format!("nozzle {} pad OD {} × {}", g.id, bom::round2(p.od), p.thickness),
+                description: format!(
+                    "nozzle {} pad OD {} × {}{}",
+                    g.id,
+                    bom::round2(p.od),
+                    p.thickness,
+                    if p.halves { ", in two halves" } else { "" }
+                ),
                 material: material.clone(),
-                qty: 1,
+                qty: if p.halves { 2 } else { 1 },
                 basis: if v.is_some() { "computed" } else { "not built" },
                 volume_mm3: v,
                 // (a pad joined to a round host is more than its flat ring)
