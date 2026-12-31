@@ -54,6 +54,8 @@ const TOE_T: f64 = 10.0;
 struct Opening {
     u: [f64; 3],
     z: f64,
+    /// How far its axis passes the skirt's, across `u`.
+    offset: [f64; 3],
     r_hole: f64,
     /// The sleeve's inner end and the skirt's inside where the hole's outside meets it.
     rho_in: f64,
@@ -83,8 +85,8 @@ fn inside_radius_under(st: &Station, z0: f64, z1: f64) -> Option<f64> {
     (0..=32).filter_map(|i| st.radius_at((z0 + (z1 - z0) * f64::from(i) / 32.0).clamp(st.z_from, st.z_to))).reduce(f64::min)
 }
 
-fn openings(doc: &VesselDoc, a: &Attachment, st: &Station) -> Result<Vec<Opening>> {
-    let AttachmentKind::SkirtOpening { diameter_mm: d, sleeve_thk_mm, inside_mm, count, purpose, .. } = &a.kind else {
+fn openings(doc: &VesselDoc, r: &Resolved, a: &Attachment, st: &Station) -> Result<Vec<Opening>> {
+    let AttachmentKind::SkirtOpening { diameter_mm: d, sleeve_thk_mm, inside_mm, count, purpose, nozzle, .. } = &a.kind else {
         return Err(invalid(a, "not a skirt opening"));
     };
     if st.kind != "skirt" {
@@ -95,7 +97,30 @@ fn openings(doc: &VesselDoc, a: &Attachment, st: &Station) -> Result<Vec<Opening
     }
     let ts = sleeve_thk_mm.unwrap_or(if *purpose == OpeningPurpose::Access { 10.0 } else { 6.0 });
     let rh = d / 2.0 + ts;
-    let z = axial_z(a, st);
+    // On the run of a nozzle's elbow, or where it says itself.
+    let run = match nozzle {
+        Some(n) => Some(
+            r.crossings
+                .iter()
+                .find(|c| c.nozzle == *n && c.skirt == st.id)
+                .ok_or_else(|| invalid(a, format!("the run of `{n}` does not cross the skirt `{}`", st.id)))?,
+        ),
+        None => None,
+    };
+    let ax = crate::nozzle::vessel_axis(doc.global.orientation);
+    if let Some(c) = run {
+        if crate::nozzle::dot(c.dir, ax).abs() > 1e-6 {
+            return Err(invalid(a, format!("the run of `{}` does not leave square to the skirt; an opening cannot follow it", c.nozzle)));
+        }
+        if *count > 1 {
+            return Err(invalid(a, "an opening on a nozzle's run is one opening"));
+        }
+        if !(*d > c.od) {
+            return Err(invalid(a, format!("the opening ({d} mm) is no wider than the pipe of `{}` (OD {})", c.nozzle, c.od)));
+        }
+    }
+    let y = run.map_or(0.0, |c| c.offset);
+    let z = run.map_or_else(|| axial_z(a, st), |c| c.z);
     if !(z - rh > base_top(st) && z + rh < st.z_to) {
         return Err(invalid(a, format!("a {:.0} mm hole at {z:.0} mm does not fit between the base ring and the skirt's top", 2.0 * rh)));
     }
@@ -107,25 +132,35 @@ fn openings(doc: &VesselDoc, a: &Attachment, st: &Station) -> Result<Vec<Opening
     if f64::from(*count) * 2.0 * rh > 0.8 * 2.0 * PI * ri {
         return Err(invalid(a, "the openings overlap round the skirt"));
     }
-    let rho_wall = (ri * ri - rh * rh).sqrt();
+    if !(y.abs() + rh < 0.8 * ri) {
+        return Err(invalid(a, "the opening runs too far beside the skirt's axis"));
+    }
+    let rho_wall = (ri * ri - (y.abs() + rh).det_powi(2)).sqrt();
     let rho_in = rho_wall - inside_mm;
     if !(rho_in > 0.0) {
         return Err(invalid(a, "the sleeve reaches the axis"));
     }
-    Ok(azimuths(a.angle_deg, *count).into_iter().map(|deg| Opening { u: azimuth(&doc.global, deg), z, r_hole: rh, rho_in, rho_wall, ro }).collect())
+    if let Some(c) = run {
+        let offset = mul(crate::nozzle::cross(ax, c.dir), y);
+        return Ok(vec![Opening { u: c.dir, z, offset, r_hole: rh, rho_in, rho_wall, ro }]);
+    }
+    Ok(azimuths(a.angle_deg, *count)
+        .into_iter()
+        .map(|deg| Opening { u: azimuth(&doc.global, deg), z, offset: [0.0; 3], r_hole: rh, rho_in, rho_wall, ro })
+        .collect())
 }
 
 /// The cuts the skirt `st`'s plan ends with: one cylinder per opening through its wall.
-pub fn skirt_cuts(doc: &VesselDoc, st: &Station) -> Vec<CommandCall> {
+pub fn skirt_cuts(doc: &VesselDoc, r: &Resolved, st: &Station) -> Vec<CommandCall> {
     let ax = crate::nozzle::vessel_axis(doc.global.orientation);
     let mut out = Vec::new();
     for a in doc.attachments.iter().filter(|a| a.host == st.id && matches!(a.kind, AttachmentKind::SkirtOpening { .. })) {
-        let Ok(holes) = openings(doc, a, st) else { continue };
+        let Ok(holes) = openings(doc, r, a, st) else { continue };
         for (k, o) in holes.iter().enumerate() {
             let from = o.rho_wall - 1.0;
             out.push(CommandCall {
                 id: "solid.cylinder".into(),
-                params: json!({"radius": o.r_hole, "height": o.ro + 2.0 - from, "base": add(mul(ax, o.z), mul(o.u, from)), "axis": o.u,
+                params: json!({"radius": o.r_hole, "height": o.ro + 2.0 - from, "base": add(o.offset, add(mul(ax, o.z), mul(o.u, from))), "axis": o.u,
                     "operation": "cut", "targets": [format!("Vessel {}", st.id)], "name": format!("Vessel {} opening {} {}", st.id, a.id, k + 1)}),
             });
         }
@@ -135,22 +170,23 @@ pub fn skirt_cuts(doc: &VesselDoc, st: &Station) -> Vec<CommandCall> {
 
 /// The metal the openings take out of the skirt `st` (mm³): a cylinder of radius `r` through a
 /// wall from `ri` to `ro` (square to it), exact for a straight skirt.
-pub fn skirt_hole_volume(doc: &VesselDoc, st: &Station) -> f64 {
+pub fn skirt_hole_volume(doc: &VesselDoc, r: &Resolved, st: &Station) -> f64 {
     let mut v = 0.0;
     for a in doc.attachments.iter().filter(|a| a.host == st.id && matches!(a.kind, AttachmentKind::SkirtOpening { .. })) {
-        let Ok(holes) = openings(doc, a, st) else { continue };
+        let Ok(holes) = openings(doc, r, a, st) else { continue };
         for o in &holes {
             let (Some(ri), Some(ro)) = (st.radius_at(o.z), outside_radius(st, o.z)) else { continue };
-            v += hole_through_wall(o.r_hole, ri, ro);
+            v += hole_through_wall(o.r_hole, ri, ro, crate::nozzle::norm(o.offset));
         }
     }
     v
 }
 
-/// `∫ 2√(r²−y²)·(√(ro²−y²) − √(ri²−y²)) dy` over `−r … r`, with `y = r sin θ` (Simpson).
-pub fn hole_through_wall(r: f64, ri: f64, ro: f64) -> f64 {
+/// `∫ 2√(r²−y²)·(√(ro²−(y+c)²) − √(ri²−(y+c)²)) dy` over `−r … r`, with `y = r sin θ` (Simpson);
+/// `c` is how far the hole's axis passes the wall's.
+pub fn hole_through_wall(r: f64, ri: f64, ro: f64, c: f64) -> f64 {
     let f = |th: f64| {
-        let y = r * th.det_sin();
+        let y = r * th.det_sin() + c;
         2.0 * r * r * th.det_cos().det_powi(2) * ((ro * ro - y * y).max(0.0).sqrt() - (ri * ri - y * y).max(0.0).sqrt())
     };
     let n = 256;
@@ -163,10 +199,10 @@ pub fn hole_through_wall(r: f64, ri: f64, ro: f64) -> f64 {
 }
 
 /// Skirt openings and fire-proofing.
-pub(crate) fn skirt(doc: &VesselDoc, a: &Attachment, host: &Station, g: &mut SupportGeom) -> Result<()> {
+pub(crate) fn skirt(doc: &VesselDoc, r: &Resolved, a: &Attachment, host: &Station, g: &mut SupportGeom) -> Result<()> {
     match &a.kind {
         AttachmentKind::SkirtOpening { diameter_mm: d, projection_mm, purpose, count, .. } => {
-            let holes = openings(doc, a, host)?;
+            let holes = openings(doc, r, a, host)?;
             let proj = projection_mm.unwrap_or(if *purpose == OpeningPurpose::Vent { 50.0 } else { 100.0 });
             for (k, o) in holes.iter().enumerate() {
                 let len = o.ro + proj - o.rho_in;
@@ -176,7 +212,7 @@ pub(crate) fn skirt(doc: &VesselDoc, a: &Attachment, host: &Station, g: &mut Sup
                 g.parts.push(crate::detail::pipe(
                     &name,
                     &format!("{} sleeve {od:.0} x {:.0}, {len:.0} long", purpose_label(*purpose), (od - d) / 2.0),
-                    add(mul(ax, o.z), mul(o.u, o.rho_in)),
+                    add(o.offset, add(mul(ax, o.z), mul(o.u, o.rho_in))),
                     o.u,
                     od,
                     *d,
@@ -539,11 +575,11 @@ mod tests {
     #[test]
     fn a_hole_through_a_thin_wall_is_its_area_times_the_wall() {
         // Thin wall far from the axis: π r² t.
-        let v = hole_through_wall(50.0, 10_000.0, 10_010.0);
+        let v = hole_through_wall(50.0, 10_000.0, 10_010.0, 0.0);
         assert!((v - PI * 2500.0 * 10.0).abs() < 1e-3 * v, "{v}");
         // A large hole in a small shell: off the centre line the wall is crossed obliquely, so
         // a little more than π r² t.
-        let v = hole_through_wall(250.0, 800.0, 830.0);
+        let v = hole_through_wall(250.0, 800.0, 830.0, 0.0);
         assert!(v > PI * 250.0 * 250.0 * 30.0 && v < 1.02 * PI * 250.0 * 250.0 * 30.0, "{v}");
     }
 }

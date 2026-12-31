@@ -139,7 +139,7 @@ pub fn stud(body: &str, d: f64, from: V3, dir: V3, len: f64) -> Part {
 
 /// A heavy hex nut on a stud of diameter `d`: its hexagon (a corner on `x`) less the stud's
 /// hole, sketched on the plane at `from` across `dir`, extruded its height along `dir`.
-fn nut(body: &str, d: f64, from: V3, dir: V3) -> Part {
+pub(crate) fn nut(body: &str, d: f64, from: V3, dir: V3) -> Part {
     let (af, h) = nut_size(d);
     let (e1, _) = perpendiculars(dir);
     let y = cross(dir, e1);
@@ -339,8 +339,17 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
         warnings: Vec::new(),
         unverified_table: false,
     };
-    let x = flange_x(doc, g);
     let id = a.id.as_str();
+    if g.oval.is_some() {
+        if let Some(m) = manway.filter(|m| m.cover) {
+            crate::oval::cover(&doc.global, host, id, g, &m, gasket.and_then(|k| k.thickness_mm), &mut out);
+        }
+        return Ok((!out.parts.is_empty() || !out.warnings.is_empty()).then_some(out));
+    }
+    // What is inside goes by the neck, the joint by the end the flange is on.
+    let neck = g;
+    let g = neck.tip();
+    let x = flange_x(doc, g);
     // The cover: a manway's, or the blind bolted to any nozzle. It always sits on a gasket.
     let open = g.flange.is_some_and(|f| f.kind != FlangeKind::Blind);
     let of_manway = manway.filter(|m| m.cover && open);
@@ -430,11 +439,11 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
         if fitting.is_some() || !matches!(neck_type, NeckType::Pipe | NeckType::Rolled | NeckType::Hub) {
             out.warnings.push(format!("nozzle `{id}`: an internal pipe continues a pipe neck; not built on a forged neck or fitting"));
         } else {
-            internal_pipe(doc, host, id, g, ip, &mut out)?;
+            internal_pipe(doc, host, id, neck, ip, &mut out)?;
         }
     }
     if let Some(v) = vortex_breaker {
-        vortex(doc, host, id, g, v, &mut out)?;
+        vortex(doc, host, id, neck, v, &mut out)?;
     }
     if out.parts.is_empty() {
         return Ok(None);
@@ -453,9 +462,7 @@ fn kind_word(m: &Manway) -> &'static str {
 /// The flange's sketch x (as `nozzle::flange_calls` draws it): along the vessel axis seen across
 /// the nozzle, so the first bolt hole is where the flange's is.
 fn flange_x(doc: &VesselDoc, g: &NozzleGeom) -> V3 {
-    let ax = vessel_axis(doc.global.orientation);
-    let d = g.frame.dir;
-    unit(sub(ax, mul(d, dot(ax, d)))).unwrap_or_else(|| perpendiculars(d).0)
+    crate::nozzle::flange_x(&doc.global, g)
 }
 
 /// "Up" across a nozzle: world +Z seen across its axis, else the flange's x.

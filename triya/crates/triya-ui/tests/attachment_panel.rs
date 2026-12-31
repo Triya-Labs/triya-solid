@@ -167,7 +167,23 @@ fn a_nozzles_rows_fit_the_panel() {
         set("flange", json!({"standard": "B16.5", "class": 1500, "type": "studding", "facing": "rtj"})),
         set("projection", json!({"from": "od", "mm": 150}))
     ]);
-    let cases: [(&str, serde_json::Value, &[&str]); 8] = [
+    let elbow = json!([
+        set("projection", json!({"from": "od", "mm": 1450})),
+        set("outside_elbow", json!({"turn": "azimuth", "azimuth_deg": 137.5, "angle_deg": 67.5, "radius_mm": 228.6, "run_mm": 1200.5})),
+    ]);
+    let oval = json!([
+        {"op": "remove", "path": "/attachments/0/schedule"}, {"op": "remove", "path": "/attachments/0/flange"},
+        set("neck_type", json!("rolled")), set("neck_thk_mm", json!(12.5)), set("inside_projection_mm", json!(62.5)),
+        set("oval", json!({"long_mm": 406.4, "short_mm": 304.8, "cover_thk_mm": 22.5})), set("manway", json!({})),
+        set("pad", json!({"width_mm": 100, "thickness_mm": 10})),
+    ]);
+    let cases: [(&str, serde_json::Value, &[&str]); 10] = [
+        ("an elbow and a run", elbow, &["Elbow outside", "To an angle", "on the vessel", "Own radius", "Run", "Flange"]),
+        (
+            "an elliptical manway",
+            oval,
+            &["Elliptical manway", "Opening", "long", "short", "Around the shell", "Cover inside", "thick", "Reinforcing pad"],
+        ),
         (
             "rolled plate, a flange of its own size and materials",
             rolled,
@@ -273,6 +289,56 @@ fn a_nozzles_parts_change_from_what_they_were() {
     // And back: a neck again, at a new nozzle's projection.
     let back = edit(&mut app, &|d, r| parts::set_kind(d, r, &tables, "N1", "wn"));
     assert!(back.s_face - back.frame.s_outer >= 200.0 - 1e-6, "{back:?}");
+}
+
+/// The panel's elbow, skirt opening, nozzle on a nozzle and elliptical manway, as clicks make them.
+#[test]
+fn elbows_branches_and_elliptical_manways_from_the_panel() {
+    let mut app = app_with(VESSEL_A);
+    let tables = triya_stdlib::TableSet::embedded().unwrap();
+    type Edit<'a> = &'a dyn Fn(&triya_vessel::VesselDoc, &triya_vessel::eval::Resolved) -> Option<edits::Action>;
+    let resolved = |d: &triya_vessel::VesselDoc| triya_vessel::eval::resolve_with(d, &tables).unwrap();
+    let edit = |app: &mut SolveApp, f: Edit<'_>| {
+        let d = doc(&app.session);
+        let action = f(&d, &resolved(&d)).unwrap();
+        VesselPanel::default().run(app, action).unwrap();
+        doc(&app.session)
+    };
+    let geom = |d: &triya_vessel::VesselDoc, id: &str| triya_vessel::nozzle::resolve(d, &resolved(d), d.attachment(id).unwrap(), &tables).unwrap();
+    // The bottom outlet turns, clear of the head, and leaves through the skirt.
+    let d = doc(&app.session);
+    let bottom = d.attachments.iter().find(|a| a.frame.on_head() && geom(&d, &a.id).frame.dir[2] < -0.9).unwrap().id.clone();
+    edit(&mut app, &|d, _| edits::attachment_field(d, &bottom, &["frame"], Some(json!({"type": "parallel_to_axis", "radius_mm": 0.0}))));
+    let d = edit(&mut app, &|d, r| edits::outside_elbow(d, r, &tables, &bottom, true));
+    let g = geom(&d, &bottom);
+    assert!(g.bend.is_some() && g.flange.is_none() && g.tip().flange.is_some(), "{g:?}");
+    // (the panel's rows stay in it with the skirt's too)
+    let (text, right) = page_at(&mut app, Page::Inspector, &bottom, 304.0);
+    assert!(text.contains("Elbow and run") && right <= 304.5, "{right}\n{text}");
+    let d = edit(&mut app, &|d, _| edits::attachment_field(d, &bottom, &["outside_elbow", "run_mm"], Some(json!(2500.0))));
+    let through = triya_vessel::bend::crossing(&d, &resolved(&d), &geom(&d, &bottom)).expect("the run leaves the skirt");
+    let d = edit(&mut app, &|d, _| edits::skirt_opening(d, &through, true));
+    assert!(edits::has_skirt_opening(&d, &bottom));
+    let (text, right) = page_at(&mut app, Page::Inspector, &bottom, 304.0);
+    assert!(text.contains("Opening for the run") && right <= 304.5, "{right}\n{text}");
+    // A drain on the run.
+    let n = d.attachments.len();
+    let d = edit(&mut app, &|d, _| d.attachment(&bottom).filter(|a| edits::carries(d, a)).map(|a| edits::add_on_nozzle(&a.id)));
+    let drain = d.attachments.last().unwrap().id.clone();
+    assert_eq!((d.attachments.len(), d.attachment(&drain).unwrap().host.as_str()), (n + 1, bottom.as_str()));
+    assert!(!edits::carries(&d, d.attachment(&drain).unwrap()));
+    // Without the elbow the opening goes and the drain stays; without the nozzle the drain goes too.
+    let d = edit(&mut app, &|d, r| edits::outside_elbow(d, r, &tables, &bottom, false));
+    assert!(!edits::has_skirt_opening(&d, &bottom) && d.attachment(&drain).is_some());
+    let d = edit(&mut app, &|d, _| edits::delete_attachment(d, &bottom));
+    assert!(d.attachment(&bottom).is_none() && d.attachment(&drain).is_none());
+    // To an elliptical manway, its cover on a flat seat, and back to a pipe with its flange.
+    let d = edit(&mut app, &|d, r| edits::nozzle_type(d, r, &tables, "N1", "oval"));
+    let g = geom(&d, "N1");
+    assert!(g.oval.is_some() && g.inside_projection > 0.0 && g.flange.is_none(), "{g:?}");
+    let d = edit(&mut app, &|d, r| edits::nozzle_type(d, r, &tables, "N1", "pipe"));
+    let g = geom(&d, "N1");
+    assert!(g.oval.is_none() && g.inside_projection == 0.0 && g.flange.is_some(), "{g:?}");
 }
 
 /// An attachment's elevation from the datum.

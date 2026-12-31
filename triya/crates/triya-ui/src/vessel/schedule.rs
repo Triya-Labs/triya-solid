@@ -453,7 +453,12 @@ fn row(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Resolved, a:
             }
         }
     }
-    if let Some(Some(z)) = p.len_field(ui, &key("elev"), Some(view3d::elevation(r, a)), "", 60.0) {
+    if doc.parent_nozzle(a).is_some() {
+        // On another nozzle: how far along it.
+        if let Some(Some(z)) = p.len_field(ui, &key("elev"), Some(a.axial.mm), "", 60.0) {
+            p.queue(edits::attachment_field(doc, &a.id, &["axial", "mm"], Some(json!(z))));
+        }
+    } else if let Some(Some(z)) = p.len_field(ui, &key("elev"), Some(view3d::elevation(r, a)), "", 60.0) {
         p.queue(Some(Action { id: "vessel.move", params: json!({"ids": a.id, "to": {"axial_mm": z}}) }));
     }
     if let Some(Some(ang)) = p.num_field(ui, &key("angle"), Some(a.angle_deg), "0", 44.0) {

@@ -22,6 +22,7 @@
 use solidcraft_engine_app as _; // installs the command families when the binary loads
 
 pub mod ahead;
+pub mod bend;
 pub mod bom;
 pub mod commands;
 pub mod datasheet;
@@ -35,6 +36,7 @@ pub mod model;
 pub mod mto;
 pub mod nozzle;
 pub mod outfit;
+pub mod oval;
 pub mod patch;
 pub mod place;
 pub mod presets;

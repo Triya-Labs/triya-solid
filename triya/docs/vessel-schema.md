@@ -176,6 +176,25 @@ How the frames are read (T3.3, `triya-vessel/src/nozzle.rs`):
   shell. The neck is `thk_mm` thick through the wall and `height_mm` beyond the host's outside, then
   tapers to the pipe at `bevel_deg` to the axis; the bore stays the pipe's. The hub and its taper
   must end before the flange.
+- `outside_elbow {turn, azimuth_deg, angle_deg = 90, short_radius, radius_mm?, run_mm}`: the nozzle turns
+  outside the vessel. `projection` is then to the corner, where the two centrelines meet, and `run_mm`
+  from there to the flange face or weld end. `turn` is `down`, `up`, `clockwise`, `counterclockwise`,
+  `toward_start`, `toward_end` or, for a nozzle along the vessel's axis, `azimuth` with `azimuth_deg`.
+  The centreline radius is 1.5 times the nominal size (once with `short_radius`), or `radius_mm`. Pipe,
+  rolled and hub necks only. The elbow and the run are bodies of their own (`Vessel <id> elbow
+  outside`, `Vessel <id> run`). A `skirt_opening` with `nozzle: <id>` stands where the run crosses the
+  skirt and follows it; the run must leave square to the skirt's axis.
+- **A nozzle on a nozzle**: `host` names a nozzle. `axial` is `host_from`, along that nozzle's straight pipe from
+  the outside of its host (from the end of its elbow, when it has one), and `angle_deg` turns about it: 0° is up,
+  or plant north (the vessel's right end) for an upright pipe. Frames as on a shell. One level: a nozzle
+  on a nozzle carries no more. Not on hub, studding, fitting or elliptical necks, nor on the elbow itself.
+  Deleting, copying or mirroring a nozzle takes those on it along.
+- `oval {long_mm, short_mm, long_axis: around|along, cover_thk_mm = 20}` with `neck_type: rolled` and
+  `neck_thk_mm`: an elliptical neck by its clear opening. Its pad follows it at the same width all round. `manway
+  {}` gives it a cover inside: plate, flat gasket (6 mm), two yokes with their studs and nuts. The cover seats on
+  the neck's inner end, so `inside_projection_mm` must bring that end clear of the wall all round
+  (`vessel.attachment.add` picks it). No flange, fitting, elbow or internals. The outline of the neck, the pad and the
+  cover is an ellipse whose half axes differ by the same amount as the opening's.
 - `materials {neck, flange, pad, cover}` name a part's material where it is not the attachment's
   `material` (else `global.default_material`). A neck forged with its flange has the flange's.
 
@@ -351,7 +370,7 @@ drawn dashed on the GA.
 ### 4.2 Kinds
 | kind | fields |
 |---|---|
-| `nozzle` | `nps` (e.g. `"4"`), `schedule` (`"STD"`, `"XS"`, `"80"`…) or `neck_thk_mm`, `neck_type` = `pipe`·`lwn`·`forged`·`heavy_barrel`·`rolled`·`hub` (§4), `materials`, `hub`, `flange {standard: "B16.5"|"B16.47A"|"B16.47B"|"EN1092-1"|"custom", class, type: wn|so|lwn|blind|lj|sw|th|studding, facing: rf|ff|rtj, dims?}`, `projection {from: cl|od|insulation, mm}`, `inside_projection_mm` (0), `attach` = `set_in`·`set_on`, `pad {width_mm, thickness_mm}?`, `manway {davit: bool}?`, `service` (text for the schedule). Plan-2 D1.4/D1.5: `neck_type: heavy_barrel` with `neck_od_mm`, `bore_mm`; `flange.type: lwn` (integral ring) and `lj` (behind a stub-end lap); `fitting {type: coupling, class: 3000·6000, full?} · {type: outlet, weight}` instead of a pipe neck and flange; `extra_pads [{width_mm, thickness_mm}]` stacked on `pad`; RTJ facing cuts the groove from the ring-groove table; `gasket {kind: spiral_wound·flat·ring_joint}`, `bolting {stud_dia_mm?, nuts}`; `internal {length_mm, elbow? {turn: down·up·clockwise·counterclockwise, leg_mm}, perforations? {count, dia_mm}, capped}` (internal pipe, sparger); `vortex_breaker {style: cross·plate}`; `manway {cover (true), davit·hinge, kind: manway·handhole}`. Details build as `<id>#detail`. Since 0.4: `blind_cover: true` (needs a `flange`) bolts the class's blind flange on, with a gasket (a ring joint on an `rtj` face, else spiral wound) and studs unless `gasket`/`bolting` say otherwise; `flange.holes {at: straddle (default)·on_centreline·turned, deg}` places the bolt holes (`deg` from the straddling position, counter-clockwise looking at the face); `weld_prep {angle_deg (37.5), land_mm (1.6)}` bevels the end of a nozzle without a `flange` or `fitting` (absent: cut square), with ASME B16.25's compound bevel on walls over 22 mm; `pad` and `extra_pads` take `halves: true` (two halves, 3 mm apart, parted across the vessel's axis) and `tell_tale_mm` (that hole on the vessel's axis, one in each half). A coupling or outlet with no `projection` stands as far out as its table row is long |
+| `nozzle` | `nps` (e.g. `"4"`), `schedule` (`"STD"`, `"XS"`, `"80"`…) or `neck_thk_mm`, `neck_type` = `pipe`·`lwn`·`forged`·`heavy_barrel`·`rolled`·`hub` (§4), `materials`, `hub`, `flange {standard: "B16.5"|"B16.47A"|"B16.47B"|"EN1092-1"|"custom", class, type: wn|so|lwn|blind|lj|sw|th|studding, facing: rf|ff|rtj, dims?}`, `projection {from: cl|od|insulation, mm}`, `inside_projection_mm` (0), `attach` = `set_in`·`set_on`, `pad {width_mm, thickness_mm}?`, `manway {davit: bool}?`, `outside_elbow?`, `oval?` (§4), `service` (text for the schedule). `host` is an element or another nozzle. Plan-2 D1.4/D1.5: `neck_type: heavy_barrel` with `neck_od_mm`, `bore_mm`; `flange.type: lwn` (integral ring) and `lj` (behind a stub-end lap); `fitting {type: coupling, class: 3000·6000, full?} · {type: outlet, weight}` instead of a pipe neck and flange; `extra_pads [{width_mm, thickness_mm}]` stacked on `pad`; RTJ facing cuts the groove from the ring-groove table; `gasket {kind: spiral_wound·flat·ring_joint}`, `bolting {stud_dia_mm?, nuts}`; `internal {length_mm, elbow? {turn: down·up·clockwise·counterclockwise, leg_mm}, perforations? {count, dia_mm}, capped}` (internal pipe, sparger); `vortex_breaker {style: cross·plate}`; `manway {cover (true), davit·hinge, kind: manway·handhole}`. Details build as `<id>#detail`. Since 0.4: `blind_cover: true` (needs a `flange`) bolts the class's blind flange on, with a gasket (a ring joint on an `rtj` face, else spiral wound) and studs unless `gasket`/`bolting` say otherwise; `flange.holes {at: straddle (default)·on_centreline·turned, deg}` places the bolt holes (`deg` from the straddling position, counter-clockwise looking at the face); `weld_prep {angle_deg (37.5), land_mm (1.6)}` bevels the end of a nozzle without a `flange` or `fitting` (absent: cut square), with ASME B16.25's compound bevel on walls over 22 mm; `pad` and `extra_pads` take `halves: true` (two halves, 3 mm apart, parted across the vessel's axis) and `tell_tale_mm` (that hole on the vessel's axis, one in each half). A coupling or outlet with no `projection` stands as far out as its table row is long |
 | `saddle` | `width_mm`, `height_mm` (base to vessel bottom), `contact_angle_deg` (120), `web_thk_mm`, `rib_count`, `rib_thk_mm`, `base_plate {len_mm, wid_mm, thk_mm}`, `wear_plate {thk_mm, width_mm, angle_deg}?`, `anchor_bolts {count, dia_mm}?` — host must be a cylinder on a horizontal vessel |
 | `leg` | `count` (pattern), `section` = `pipe {nps, schedule}` · `angle {size}` · `channel {size}` · `beam {height_mm, width_mm, web_mm, flange_mm, root_radius_mm?}`, `length_mm`, `attach` = `head`·`shell`, `base_plate?`, `start_angle_deg`, `pad?`, `bracing?` |
 | `bracket` | `count`, `gusset {height_mm, width_mm, thk_mm}`, `top_plate {len_mm, wid_mm, thk_mm}`, `bottom_plate?`, `bolt_holes?`, `pad {thk_mm, margin_mm?}?` |
@@ -360,7 +379,7 @@ drawn dashed on the GA.
 | `limpet_coil` | `pipe_nps`, `schedule`, `pitch_mm`, `turns` or `end_axial_mm`, `start_angle_deg`, `hand` = `rh`·`lh`, `half_pipe: true` (D1.6: a hollow half pipe, flat side on the shell) |
 | `jacket` (D1.6) | `gap_mm`, `thickness_mm`, `length_mm`: a conventional jacket shell `gap_mm` outside the host with a closure ring at each end |
 | `lifting_lug` | `style` = `longitudinal`·`circumferential`·`trunnion`·`tailing`, `plate {len_mm, height_mm, thk_mm}`, `hole_dia_mm`, `pad?`, `trunnion_pipe {nps, schedule}?` |
-| `skirt_opening` (D2) | `purpose` = `access`·`vent`·`pipe_sleeve`, `diameter_mm`, `sleeve_thk_mm?`, `projection_mm?`, `inside_mm` (0), `count` (1) — host must be a skirt |
+| `skirt_opening` (D2) | `purpose` = `access`·`vent`·`pipe_sleeve`, `diameter_mm`, `sleeve_thk_mm?`, `projection_mm?`, `inside_mm` (0), `count` (1), `nozzle?` (the nozzle whose run leaves through it, §4) — host must be a skirt |
 | `fireproofing` (D2) | `thickness_mm`, `height_mm`, `outside` (true), `inside` (true) — host must be a skirt |
 | `tray_ring` (D2) | `width_mm`, `thk_mm`, `count` (1), `spacing_mm`, `downcomer {chord_mm, height_mm, width_mm, thk_mm}?` |
 | `demister` (D2) | `thickness_mm`, `clearance_mm?`, `support_ring {width_mm, thk_mm}?`, `grid_thk_mm` (0) |

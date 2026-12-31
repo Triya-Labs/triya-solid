@@ -9,7 +9,8 @@ use serde_json::{Map, Value, json};
 use triya_stdlib::{FlangeKind, TableSet};
 use triya_vessel::eval::{Resolved, Seat};
 use triya_vessel::model::{
-    Attachment, AttachmentKind, AxialRef, ElementKind, Fitting, FlangeStandard, Frame, Global, NeckType, Orientation, ProjectionFrom, VesselDoc,
+    Attachment, AttachmentKind, Axial, AxialRef, ElementKind, Fitting, FlangeStandard, Frame, Global, NeckType, Orientation, ProjectionFrom,
+    VesselDoc,
 };
 use triya_vessel::nozzle::{self, NozzleGeom, V3, default_projection_mm, frame_fits, seat_frame};
 use triya_vessel::patch::escape;
@@ -187,6 +188,20 @@ pub fn nozzle_change(doc: &VesselDoc, r: &Resolved, tables: &TableSet, id: &str,
     let b: Attachment = serde_json::from_value(Value::Object(new.clone())).ok()?;
     let fitted = |a: &Attachment| matches!(a.kind, AttachmentKind::Nozzle { fitting: Some(_), .. });
     let studding = |a: &Attachment| matches!(&a.kind, AttachmentKind::Nozzle { flange: Some(f), .. } if f.kind == FlangeKind::Studding);
+    // An elliptical manway whose size changes: its neck still ends clear of the wall, for its cover.
+    if let AttachmentKind::Nozzle { oval: Some(_), manway: Some(m), inside_projection_mm: now, .. } = &b.kind
+        && m.cover
+        && ["oval", "manway", "neck_thk_mm"].iter().any(|k| old.get(*k) != new.get(*k))
+        && let Some(seat) = triya_vessel::oval::start_inside(doc, r, &b, tables)
+        && *now + 10.0 < seat
+    {
+        new.insert("inside_projection_mm".into(), json!(seat));
+    }
+    let elbow = |m: &Map<String, Value>| m.contains_key("outside_elbow");
+    let bent = !elbow(&old) && elbow(&new);
+    if bent && let Ok(p) = serde_json::to_value(nozzle::start_projection(doc, r, &b, tables)) {
+        new.insert("projection".into(), p);
+    }
     let sized = ["nps", "flange", "pad", "extra_pads"].iter().any(|k| old.get(*k) != new.get(*k));
     if fitted(a) || fitted(&b) || (sized && (studding(a) || studding(&b))) {
         new.insert("projection".into(), serde_json::to_value(nozzle::start_projection(doc, r, &b, tables)).ok()?);
@@ -195,13 +210,87 @@ pub fn nozzle_change(doc: &VesselDoc, r: &Resolved, tables: &TableSet, id: &str,
     let path = |k: &str| pointer(&["attachments", &js, k]);
     let mut ops: Vec<Value> = old.keys().filter(|k| !new.contains_key(*k)).map(|k| json!({"op": "remove", "path": path(k)})).collect();
     ops.extend(new.iter().filter(|(k, v)| old.get(*k) != Some(v)).map(|(k, v)| json!({"op": "add", "path": path(k), "value": v})));
+    // Without its elbow it no longer leaves through the skirt.
+    if elbow(&old) && !elbow(&new) {
+        ops.extend(remove_attachments(doc, |x| leaves_through(x, id)));
+    }
     (!ops.is_empty()).then(|| Action::set(ops))
+}
+
+/// `x` is the skirt opening that nozzle `id`'s run leaves through.
+fn leaves_through(x: &Attachment, id: &str) -> bool {
+    matches!(&x.kind, AttachmentKind::SkirtOpening { nozzle: Some(n), .. } if n == id)
+}
+
+/// Patch steps that remove the attachments `gone` names, last first.
+fn remove_attachments(doc: &VesselDoc, gone: impl Fn(&Attachment) -> bool) -> Vec<Value> {
+    let at = |j: usize| json!({"op": "remove", "path": pointer(&["attachments", &j.to_string()])});
+    doc.attachments.iter().enumerate().rev().filter(|(_, a)| gone(a)).map(|(j, _)| at(j)).collect()
+}
+
+/// `a` goes with whatever `gone` names: it is on one of those, or an opening for one's run.
+fn goes_with(doc: &VesselDoc, a: &Attachment, gone: &dyn Fn(&Attachment) -> bool) -> bool {
+    gone(a)
+        || doc.parent_nozzle(a).is_some_and(gone)
+        || matches!(&a.kind, AttachmentKind::SkirtOpening { nozzle: Some(n), .. } if doc.attachment(n).is_some_and(gone))
+}
+
+/// Give nozzle `id` an elbow outside the vessel, or take it away.
+pub fn outside_elbow(doc: &VesselDoc, r: &Resolved, tables: &TableSet, id: &str, on: bool) -> Option<Action> {
+    let a = doc.attachment(id)?;
+    let dir = nozzle::resolve(doc, r, a, tables).ok()?.frame.dir;
+    let turn = triya_vessel::bend::default_turn(doc.global.orientation, dir);
+    nozzle_change(doc, r, tables, id, |m| {
+        if !on {
+            m.remove("outside_elbow");
+            return;
+        }
+        m.insert("outside_elbow".into(), json!({"turn": turn, "run_mm": 1.0}));
+        let run = serde_json::from_value::<Attachment>(Value::Object(m.clone())).map_or(300.0, |b| triya_vessel::bend::start_run(&b));
+        m.insert("outside_elbow".into(), json!({"turn": turn, "run_mm": run}));
+    })
+}
+
+/// The opening the run of nozzle `id` leaves the skirt through: made, 25 mm clear of the pipe all
+/// round, or taken away.
+pub fn skirt_opening(doc: &VesselDoc, c: &triya_vessel::bend::Crossing, on: bool) -> Option<Action> {
+    if !on {
+        let ops = remove_attachments(doc, |x| leaves_through(x, &c.nozzle));
+        return (!ops.is_empty()).then(|| Action::set(ops));
+    }
+    let clear = ((c.od + 50.0) / 10.0).ceil() * 10.0;
+    Some(Action {
+        id: "vessel.attachment.add",
+        params: json!({"attachment": {"kind": "skirt_opening", "host": c.skirt, "purpose": "pipe_sleeve", "diameter_mm": clear,
+            "axial": {"ref": "host_from", "mm": round3(c.z - c.base)}, "nozzle": c.nozzle}}),
+    })
+}
+
+/// Whether the run of nozzle `id` has its opening in the skirt.
+pub fn has_skirt_opening(doc: &VesselDoc, id: &str) -> bool {
+    doc.attachments.iter().any(|x| leaves_through(x, id))
+}
+
+/// Whether nozzle `a` has a neck that another nozzle can sit on.
+pub fn carries(doc: &VesselDoc, a: &Attachment) -> bool {
+    let mut on = a.clone();
+    on.id = "on".into();
+    on.host = a.id.clone();
+    on.axial = Axial { reference: AxialRef::HostFrom, mm: 0.0 };
+    on.frame = Frame::Radial;
+    matches!(a.kind, AttachmentKind::Nozzle { .. }) && doc.on_nozzle(&on).is_ok()
+}
+
+/// A new nozzle on the neck of nozzle `id`: a branch about half its size, half way along.
+pub fn add_on_nozzle(id: &str) -> Action {
+    Action { id: "vessel.attachment.add", params: json!({"attachment": {"kind": "nozzle", "host": id}}) }
 }
 
 /// What a nozzle is, as the panel's Type list and the place tool name it (a neck type that has no
 /// entry there goes by its own name).
 pub fn type_of(a: &Attachment) -> String {
     match &a.kind {
+        AttachmentKind::Nozzle { oval: Some(_), .. } => "oval".into(),
         AttachmentKind::Nozzle { fitting: Some(Fitting::Coupling { .. }), .. } => "coupling".into(),
         AttachmentKind::Nozzle { fitting: Some(Fitting::Outlet { .. }), .. } => "weldolet".into(),
         AttachmentKind::Nozzle { flange: Some(f), neck_type: NeckType::Pipe, .. } if matches!(f.kind, FlangeKind::Lwn | FlangeKind::Studding) => {
@@ -280,8 +369,11 @@ fn default_hub(pipe_wall: f64) -> Value {
     json!({"thk_mm": thk, "height_mm": thk.max(50.0)})
 }
 
+/// An elliptical manway starts as 16 by 12 in clear in a 12 mm neck.
+pub const OVAL_START: (f64, f64, f64) = (406.0, 305.0, 12.0);
+
 /// Make nozzle `id` another type: `pipe`, `rolled`, `hub`, `lwn`, `heavy_barrel`, `studding`,
-/// `coupling` or `weldolet`. What the new type cannot have goes; what it needs takes its default
+/// `coupling`, `weldolet` or `oval` (an elliptical manway, 16 by 12 in). What the new type cannot have goes; what it needs takes its default
 /// (a rolled neck the pipe's own size); the size moves to the nearest one the tables have.
 pub fn nozzle_type(doc: &VesselDoc, r: &Resolved, tables: &TableSet, id: &str, to: &str) -> Option<Action> {
     let a = doc.attachment(id)?;
@@ -297,12 +389,20 @@ pub fn nozzle_type(doc: &VesselDoc, r: &Resolved, tables: &TableSet, id: &str, t
     };
     nozzle_change(doc, r, tables, id, |m| {
         let was_fitting = m.remove("fitting").is_some();
-        for k in ["neck_od_mm", "bore_mm", "hub"] {
+        for k in ["neck_od_mm", "bore_mm", "hub", "oval"] {
             m.remove(k);
         }
-        if was == "rolled" {
+        if matches!(was.as_str(), "rolled" | "oval") {
             // (its plate's thickness, not a pipe's)
             m.remove("neck_thk_mm");
+        }
+        if was == "oval" {
+            // (its cover was inside)
+            m.remove("manway");
+            m.remove("inside_projection_mm");
+        }
+        if !matches!(to, "pipe" | "rolled" | "hub") {
+            m.remove("outside_elbow");
         }
         m.insert("neck_type".into(), json!("pipe"));
         let nps = m.get("nps").and_then(Value::as_str).unwrap_or("2").to_string();
@@ -330,13 +430,26 @@ pub fn nozzle_type(doc: &VesselDoc, r: &Resolved, tables: &TableSet, id: &str, t
             m.insert("fitting".into(), f);
             return;
         }
+        if to == "oval" {
+            for k in ["flange", "gasket", "bolting", "blind_cover", "weld_prep", "internal", "vortex_breaker", "schedule"] {
+                m.remove(k);
+            }
+            let (long, short, wall) = OVAL_START;
+            m.insert("nps".into(), json!("16"));
+            m.insert("neck_type".into(), json!("rolled"));
+            m.insert("neck_thk_mm".into(), json!(wall));
+            m.insert("oval".into(), json!({"long_mm": long, "short_mm": short}));
+            m.insert("manway".into(), json!({}));
+            m.insert("attach".into(), json!("set_in"));
+            return;
+        }
         if !m.contains_key("schedule") && !m.contains_key("neck_thk_mm") {
             m.insert("schedule".into(), json!("STD"));
         }
         if was_fitting {
             m.insert("attach".into(), json!("set_in"));
         }
-        if (was_fitting || matches!(to, "lwn" | "studding")) && !m.get("flange").is_some_and(Value::is_object) {
+        if (was_fitting || was == "oval" || matches!(to, "lwn" | "studding")) && !m.get("flange").is_some_and(Value::is_object) {
             m.remove("weld_prep");
             m.insert("flange".into(), default_flange(&nps, 150));
         }
@@ -494,14 +607,7 @@ pub fn move_element(doc: &VesselDoc, r: Option<&Resolved>, id: &str, by: isize) 
 /// Delete element `id` and the attachments that sit on it (one patch, one undo step).
 pub fn delete_element(doc: &VesselDoc, r: Option<&Resolved>, id: &str) -> Option<Action> {
     let i = element_index(doc, id)?;
-    let mut ops: Vec<Value> = doc
-        .attachments
-        .iter()
-        .enumerate()
-        .rev()
-        .filter(|(_, a)| a.host == id)
-        .map(|(j, _)| json!({"op": "remove", "path": pointer(&["attachments", &j.to_string()])}))
-        .collect();
+    let mut ops = remove_attachments(doc, |a| goes_with(doc, a, &|x| x.host == id));
     ops.push(json!({"op": "remove", "path": pointer(&["elements", &i.to_string()])}));
     // The element that becomes the bottom keeps the diameter it inherited from this one.
     if i == 0
@@ -514,10 +620,10 @@ pub fn delete_element(doc: &VesselDoc, r: Option<&Resolved>, id: &str) -> Option
     Some(Action::set(ops))
 }
 
-/// Delete attachment `id`.
+/// Delete attachment `id`, with the nozzles on it and the skirt opening of its run.
 pub fn delete_attachment(doc: &VesselDoc, id: &str) -> Option<Action> {
-    let j = attachment_index(doc, id)?;
-    Some(Action::set(vec![json!({"op": "remove", "path": pointer(&["attachments", &j.to_string()])})]))
+    attachment_index(doc, id)?;
+    Some(Action::set(remove_attachments(doc, |a| goes_with(doc, a, &|x| x.id == id))))
 }
 
 /// Delete attachment `id` of `doc`, when there is a document.
@@ -598,7 +704,8 @@ pub fn projection_from(doc: &VesselDoc, r: &Resolved, tables: &TableSet, a: &Att
         "insulation" => g.frame.s_outer + doc.global.insulation_thickness_mm,
         _ => g.frame.s_outer,
     };
-    Some(round3(g.s_face - start))
+    // (with an elbow: to the corner)
+    Some(round3(g.bend.as_ref().map_or(g.s_face, |b| b.s_corner) - start))
 }
 
 /// The pad a nozzle gets when one is asked for.
@@ -616,10 +723,22 @@ pub fn pad_width(od: f64, neck_od: f64) -> Option<f64> {
 pub fn rehost(doc: &VesselDoc, r: &Resolved, id: &str, host: &str) -> Option<Action> {
     let j = attachment_index(doc, id)?;
     let a = doc.attachments.get(j)?;
-    if a.host == host || doc.element(host).is_none() {
+    let neck = doc.element(host).is_none();
+    if a.host == host || a.id == host || (neck && !doc.attachment(host).is_some_and(|p| carries(doc, p))) {
         return None;
     }
     let js = j.to_string();
+    // To a nozzle's neck or from one: half way along the new host, straight out of it.
+    if neck || doc.parent_nozzle(a).is_some() {
+        let new = r.station(host);
+        let frame = new.map_or(Frame::Radial, |st| seat_frame(st, 0.0));
+        let mm = new.filter(|st| st.takes() != Some(Seat::Head)).map_or(0.0, |st| st.length() / 2.0);
+        return Some(Action::set(vec![
+            json!({"op": "add", "path": pointer(&["attachments", &js, "host"]), "value": host}),
+            json!({"op": "add", "path": pointer(&["attachments", &js, "axial"]), "value": {"ref": "host_from", "mm": round3(mm)}}),
+            json!({"op": "add", "path": pointer(&["attachments", &js, "frame"]), "value": frame}),
+        ]));
+    }
     let mut ops = vec![json!({"op": "add", "path": pointer(&["attachments", &js, "host"]), "value": host})];
     if a.axial.reference == AxialRef::HostFrom
         && let (Some(old), Some(new)) = (r.station(&a.host), r.station(host))

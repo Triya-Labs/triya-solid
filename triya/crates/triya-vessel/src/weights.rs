@@ -140,6 +140,15 @@ fn element_stock(e: &crate::model::Element, st: &Station) -> Stock {
     }
 }
 
+/// A measured body less the `shares` of what is joined to it.
+fn less(m: Option<(f64, Option<V3>)>, shares: Option<&Vec<(f64, Option<V3>)>>) -> Option<(f64, Option<V3>)> {
+    let (v, c) = m?;
+    let Some(shares) = shares else { return Some((v, c)) };
+    let mut parts = vec![(v, c)];
+    parts.extend(shares.iter().map(|(v, c)| (-v, *c)));
+    Some((parts.iter().map(|p| p.0).sum(), mean(&parts)))
+}
+
 /// The BOM's items with their weights and centres of gravity (regenerate first: a part not built
 /// has no measured weight and no centre).
 pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
@@ -160,7 +169,10 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
     let mut joined: BTreeMap<String, Vec<(f64, Option<V3>)>> = BTreeMap::new();
     let mut nozzle_items = Vec::new();
     let mut nozzles = Vec::new();
-    for a in doc.attachments.iter() {
+    // (a nozzle on a nozzle before that one, whose body carries its share)
+    let mut in_turn: Vec<&Attachment> = doc.attachments.iter().collect();
+    in_turn.sort_by_key(|a| doc.parent_nozzle(a).is_none());
+    for a in in_turn {
         let AttachmentKind::Nozzle { nps, schedule, neck_type, flange: fl, .. } = &a.kind else { continue };
         let part = |p: NozzlePart| {
             let material = a.part_material(p).map_or_else(|| doc.global.default_material.clone(), str::to_string);
@@ -174,9 +186,10 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
                 continue;
             }
         };
+        let end = g.tip();
         let studding = g.flange.filter(|f| f.kind == FlangeKind::Studding);
         let separate = nozzle::body_name(&g.id, "neck (separate)");
-        let host_body = format!("Vessel {}", g.host);
+        let host_body = nozzle::body_of_host(&doc, &r, &g.host, &|name| measured.contains_key(name));
         let what = match (&g.fitting, g.hub) {
             _ if studding.is_some() => format!("studding outlet {} OD {} bore {:.1}", g.id, g.neck_od, g.neck_id()),
             (None, Some(_)) => {
@@ -189,7 +202,16 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
                     (g.pipe_od - g.neck_id()) / 2.0
                 )
             }
-            _ => format!("nozzle {} neck {} × {}", g.id, g.neck_od, g.neck_wall),
+            _ => match g.oval {
+                Some(o) => format!(
+                    "nozzle {} elliptical neck {} × {} inside, {} thk",
+                    g.id,
+                    bom::round2(g.neck_id()),
+                    bom::round2(g.neck_id() - 2.0 * o.less),
+                    g.neck_wall
+                ),
+                None => format!("nozzle {} neck {} × {}", g.id, g.neck_od, g.neck_wall),
+            },
         };
         let mut rule = "pipe table: π/4·(OD²−ID²)·length";
         // A joined share sits at the middle of the neck outside the shell.
@@ -212,16 +234,17 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
                 bare.extra_pads.push(*p);
             }
             let with = if built { of(&bare) } else { None };
-            let flat = PI / 4.0 * (p.od.det_powi(2) - g.neck_od.det_powi(2)).max(0.0) * p.thickness;
+            let flat = (g.area(p.od / 2.0) - g.area(g.neck_od / 2.0)).max(0.0) * p.thickness;
             pads.push((with.zip(below).map(|(w, b)| w - b), flat, *p));
             below = with;
         }
         let (mut body, mut basis, mut volume, mut handbook, mut cog) = if let Some((v, c)) = measured.get(&separate) {
             used.insert(separate.clone());
-            (Some(separate), "measured", Some(*v), Some(g.neck_volume(nozzle::separate_from(&g))), *c)
+            let own = less(Some((*v, *c)), joined.get(&separate));
+            (Some(separate), "measured", own.map(|m| m.0), Some(g.neck_volume(nozzle::separate_from(&g))), own.and_then(|m| m.1))
         } else if built {
             if let Some(v) = below {
-                joined.entry(g.host.clone()).or_default().push((v, Some(share_at)));
+                joined.entry(host_body.clone()).or_default().push((v, Some(share_at)));
             }
             rule = "pipe table, joined: neck − bore through the wall";
             (Some(host_body), "computed", share, None, Some(share_at))
@@ -296,7 +319,39 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
                 stock: Stock::Plate { thk: p.thickness },
             });
         }
-        if let Some(f) = g.flange.as_ref().filter(|_| studding.is_none()) {
+        // The elbow and the run past it.
+        for p in crate::bend::parts(&doc.global, &g) {
+            let m = less(measured.get(&p.name).copied(), joined.get(&p.name));
+            if m.is_some() {
+                used.insert(p.name.clone());
+            }
+            let (material, density) = part(NozzlePart::Neck);
+            nozzle_items.push(Item {
+                id: g.id.clone(),
+                body: m.map(|_| p.name.clone()),
+                description: format!("nozzle {} {}", g.id, p.what),
+                material,
+                qty: 1,
+                basis: if m.is_some() { "measured" } else { "not built" },
+                volume_mm3: m.map(|m| m.0),
+                handbook_mm3: Some(p.volume),
+                handbook_rule: Some("closed form".into()),
+                density,
+                cog: m.and_then(|m| m.1),
+                kind: "nozzle".into(),
+                stock: match p.stock {
+                    Stock::Pipe { length, .. } if *neck_type != NeckType::Rolled => Stock::Pipe {
+                        od: g.pipe_od,
+                        wall: (g.pipe_od - g.neck_id()) / 2.0,
+                        length,
+                        size: schedule.as_ref().map(|sch| format!("NPS {nps} sch {sch}")),
+                    },
+                    Stock::Pipe { wall, .. } => Stock::Plate { thk: wall },
+                    other => other,
+                },
+            });
+        }
+        if let Some(f) = end.flange.as_ref().filter(|_| studding.is_none()) {
             let name = nozzle::body_name(&g.id, "flange");
             let m = measured.get(&name).copied();
             if m.is_some() {
@@ -311,7 +366,7 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
                 qty: 1,
                 basis: if m.is_some() { "measured" } else { "not built" },
                 volume_mm3: m.map(|m| m.0),
-                handbook_mm3: Some(bom::flange_volume(f, g.neck_id())),
+                handbook_mm3: Some(bom::flange_volume(f, end.neck_id())),
                 handbook_rule: Some("flange table: ring − holes + RF + hub".into()),
                 density,
                 cog: m.and_then(|m| m.1),
@@ -321,12 +376,15 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
         }
         nozzles.push(g);
     }
+    let place = |id: &str| doc.attachments.iter().position(|a| a.id == id);
+    nozzle_items.sort_by_key(|i| place(&i.id));
+    nozzles.sort_by_key(|g| place(&g.id));
     for e in &doc.elements {
         let Some(st) = r.station(&e.id) else { continue };
         let material = material_of(&e.material);
         let density = bom::density(&material);
         let name = format!("Vessel {}", e.id);
-        let shares = joined.get(&e.id).cloned().unwrap_or_default();
+        let shares = joined.get(&name).cloned().unwrap_or_default();
         let share: f64 = shares.iter().map(|x| x.0).sum();
         let m = measured.get(&name).copied();
         let v = m.map(|(v, _)| v - share);
@@ -339,7 +397,7 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
         if v.is_some() {
             used.insert(name.clone());
         }
-        let holes = crate::outfit::skirt_hole_volume(&doc, st);
+        let holes = crate::outfit::skirt_hole_volume(&doc, &r, st);
         let hb = bom::handbook_volume(e, st).map(|(v, rule)| if holes > 0.0 { (v - holes, "π·D·L·t + base ring − openings") } else { (v, rule) });
         items.push(Item {
             id: e.id.clone(),

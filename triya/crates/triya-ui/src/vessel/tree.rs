@@ -155,15 +155,19 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
                 }
             });
             for a in doc.attachments.iter().filter(|a| a.host == e.id) {
-                attachment_row(p, ui, a, &mut actions);
+                attachment_row(p, ui, a, 16.0, &mut actions);
+                // The nozzles on this one, under it.
+                for b in doc.attachments.iter().filter(|b| b.host == a.id) {
+                    attachment_row(p, ui, b, 32.0, &mut actions);
+                }
             }
         }
         // Attachments whose host is gone (a hand-edited document): still listed, to fix or delete.
-        let orphans: Vec<&Attachment> = doc.attachments.iter().filter(|a| doc.element(&a.host).is_none()).collect();
+        let orphans: Vec<&Attachment> = doc.attachments.iter().filter(|a| doc.element(&a.host).is_none() && doc.parent_nozzle(a).is_none()).collect();
         if !orphans.is_empty() {
             ui.label(RichText::new("Not on any element").color(t.warning).size(11.0));
             for a in orphans {
-                attachment_row(p, ui, a, &mut actions);
+                attachment_row(p, ui, a, 16.0, &mut actions);
             }
         }
     });
@@ -190,12 +194,13 @@ fn row(ui: &mut egui::Ui, selected: bool, text: RichText, reserve: f32) -> egui:
     .inner
 }
 
-fn attachment_row(p: &mut VesselPanel, ui: &mut egui::Ui, a: &Attachment, actions: &mut Vec<Option<Action>>) {
+/// An attachment's row, `indent` in from its element's.
+fn attachment_row(p: &mut VesselPanel, ui: &mut egui::Ui, a: &Attachment, indent: f32, actions: &mut Vec<Option<Action>>) {
     let t = Tokens::get();
     let selected = p.focus == Focus::Attachment && p.selected_attachment.as_deref() == Some(a.id.as_str());
     let r = ui
         .horizontal(|ui| {
-            ui.add_space(16.0);
+            ui.add_space(indent);
             let tags = [a.flags.boolean_failed, a.flags.unverified_table].iter().filter(|on| **on).count();
             let r = row(ui, selected, RichText::new(format!("{}  {}", mark(a), attachment_line(a))), TAG_WIDTH * tags as f32);
             if a.flags.boolean_failed {

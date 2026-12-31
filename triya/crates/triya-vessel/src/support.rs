@@ -293,7 +293,7 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
         AttachmentKind::LiftingLug { .. } => lifting_lug(doc, a, host, tables, &mut g)?,
         AttachmentKind::LimpetCoil { .. } => limpet_coil(doc, a, host, tables, &mut g)?,
         AttachmentKind::Jacket { .. } => jacket(doc, a, host, &mut g)?,
-        AttachmentKind::SkirtOpening { .. } | AttachmentKind::Fireproofing { .. } => crate::outfit::skirt(doc, a, host, &mut g)?,
+        AttachmentKind::SkirtOpening { .. } | AttachmentKind::Fireproofing { .. } => crate::outfit::skirt(doc, r, a, host, &mut g)?,
         AttachmentKind::TrayRing { .. }
         | AttachmentKind::Demister { .. }
         | AttachmentKind::Baffle { .. }

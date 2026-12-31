@@ -65,6 +65,10 @@ the browser.
   usual shop sizes (37.5° and 1.6 mm, 3 mm, 11 mm) and nothing checks them against a code. The hole is
   drilled plain, with no thread. A 3 mm gap between a pad's halves is where their weld goes; the weld
   itself is not drawn.
+- **Elbows, nozzles on nozzles and elliptical manways**: a nozzle turns once, and nothing sits on the elbow itself.
+  A nozzle on a nozzle carries no more nozzles. The sleeve in the skirt follows a run that leaves square to the
+  skirt. The welds at the elbow's ends have no beads. An elliptical manway's yokes, studs and gasket are typical
+  proportions of its opening, not a design.
 - *Level flange faces* works on the nozzles that run along the vessel's axis on one head; couplings and
   weldolets keep their table's length.
 - Baffle and support plate holes are not drilled above 3,000 holes a plate by default (2,500 take

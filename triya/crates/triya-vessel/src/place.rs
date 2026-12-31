@@ -95,6 +95,14 @@ fn picked_reply(p: &shapes::Picked) -> PickedReply {
     }
 }
 
+/// The neck of nozzle `id`, for something to go on it.
+fn on_neck(s: &Session, doc: &VesselDoc, r: &mut Resolved, id: Option<&str>) -> solidcraft_engine::Result<()> {
+    if let Some(id) = id.filter(|id| r.station(id).is_none() && doc.attachment(id).is_some()) {
+        r.add_neck(doc, &presets::tables(s)?, id);
+    }
+    Ok(())
+}
+
 fn ray_hit(cmd: &str, doc: &VesselDoc, r: &Resolved, ray: &Ray) -> solidcraft_engine::Result<shapes::Picked> {
     if !ray.origin.iter().chain(&ray.dir).all(|x| x.is_finite()) {
         return Err(bad(cmd, "`ray` must have finite `origin` and `dir`"));
@@ -171,12 +179,13 @@ fn place(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     const CMD: &str = "vessel.place";
     let prm: PlaceParams = parse(CMD, p)?;
     let (mut doc, generated) = load(s)?;
-    let r = resolved(&doc)?;
+    let mut r = resolved(&doc)?;
     let given = match &prm.attachment {
         None | Some(Value::Null) => serde_json::Map::new(),
         Some(Value::Object(o)) if o.len() <= 64 => o.clone(),
         Some(_) => return Err(bad(CMD, "`attachment` must be an object of at most 64 fields")),
     };
+    on_neck(s, &doc, &mut r, given.get("host").and_then(Value::as_str).or(prm.at.as_ref().and_then(|a| a.host.as_deref())))?;
     let kind = given.get("kind").and_then(Value::as_str).or(prm.kind.as_deref()).unwrap_or("nozzle").to_string();
     let (mut fields, picked) = match (&prm.at, &prm.ray) {
         (Some(_), Some(_)) => return Err(bad(CMD, "give `at` or `ray`, not both")),
@@ -230,7 +239,8 @@ fn move_(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     const CMD: &str = "vessel.move";
     let prm: MoveParams = parse(CMD, p)?;
     let (mut doc, generated) = load(s)?;
-    let r = resolved(&doc)?;
+    let mut r = resolved(&doc)?;
+    on_neck(s, &doc, &mut r, prm.to.as_ref().and_then(|t| t.host.as_deref()))?;
     let ids = ids_of(CMD, &doc, &prm.ids)?;
     let targets = [prm.to.is_some(), prm.ray.is_some(), prm.by.is_some()].iter().filter(|x| **x).count();
     if targets != 1 {
@@ -308,16 +318,79 @@ fn add_copies(cmd: &str, doc: &mut VesselDoc, ids: &[String], count: u32, by: &O
     let mut made = Vec::new();
     for id in ids {
         let Some(src) = doc.attachment(id).cloned() else { continue };
+        // One whose host is copied too comes with it.
+        if ids.contains(&src.host) {
+            continue;
+        }
+        let on_it = carried(doc, id);
         let mut prev = src;
         for _ in 0..count {
             let mut c = duplicate(doc, &prev);
             offset(cmd, &mut c, by)?;
             made.push(c.id.clone());
             doc.attachments.push(c.clone());
+            for child in &on_it {
+                let mut n = duplicate(doc, child);
+                n.host = c.id.clone();
+                made.push(n.id.clone());
+                doc.attachments.push(n);
+            }
+            if doc.attachments.len() > crate::model::MAX_ATTACHMENTS {
+                return Err(bad(cmd, format!("at most {} attachments", crate::model::MAX_ATTACHMENTS)));
+            }
             prev = c;
         }
     }
     Ok(made)
+}
+
+/// The nozzles that sit on the nozzle `id`.
+fn carried(doc: &VesselDoc, id: &str) -> Vec<Attachment> {
+    doc.attachments.iter().filter(|a| doc.parent_nozzle(a).is_some_and(|p| p.id == id)).cloned().collect()
+}
+
+/// A nozzle on a nozzle after both were mirrored: `now` its host's neck, `was` the one before.
+fn mirror_carried(g: &crate::model::Global, r: &Resolved, plane: &MirrorPlane, a: &mut Attachment, was: &str, now: &Resolved) {
+    let (Some(old), Some(new)) = (r.station(was).and_then(|s| s.neck), now.station(&a.host).and_then(|s| s.neck)) else { return };
+    let ax = nozzle::vessel_axis(g.orientation);
+    let across = match plane.angle_deg {
+        // The plane through the axis at that azimuth: mirrored along what is square to both.
+        Some(phi) => nozzle::cross(ax, nozzle::azimuth(g, phi)),
+        None => ax,
+    };
+    let flip = |v: V3| nozzle::sub(v, nozzle::mul(across, 2.0 * nozzle::dot(v, across)));
+    let u = flip(nozzle::neck_azimuth(g, &old, a.angle_deg));
+    a.angle_deg = norm_angle(nozzle::neck_angle(g, &new, u));
+    a.frame = match a.frame {
+        Frame::Hillside { offset_mm } => Frame::Hillside { offset_mm: -offset_mm },
+        Frame::Tangential { offset_mm } => Frame::Tangential { offset_mm: offset_mm.map(|o| -o) },
+        f => f,
+    };
+}
+
+/// An elbow's turn mirrored with its nozzle.
+fn mirror_turn(o: crate::model::Orientation, e: &mut crate::model::OutsideElbow, plane: &MirrorPlane) {
+    use crate::model::BendTurn as T;
+    let vertical = o == crate::model::Orientation::Vertical;
+    match plane.angle_deg {
+        Some(phi) => {
+            e.turn = match e.turn {
+                T::Clockwise => T::Counterclockwise,
+                T::Counterclockwise => T::Clockwise,
+                t => t,
+            };
+            e.azimuth_deg = norm_angle(2.0 * phi - e.azimuth_deg);
+        }
+        None => {
+            e.turn = match e.turn {
+                T::Down if vertical => T::Up,
+                T::Up if vertical => T::Down,
+                T::TowardStart => T::TowardEnd,
+                T::TowardEnd => T::TowardStart,
+                t => t,
+            };
+        }
+    }
 }
 
 fn copy(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
@@ -404,7 +477,18 @@ fn mirror(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     let mut out = Vec::new();
     for id in &ids {
         let Some(a) = doc.attachment(id).cloned() else { continue };
+        if ids.contains(&a.host) {
+            continue;
+        }
+        if doc.parent_nozzle(&a).is_some() {
+            return Err(bad(CMD, format!("`{id}` sits on the nozzle `{}`: mirror that one, and it comes along", a.host)));
+        }
+        let on_it = carried(&doc, id);
         let mut m = mirrored(CMD, &doc, &r, &a, &prm.about)?;
+        if let AttachmentKind::Nozzle { outside_elbow: Some(e), .. } = &mut m.kind {
+            mirror_turn(doc.global.orientation, e, &prm.about);
+        }
+        let host = if copy { None } else { Some(id.clone()) };
         if copy {
             if doc.attachments.len() >= crate::model::MAX_ATTACHMENTS {
                 return Err(bad(CMD, format!("at most {} attachments", crate::model::MAX_ATTACHMENTS)));
@@ -418,6 +502,24 @@ fn mirror(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
         } else if let Some(slot) = doc.attachments.iter_mut().find(|x| &x.id == id) {
             *slot = m;
             out.push(id.clone());
+        }
+        let host = host.or_else(|| out.last().cloned()).unwrap_or_default();
+        let mut children = Vec::new();
+        for mut c in on_it {
+            if copy {
+                c = duplicate(&doc, &c);
+                c.host = host.clone();
+                doc.attachments.push(c.clone());
+            }
+            children.push(c.id);
+        }
+        if !children.is_empty() {
+            let now = resolved(&doc)?;
+            let g = doc.global.clone();
+            for c in doc.attachments.iter_mut().filter(|c| children.contains(&c.id)) {
+                mirror_carried(&g, &r, &prm.about, c, id, &now);
+            }
+            out.extend(children);
         }
     }
     placeable(CMD, s, &doc, &out)?;
@@ -667,7 +769,9 @@ fn check(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     }
     let (envelopes, mut not_checked) = shapes::envelopes(&doc, &r, &nozzles, &tables);
     not_checked.retain(|id| !errors.iter().any(|e| &e.id == id));
-    let pairs = triya_shapes::pairs_within(&envelopes, clearance);
+    let mut pairs = triya_shapes::pairs_within(&envelopes, clearance);
+    pairs.retain(|p| !shapes::belong(&doc, &p.a, &p.b));
+    pairs.extend(shapes::flanges_near(&nozzles, clearance));
     let (clashes, near): (Vec<_>, Vec<_>) = pairs.into_iter().partition(|p| p.distance <= 1e-6);
     let to_reply = |v: Vec<triya_shapes::Pair>| v.into_iter().map(|p| PairReply { a: p.a, b: p.b, distance_mm: p.distance }).collect::<Vec<_>>();
     let mut seams = shapes::seams(&r);
@@ -677,7 +781,8 @@ fn check(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     seams.sort_by(|a, b| a.z.total_cmp(&b.z));
     let axis = shapes::axis(doc.global.orientation);
     let mut seam_near = Vec::new();
-    for g in &nozzles {
+    // (a nozzle on a nozzle is on no plate)
+    for g in nozzles.iter().filter(|g| doc.element(&g.host).is_some()) {
         for seam in &seams {
             let d = triya_shapes::seam::distance_to_circle(shapes::opening(g), axis, seam.z, seam.r) - shapes::footprint(g);
             if d < seam_clearance {

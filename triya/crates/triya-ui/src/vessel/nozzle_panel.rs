@@ -19,8 +19,8 @@ use triya_vessel::nozzle::{self, NozzleGeom, TELL_TALE_MM};
 use super::VesselPanel;
 use super::attach::{Ed, pick, text};
 use super::edits::{self, fmt_num};
-use super::nozzle_parts;
 use super::workspace::{publish, whole};
+use super::{nozzle_parts, nozzle_shapes};
 
 const LABEL_W: f32 = 84.0;
 const FIELD_W: f32 = 56.0;
@@ -67,7 +67,7 @@ pub(super) fn choose(ui: &mut egui::Ui, salt: &str, width: f32, current: &str, o
 }
 
 /// A tick box that wraps whole; the new state when it was clicked.
-fn tick(ui: &mut egui::Ui, handle: &str, on: bool, label: &str, tip: &str) -> Option<bool> {
+pub(super) fn tick(ui: &mut egui::Ui, handle: &str, on: bool, label: &str, tip: &str) -> Option<bool> {
     let mut x = on;
     let mut out = None;
     whole(ui, handle, |ui| {
@@ -136,7 +136,7 @@ impl Ctx {
 }
 
 /// The nozzle types of the panel; `forged` only where the document has it.
-const TYPES: [(&str, &str); 8] = [
+const TYPES: [(&str, &str); 9] = [
     ("pipe", "Pipe neck"),
     ("rolled", "Rolled plate neck"),
     ("hub", "Pipe with a hub"),
@@ -145,10 +145,11 @@ const TYPES: [(&str, &str); 8] = [
     ("studding", "Studding outlet"),
     ("coupling", "Coupling"),
     ("weldolet", "Weldolet"),
+    ("oval", "Elliptical manway"),
 ];
 
 pub(super) fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
-    let AttachmentKind::Nozzle { flange, fitting, service, .. } = &ed.a.kind else { return };
+    let AttachmentKind::Nozzle { flange, fitting, service, oval, .. } = &ed.a.kind else { return };
     let (Some(r), Some(tables)) = (p.resolved().cloned(), p.tables.clone()) else {
         dim(ui, "The vessel does not resolve: see its checks.");
         return;
@@ -163,6 +164,10 @@ pub(super) fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     });
     match fitting {
         Some(f) => fitting_rows(p, ui, ed, &cx, f),
+        None if oval.is_some() => {
+            nozzle_shapes::oval_rows(p, ui, ed, &cx);
+            projection_rows(p, ui, ed);
+        }
         None => {
             neck_rows(p, ui, ed, &cx);
             match flange {
@@ -170,6 +175,7 @@ pub(super) fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
                 None => weld_end_rows(p, ui, ed),
             }
             projection_rows(p, ui, ed);
+            nozzle_shapes::elbow_rows(p, ui, ed, &cx);
         }
     }
     attach_row(ui, ed, &cx);
@@ -181,7 +187,10 @@ pub(super) fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     if flange.is_some() {
         cover_rows(p, ui, ed, &cx);
     }
-    inside_rows(p, ui, ed, &cx);
+    // (nothing goes in through an elliptical manway's cover, or past another nozzle's bore)
+    if oval.is_none() && ed.doc.parent_nozzle(ed.a).is_none() {
+        inside_rows(p, ui, ed, &cx);
+    }
     level_rows(p, ui, ed, &cx);
 }
 
@@ -364,7 +373,7 @@ fn round1(x: f64) -> f64 {
 }
 
 /// A small button that wraps whole.
-fn small(ui: &mut egui::Ui, label: &str, tip: &str, handle: &str) -> bool {
+pub(super) fn small(ui: &mut egui::Ui, label: &str, tip: &str, handle: &str) -> bool {
     let r = ui.small_button(label).on_hover_text(tip);
     publish(&format!("nozzle:{handle}"), r.rect);
     r.clicked()
@@ -402,12 +411,14 @@ fn weld_end_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
 
 fn projection_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     let AttachmentKind::Nozzle { projection, inside_projection_mm, attach, .. } = &ed.a.kind else { return };
-    row(ui, "Outside projection", "Along the nozzle to its flange face, or to the pipe's end on a weld end.", |ui| {
+    let tip = "Along the nozzle to its flange face, or to the pipe's end on a weld end. With an elbow outside: to where the two centrelines meet.";
+    row(ui, "Outside projection", tip, |ui| {
         let from = code(serde_json::to_value(projection.from));
         // What the frame measures `cl` from: a head has no centreline to start at.
         let (cl, od) = match ed.a.frame {
             Frame::ParallelToAxis { .. } => ("from the tangent line", "from the head's outside"),
             Frame::HeadRadialAtR { .. } => ("from the head's surface", "from the head's outside"),
+            _ if ed.doc.parent_nozzle(ed.a).is_some() => ("from the pipe's centreline", "from the pipe's outside"),
             _ => ("from the vessel's centreline", "from the shell's outside"),
         };
         if let Some(f) = choose(ui, "triya_proj_from", 140.0, &from, &[("od", od), ("insulation", "from the insulation"), ("cl", cl)]) {
@@ -651,7 +662,7 @@ fn turns(doc: &VesselDoc, dir: nozzle::V3) -> Vec<(&'static str, &'static str)> 
 }
 
 fn inside_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx) {
-    let AttachmentKind::Nozzle { internal, vortex_breaker, neck_type, fitting, .. } = &ed.a.kind else { return };
+    let AttachmentKind::Nozzle { internal, vortex_breaker, neck_type, fitting, oval, .. } = &ed.a.kind else { return };
     let mut parts: Vec<&str> = Vec::new();
     if let Some(i) = internal {
         parts.push(if i.perforations.is_some() { "sparger" } else { "internal pipe" });
@@ -664,7 +675,7 @@ fn inside_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx
     let neck_od = cx.geom.as_ref().map_or(100.0, |g| g.neck_od);
     fold(ui, &id, "Inside the vessel", &summary, !parts.is_empty(), |ui| {
         // Only a pipe neck carries on inside.
-        if internal.is_some() || (fitting.is_none() && matches!(neck_type, NeckType::Pipe | NeckType::Rolled | NeckType::Hub)) {
+        if internal.is_some() || (fitting.is_none() && oval.is_none() && matches!(neck_type, NeckType::Pipe | NeckType::Rolled | NeckType::Hub)) {
             row(ui, "Internal pipe", "The nozzle's pipe carried on inside the vessel", |ui| {
                 if let Some(on) = tick(ui, "internal", internal.is_some(), "Pipe inside", "") {
                     ed.set(&["internal"], on.then(|| json!({"length_mm": (2.0 * neck_od).round()})));

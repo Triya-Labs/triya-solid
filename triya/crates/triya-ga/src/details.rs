@@ -47,7 +47,7 @@ const AREA_HI: P2 = P2 { x: 820.0, y: 573.0 };
 const TEXT_ROOM: f64 = 40.0;
 
 /// Cell `i`'s centre for the view and the top of the text under it.
-fn cell(i: usize) -> (P2, f64, P2) {
+pub(crate) fn cell(i: usize) -> (P2, f64, P2) {
     let (w, h) = ((AREA_HI.x - AREA_LO.x) / COLS as f64, (AREA_HI.y - AREA_LO.y) / ROWS as f64);
     let (c, r) = (i % COLS, (i / COLS) % ROWS);
     let x = AREA_LO.x + w * (c as f64 + 0.5);
@@ -57,11 +57,11 @@ fn cell(i: usize) -> (P2, f64, P2) {
 }
 
 /// The largest detail scale at which `size` (model mm) fits `room` (paper mm).
-fn fit_scale(size: P2, room: P2) -> f64 {
+pub(crate) fn fit_scale(size: P2, room: P2) -> f64 {
     DETAIL_SCALES.iter().map(|d| 1.0 / d).find(|s| size.x * s <= room.x && size.y * s <= room.y).unwrap_or(1.0 / 200.0)
 }
 
-fn unit(a: V3) -> Option<V3> {
+pub(crate) fn unit(a: V3) -> Option<V3> {
     let n = norm(a);
     (n > 1e-9 && n.is_finite()).then(|| mul(a, 1.0 / n))
 }
@@ -124,29 +124,39 @@ fn bodies_view(
 
 /// Analytic annotation of one view: fixed dimensions, labels and texts in paper mm, drawn on the
 /// view when done (so they move with it).
-struct Notes {
-    p: PaperPlotter,
+pub(crate) struct Notes {
+    pub(crate) p: PaperPlotter,
 }
 
 impl Notes {
-    fn new() -> Notes {
+    pub(crate) fn new() -> Notes {
         Notes { p: PaperPlotter::with_full_caps() }
     }
 
     /// A text (cap height 2.5 mm unless `h`), its middle at `at`.
-    fn text(&mut self, at: P2, h: f64, t: &str) {
+    pub(crate) fn text(&mut self, at: P2, h: f64, t: &str) {
         let l = Label { at, text: t.to_string(), leader: None, style: LabelStyle::Note, height: h, angle: 0.0 };
         let _ = plot::plot_label(&mut self.p, &l, &|q| q);
     }
 
+    /// A cut face: its closed outline, hatched one way or the other.
+    pub(crate) fn cut(&mut self, face: &[P2], rising: bool) {
+        use triya_drawing::plot::Plotter;
+        let angle = if rising { std::f64::consts::FRAC_PI_4 } else { -std::f64::consts::FRAC_PI_4 };
+        self.p.polyline(face, true);
+        for (a, b) in triya_drawing::hatch::lines(&[face.to_vec()], angle, 2.5).unwrap_or_default() {
+            self.p.line(a, b);
+        }
+    }
+
     /// A note at `at` with a leader to `to`.
-    fn leader(&mut self, at: P2, to: P2, t: &str) {
+    pub(crate) fn leader(&mut self, at: P2, to: P2, t: &str) {
         let l = Label { at, text: t.to_string(), leader: Some(to), style: LabelStyle::Note, height: 2.5, angle: 0.0 };
         let _ = plot::plot_label(&mut self.p, &l, &|q| q);
     }
 
     /// A linear dimension between paper points measured along `dir`, its line through `line_at`.
-    fn dim(&mut self, a: P2, b: P2, line_at: P2, dir: P2, text: String) {
+    pub(crate) fn dim(&mut self, a: P2, b: P2, line_at: P2, dir: P2, text: String) {
         let d = Dimension::linear(a, b, line_at, dir, text, "");
         let _ = plot::plot_dimension(&mut self.p, &d, &|q| q, 1.0);
     }
@@ -214,12 +224,16 @@ fn measured(
 
 /// What makes two nozzles the same detail.
 fn nozzle_kind(m: &triya_drawing::vessel_views::VesselModel, g: &NozzleGeom) -> String {
-    let host = m.r.station(&g.host).map_or("", |st| st.kind);
+    // (on another nozzle: that one's own size)
+    let host = m.r.station(&g.host).map_or(String::new(), |st| match st.neck {
+        Some(_) => format!("neck {}/{}", num(st.r_from), num(st.thickness)),
+        None => st.kind.to_string(),
+    });
     let f = g.flange.map(|f| format!("{:?}/{}/{}/{}/{}", f.kind, num(f.od), num(f.thickness), num(f.rf_d), f.lap));
     let pad = g.pad.map(|p| format!("{}/{}", num(p.od), num(p.thickness)));
     let extras = m.attachment(&g.id).map(|a| triya_drawing::tables::nozzle_extras(a, Some(g)));
     format!(
-        "{host}|{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}|{:?}|{:?}",
+        "{host}|{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
         num(g.s_face - g.frame.s_outer),
         num(g.neck_od),
         num(g.neck_wall),
@@ -232,7 +246,12 @@ fn nozzle_kind(m: &triya_drawing::vessel_views::VesselModel, g: &NozzleGeom) -> 
         g.socket.map(|(d, h)| (num(d), num(h))),
         g.lap.map(|(d, h)| (num(d), num(h))),
         g.hub.map(|(a, b)| (num(a - g.frame.s_outer), num(b - a), num(g.pipe_od))),
-        extras
+        extras,
+        g.oval.map(|o| num(o.less)),
+        g.bend.as_ref().map(|b| {
+            let f = b.tip.flange.map(|f| (f.kind, num(f.od), num(f.thickness)));
+            (num(b.angle_deg), num(b.radius), num(b.tip.s_face), f)
+        })
     )
 }
 
@@ -397,7 +416,12 @@ pub(crate) fn nozzle_details(s: &mut Session, run: &mut Run, p: &Planned) -> sol
             if n == 0 { (p.role.clone(), p.name.clone()) } else { (format!("{}.{}", p.role, n + 1), format!("{} ({})", p.name, n + 1)) };
         let Some(sheet) = set_sheet(s, run, &role, &name, &p.size)? else { continue };
         let Some(g) = ids.first().and_then(|id| m.nozzles.iter().find(|g| g.id == *id)) else { continue };
-        if let Err(e) = nozzle_detail(s, run, g, ids, &sheet, &role, i % per) {
+        let made = if g.bend.is_some() || g.oval.is_some() {
+            crate::shaped::detail(s, run, g, ids, &sheet, &role, i % per)
+        } else {
+            nozzle_detail(s, run, g, ids, &sheet, &role, i % per)
+        };
+        if let Err(e) = made {
             run.warn(format!("nozzle detail {}: {e}", g.id));
         }
     }
@@ -418,10 +442,29 @@ fn paper_frame(run: &mut Run, s: &mut Session, key: &str, a: V3, along: V3, midd
     Ok(ViewFrame { id: String::new(), x, y, dir: cross(y, x), centre: [dot(middle, x), dot(middle, y)], scale, at })
 }
 
+/// The host's wall in a nozzle's detail: its two faces across the nozzle as far as `across`, broken
+/// off there, and its thickness. `along` and `n` are the paper's directions along and across.
+pub(crate) fn host_wall(notes: &mut Notes, run: &Run, g: &NozzleGeom, at: &dyn Fn(f64, f64) -> P2, across: f64, along: P2, n: P2) {
+    use triya_drawing::plot::Plotter;
+    let (m, f) = (run.m, &g.frame);
+    let edge = across + 10.0;
+    for side in [-1.0, 1.0] {
+        for s_ in [f.s_inner, f.s_outer] {
+            notes.p.polyline(&[at(s_, side * g.neck_od / 2.0), at(s_, side * edge)], false);
+        }
+        let (a, b) = (at(f.s_inner, side * edge), at(f.s_outer, side * edge));
+        let mid = a.add(b).mul(0.5);
+        let w = n.mul(side * 2.0);
+        notes.p.polyline(&[a, mid.sub(along.mul(1.5)).add(w), mid.add(along.mul(1.5)).sub(w), b], false);
+    }
+    let host_t = m.r.station(&g.host).map_or(f.s_outer - f.s_inner, |st| st.thickness);
+    let wall = at((f.s_inner + f.s_outer) / 2.0, across);
+    notes.leader(wall.add(n.mul(14.0)).sub(along.mul(10.0)), wall, &format!("{} {} THK", g.host, num(host_t)));
+}
+
 /// The cut faces of a nozzle joined to its host, and of its pads, hatched: `at(s, side)` is the
 /// paper point `s` along the nozzle and `side` across it.
-fn joined_section(notes: &mut Notes, g: &NozzleGeom, at: &dyn Fn(f64, f64) -> P2) {
-    use triya_drawing::plot::Plotter;
+pub(crate) fn joined_section(notes: &mut Notes, g: &NozzleGeom, at: &dyn Fn(f64, f64) -> P2) {
     let f = &g.frame;
     let (ri, end) = (g.neck_id() / 2.0, g.s_neck_end);
     // The outside of the neck from its inner end out, then back along the bore.
@@ -441,14 +484,9 @@ fn joined_section(notes: &mut Notes, g: &NozzleGeom, at: &dyn Fn(f64, f64) -> P2
         under = top;
     }
     for (i, face) in faces.iter().enumerate() {
-        // (neighbours are hatched across each other)
-        let angle = if i % 2 == 0 { std::f64::consts::FRAC_PI_4 } else { -std::f64::consts::FRAC_PI_4 };
         for side in [-1.0, 1.0] {
-            let pts: Vec<P2> = face.iter().map(|p| at(p[0], side * p[1])).collect();
-            notes.p.polyline(&pts, true);
-            for (a, b) in triya_drawing::hatch::lines(std::slice::from_ref(&pts), angle, 2.5).unwrap_or_default() {
-                notes.p.line(a, b);
-            }
+            // (neighbours are hatched across each other)
+            notes.cut(&face.iter().map(|p| at(p[0], side * p[1])).collect::<Vec<P2>>(), i % 2 == 0);
         }
     }
 }
@@ -511,23 +549,7 @@ fn nozzle_detail(
     // How far a note reaches from its middle along `d`, on the paper.
     let reaches = |t: &str, d: P2| (d.x.abs() * triya_drawing::plot::text_width(t, 2.5) * 1.25 + d.y.abs() * 2.5) / 2.0;
     let half = |t: &str| reaches(t, along);
-    // The host's wall: its two faces across the nozzle, broken off past the pad or flange.
-    {
-        use triya_drawing::plot::Plotter;
-        let edge = across + 10.0;
-        for side in [-1.0, 1.0] {
-            for s_ in [f.s_inner, f.s_outer] {
-                notes.p.polyline(&[at(s_, side * g.neck_od / 2.0), at(s_, side * edge)], false);
-            }
-            let (a, b) = (at(f.s_inner, side * edge), at(f.s_outer, side * edge));
-            let mid = a.add(b).mul(0.5);
-            let w = n.mul(side * 2.0);
-            notes.p.polyline(&[a, mid.sub(along.mul(1.5)).add(w), mid.add(along.mul(1.5)).sub(w), b], false);
-        }
-        let host_t = m.r.station(&g.host).map_or(f.s_outer - f.s_inner, |st| st.thickness);
-        let wall = at((f.s_inner + f.s_outer) / 2.0, across);
-        notes.leader(wall.add(n.mul(14.0)).sub(along.mul(10.0)), wall, &format!("{} {} THK", g.host, num(host_t)));
-    }
+    host_wall(&mut notes, run, g, &at, across, along, n);
     if joined {
         joined_section(&mut notes, g, &at);
     }
@@ -614,12 +636,19 @@ fn nozzle_detail(
     } else {
         notes.draw(s, run, &frame, &format!("Detail {}", g.id));
     }
-    // The title and what it is, under the cell's view.
+    title(s, run, g, marks, sheet, frame.scale, P2::new(vc.x, text_top));
+    Ok(())
+}
+
+/// The title of a nozzle's detail and what it is, under the cell's view (`under`: the middle of its
+/// top).
+pub(crate) fn title(s: &mut Session, run: &mut Run, g: &NozzleGeom, marks: &[String], sheet: &str, scale: f64, under: P2) {
+    let m = run.m;
+    let (x, text_top) = (under.x, under.y);
     let mut t = Notes::new();
-    let x = vc.x;
     let title = if marks.len() > 1 { format!("DETAIL {} ({})", g.id, marks.join(", ")) } else { format!("DETAIL {}", g.id) };
     t.text(P2::new(x, text_top - 4.0), 5.0, &title);
-    t.text(P2::new(x, text_top - 11.0), 3.5, &format!("SCALE {}", scale_text(frame.scale)));
+    t.text(P2::new(x, text_top - 11.0), 3.5, &format!("SCALE {}", scale_text(scale)));
     t.text(P2::new(x, text_top - 18.0), 2.5, &nozzle_line(m, &g.id));
     let mut what: Vec<String> = Vec::new();
     if let Some(p) = g.pad {
@@ -627,7 +656,7 @@ fn nozzle_detail(
     }
     if let Some(fit) = &g.fitting {
         what.push(fit.to_ascii_uppercase());
-    } else if g.flange.is_none() {
+    } else if g.tip().flange.is_none() && g.oval.is_none() {
         what.push("WELD END, NO FLANGE".into());
     }
     if g.inside_projection > 0.0 {
@@ -640,11 +669,10 @@ fn nozzle_detail(
         t.text(P2::new(x, text_top - 23.5 - 5.0 * i as f64), 2.5, &line.join(", "));
     }
     sheet_texts(s, run, t, sheet);
-    Ok(())
 }
 
 /// Texts in paper mm on the sheet itself.
-fn sheet_texts(s: &mut Session, run: &mut Run, t: Notes, sheet: &str) {
+pub(crate) fn sheet_texts(s: &mut Session, run: &mut Run, t: Notes, sheet: &str) {
     if t.p.out.is_empty() {
         return;
     }
