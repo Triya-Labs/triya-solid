@@ -588,7 +588,13 @@ fn nozzle_detail(
         // nozzle, the line goes out by the text's width so the text clears the flange.
         // (and the cover with its studs)
         let cover = if covered { 2.0 * fl.thickness * frame.scale } else { 0.0 };
-        let push = if n.y.abs() > 0.7 && along.x > 0.3 { triya_drawing::plot::text_width(&text, 3.5) * 1.2 + 2.0 + cover } else { cover };
+        let wide = triya_drawing::plot::text_width(&text, 3.5) * 1.2 + 2.0;
+        let push = match along.x {
+            x if x > 0.3 && n.y.abs() > 0.7 => wide + cover,
+            // (a line nearer level: less of the text is between it and the face)
+            x if x > 0.3 => wide * x + 3.0 + cover,
+            _ => cover,
+        };
         notes.dim(a, b, a.add(along.mul(8.0 + push)), n, text);
     }
     if let Some(pad) = g.pad {
