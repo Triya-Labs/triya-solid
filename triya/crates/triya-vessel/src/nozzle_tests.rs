@@ -427,3 +427,86 @@ fn a_fitting_starts_at_its_tables_length() {
     assert!(start(json!({"type": "coupling", "class": 3000, "full": true}), "set_in") < row.full_length());
     assert!(close(start(json!({"type": "outlet"}), "set_on"), tables.outlet("1", "STD").unwrap().height, 0.051));
 }
+
+/// A nozzle that turns outside: the corner where its projection says, the elbow of its radius
+/// between neck and run, the run's end `run_mm` on.
+#[test]
+fn an_elbow_outside_turns_at_its_corner() {
+    let mut n = nozzle_json("N1", "S1", json!({"type": "radial"}), "6", "40", json!({"from": "od", "mm": 500}));
+    n["outside_elbow"] = json!({"turn": "down", "run_mm": 700});
+    let mut m = n.clone();
+    (m["id"], m["angle_deg"]) = (json!("N2"), json!(200));
+    m["outside_elbow"] = json!({"turn": "clockwise", "angle_deg": 45, "short_radius": true, "run_mm": 400});
+    let doc = doc_with(vec![n, m], "vertical");
+    let g = resolved(&doc);
+    let b = g[0].bend.as_ref().unwrap();
+    // 90° is +X; long radius: 1.5 × 6 in, a right angle's tangent is the radius.
+    assert!(close(b.radius, 228.6, 1e-9) && close(b.tangent, 228.6, 1e-9), "{b:?}");
+    assert!(near(g[0].frame.at(b.s_corner), [812.0 + 500.0, 0.0, 1500.0]), "{b:?}");
+    assert!(close(g[0].s_neck_end, b.s_corner - b.tangent, 1e-9) && g[0].flange.is_none());
+    assert!(norm(sub(b.tip.frame.at(b.tip.s_face), [1312.0, 0.0, 800.0])) < 1e-6, "{:?}", b.tip.frame);
+    let walls = [g[0].pipe_od, g[0].neck_id()];
+    let parts = crate::bend::parts(&doc.global, &g[0]);
+    let elbow = std::f64::consts::FRAC_PI_2 * 228.6 * std::f64::consts::PI / 4.0 * (walls[0] * walls[0] - walls[1] * walls[1]);
+    assert!(close(parts[0].volume, elbow, 1e-6 * elbow) && parts.len() == 2, "{parts:?}");
+    // 45° clockwise from 200°, seen from above.
+    let b = g[1].bend.as_ref().unwrap();
+    assert!(close(b.radius, 152.4, 1e-9) && close(b.tangent, 152.4 * (std::f64::consts::FRAC_PI_4 / 2.0).det_tan(), 1e-9));
+    assert!(norm(sub(b.tip.frame.dir, azimuth(&doc.global, 245.0))) < 1e-9, "{:?}", b.tip.frame.dir);
+}
+
+/// A nozzle on a nozzle stands on that one's pipe, about its own axis; on an elbow's run, along it.
+#[test]
+fn a_nozzle_stands_on_a_nozzle() {
+    let child = |id: &str, host: &str, mm: f64, angle: f64| {
+        json!({"id": id, "kind": "nozzle", "host": host, "axial": {"ref": "host_from", "mm": mm}, "angle_deg": angle, "frame": {"type": "radial"},
+            "nps": "2", "schedule": "80", "projection": {"from": "od", "mm": 100}})
+    };
+    let mut bent = nozzle_json("N2", "S1", json!({"type": "radial"}), "6", "40", json!({"from": "od", "mm": 500}));
+    (bent["angle_deg"], bent["outside_elbow"]) = (json!(0), json!({"turn": "down", "run_mm": 700}));
+    let doc = doc_with(
+        vec![
+            nozzle_json("N1", "S1", json!({"type": "radial"}), "12", "STD", json!({"from": "od", "mm": 400})),
+            child("V1", "N1", 200.0, 0.0),
+            child("D1", "N1", 200.0, 180.0),
+            bent,
+            child("T1", "N2", 100.0, 0.0),
+        ],
+        "vertical",
+    );
+    let g = resolved(&doc);
+    let ro = 323.85 / 2.0;
+    // Up and down off a level 12 in neck, 200 from the shell.
+    assert!(norm(sub(g[1].frame.at(g[1].s_face), [812.0 + 200.0, 0.0, 1500.0 + ro + 100.0])) < 1e-6, "{:?}", g[1].frame);
+    assert!(norm(sub(g[2].frame.at(g[2].s_face), [812.0 + 200.0, 0.0, 1500.0 - ro - 100.0])) < 1e-6, "{:?}", g[2].frame);
+    // Off the upright run at 0° (plant north), 100 below the elbow's end.
+    let at = g[4].frame.at(g[4].s_face);
+    assert!(norm(sub(at, [0.0, 812.0 + 500.0 + 168.275 / 2.0 + 100.0, 1500.0 - 228.6 - 100.0])) < 1e-6, "{at:?}");
+    // Not two deep, and nothing but a nozzle.
+    for (id, host) in [("X", "V1"), ("X", "X")] {
+        let mut v = doc.to_value().unwrap();
+        v["attachments"].as_array_mut().unwrap().push(child(id, host, 10.0, 0.0));
+        assert!(VesselDoc::from_value(&v).is_err(), "{id} on {host}");
+    }
+}
+
+/// An elliptical neck through a nearly flat wall adds its ring outside and takes its opening out.
+#[test]
+fn an_elliptical_neck_measures_as_its_ellipses() {
+    let doc = VesselDoc::from_value(&json!({
+        "schema": "triya.vessel/0.1", "id": "T",
+        "elements": [{"id": "S1", "kind": "cylinder", "length_mm": 3000, "diameter_mm": 60000, "thickness_mm": 12}],
+        "attachments": [{"id": "M1", "kind": "nozzle", "host": "S1", "axial": {"ref": "datum", "mm": 1500}, "angle_deg": 90, "frame": {"type": "radial"},
+            "nps": "16", "neck_type": "rolled", "neck_thk_mm": 12, "oval": {"long_mm": 406, "short_mm": 305}, "projection": {"from": "od", "mm": 150}}]
+    }))
+    .unwrap();
+    let g = &resolved(&doc)[0];
+    // The long side lies round the shell, the same wall all the way.
+    assert!(close(dot(g.oval.unwrap().long, [0.0, 1.0, 0.0]).abs(), 1.0, 1e-9));
+    assert!(close(g.neck_id(), 406.0, 1e-9) && close(g.neck_od, 430.0, 1e-9));
+    let (opening, outside) = (std::f64::consts::PI * 203.0 * 152.5, std::f64::consts::PI * 215.0 * 164.5);
+    let r = eval::resolve(&doc).unwrap();
+    let dv = nozzle::expected_change(&doc.global, r.station("S1").unwrap(), g, 64).unwrap();
+    let want = (outside - opening) * 150.0 - opening * 12.0;
+    assert!(close(dv, want, 5e-3 * want.abs()), "{dv} {want}");
+}
