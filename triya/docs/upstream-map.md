@@ -25,7 +25,7 @@ merge commit against base v0.69.1 (7 text conflicts). No command, parameter or a
 - **Web shell**: the WebAssembly is no longer preloaded (`rel="solidcraft-wasm"`), the page downloads
   it with retries, `sw.js` keeps it in 16 MB parts. Upstream's worker message kinds go up to 13;
   Triya's vessel worker uses 14 to 17.
-- **egui**: `ColorImage::size()` is a method.
+- **egui**: `ColorImage::resolution()` replaces the field `size`.
 - **Icons**: 15 new ids (view cube faces, visible tangents, T-spline split, weld check, …). The icon
   lint refuses two masters with one picture; `check-brand-assets.py` lists the 19 Triya repeats on purpose.
 - **Workflows**: four new ones left out (`patches/PATCHES.md` "Left out").
