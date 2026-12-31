@@ -419,14 +419,8 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
     if let (Some(thk), Some(f)) = (far_thk, g.flange) {
         let s0 = g.s_face + gap;
         let body = name(id, "cover");
-        let mut p = rod(
-            &body,
-            &format!("{} cover OD {} x {thk}", of_manway.map_or("blind", kind_word), f.od),
-            g.frame.at(s0),
-            g.frame.dir,
-            f.od / 2.0,
-            thk,
-        );
+        let mut p =
+            rod(&body, &format!("{} cover OD {} x {thk}", of_manway.map_or("blind", kind_word), f.od), g.frame.at(s0), g.frame.dir, f.od / 2.0, thk);
         let z = cross(g.frame.dir, x);
         let n = f.bolt_count.max(1);
         let ang = f.first_hole_deg.to_radians();
