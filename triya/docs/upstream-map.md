@@ -1,6 +1,36 @@
 # Upstream map: SolidCraft for the Triya Solid fork
 
-## v0.69.1 delta (base since 2026-12-22)
+## v0.78.0 delta (base since 2026-12-31)
+
+Upstream `318a441`, 23,341 commits after v0.69.1; design format 98 → 108; Rust 1.100. Merged with a
+merge commit against base v0.69.1 (7 text conflicts). No command, parameter or answer that
+`triya-vessel`, `triya-hx`, `triya-drawing` or `triya-ga` uses changed its type: they compile unchanged.
+
+- **Ribbon tables**: `SECTIONS` and `PLACEMENTS` moved from `ui-egui/src/workspace.rs` to
+  `engine/src/ribbon.rs` (seam 15); `TABS` stayed.
+- **Model cache**: keyed by the program's *evaluation source*, a hash of the evaluating crates that
+  each app's build script stamps (`apps/solidcraft-cli/evaluation_source.rs`). An app calls
+  `io::set_evaluation_source(env!("SOLIDCRAFT_EVALUATION_SOURCE"))` at start, or a saved design's
+  finished model is not reused. Seam 52 lets the script run from `triya/apps/`.
+- **Features**: `plugins` is off in the workspace's engine dependency; the desktop app turns it on.
+- **Desktop**: upstream's window runs on its own runner (`solidcraft_window_gpu::runner`), and its
+  patches for that left the vendored `eframe` (`NativeOptions::event_loop_ready`, `UserEvent::RunLogicNow`).
+  `triya` stays on `eframe::run_native`: a control request asks for a repaint, and eframe runs the
+  logic pass by itself after 250 ms when a covered window gets no frame. New at start:
+  `gpu::expect_look(&preferences)` before the pipelines, `app.msaa_at_setup`.
+- **File dialogs**: `io::dialog_patterns(ext)` adds a Creo file's versions (`plate.prt.3`).
+- **Licences**: the texts are packed; `licences::notice()`, `license_mit()`, … and `all()` return a `Result`.
+- **Welds**: `weld_beads::BEAD_COLOR` is gone, as upstream shows its beads in blue or a colour of the
+  weld's own. Triya's nozzle beads keep their bronze (`triya_extra/beads.rs`).
+- **Web shell**: the WebAssembly is no longer preloaded (`rel="solidcraft-wasm"`), the page downloads
+  it with retries, `sw.js` keeps it in 16 MB parts. Upstream's worker message kinds go up to 13;
+  Triya's vessel worker uses 14 to 17.
+- **egui**: `ColorImage::resolution()` replaces the field `size`.
+- **Icons**: 15 new ids (view cube faces, visible tangents, T-spline split, weld check, …). The icon
+  lint refuses two masters with one picture; `check-brand-assets.py` lists the 19 Triya repeats on purpose.
+- **Workflows**: four new ones left out (`patches/PATCHES.md` "Left out").
+
+## v0.69.1 delta (base from 2026-12-22 to 2026-12-31)
 
 Upstream `a8f497e` (21 Dec 2026), 23,864 commits after v0.55.0; design format 78 → 98. Merged with a
 merge commit against base v0.55.0 (7 text conflicts: `.gitattributes`, `NOTICE`, `README.md`,

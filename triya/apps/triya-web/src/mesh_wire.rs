@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
+// Copied from SolidCraft v0.78.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
 //! Private, lossless transfer of reference meshes between instances of the same web build.
 //! Each request contains immutable native definitions, never editable session state.
 //! The cache and worker share the decoder. No count in a reply is trusted for allocation.
@@ -16,7 +16,7 @@ pub const BATCH: usize = 32;
 
 /// Bind a cache entry to this app build and the exact ordered source bytes.
 pub fn key(build: &str, input: &[u8]) -> [u8; 32] {
-    Sha256::new().chain_update(b"SC-reference-v1").chain_update(build).chain_update(input).finalize().into()
+    Sha256::new().chain_update(b"SC-reference-v2").chain_update(build).chain_update(input).finalize().into()
 }
 
 pub fn seal(key: &[u8; 32], bytes: &[u8]) -> Vec<u8> {
@@ -63,7 +63,7 @@ fn encode(out: &mut Vec<u8>, mesh: &Mesh) {
     for edge in &mesh.edges {
         points(out, edge);
     }
-    for flags in [&mesh.seams, &mesh.smooth_edges, &mesh.sharp_edges] {
+    for flags in [&mesh.seams, &mesh.smooth_edges, &mesh.tangent_edges, &mesh.sharp_edges] {
         out.extend((flags.len() as u32).to_le_bytes());
         out.extend(flags.iter().copied().map(u8::from));
     }
@@ -104,7 +104,7 @@ impl<'a> Reader<'a> {
         for _ in 0..self.count(4, 100_000)? {
             mesh.edges.push(self.points()?);
         }
-        for flags in [&mut mesh.seams, &mut mesh.smooth_edges, &mut mesh.sharp_edges] {
+        for flags in [&mut mesh.seams, &mut mesh.smooth_edges, &mut mesh.tangent_edges, &mut mesh.sharp_edges] {
             let len = self.count(1, mesh.edges.len())?;
             for &v in self.take(len)? {
                 if v > 1 {

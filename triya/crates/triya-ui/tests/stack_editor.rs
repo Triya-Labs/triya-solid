@@ -13,6 +13,8 @@ use triya_ui::vessel::{Page, VesselPanel};
 
 fn app_with(doc: &str) -> SolveApp {
     triya_ui::register().unwrap();
+    // As the apps do at start: the worker's finished model is read only from a program that says so.
+    solidcraft_engine::io::set_evaluation_source("triya-tests");
     let mut app = SolveApp::new(Session::default(), Services::default());
     let doc: Value = serde_json::from_str(doc).unwrap();
     app.run("vessel.new", json!({"doc": doc})).unwrap();

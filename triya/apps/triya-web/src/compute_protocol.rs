@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Modified by Triya Solid: vessel regenerations (Vessel, Vesseled, Stage, Refused).
+// Copied from SolidCraft v0.78.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Modified by Triya Solid: vessel regenerations (Vessel, Vesseled, Stage, Refused).
 //! Private wire for the browser Form CAD worker.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -8,6 +8,8 @@ use solidcraft_engine::forms_prototype::BrowserTransform;
 use solidcraft_engine::forms_prototype::validation::BrowserCheck;
 #[cfg(target_arch = "wasm32")]
 use solidcraft_ui_egui::forms_prototype::BrowserPreview;
+#[cfg(target_arch = "wasm32")]
+use solidcraft_ui_egui::preview::BrowserGearPreview;
 
 pub mod mesh_wire;
 
@@ -28,6 +30,8 @@ pub enum Kind {
     /// History commands to evaluate ahead of the page ([`solidcraft_engine::browser_ahead`]).
     Ahead,
     Aheaded,
+    Gear,
+    GearPreviewed,
     /// Triya Solid: a vessel command to run beside the page ([`triya_vessel::ahead`]).
     Vessel,
     Vesseled,
@@ -55,10 +59,12 @@ impl Kind {
             Self::Meshed => 9,
             Self::Ahead => 10,
             Self::Aheaded => 11,
-            Self::Vessel => 12,
-            Self::Vesseled => 13,
-            Self::Stage => 14,
-            Self::Refused => 15,
+            Self::Gear => 12,
+            Self::GearPreviewed => 13,
+            Self::Vessel => 14,
+            Self::Vesseled => 15,
+            Self::Stage => 16,
+            Self::Refused => 17,
         }
     }
 
@@ -79,8 +85,12 @@ impl Kind {
             Self::Preview => BrowserPreview::MAX_REQUEST,
             #[cfg(target_arch = "wasm32")]
             Self::Previewed => BrowserPreview::MAX_REPLY,
+            #[cfg(target_arch = "wasm32")]
+            Self::Gear => BrowserGearPreview::MAX_REQUEST,
+            #[cfg(target_arch = "wasm32")]
+            Self::GearPreviewed => BrowserGearPreview::MAX_REPLY,
             #[cfg(not(target_arch = "wasm32"))]
-            Self::Preview | Self::Previewed => BrowserCheck::MAX_PAYLOAD,
+            Self::Preview | Self::Previewed | Self::Gear | Self::GearPreviewed => BrowserCheck::MAX_PAYLOAD,
         }
     }
 }
@@ -114,10 +124,12 @@ pub fn read(bytes: &[u8]) -> Result<(Kind, u64, &[u8]), &'static str> {
         (Some(9), 1.., false) => Kind::Meshed,
         (Some(10), 1.., false) => Kind::Ahead,
         (Some(11), 1.., false) => Kind::Aheaded,
-        (Some(12), 1.., false) => Kind::Vessel,
-        (Some(13), 1.., false) => Kind::Vesseled,
-        (Some(14), 1.., false) => Kind::Stage,
-        (Some(15), 1.., false) => Kind::Refused,
+        (Some(12), 1.., false) => Kind::Gear,
+        (Some(13), 1.., false) => Kind::GearPreviewed,
+        (Some(14), 1.., false) => Kind::Vessel,
+        (Some(15), 1.., false) => Kind::Vesseled,
+        (Some(16), 1.., false) => Kind::Stage,
+        (Some(17), 1.., false) => Kind::Refused,
         _ => return Err("invalid Form CAD worker frame"),
     };
     if payload.len() > kind.max_payload() {
@@ -156,6 +168,8 @@ pub fn frame_bytes(value: wasm_bindgen::JsValue) -> Result<Vec<u8>, &'static str
     let maximum = BrowserPreview::MAX_REPLY
         .max(BrowserTransform::MAX_REQUEST)
         .max(BrowserTransform::MAX_REPLY)
+        .max(BrowserGearPreview::MAX_REQUEST)
+        .max(BrowserGearPreview::MAX_REPLY)
         .max(BrowserCheck::MAX_PAYLOAD)
         .max(mesh_wire::LIMIT)
         .max(solidcraft_engine::browser_ahead::MAX_REPLY)
@@ -198,6 +212,23 @@ mod tests {
             assert!(read(&oversized).is_err());
         }
     }
+
+    #[test]
+    fn gear_preview_request_and_reply_check_job_identity_and_transfer_bounds() {
+        for kind in [Kind::Gear, Kind::GearPreviewed] {
+            let bytes = frame(kind, 31, b"gear preview").unwrap();
+            assert_eq!(read(&bytes), Ok((kind, 31, b"gear preview".as_slice())));
+            assert!(read(&frame(kind, 0, b"missing job identity").unwrap()).is_err());
+            assert!(read(&frame(kind, 31, &[]).unwrap()).is_err());
+            assert!(frame(kind, 31, &vec![0; kind.max_payload() + 1]).is_err());
+            let mut oversized = bytes;
+            oversized.resize(HEADER + kind.max_payload() + 1, 0);
+            assert!(read(&oversized).is_err());
+        }
+        assert_ne!(Kind::Gear.byte(), Kind::GearPreviewed.byte());
+        assert_ne!(Kind::Gear.byte(), Kind::Preview.byte());
+    }
+
     #[test]
     fn vessel_stages_and_refusals_are_bounded() {
         let long = "é".repeat(MAX_STAGE);

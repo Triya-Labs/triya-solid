@@ -536,6 +536,13 @@ Original SolidCraft drawings, Open for owner review; no runtime assignments.
 | crates/look/icons/design/svg/model/unstitch.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
 | crates/look/icons/design/svg/model/untrim.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
 | crates/look/icons/design/svg/model/update.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
+| crates/look/icons/design/svg/model/view_back.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
+| crates/look/icons/design/svg/model/view_bottom.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
+| crates/look/icons/design/svg/model/view_front.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
+| crates/look/icons/design/svg/model/view_iso.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
+| crates/look/icons/design/svg/model/view_left.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
+| crates/look/icons/design/svg/model/view_right.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
+| crates/look/icons/design/svg/model/view_top.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
 | crates/look/icons/design/svg/model/zebra.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
 | crates/look/icons/design/svg/small/as_built.svg | SolidCraft contributors | small-slot icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
 | crates/look/icons/design/svg/small/component.svg | SolidCraft contributors | small-slot icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
@@ -866,7 +873,7 @@ Original SolidCraft drawings, Open for owner review; no runtime assignments.
 | `assets/locales/pending/snap-points.json` | SolidCraft contributors | Original snap point labels and messages | MIT OR Apache-2.0 |
 | crates/look/icons/design/svg/model/constrain.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand Licence (LICENSE-BRAND) |
 | assets/locales/pending/dxf-zero-point.json | SolidCraft contributors | Original DXF export zero-point dialog strings and translations | MIT OR Apache-2.0 |
-| crates/doc/src/frame_sizes.rs | SolidCraft contributors | Standard steel section dimensions and areas (facts from published standards: BS 4-1:1993 taper flange channels, BS 4-1:2005 parallel flange channels, BS EN 10056-1 equal angles, BS EN 10210-2 hot-finished SHS, RHS and CHS), typed from the openly published tables at https://www.roymech.org/Useful_Tables/Sections/chan_dim.html and https://www.roymech.org/Useful_Tables/Sections/chanA_dimprop.html (taper flange channels) and https://www.steelforlifebluebook.co.uk (the other families); no CAD product's library used | MIT OR Apache-2.0 |
+| crates/doc/src/frame_sizes.rs | SolidCraft contributors | Standard steel section dimensions and areas (facts from published standards: BS 4-1:1993 taper flange channels, BS 4-1:2005 parallel flange channels, BS EN 10056-1 equal and unequal angles, BS EN 10210-2 hot-finished SHS, RHS and CHS, EN 10365 IPE, HE A, HE B, HE M, UPE and UPN sections), typed from the openly published tables at https://www.roymech.org/Useful_Tables/Sections/chan_dim.html and https://www.roymech.org/Useful_Tables/Sections/chanA_dimprop.html (taper flange channels), https://www.steelforlifebluebook.co.uk (the other British families and the unequal angles), https://www.stad.fr/en/technical-data (IPE, HE and UPE) and https://orangebook.arcelormittal.com (UPN); no CAD product's library used | MIT OR Apache-2.0 |
 | assets/locales/pending/frame-standard-sizes.json | SolidCraft contributors | Original frame standard-size labels and translations | MIT OR Apache-2.0 |
 | crates/io/src/native_cad/fixtures/bracket.FCStd | SolidCraft contributors | original test part (a padded sketch, a pocketed hole and filleted edges) saved by FreeCAD 26.3 from conda-forge run as an external program (`make_bracket_fcstd.py` beside it); no third-party geometry | MIT OR Apache-2.0 |
 | crates/io/src/native_cad/fixtures/knob.FCStd | SolidCraft contributors | original test part (a revolved sketch, a groove and a chamfer in a placed body) saved by FreeCAD 26.3 from conda-forge run as an external program (`make_knob_fcstd.py` beside it); no third-party geometry | MIT OR Apache-2.0 |
@@ -1142,7 +1149,7 @@ Original SolidCraft drawings, Open for owner review; no runtime assignments.
 | assets/locales/pending/czech-translation-completion-5.json | SolidCraft contributors | Original Czech translations of existing UI messages | MIT OR Apache-2.0 |
 | crates/look/icons/design/svg/model/dogbone.svg | SolidCraft contributors | two-tone modelling icon master (64 grid), original SolidCraft artwork | SolidCraft Brand and Interface Licence (LICENSE-BRAND) |
 | assets/locales/pending/dogbone.json | SolidCraft contributors | Original Dogbone command strings and translations | MIT OR Apache-2.0 |
-| crates/sketch/assets/fonts/drawing-symbols/SolidCraftDrawingSymbols.ttf | The Adwaita Fonts and Iosevka authors, SolidCraft subset | https://github.com/GNOME/adwaita-fonts/blob/51.0/mono/AdwaitaMono-Regular.ttf, three-glyph subset U+21A7, U+2334 and U+2335, renamed for drawing text | SIL OFL 1.1 |
+| crates/sketch/assets/fonts/drawing-symbols/SolidCraftDrawingSymbols.ttf | The Adwaita Fonts and Iosevka authors, SolidCraft contributors | https://github.com/GNOME/adwaita-fonts/blob/51.0/mono/AdwaitaMono-Regular.ttf, subset U+21A7, U+2334 and U+2335 renamed for drawing text, with an original SolidCraft diameter sign U+2300 | SIL OFL 1.1 |
 | crates/sketch/assets/fonts/drawing-symbols/OFL.txt | The Adwaita Fonts authors | Unmodified accompanying licence from https://github.com/GNOME/adwaita-fonts/blob/51.0/LICENSE | SIL OFL 1.1 |
 | assets/locales/pending/forms-support-repair.json | SolidCraft contributors | Original retained Forms support repair labels, help and translations | MIT OR Apache-2.0 |
 | assets/locales/pending/forms-boundary-collapse.json | SolidCraft contributors | Original Forms boundary Collapse messages and translations | MIT OR Apache-2.0 |
@@ -1312,14 +1319,16 @@ into THIRD-PARTY-LICENSES.txt when `main` regenerates it.
 
 ## FreeCAD, Rhino and OpenUSD library
 
-FreeCAD `.FCStd` files are read, Rhino `.3dm` files are read and written, OpenUSD files read and written, and STEP and IGES
+FreeCAD `.FCStd` and Creo `.prt`/`.asm` files are read, Rhino `.3dm` files are read and written, OpenUSD files read and written, and STEP and IGES
 files read and written when that is asked for, with
-[cadmpeg](https://github.com/cadmpeg/cadmpeg) 0.7.3 (Apache-2.0), linked as the crates `cadmpeg-core`,
-`cadmpeg-ir`, `cadmpeg-derive`, `cadmpeg-registry`, `cadmpeg-container`, `cadmpeg-codec-freecad`, `cadmpeg-codec-iges`,
+[cadmpeg](https://github.com/cadmpeg/cadmpeg) 0.7.13 (Apache-2.0), linked as the crates `cadmpeg-core`,
+`cadmpeg-ir`, `cadmpeg-derive`, `cadmpeg-registry`, `cadmpeg-container`, `cadmpeg-codec-creo`, `cadmpeg-codec-freecad`, `cadmpeg-codec-iges`,
 `cadmpeg-codec-rhino`, `cadmpeg-codec-step`, `cadmpeg-codec-usd`, `cadmpeg-measure` and `cadmpeg-tessellate`
-in native and browser builds (`crates/io/src/native_cad.rs`). Only those open-format codecs are built: no
-default features, so cadmpeg's codecs for commercial CAD formats and its ShapeManager/ACIS
-codec are not compiled in. Its licence text is in THIRD-PARTY-LICENSES.txt; no code from it is
+in native and browser builds (`crates/io/src/native_cad.rs`). Only those codecs are built: no
+default features, so cadmpeg's other codecs for commercial CAD formats and its ShapeManager/ACIS
+codec are not compiled in. cadmpeg's Creo codec is clean-room, derived from files its
+contributors may possess and public information under its
+[LEGAL.md](https://github.com/cadmpeg/cadmpeg/blob/main/LEGAL.md). Its licence text is in THIRD-PARTY-LICENSES.txt; no code from it is
 copied into SolidCraft.
 
 ## Recovered contributions
@@ -1840,6 +1849,7 @@ The original adapters in `crates/engine/src/cmd/render/library.rs`, the generate
 | triya/icons/svg/flat/discord.svg | Triya Solid contributors; Tabler Icons (Paweł Kuna) | Triya icon master generated by triya/icons/tools/build_icons.py from Tabler Icons 3.35.0 outline "message-circle", recoloured to palette roles and placed on the 64 grid | MIT (Tabler Icons, triya/icons/LICENSE-TABLER.txt); composition MIT OR Apache-2.0 |
 | triya/icons/svg/flat/display.svg | Triya Solid contributors; Tabler Icons (Paweł Kuna) | Triya icon master generated by triya/icons/tools/build_icons.py from Tabler Icons 3.35.0 outline "device-desktop", recoloured to palette roles and placed on the 64 grid | MIT (Tabler Icons, triya/icons/LICENSE-TABLER.txt); composition MIT OR Apache-2.0 |
 | triya/icons/svg/flat/document_browser.svg | SolidCraft contributors | copied unchanged from crates/look/icons/design/svg/flat/document_browser.svg (upstream marks it MIT OR Apache-2.0) | MIT OR Apache-2.0 |
+| triya/icons/svg/flat/drag_active.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/flat/drag_assembly.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/flat/drag_joint.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/flat/drag_none.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
@@ -1912,9 +1922,12 @@ The original adapters in `crates/engine/src/cmd/render/library.rs`, the generate
 | triya/icons/svg/flat/status_pin.svg | Triya Solid contributors; Tabler Icons (Paweł Kuna) | Triya icon master generated by triya/icons/tools/build_icons.py from Tabler Icons 3.35.0 outline "pin", recoloured to palette roles and placed on the 64 grid | MIT (Tabler Icons, triya/icons/LICENSE-TABLER.txt); composition MIT OR Apache-2.0 |
 | triya/icons/svg/flat/stop.svg | Triya Solid contributors; Tabler Icons (Paweł Kuna) | Triya icon master generated by triya/icons/tools/build_icons.py from Tabler Icons 3.35.0 outline "player-stop", recoloured to palette roles and placed on the 64 grid | MIT (Tabler Icons, triya/icons/LICENSE-TABLER.txt); composition MIT OR Apache-2.0 |
 | triya/icons/svg/flat/style.svg | Triya Solid contributors; Tabler Icons (Paweł Kuna) | Triya icon master generated by triya/icons/tools/build_icons.py from Tabler Icons 3.35.0 outline "brush", recoloured to palette roles and placed on the 64 grid | MIT (Tabler Icons, triya/icons/LICENSE-TABLER.txt); composition MIT OR Apache-2.0 |
+| triya/icons/svg/flat/style_faint_tangents.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/flat/style_hidden_edges.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/flat/style_shaded.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/flat/style_sharp_edges.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/flat/style_translucent.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/flat/style_visible_tangents.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/flat/style_wireframe.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/flat/suppress.svg | Triya Solid contributors; Tabler Icons (Paweł Kuna) | Triya icon master generated by triya/icons/tools/build_icons.py from Tabler Icons 3.35.0 outline "ban", recoloured to palette roles and placed on the 64 grid | MIT (Tabler Icons, triya/icons/LICENSE-TABLER.txt); composition MIT OR Apache-2.0 |
 | triya/icons/svg/flat/swap.svg | SolidCraft contributors | copied unchanged from crates/look/icons/design/svg/flat/swap.svg (upstream marks it MIT OR Apache-2.0) | MIT OR Apache-2.0 |
@@ -2098,6 +2111,7 @@ The original adapters in `crates/engine/src/cmd/render/library.rs`, the generate
 | triya/icons/svg/model/dots.svg | Triya Solid contributors; Tabler Icons (Paweł Kuna) | Triya icon master generated by triya/icons/tools/build_icons.py from Tabler Icons 3.35.0 outline "dots", recoloured to palette roles and placed on the 64 grid | MIT (Tabler Icons, triya/icons/LICENSE-TABLER.txt); composition MIT OR Apache-2.0 |
 | triya/icons/svg/model/draft.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/draft_analysis.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/model/drag_scope_active.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/drag_scope_assembly.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/drag_scope_joint.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/drag_scope_none.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
@@ -2400,6 +2414,8 @@ The original adapters in `crates/engine/src/cmd/render/library.rs`, the generate
 | triya/icons/svg/model/tspline.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/tspline_merge.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/tspline_split.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/model/tspline_split_crosswise.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/model/tspline_split_lengthwise.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/unfold.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/unstitch.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/untrim.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
@@ -2437,10 +2453,18 @@ The original adapters in `crates/engine/src/cmd/render/library.rs`, the generate
 | triya/icons/svg/model/vessel_template_list.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/vessel_icons.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/vessel_template_new.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/vessel_icons.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/vessel_weights.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/vessel_icons.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/model/view_back.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/model/view_bottom.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/model/view_front.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/model/view_iso.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/model/view_left.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/model/view_right.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/model/view_top.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/web.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/wedge.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/weld.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
 | triya/icons/svg/model/weld_backing_run.svg | Triya Solid contributors | original Triya icon master (triya/icons/tools/originals.py), generated by triya/icons/tools/build_icons.py | MIT OR Apache-2.0 |
+| triya/icons/svg/model/weld_check.svg | Triya Solid contributors; Tabler Icons (Paweł Kuna) | Triya icon master generated by triya/icons/tools/build_icons.py from Tabler Icons 3.35.0 outline "zoom-check", recoloured to palette roles and placed on the 64 grid | MIT (Tabler Icons, triya/icons/LICENSE-TABLER.txt); composition MIT OR Apache-2.0 |
 | triya/icons/svg/model/weld_convert.svg | Triya Solid contributors; Tabler Icons (Paweł Kuna) | Triya icon master generated by triya/icons/tools/build_icons.py from Tabler Icons 3.35.0 outline "box", recoloured to palette roles and placed on the 64 grid | MIT (Tabler Icons, triya/icons/LICENSE-TABLER.txt); composition MIT OR Apache-2.0 |
 | triya/icons/svg/model/weld_define.svg | Triya Solid contributors; Tabler Icons (Paweł Kuna) | Triya icon master generated by triya/icons/tools/build_icons.py from Tabler Icons 3.35.0 outline "pencil", recoloured to palette roles and placed on the 64 grid | MIT (Tabler Icons, triya/icons/LICENSE-TABLER.txt); composition MIT OR Apache-2.0 |
 | triya/icons/svg/model/weld_folder.svg | Triya Solid contributors; Tabler Icons (Paweł Kuna) | Triya icon master generated by triya/icons/tools/build_icons.py from Tabler Icons 3.35.0 outline "folder", recoloured to palette roles and placed on the 64 grid | MIT (Tabler Icons, triya/icons/LICENSE-TABLER.txt); composition MIT OR Apache-2.0 |

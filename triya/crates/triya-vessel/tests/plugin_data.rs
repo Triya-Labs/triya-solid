@@ -54,13 +54,24 @@ fn a_plain_json_save_refuses_plugin_data() {
 }
 
 /// `fixtures/saved-on-0.55.sc` is `examples/cylinder.json` saved by Triya's CLI on SolidCraft
-/// v0.55.0 (design format 78), the base before v0.69.1: the vessel is read, its features are
-/// recognised as its own (nothing is rebuilt or left behind) and a full rebuild gives the volume
-/// π·(510² − 500²)·2000.
+/// v0.55.0 (design format 78).
 #[test]
 fn a_design_saved_on_v0_55_opens_with_its_vessel_and_rebuilds() {
+    opens_and_rebuilds(include_bytes!("fixtures/saved-on-0.55.sc"));
+}
+
+/// `fixtures/saved-on-0.69.sc` is the same vessel saved in a browser by the live 0.3.0-beta, on
+/// SolidCraft v0.69.1 (design format 98): the base before v0.78.0.
+#[test]
+fn a_design_saved_by_the_0_3_0_beta_opens_with_its_vessel_and_rebuilds() {
+    opens_and_rebuilds(include_bytes!("fixtures/saved-on-0.69.sc"));
+}
+
+/// The vessel is read, its features are recognised as its own (nothing is rebuilt or left behind)
+/// and a full rebuild gives the volume π·(510² − 500²)·2000.
+fn opens_and_rebuilds(design: &[u8]) {
     solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
-    let mut s = Session::new(read_design(include_bytes!("fixtures/saved-on-0.55.sc")).unwrap());
+    let mut s = Session::new(read_design(design).unwrap());
     let vessel = s.execute("vessel.inspect", &json!({})).unwrap();
     assert_eq!(vessel["doc"]["elements"].as_array().map(Vec::len), Some(1));
     let features = s.doc.features.len();

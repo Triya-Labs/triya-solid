@@ -8,15 +8,15 @@
 # volumes both CLIs measure after opening it (upstream rebuilds every feature from the file).
 #
 #   bash triya/ci/upstream-roundtrip.sh [script.json] [tag]
-#   (default: triya/crates/triya-vessel/examples/vessel-a-shell.json, v0.69.1)
+#   (default: triya/crates/triya-vessel/examples/vessel-a-shell.json, v0.78.0)
 #
-# Needs the tag locally (`git tag v0.69.1 a8f497e` in a shallow clone). Upstream builds in its own
+# Needs the tag locally (`git tag v0.78.0 318a441` in a shallow clone). Upstream builds in its own
 # target folder (`target-upstream/`, gitignored as `target*/`): the first run compiles it all.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
 SCRIPT="${1:-triya/crates/triya-vessel/examples/vessel-a-shell.json}"
-TAG="${2:-v0.69.1}"
+TAG="${2:-v0.78.0}"
 cd "$ROOT"
 WORK="$(mktemp -d)"
 trap 'git worktree remove --force "$WORK/upstream" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT

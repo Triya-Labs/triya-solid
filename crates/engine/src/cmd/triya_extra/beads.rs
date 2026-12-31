@@ -111,6 +111,10 @@ fn drawn(s: &Session, world: &ModelState, beads: &[Bead]) -> Vec<usize> {
     (0..beads.len()).filter(|i| beads.get(*i).is_some_and(|b| b.hosts.iter().all(|h| shown.contains(h.as_str())))).collect()
 }
 
+/// The colour a nozzle weld bead is shown in (sRGB, 0-1): a dark bronze, apart from the parts' grey
+/// and from the blue SolidCraft shows its own welds in since v0.78.0.
+const BEAD_COLOR: [f32; 3] = [0.70, 0.45, 0.22];
+
 /// `bead` on each placement of its first host in `world`.
 fn on(world: &ModelState, bead: &Bead) -> Vec<ModelBody> {
     let Bead { name, hosts, positions, triangles, sides, normals } = bead;
@@ -128,7 +132,7 @@ fn on(world: &ModelState, bead: &Bead) -> Vec<ModelBody> {
             let body = solidcraft_kernel::mesh_body_with_fan_diagonals(&positions, triangles, &normals, sides).ok()?;
             let name = if n == 0 { name.clone() } else { format!("{name} ({})", n + 1) };
             // No timeline feature has this id, as none has a weld's.
-            Some(ModelBody::new(name, body.with_color(Some(solidcraft_doc::weld_beads::BEAD_COLOR)), u64::MAX))
+            Some(ModelBody::new(name, body.with_color(Some(BEAD_COLOR)), u64::MAX))
         })
         .collect()
 }

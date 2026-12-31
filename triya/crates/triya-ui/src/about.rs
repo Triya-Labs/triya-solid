@@ -112,17 +112,25 @@ impl About {
                     ui.label(solidcraft_ui_egui::tr!("help.font_details"));
                 });
                 egui::CollapsingHeader::new("Licences").show(ui, |ui| {
-                    use solidcraft_engine::licences::{LICENSE_APACHE, LICENSE_MIT, NOTICE, THIRD_PARTY};
-                    for (title, text) in [("NOTICE", NOTICE), ("MIT licence", LICENSE_MIT), ("Apache licence 2.0", LICENSE_APACHE)] {
-                        egui::CollapsingHeader::new(title).show(ui, |ui| {
-                            ui.label(RichText::new(text).monospace().size(11.0));
-                        });
+                    use solidcraft_engine::licences;
+                    // The texts are packed in the program; one that can't be unpacked says why in its place.
+                    let show = |ui: &mut egui::Ui, text: solidcraft_engine::Result<&'static str>| match text {
+                        Ok(text) => ui.label(RichText::new(text).monospace().size(11.0)),
+                        Err(e) => ui.label(e.to_string()),
+                    };
+                    let texts: [(&str, fn() -> solidcraft_engine::Result<&'static str>); 3] =
+                        [("NOTICE", licences::notice), ("MIT licence", licences::license_mit), ("Apache licence 2.0", licences::license_apache)];
+                    for (title, text) in texts {
+                        egui::CollapsingHeader::new(title).show(ui, |ui| show(ui, text()));
                     }
                     egui::CollapsingHeader::new("Third-party licences").show(ui, |ui| {
                         if ui.button("Copy all licences").clicked() {
-                            ui.ctx().copy_text(solidcraft_engine::licences::all());
+                            match licences::all() {
+                                Ok(all) => ui.ctx().copy_text(all),
+                                Err(e) => app.set_status(e.to_string(), true),
+                            }
                         }
-                        ui.label(RichText::new(THIRD_PARTY).monospace().size(11.0));
+                        show(ui, licences::third_party());
                     });
                 });
             });
