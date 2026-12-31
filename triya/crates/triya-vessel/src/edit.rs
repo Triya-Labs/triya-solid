@@ -669,8 +669,12 @@ pub(crate) mod specs {
 
     use crate::commands::{TAB, has_vessel};
 
-    pub const ELEMENT_ADD: CommandSpec =
-        CommandSpec::new("vessel.element.add", "Add Element", element_add).at(TAB, "CREATE").icon("vessel_element_add").enabled(has_vessel).doc_only().params(
+    pub const ELEMENT_ADD: CommandSpec = CommandSpec::new("vessel.element.add", "Add Element", element_add)
+        .at(TAB, "CREATE")
+        .icon("vessel_element_add")
+        .enabled(has_vessel)
+        .doc_only()
+        .params(
             "element?: {kind, thickness_mm?, diameter_mm?, length_mm?, …} (laid over the defaults: the neighbour's thickness, the inherited \
              diameter, a 1000 mm cylinder / 2:1 head / half-diameter cone / 1500 mm skirt); kind?: cylinder|head|cone|skirt|flat_cover|body_flange \
              (default cylinder); index? | before?: id | after?: id (default: before a closing head, else last) → doc, id, index",
@@ -697,8 +701,12 @@ pub(crate) mod specs {
              with that size_key); kind?: nozzle|saddle|leg|bracket|anchor_chair|stiffening_ring|limpet_coil|lifting_lug|insulation_ring|clip|jacket \
              (default nozzle) → doc, id, ids",
         );
-    pub const SUPPORT_ADD: CommandSpec =
-        CommandSpec::new("vessel.support.add", "Add Support", support_add).at(TAB, "INSERT").icon("vessel_support_add").enabled(has_vessel).doc_only().params(
+    pub const SUPPORT_ADD: CommandSpec = CommandSpec::new("vessel.support.add", "Add Support", support_add)
+        .at(TAB, "INSERT")
+        .icon("vessel_support_add")
+        .enabled(has_vessel)
+        .doc_only()
+        .params(
             "kind?: saddle|leg|bracket|anchor_chair|lifting_lug (default: saddles under a horizontal vessel, anchor chairs on a skirt, else \
              legs); attachment?: fields laid over the preset; pair?: bool (saddles: two at 20 % of the TL–TL from each TL unless \
              attachment.axial is given; default true) → doc, id, ids",
@@ -709,8 +717,12 @@ pub(crate) mod specs {
              true: attachments measured from the datum get their `axial.mm` rewritten so they stay where they are) → doc, shift_mm (how far \
              every elevation moved), moved: [ids]",
         );
-    pub const BOM_EXPORT: CommandSpec =
-        CommandSpec::new("vessel.bom.export", "Export BOM", bom_export).at(TAB, "INSPECT").icon("vessel_bom_export").noundo().enabled(has_vessel).params(
+    pub const BOM_EXPORT: CommandSpec = CommandSpec::new("vessel.bom.export", "Export BOM", bom_export)
+        .at(TAB, "INSPECT")
+        .icon("vessel_bom_export")
+        .noundo()
+        .enabled(has_vessel)
+        .params(
             "format?: csv|json (default csv); path?: where to write it (desktop path; in the browser `/downloads/<name>` becomes a download) \
              → path, filename, bytes | text, filename; warnings (as vessel.bom: regenerate first for measured weights)",
         );
