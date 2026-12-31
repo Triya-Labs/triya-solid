@@ -96,44 +96,88 @@ fn right_edge(shape: &egui::Shape) -> f32 {
     }
 }
 
-/// The inspector is 394 wide inside its card on a laptop: a nozzle's rows stay in it, with every
-/// flange, pad and manway control in reach.
-#[test]
-fn a_nozzles_rows_fit_the_panel_on_a_laptop() {
-    let mut app = app_with(VESSEL_A);
-    app.run(
-        "vessel.set",
-        json!({"patch": [
-            {"op": "add", "path": "/attachments/0/pad", "value": {"width_mm": 100, "thickness_mm": 10}},
-            {"op": "add", "path": "/attachments/0/manway", "value": {"davit": true}},
-        ]}),
-    )
-    .unwrap();
+/// Draw the attachment page `width` wide with `doc`'s nozzle `id` picked, and give the text painted
+/// and the right edge of the farthest thing in it.
+fn page_at(app: &mut SolveApp, id: &str, width: f32) -> (String, f32) {
     let mut panel = VesselPanel::default();
     panel.page = Page::Attachments;
-    app.session.selection = vec![Sel::Body { name: "Vessel N1 flange".into() }];
+    app.session.selection = vec![Sel::Body { name: format!("Vessel {id} neck") }];
     let ctx = egui::Context::default();
     solidcraft_ui_egui::fonts::setup_fonts(&ctx);
     solidcraft_theme::apply(&ctx);
     let (mut right, mut text) = (0.0_f32, String::new());
-    for _ in 0..4 {
-        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1440.0, 2000.0));
+    for _ in 0..5 {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1440.0, 3000.0));
         let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
-            ui.set_max_width(394.0);
-            panel.sync(&app);
-            panel.contents(&mut app, ui);
+            ui.set_max_width(width);
+            panel.sync(app);
+            panel.contents(app, ui);
         });
         out.textures_delta.clear();
         text.clear();
         out.shapes.iter().for_each(|c| collect(&c.shape, &mut text));
         right = out.shapes.iter().map(|c| right_edge(&c.shape)).fold(0.0, f32::max);
     }
-    assert_eq!(panel.selected_attachment.as_deref(), Some("N1"));
-    for want in ["Weld end", "Reinforcing pad", "davit", "Inside projection"] {
-        assert!(text.contains(want), "`{want}` not painted:\n{text}");
+    assert_eq!(panel.selected_attachment.as_deref(), Some(id));
+    assert!(panel.take_queued().is_empty(), "drawing alone changes nothing");
+    (text, right)
+}
+
+/// The inspector is 394 wide inside its card on a laptop, 304 in a window under 1200 points: a
+/// nozzle's rows stay in it, with every control of every part in reach.
+#[test]
+fn a_nozzles_rows_fit_the_panel() {
+    let full = json!([
+        {"op": "add", "path": "/attachments/0/pad", "value": {"width_mm": 100, "thickness_mm": 10, "halves": true, "tell_tale_mm": 11}},
+        {"op": "add", "path": "/attachments/0/extra_pads", "value": [{"width_mm": 60, "thickness_mm": 10}]},
+        {"op": "add", "path": "/attachments/0/manway", "value": {"davit": true}},
+        {"op": "add", "path": "/attachments/0/gasket", "value": {"kind": "spiral_wound"}},
+        {"op": "add", "path": "/attachments/0/bolting", "value": {"nuts": true}},
+        {"op": "add", "path": "/attachments/0/internal",
+         "value": {"length_mm": 300, "elbow": {"turn": "down", "leg_mm": 200}, "perforations": {"count": 6, "dia_mm": 10}, "capped": true}},
+        {"op": "add", "path": "/attachments/0/vortex_breaker", "value": {"style": "cross"}},
+        {"op": "add", "path": "/attachments/0/flange/holes", "value": {"at": "turned", "deg": 7.5}},
+    ]);
+    let covered = json!([{"op": "add", "path": "/attachments/0/blind_cover", "value": true}]);
+    let bevelled = json!([{"op": "remove", "path": "/attachments/0/flange"}, {"op": "add", "path": "/attachments/0/weld_prep", "value": {}}]);
+    let coupling = json!([{"op": "remove", "path": "/attachments/0/flange"}, {"op": "add", "path": "/attachments/0/nps", "value": "2"},
+        {"op": "add", "path": "/attachments/0/attach", "value": "set_on"},
+        {"op": "add", "path": "/attachments/0/projection", "value": {"from": "od", "mm": 40}},
+        {"op": "add", "path": "/attachments/0/fitting", "value": {"type": "coupling", "class": 3000}}]);
+    let barrel = json!([{"op": "add", "path": "/attachments/0/neck_type", "value": "heavy_barrel"}, {"op": "add", "path": "/attachments/0/neck_od_mm", "value": 400}]);
+    let cases: [(&str, serde_json::Value, &[&str]); 5] = [
+        (
+            "everything",
+            full,
+            &[
+                "Weld end", "Reinforcing pad", "davit", "hinge", "Inside projection", "Two halves", "Tell-tale hole", "Pad 2", "Opening", "Gasket", "Studs",
+                "Pipe inside", "Elbow", "Sparger", "Capped end", "Vortex breaker", "Bolt holes", "Turned by an angle",
+            ],
+        ),
+        ("a blind cover", covered, &["Blind cover", "With the cover", "with the cover"]),
+        ("a weld end", bevelled, &["none: weld end", "Add flange", "Bevelled end", "land"]),
+        ("a coupling", coupling, &["Coupling", "Cl 3000", "Half", "Its body"]),
+        ("a heavy barrel", barrel, &["Heavy barrel", "Neck", "bore"]),
+    ];
+    for (what, patch, wants) in cases {
+        let mut app = app_with(VESSEL_A);
+        app.run("vessel.set", json!({"patch": patch})).unwrap_or_else(|e| panic!("{what}: {e}"));
+        for width in [394.0, 304.0] {
+            let (text, right) = page_at(&mut app, "N1", width);
+            for want in wants {
+                assert!(text.contains(want), "{what}: `{want}` not painted:\n{text}");
+            }
+            // Half a point for the stroke of the separators, which are as wide as the panel.
+            assert!(right <= width + 0.5, "{what}: a row ends at {right} in {width}");
+        }
     }
-    // Half a point for the stroke of the separators, which are as wide as the panel.
-    assert!(right <= 394.5, "a row ends at {right}");
+    // On a head: X and Y, and the level of its nozzles' faces.
+    let mut app = app_with(VESSEL_A);
+    let d = doc(&app.session);
+    let on_head = d.attachments.iter().find(|a| a.frame.on_head()).unwrap().id.clone();
+    let (text, right) = page_at(&mut app, &on_head, 304.0);
+    assert!(text.contains("From centre") && text.contains("X") && text.contains("Y"), "{text}");
+    assert!(right <= 304.5, "{on_head}: a row ends at {right}");
 }
 
 /// An attachment's elevation from the datum.

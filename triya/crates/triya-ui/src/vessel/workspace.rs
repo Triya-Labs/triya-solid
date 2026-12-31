@@ -211,7 +211,7 @@ fn toolbar(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context, contain
 /// A run of toolbar items that moves to the next row whole when it does not fit in what is left
 /// of this one (its width is remembered from the frame before), so a narrow window never stacks
 /// the buttons of one group one under the other.
-fn whole(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::Ui)) {
+pub(super) fn whole(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::Ui)) {
     let id = egui::Id::unique(("triya_toolbar_group", name));
     let need = ui.ctx().data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0);
     // (`available_width` is the whole row's in a wrapping layout.)

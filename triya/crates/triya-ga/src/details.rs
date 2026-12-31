@@ -217,8 +217,9 @@ fn nozzle_kind(m: &triya_drawing::vessel_views::VesselModel, g: &NozzleGeom) -> 
     let host = m.r.station(&g.host).map_or("", |st| st.kind);
     let f = g.flange.map(|f| format!("{:?}/{}/{}/{}/{}", f.kind, num(f.od), num(f.thickness), num(f.rf_d), f.lap));
     let pad = g.pad.map(|p| format!("{}/{}", num(p.od), num(p.thickness)));
+    let extras = m.attachment(&g.id).map(|a| triya_drawing::tables::nozzle_extras(a, Some(g)));
     format!(
-        "{host}|{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}",
+        "{host}|{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}|{:?}",
         num(g.s_face - g.frame.s_outer),
         num(g.neck_od),
         num(g.neck_wall),
@@ -229,7 +230,8 @@ fn nozzle_kind(m: &triya_drawing::vessel_views::VesselModel, g: &NozzleGeom) -> 
         g.manway,
         g.fitting,
         g.socket.map(|(d, h)| (num(d), num(h))),
-        g.lap.map(|(d, h)| (num(d), num(h)))
+        g.lap.map(|(d, h)| (num(d), num(h))),
+        extras
     )
 }
 
@@ -421,7 +423,9 @@ fn nozzle_detail(
     // What the detail shows: from inside the host's wall to the flange face, the flange and pad
     // across.
     let s_lo = g.s_start.min(f.s_inner) - 30.0;
-    let s_hi = g.s_face + 30.0;
+    let covered = m.attachment(&g.id).is_some_and(|a| matches!(a.kind, triya_vessel::model::AttachmentKind::Nozzle { blind_cover: true, .. }));
+    // (a blind cover and its studs stand about two flanges past the face)
+    let s_hi = g.s_face + 30.0 + if covered { g.flange.map_or(0.0, |fl| 2.0 * fl.thickness) } else { 0.0 };
     let across = g.flange.map_or(g.neck_od, |fl| fl.od).max(g.pad.map_or(0.0, |p| p.od)).max(g.neck_od) / 2.0 + 30.0;
     let (vc, text_top, room) = cell(slot);
     let reach = (2.0 * across + 40.0).max(s_hi - s_lo);
@@ -487,6 +491,14 @@ fn nozzle_detail(
         let joint = at(g.s_neck_end, -g.neck_od / 2.0);
         notes.leader(joint.sub(n.mul(16.0)).sub(along.mul(4.0)), joint, "WELD: NECK TO FLANGE");
     }
+    if let Some(b) = &g.bevel {
+        let edge = at(g.s_neck_end - b.depth() / 2.0, -(g.neck_r(g.s_neck_end - b.depth() / 2.0)));
+        notes.leader(
+            edge.sub(n.mul(16.0)).add(along.mul(8.0)),
+            edge,
+            &format!("BEVEL {}, {} LAND", triya_drawing::fmt::deg(b.angle_deg), num(b.land)),
+        );
+    }
     notes.draw(s, run, &frame, &format!("Detail {}", g.id));
     // The title and what it is, under the cell's view.
     let mut t = Notes::new();
@@ -507,8 +519,11 @@ fn nozzle_detail(
     if g.inside_projection > 0.0 {
         what.push(format!("INSIDE PROJECTION {}", mm(g.inside_projection)));
     }
-    if !what.is_empty() {
-        t.text(P2::new(x, text_top - 23.5), 2.5, &what.join(", "));
+    // (the bevel is noted on the view)
+    let extras = m.attachment(&g.id).map(|a| triya_drawing::tables::nozzle_extras(a, Some(g))).unwrap_or_default();
+    what.extend(extras.into_iter().filter(|x| !x.starts_with("BEVEL")));
+    for (i, line) in what.chunks(4).enumerate() {
+        t.text(P2::new(x, text_top - 23.5 - 5.0 * i as f64), 2.5, &line.join(", "));
     }
     sheet_texts(s, run, t, sheet);
     Ok(())

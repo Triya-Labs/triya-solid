@@ -16,10 +16,9 @@ use triya_vessel::model::{Attachment, AttachmentKind, AxialRef, Frame, VesselDoc
 
 use super::VesselPanel;
 use super::edits::{self, Action, fmt_num};
+use super::nozzle_panel::{self, choose, row};
 
 const FIELD_W: f32 = 64.0;
-/// A drop-down that shares its line with others.
-const NARROW: f32 = 74.0;
 
 /// The element or attachment id a vessel body belongs to: `Vessel E2`, `Vessel N1 flange`,
 /// `Vessel SD1 base plate` → `E2`, `N1`, `SD1`.
@@ -119,7 +118,7 @@ fn default_frame(name: &str) -> Value {
 }
 
 /// A combo box over `options`; returns the pick when it differs from `current`.
-fn pick(ui: &mut egui::Ui, salt: &str, current: &str, options: &[(&str, &str)]) -> Option<String> {
+pub(super) fn pick(ui: &mut egui::Ui, salt: &str, current: &str, options: &[(&str, &str)]) -> Option<String> {
     let mut x = current.to_string();
     let shown = options.iter().find(|(v, _)| *v == current).map_or(current, |(_, l)| *l);
     egui::ComboBox::from_id_salt(salt).selected_text(shown).show_ui(ui, |ui| {
@@ -207,20 +206,20 @@ pub fn show(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui) {
 }
 
 /// The selected attachment and where its edits go.
-struct Ed<'a> {
-    doc: &'a VesselDoc,
-    a: &'a Attachment,
-    actions: &'a mut Vec<Option<Action>>,
+pub(super) struct Ed<'a> {
+    pub doc: &'a VesselDoc,
+    pub a: &'a Attachment,
+    pub actions: &'a mut Vec<Option<Action>>,
 }
 
 impl Ed<'_> {
-    fn set(&mut self, field: &[&str], v: Option<Value>) {
+    pub fn set(&mut self, field: &[&str], v: Option<Value>) {
         self.actions.push(edits::attachment_field(self.doc, &self.a.id, field, v));
     }
 }
 
-fn text(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, label: &str, field: &[&str], value: Option<&str>, width: f32) {
-    ui.label(label);
+/// A text field; emptied, it leaves the attachment.
+pub(super) fn text(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, field: &[&str], value: Option<&str>, width: f32) {
     let key = format!("{}/{}", ed.a.id, field.join("/"));
     if let Some(v) = p.text_field(ui, &key, value.unwrap_or(""), "", width) {
         let v = v.trim().to_string();
@@ -246,12 +245,12 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
         ui.label(RichText::new("A dimension came from a table row not marked verified.").color(t.warning));
     }
     let mut ed = Ed { doc, a, actions };
-    egui::Grid::new("triya_attach_detail").spacing([6.0, 3.0]).show(ui, |ui| {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
         // Host, synced with the 3D selection.
-        ui.label("Host");
-        ui.horizontal(|ui| {
+        row(ui, "Host", "", |ui| {
             let hosts: Vec<(&str, &str)> = doc.elements.iter().map(|e| (e.id.as_str(), e.id.as_str())).collect();
-            if let (Some(h), Some(r)) = (pick(ui, "triya_attach_host", &a.host, &hosts), resolved.as_ref()) {
+            if let (Some(h), Some(r)) = (choose(ui, "triya_attach_host", 80.0, &a.host, &hosts), resolved.as_ref()) {
                 ed.actions.push(edits::rehost(doc, r, &a.id, &h));
             }
             let picked = selected_body(app).and_then(|b| owner_of(&b).map(str::to_string)).filter(|id| doc.element(id).is_some() && *id != a.host);
@@ -261,12 +260,10 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
                 ed.actions.push(edits::rehost(doc, r, &a.id, &h));
             }
         });
-        ui.end_row();
-        ui.label("Axial");
-        ui.horizontal(|ui| {
+        row(ui, "Axial", "", |ui| {
             let current = if a.axial.reference == AxialRef::Datum { "datum" } else { "host_from" };
             if let (Some(to), Some(r)) =
-                (pick(ui, "triya_attach_ref", current, &[("datum", "from the datum"), ("host_from", "from the host's start")]), resolved.as_ref())
+                (choose(ui, "triya_attach_ref", 130.0, current, &[("datum", "from the datum"), ("host_from", "from the host's start")]), resolved.as_ref())
             {
                 let to = if to == "datum" { AxialRef::Datum } else { AxialRef::HostFrom };
                 ed.actions.push(edits::axial_ref(doc, r, &a.id, to));
@@ -276,9 +273,7 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
                 ed.set(&["axial", "mm"], Some(json!(x)));
             }
         });
-        ui.end_row();
-        ui.label("Angle");
-        ui.horizontal(|ui| {
+        row(ui, "Angle", "", |ui| {
             let key = format!("{}/angle_deg", a.id);
             if let Some(Some(x)) = p.num_field(ui, &key, Some(a.angle_deg), "deg", 52.0) {
                 ed.set(&["angle_deg"], Some(json!(edits::snap(x, step))));
@@ -294,9 +289,7 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
                 ui.label(RichText::new(format!("snaps to {}°", fmt_num(step))).color(t.text_dim).size(11.0));
             }
         });
-        ui.end_row();
-        ui.label("Frame");
-        ui.horizontal(|ui| {
+        row(ui, "Frame", "", |ui| {
             // Only what the host takes: a nozzle's frames differ between shells and heads.
             let host = resolved.as_ref().and_then(|r| r.station(&a.host));
             let takes = |f: &str| match host {
@@ -306,7 +299,7 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
                 _ => true,
             };
             let frames: Vec<(&str, &str)> = FRAMES.iter().filter(|f| takes(f)).map(|f| (*f, frame_label(f))).collect();
-            if let Some(f) = pick(ui, "triya_attach_frame", frame_name(&a.frame), &frames) {
+            if let Some(f) = choose(ui, "triya_attach_frame", 140.0, frame_name(&a.frame), &frames) {
                 let mut v = default_frame(&f);
                 match (a.frame, host) {
                     // Between the two head frames the radius stays.
@@ -342,16 +335,14 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
                 }
             }
         });
-        ui.end_row();
         if let AttachmentKind::Nozzle { .. } = &a.kind {
-            nozzle(p, ui, &mut ed);
+            nozzle_panel::head_xy_row(p, ui, &mut ed);
+            nozzle_panel::nozzle(p, ui, &mut ed);
         } else {
             preset(p, app, ui, &mut ed);
         }
-        text(p, ui, &mut ed, "Material", &["material"], a.material.as_deref(), 140.0);
-        ui.end_row();
-        text(p, ui, &mut ed, "Description", &["description"], a.description.as_deref(), 180.0);
-        ui.end_row();
+        row(ui, "Material", "", |ui| text(p, ui, &mut ed, &["material"], a.material.as_deref(), 140.0));
+        row(ui, "Description", "", |ui| text(p, ui, &mut ed, &["description"], a.description.as_deref(), 180.0));
     });
     // Everything else (a saddle's plates, a coil's pitch, …) as the attachment's own JSON.
     egui::CollapsingHeader::new("All fields (JSON)").id_salt(("triya_attach_json", &a.id)).show(ui, |ui| {
@@ -396,173 +387,10 @@ pub(super) fn pipe_sizes(app: &SolveApp) -> Vec<(String, Vec<String>)> {
     sizes.into_iter().map(|(n, _, s)| (n, s)).collect()
 }
 
-fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
-    let AttachmentKind::Nozzle {
-        nps, schedule, neck_thk_mm, flange, projection, inside_projection_mm, attach, pad, manway, service, fitting, ..
-    } = &ed.a.kind
-    else {
-        return;
-    };
-    ui.label("Pipe");
-    ui.horizontal(|ui| {
-        ui.spacing_mut().combo_width = NARROW;
-        let sizes: Vec<(String, String)> = p.pipe_sizes.iter().map(|(n, _)| (n.clone(), format!("NPS {n}"))).collect();
-        let opts: Vec<(&str, &str)> = sizes.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
-        if let Some(n) = pick(ui, "triya_nozzle_nps", nps, &opts) {
-            ed.actions.push(edits::nozzle_size(ed.doc, &ed.a.id, &n));
-        }
-        let schedules: Vec<String> = p.pipe_sizes.iter().find(|(n, _)| n == nps).map(|(_, s)| s.clone()).unwrap_or_default();
-        let sched_opts: Vec<(&str, &str)> = schedules.iter().map(|s| (s.as_str(), s.as_str())).collect();
-        let current = schedule.as_deref().unwrap_or("");
-        if let Some(s) = pick(ui, "triya_nozzle_sched", current, &sched_opts) {
-            ed.set(&["schedule"], Some(json!(s)));
-        }
-        ui.label("or wall");
-        let key = format!("{}/neck_thk_mm", ed.a.id);
-        match p.len_field(ui, &key, *neck_thk_mm, "sch", 44.0) {
-            Some(Some(x)) => ed.set(&["neck_thk_mm"], Some(json!(x))),
-            Some(None) => ed.set(&["neck_thk_mm"], None),
-            None => {}
-        }
-    });
-    ui.end_row();
-    ui.label("Flange");
-    // Two lines: five controls in one run off the panel's edge on a laptop.
-    ui.vertical(|ui| match flange {
-        Some(f) => {
-            ui.spacing_mut().combo_width = NARROW;
-            ui.horizontal(|ui| {
-                let std = serde_json::to_value(f.standard).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-                if let Some(s) = pick(ui, "triya_flange_std", &std, &[("B16.5", "B16.5"), ("B16.47A", "B16.47 A"), ("B16.47B", "B16.47 B")]) {
-                    ed.set(&["flange", "standard"], Some(json!(s)));
-                }
-                let class = f.class.to_string();
-                let classes = [
-                    ("150", "Cl 150"),
-                    ("300", "Cl 300"),
-                    ("400", "Cl 400"),
-                    ("600", "Cl 600"),
-                    ("900", "Cl 900"),
-                    ("1500", "Cl 1500"),
-                    ("2500", "Cl 2500"),
-                ];
-                if let Some(c) = pick(ui, "triya_flange_class", &class, &classes)
-                    && let Ok(c) = c.parse::<u32>()
-                {
-                    ed.set(&["flange", "class"], Some(json!(c)));
-                }
-                let kind = serde_json::to_value(f.kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-                let kinds = [("wn", "WN"), ("so", "SO"), ("lwn", "LWN"), ("blind", "Blind"), ("lj", "LJ"), ("sw", "SW")];
-                if let Some(k) = pick(ui, "triya_flange_type", &kind, &kinds) {
-                    ed.set(&["flange", "type"], Some(json!(k)));
-                }
-            });
-            ui.horizontal(|ui| {
-                let facing = serde_json::to_value(f.facing).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-                if let Some(x) = pick(ui, "triya_flange_facing", &facing, &[("rf", "RF"), ("ff", "FF"), ("rtj", "RTJ")]) {
-                    ed.set(&["flange", "facing"], Some(json!(x)));
-                }
-                if ui.small_button("Weld end").on_hover_text("No flange: the pipe ends plain, to weld the piping to").clicked() {
-                    ed.actions.push(edits::weld_end(ed.doc, &ed.a.id));
-                }
-            });
-        }
-        None => {
-            ui.horizontal(|ui| {
-                ui.label(if fitting.is_some() { "none (a fitting)" } else { "none: weld end" });
-                if fitting.is_none() && ui.small_button("Add flange").clicked() {
-                    ed.set(&["flange"], Some(edits::default_flange(nps, 150)));
-                }
-            });
-        }
-    });
-    ui.end_row();
-    ui.label("Outside projection").on_hover_text("Along the nozzle to its flange face, or to the pipe's end on a weld end.");
-    ui.horizontal(|ui| {
-        let from = serde_json::to_value(projection.from).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-        // What the frame measures `cl` from: a head has no centreline to start at.
-        let (cl, od) = match ed.a.frame {
-            Frame::ParallelToAxis { .. } => ("from the tangent line", "from the head's outside"),
-            Frame::HeadRadialAtR { .. } => ("from the head's surface", "from the head's outside"),
-            _ => ("from the vessel's centreline", "from the shell's outside"),
-        };
-        if let Some(f) = pick(ui, "triya_proj_from", &from, &[("od", od), ("insulation", "from the insulation"), ("cl", cl)]) {
-            // The face stays where it is: only the number changes.
-            let mm = p.resolved().zip(p.tables.as_deref()).and_then(|(r, tb)| edits::projection_from(ed.doc, r, tb, ed.a, &f));
-            ed.set(&["projection"], Some(json!({"from": f, "mm": mm.unwrap_or(projection.mm)})));
-        }
-        let key = format!("{}/projection/mm", ed.a.id);
-        if let Some(Some(x)) = p.len_field(ui, &key, Some(projection.mm), "", FIELD_W) {
-            ed.set(&["projection", "mm"], Some(json!(x)));
-        }
-    });
-    ui.end_row();
-    ui.label("Inside projection").on_hover_text("How far the pipe reaches into the vessel, from the inside of the wall. 0: cut flush with it.");
-    ui.horizontal(|ui| {
-        if *attach == triya_vessel::model::NozzleAttach::SetOn {
-            ui.label("a set-on pipe stops at the outside");
-            return;
-        }
-        let key = format!("{}/inside_projection_mm", ed.a.id);
-        if let Some(Some(x)) = p.len_field(ui, &key, Some(*inside_projection_mm), "0", FIELD_W) {
-            ed.set(&["inside_projection_mm"], Some(json!(x)));
-        }
-        if *inside_projection_mm == 0.0 {
-            ui.label("flush with the inside");
-        } else if ui.small_button("Flush").on_hover_text("End the pipe flush with the inside of the wall").clicked() {
-            ed.set(&["inside_projection_mm"], Some(json!(0.0)));
-        }
-    });
-    ui.end_row();
-    ui.label("Attach");
-    ui.horizontal(|ui| {
-        let current = serde_json::to_value(attach).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-        if let Some(x) = pick(ui, "triya_nozzle_attach", &current, &[("set_in", "Set in"), ("set_on", "Set on")]) {
-            if x == "set_on" && *inside_projection_mm > 0.0 {
-                // Nothing of a set-on pipe is inside.
-                ed.set(&["inside_projection_mm"], Some(json!(0.0)));
-            }
-            ed.set(&["attach"], Some(json!(x)));
-        }
-        let mut is_manway = manway.is_some();
-        if ui.checkbox(&mut is_manway, "Manway").changed() {
-            ed.set(&["manway"], is_manway.then(|| json!({"davit": false})));
-        }
-        if let Some(m) = manway {
-            let mut davit = m.davit;
-            if ui.checkbox(&mut davit, "davit").changed() {
-                ed.set(&["manway", "davit"], Some(json!(davit)));
-            }
-        }
-    });
-    ui.end_row();
-    ui.label("Pad").on_hover_text("Its width beyond the pipe, and its thickness");
-    ui.horizontal(|ui| {
-        let mut has_pad = pad.is_some();
-        if ui.checkbox(&mut has_pad, "Reinforcing pad").changed() {
-            ed.set(&["pad"], has_pad.then(edits::default_pad));
-        }
-        if let Some(pd) = pad {
-            let key = format!("{}/pad/width_mm", ed.a.id);
-            if let Some(Some(x)) = p.len_field(ui, &key, Some(pd.width_mm), "width", 44.0) {
-                ed.set(&["pad", "width_mm"], Some(json!(x)));
-            }
-            let key = format!("{}/pad/thickness_mm", ed.a.id);
-            if let Some(Some(x)) = p.len_field(ui, &key, Some(pd.thickness_mm), "t", 36.0) {
-                ed.set(&["pad", "thickness_mm"], Some(json!(x)));
-            }
-        }
-    });
-    ui.end_row();
-    text(p, ui, ed, "Service", &["service"], service.as_deref(), 140.0);
-    ui.end_row();
-}
-
 /// `standard_ref` + `size_key` of a support or detail, with the preset keys the tables have.
 fn preset(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     let kind = ed.a.kind.name();
-    ui.label("Size key");
-    ui.horizontal(|ui| {
+    row(ui, "Size key", "", |ui| {
         let key = format!("{}/size_key", ed.a.id);
         if let Some(v) = p.text_field(ui, &key, ed.a.size_key.as_deref().unwrap_or(""), "OD1600", 80.0) {
             let v = v.trim().to_string();
@@ -581,9 +409,7 @@ fn preset(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, ed: &mut Ed<'_
             });
         }
     });
-    ui.end_row();
-    ui.label("Standard");
-    ui.horizontal(|ui| {
+    row(ui, "Standard", "", |ui| {
         let r = ed.a.standard_ref.as_ref().map(|r| serde_json::to_value(r).unwrap_or_default()).unwrap_or_default();
         for (field, hint, w) in [("org", "org", 52.0), ("number", "number", 80.0), ("rev", "rev", 30.0)] {
             let key = format!("{}/standard_ref/{field}", ed.a.id);
@@ -598,7 +424,6 @@ fn preset(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, ed: &mut Ed<'_
             }
         }
     });
-    ui.end_row();
 }
 
 #[cfg(test)]

@@ -335,3 +335,94 @@ fn templates_and_samples_have_the_default_projection() {
     }
     assert!(seen > 60, "{seen}");
 }
+
+#[test]
+fn a_weld_bevel_follows_b16_25() {
+    let prep = crate::model::WeldPrep::default();
+    // 6 in Sch 40: 7.11 wall, a plain 37.5° V down to a 1.6 land.
+    let b = crate::nozzle::Bevel::new(&prep, 77.03, 84.14).unwrap();
+    assert!(close(b.depth(), (7.11 - 1.6) * 37.5f64.to_radians().tan(), 1e-9), "{b:?}");
+    assert!(close(b.radius(0.0).unwrap(), 78.63, 1e-9));
+    assert_eq!(b.radius(b.depth() + 0.1), None);
+    // A 30 wall: 37.5° to 19 from the bore, then 10°.
+    let b = crate::nozzle::Bevel::new(&prep, 80.0, 110.0).unwrap();
+    assert_eq!(b.outline.len(), 3);
+    assert!(close(b.depth(), 17.4 * 37.5f64.to_radians().tan() + 11.0 * 10f64.to_radians().tan(), 1e-9), "{b:?}");
+    assert!(crate::nozzle::Bevel::new(&prep, 80.0, 82.0).is_none());
+}
+
+#[test]
+fn the_bolt_holes_are_where_the_flange_says() {
+    // A radial nozzle at 90°: east, its flange seen from the east. The vessel's axis is up.
+    let first = |holes: Value| {
+        let mut n = nozzle_json("N1", "S1", json!({"type": "radial"}), "4", "STD", json!({"from": "od", "mm": 200}));
+        n["flange"] = json!({"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf", "holes": holes});
+        let doc = doc_with(vec![n], "vertical");
+        let g = resolved(&doc).remove(0);
+        let calls = crate::nozzle::flange_calls(&doc.global, &g, crate::nozzle::BoltHoles::Each);
+        let bases: Vec<V3> = calls.iter().filter(|c| c.id == "solid.cylinder").map(|c| serde_json::from_value(c.params["base"].clone()).unwrap()).collect();
+        assert_eq!(bases.len(), 8);
+        let up = bases[0][2] - g.frame.origin[2];
+        let left = g.frame.origin[1] - bases[0][1];
+        // From straight up, counter-clockwise seen from outside: to the left, south.
+        (left.atan2(up).to_degrees(), up.hypot(left))
+    };
+    for (holes, deg) in [(json!({"at": "straddle"}), 22.5), (json!({"at": "on_centreline"}), 0.0), (json!({"at": "turned", "deg": -10}), 12.5)] {
+        let (a, r) = first(holes.clone());
+        assert!(close(a, deg, 1e-6), "{holes}: {a}");
+        assert!(close(r, 190.5 / 2.0, 1e-6));
+    }
+}
+
+#[test]
+fn what_a_nozzle_cannot_have_is_an_error() {
+    let with = |extra: Value| {
+        let mut n = nozzle_json("N1", "S1", json!({"type": "radial"}), "4", "STD", json!({"from": "od", "mm": 200}));
+        for (k, v) in extra.as_object().unwrap() {
+            n[k] = v.clone();
+        }
+        let a: crate::model::Attachment = serde_json::from_value(n).unwrap();
+        a.validate()
+    };
+    let flange = json!({"standard": "B16.5", "class": 150, "type": "wn"});
+    assert!(with(json!({"flange": flange, "blind_cover": true})).is_ok());
+    assert!(with(json!({"weld_prep": {}})).is_ok());
+    // What a nozzle can have comes back as it was written.
+    let n = json!({"flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf", "holes": {"at": "turned", "deg": 5.0}},
+        "blind_cover": true, "pad": {"width_mm": 60.0, "thickness_mm": 10.0, "halves": true, "tell_tale_mm": 11.0}});
+    let mut a = nozzle_json("N1", "S1", json!({"type": "radial"}), "4", "STD", json!({"from": "od", "mm": 200}));
+    for (k, v) in n.as_object().unwrap() {
+        a[k] = v.clone();
+    }
+    let back = serde_json::to_value(serde_json::from_value::<crate::model::Attachment>(a).unwrap()).unwrap();
+    for (k, v) in n.as_object().unwrap() {
+        assert_eq!(back[k], *v);
+    }
+    for bad in [
+        json!({"blind_cover": true}),
+        json!({"flange": flange, "weld_prep": {}}),
+        json!({"weld_prep": {"angle_deg": 90}}),
+        json!({"weld_prep": {"land_mm": -1}}),
+        json!({"pad": {"width_mm": 10, "thickness_mm": 10, "tell_tale_mm": 11}}),
+        json!({"pad": {"width_mm": 2, "thickness_mm": 10, "halves": true}}),
+    ] {
+        assert!(with(bad.clone()).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn a_fitting_starts_at_its_tables_length() {
+    let tables = triya_stdlib::TableSet::embedded().unwrap();
+    let start = |fitting: Value, attach: &str| {
+        let mut n = nozzle_json("N1", "S1", json!({"type": "radial"}), "1", "STD", json!({"from": "od", "mm": 0}));
+        n["fitting"] = fitting;
+        n["attach"] = json!(attach);
+        let doc = doc_with(vec![n], "vertical");
+        let r = crate::eval::resolve(&doc).unwrap();
+        crate::nozzle::start_projection(&doc, &r, &doc.attachments[0], &tables).mm
+    };
+    let row = tables.coupling("1", "3000").unwrap();
+    assert!(close(start(json!({"type": "coupling", "class": 3000}), "set_on"), row.half_length(), 0.051));
+    assert!(start(json!({"type": "coupling", "class": 3000, "full": true}), "set_in") < row.full_length());
+    assert!(close(start(json!({"type": "outlet"}), "set_on"), tables.outlet("1", "STD").unwrap().height, 0.051));
+}

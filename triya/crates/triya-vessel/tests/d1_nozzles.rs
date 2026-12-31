@@ -233,3 +233,63 @@ fn d1_exit_vessel_a_with_every_new_nozzle_type() {
     eprintln!("vessel A (D1): {w:.1} kg, handbook {h:.1} kg");
     assert!((w / h - 1.0).abs() < 0.02, "{w} vs {h}");
 }
+
+/// A blind cover on any flange, a bevelled weld end (thin and over 22 mm), pads in halves with
+/// tell-tale holes on the shell, a head and under another pad, and turned bolt holes: each joins by
+/// its reference volume, and every part measures as its closed form.
+#[test]
+fn covers_bevels_and_split_pads_build() {
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let split = |w: f64| json!({"width_mm": w, "thickness_mm": 12, "halves": true, "tell_tale_mm": 11});
+    let on_head = |id: &str, host: &str, frame: Value, extra: Value| {
+        let mut v = radial(id, 60.0, 0.0, "4", extra);
+        v["host"] = json!(host);
+        v["frame"] = frame;
+        v["schedule"] = json!("80");
+        v
+    };
+    let mut doc = vessel();
+    doc["attachments"] = json!([
+        radial("N1", 0.0, 600.0, "4", json!({"schedule": "40", "blind_cover": true,
+            "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf", "holes": {"at": "on_centreline"}}})),
+        radial("N2", 90.0, 600.0, "4", json!({"schedule": "160", "blind_cover": true,
+            "flange": {"standard": "B16.5", "class": 600, "type": "wn", "facing": "rtj", "holes": {"at": "turned", "deg": 10}}})),
+        radial("N3", 180.0, 600.0, "6", json!({"schedule": "40", "weld_prep": {}, "pad": split(100.0)})),
+        radial("N4", 270.0, 600.0, "8", json!({"neck_thk_mm": 30, "weld_prep": {}, "pad": {"width_mm": 120, "thickness_mm": 12, "tell_tale_mm": 11},
+            "extra_pads": [split(60.0)]})),
+        radial("N5", 45.0, 1600.0, "3", json!({"schedule": "80", "frame": {"type": "tilted", "tilt_deg": 30}, "weld_prep": {"angle_deg": 30, "land_mm": 2},
+            "pad": split(60.0), "projection": {"from": "od", "mm": 300}})),
+        on_head("N6", "H1", json!({"type": "parallel_to_axis", "radius_mm": 350}), json!({"weld_prep": {}, "pad": split(60.0), "projection": {"from": "od", "mm": 300}})),
+        on_head("N7", "H0", json!({"type": "head_radial_at_r", "radius_mm": 300}), json!({"weld_prep": {}, "pad": split(60.0)})),
+    ]);
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": doc})).unwrap();
+    let r = s.execute("vessel.regenerate", &json!({})).unwrap_or_else(|e| panic!("{e}"));
+    for n in r["nozzles"].as_array().unwrap() {
+        let (e, m) = (n["expected_mm3"].as_f64().unwrap(), n["measured_mm3"].as_f64().unwrap_or(f64::NAN));
+        eprintln!("{} {} expected {e:.0} measured {m:.0} ({:+.3} %)", n["id"], n["built"], (m - e) / e * 100.0);
+        assert_eq!(n["built"], "joined", "{n:#}");
+        // The bevel and the cuts are well inside this: a pad's gaps alone are over 1 %.
+        assert!(((m - e) / e).abs() < 2e-3, "{n:#}");
+    }
+    for id in ["N1", "N2"] {
+        let names = ["cover", "gasket", "stud", "nut", "nut far"].map(|p| format!("Vessel {id} {p}"));
+        assert!(sp_has(&r, &format!("{id}#detail"), &names.each_ref().map(String::as_str)), "{:#}", r["supports"]);
+    }
+    for sp in r["supports"].as_array().unwrap() {
+        for p in sp["parts"].as_array().unwrap() {
+            let (e, m) = (p["expected_mm3"].as_f64().unwrap(), p["measured_mm3"].as_f64().unwrap_or(f64::NAN));
+            assert!(((m - e) / e).abs() < 5e-3, "{p:#}");
+        }
+    }
+    let bom = s.execute("vessel.bom", &json!({})).unwrap();
+    for (id, what) in [("N1", "blind cover"), ("N1", "spiral-wound gasket"), ("N2", "octagonal ring"), ("N2", "stud bolt")] {
+        let found = bom["items"].as_array().unwrap().iter().any(|i| i["id"] == id && i["description"].as_str().unwrap_or("").contains(what));
+        assert!(found, "no {what} for {id}: {:#}", bom["items"]);
+    }
+    let seen = s.execute("vessel.inspect", &json!({})).unwrap();
+    let n = |id: &str| seen["nozzles"].as_array().unwrap().iter().find(|n| n["id"] == id).cloned().unwrap();
+    assert_eq!(n("N1")["flange"]["first_hole_deg"], 0.0);
+    assert_eq!(n("N2")["flange"]["first_hole_deg"], 32.5);
+    assert_eq!(n("N5")["bevel"]["angle_deg"], 30.0);
+}
