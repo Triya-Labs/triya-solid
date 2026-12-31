@@ -2207,6 +2207,8 @@ fn answer(s: &mut Session, cmd: &str, id: u64) -> Result<Value> {
 /// [`answer`], with what the command itself has to say, `said`, before its warnings.
 fn answer_with(s: &mut Session, cmd: &str, id: u64, said: Vec<String>) -> Result<Value> {
     let d = s.drawing(cmd)?.clone();
+    // Modified by Triya Solid: in an assembly the edit made a new world state; a view that shows the same isn't drawn again.
+    let _ = crate::drawing_scene::standing(s, &d);
     let dimension = d.dimension(id).ok_or_else(|| no_dimension(cmd, id))?;
     let resolved = crate::drawing_view::ViewSessions::new(s)
         .read_on(&d, &[(id, dimension.view)], solidcraft_doc::Document::resolve_dimensions)

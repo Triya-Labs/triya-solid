@@ -160,6 +160,13 @@ fn d1_6_jacket_and_hollow_half_pipe_coil() {
     close("hollow half-pipe coil", vol(&b, "Vessel C1 coil"), 2.0 * PI * 6.0 * area * centroid, 2e-3);
     let coil = r["supports"].as_array().unwrap().iter().find(|x| x["id"] == "C1").unwrap();
     assert_eq!(coil["parts"][0]["what"], "limpet coil NPS 2 sch 40 half pipe", "{coil:#}");
+    // Its faces are numbered in the kernel's order: by place, v0.78 meshes the whole coil at 0.01 mm
+    // to name them (14 s in the browser for vessel A's).
+    let by_order: Vec<bool> = s.doc.features.iter().filter(|f| f.kind.type_name() == "CoilFeature").map(|f| f.kernel_piece_order).collect();
+    assert_eq!(by_order, [true]);
+    let faces = s.execute("model.faces", &json!({"body": "Vessel C1 coil"})).unwrap();
+    let names: std::collections::BTreeSet<&str> = faces["faces"].as_array().unwrap().iter().filter_map(|f| f["name"].as_str()).collect();
+    assert_eq!(names.len(), faces["faces"].as_array().unwrap().len(), "every face has its own name");
 }
 
 #[test]

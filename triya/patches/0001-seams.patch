@@ -926,7 +926,7 @@ index f9d5c2372958dda813f6f82c693a566db68dc1e2..0bde132d273e20e159e269519ca92ab8
  [dependencies]
  # det: the transcendental functions, the same bits on every platform (#13866).
 diff --git a/crates/cadmpeg/src/lib.rs b/crates/cadmpeg/src/lib.rs
-index aba55ad582b7950406ed204a296b8b9f9873f495..0b78af0d3af3b1603ea018d0b14da6a3dc49a9f9 100644
+index aba55ad582b7950406ed204a296b8b9f9873f495..729875d909e66fc81d15dc51eeb6af90bdb04427 100644
 --- a/crates/cadmpeg/src/lib.rs
 +++ b/crates/cadmpeg/src/lib.rs
 @@ -39,9 +39,11 @@ mod tests;
@@ -941,7 +941,27 @@ index aba55ad582b7950406ed204a296b8b9f9873f495..0b78af0d3af3b1603ea018d0b14da6a3
  
  /// The size limit [`ImportOptions::new`] sets, and the size cadmpeg's decoding caps are scaled
  /// against: the default limit for STEP and the other CAD files read as an Import feature.
-@@ -214,6 +216,9 @@ pub fn formats() -> &'static [FormatInfo] {
+@@ -106,6 +108,9 @@ impl StoredShapes {
+     /// is `None` too. An error, the reason, when a body of the state was not read: the bodies
+     /// that were read are not the shape.
+     pub fn after(&self, id: &str) -> Option<Result<solidcraft_kernel::ImportRecords, String>> {
++        if !CODECS {
++            return None; // Modified by Triya Solid: a build without the codecs.
++        }
+         let file = self.0.as_deref()?;
+         solidcraft_kernel::guard("cadmpeg stored shape", || Ok(file.state_after(id))).ok().flatten()
+     }
+@@ -114,6 +119,9 @@ impl StoredShapes {
+     /// hid in FreeCAD, which the file's solids come in without. `false` for a feature inside a
+     /// PartDesign body, which FreeCAD shows only through its body, and for one with no shape.
+     pub fn hidden(&self, id: &str) -> bool {
++        if !CODECS {
++            return false; // Modified by Triya Solid: a build without the codecs.
++        }
+         let Some(file) = self.0.as_deref() else { return false };
+         solidcraft_kernel::guard("cadmpeg stored shape", || Ok(file.hidden_after(id))).unwrap_or(false)
+     }
+@@ -214,6 +222,9 @@ pub fn formats() -> &'static [FormatInfo] {
  /// The format `bytes` are, from their contents alone (no file name is consulted): `None` when
  /// they are none of [`Format`]'s, a STEP file included.
  pub fn detect(bytes: &[u8]) -> Option<Format> {
@@ -951,7 +971,7 @@ index aba55ad582b7950406ed204a296b8b9f9873f495..0b78af0d3af3b1603ea018d0b14da6a3
      solidcraft_kernel::guard("cadmpeg detect", || Ok(decode::contents_format(bytes))).ok().flatten()
  }
  
-@@ -350,6 +355,9 @@ pub enum ExchangeError {
+@@ -350,6 +361,9 @@ pub enum ExchangeError {
  /// where they say which format they are, and they must be `format`: a caller that has only a file
  /// name asks [`detect`] first. The file name's extension decides only when the contents do not say.
  pub fn import(bytes: &[u8], format: Format, options: &ImportOptions) -> Result<Imported, ExchangeError> {
@@ -961,7 +981,7 @@ index aba55ad582b7950406ed204a296b8b9f9873f495..0b78af0d3af3b1603ea018d0b14da6a3
      solidcraft_kernel::guard("cadmpeg import", || Ok(read(bytes, format, options))).unwrap_or_else(|e| Err(ExchangeError::Internal(e.to_string())))
  }
  
-@@ -625,6 +633,9 @@ pub struct ExportNeeds {
+@@ -625,6 +639,9 @@ pub struct ExportNeeds {
  
  /// What [`export`] reads of a model for `format` with `options`.
  pub fn needs(format: Format, options: &ExportOptions) -> ExportNeeds {
@@ -971,7 +991,7 @@ index aba55ad582b7950406ed204a296b8b9f9873f495..0b78af0d3af3b1603ea018d0b14da6a3
      export_write::needs(export_write::Target::of(format), options)
  }
  
-@@ -789,6 +800,9 @@ pub struct Exported {
+@@ -789,6 +806,9 @@ pub struct Exported {
  /// `model` as a file of `format`, called `options.name`. OpenUSD, Rhino and IGES are written;
  /// FreeCAD ([`FREECAD_REFUSED`]) and Creo are refused.
  pub fn export(model: &ExportModel, format: Format, options: &ExportOptions) -> Result<Exported, ExchangeError> {
@@ -1025,15 +1045,15 @@ index 4f4e03ce7a0240fe4ac72875559bf18231d572a7..ce3b5333de2d0b1fbcc4f137e2fa3542
  }
 diff --git a/crates/cadmpeg/src/without_codecs.rs b/crates/cadmpeg/src/without_codecs.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..f2dee839580564bceada5599ddbce44034a83275
+index 0000000000000000000000000000000000000000..b1cfed8bf879f82647154ac87891c7542b863f5b
 --- /dev/null
 +++ b/crates/cadmpeg/src/without_codecs.rs
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,56 @@
 +// SPDX-License-Identifier: MIT OR Apache-2.0
 +// Copyright (c) 2026 Triya Solid contributors
 +//! Modified by Triya Solid: the build without cadmpeg's codecs (feature `without-codecs`), Triya's
 +//! web app. The codecs and the neutral model they share are a large part of the browser's download,
-+//! and read and write formats a vessel designer seldom has: FreeCAD, Rhino and OpenUSD. Every entry
++//! and read and write formats a vessel designer seldom has: FreeCAD, Rhino, OpenUSD and Creo. Every entry
 +//! of this crate asks [`CODECS`] first, so without them nothing reaches a codec and the linker leaves
 +//! them all out. STEP and IGES are untouched: SolidCraft reads and writes those itself, and cadmpeg
 +//! is only the alternative a preference or `writer: cadmpeg` asks for.
@@ -1058,7 +1078,7 @@ index 0000000000000000000000000000000000000000..f2dee839580564bceada5599ddbce440
 +    ExchangeError::Unreadable(if own_too(name) {
 +        format!("{name}: the cadmpeg reader is in the desktop app only; turn off \"Import with cadmpeg\" in Preferences and open the file again")
 +    } else {
-+        format!("{name}: FreeCAD, Rhino and OpenUSD files open in the desktop app only; save the part as STEP and open that here")
++        format!("{name}: FreeCAD, Rhino, OpenUSD and Creo files open in the desktop app only; save the part as STEP and open that here")
 +    })
 +}
 +
@@ -1079,11 +1099,25 @@ index 0000000000000000000000000000000000000000..f2dee839580564bceada5599ddbce440
 +    fn a_file_left_out_says_what_to_do_instead() {
 +        const { assert!(CODECS, "every build but the web app's has the codecs") };
 +        assert!(unread("pump.FCStd").to_string().contains("save the part as STEP"));
++        assert!(unread("pump.prt.3").to_string().contains("Creo files open in the desktop app"));
 +        assert!(unread("pump.STP").to_string().contains("Import with cadmpeg"));
 +        assert!(unwritten("pump.usdz").to_string().contains("STEP or GLB"));
 +        assert!(unwritten("pump.igs").to_string().contains("own writer"));
 +    }
 +}
+diff --git a/crates/engine/src/cmd/drawing_dimension.rs b/crates/engine/src/cmd/drawing_dimension.rs
+index 5da3c7f50c1a4431349da46911a62f40fc8cb295..2d49655fafd48300740746e741c7a624279b68cb 100644
+--- a/crates/engine/src/cmd/drawing_dimension.rs
++++ b/crates/engine/src/cmd/drawing_dimension.rs
+@@ -2207,6 +2207,8 @@ fn answer(s: &mut Session, cmd: &str, id: u64) -> Result<Value> {
+ /// [`answer`], with what the command itself has to say, `said`, before its warnings.
+ fn answer_with(s: &mut Session, cmd: &str, id: u64, said: Vec<String>) -> Result<Value> {
+     let d = s.drawing(cmd)?.clone();
++    // Modified by Triya Solid: in an assembly the edit made a new world state; a view that shows the same isn't drawn again.
++    let _ = crate::drawing_scene::standing(s, &d);
+     let dimension = d.dimension(id).ok_or_else(|| no_dimension(cmd, id))?;
+     let resolved = crate::drawing_view::ViewSessions::new(s)
+         .read_on(&d, &[(id, dimension.view)], solidcraft_doc::Document::resolve_dimensions)
 diff --git a/crates/engine/src/cmd/mod.rs b/crates/engine/src/cmd/mod.rs
 index b7e71bde9ad052353e6a33d0fce2aaa551fd418e..61ba2779db7da8b0f4617439d595fbe6df405931 100644
 --- a/crates/engine/src/cmd/mod.rs
@@ -1396,7 +1430,7 @@ index ef6feaf270d34bcc53ee0966fb7a726f8ff7b836..744fa9c63521c7cbd9af54109269b058
  
      /// Whether beads are being built off the window thread ([`Session::with_weld_beads_soon`]).
 diff --git a/crates/io/src/formats.rs b/crates/io/src/formats.rs
-index 0fe13f5360a4c5978de132adc936cf9802381de8..231a03f67f36ea04f099b67d0ca226189bdeedd0 100644
+index 0fe13f5360a4c5978de132adc936cf9802381de8..39c416e5896d4750f3cdd8fa2ddbfffe42c13666 100644
 --- a/crates/io/src/formats.rs
 +++ b/crates/io/src/formats.rs
 @@ -618,12 +618,24 @@ pub fn default_unit(path: &str) -> (&'static str, f64) {
@@ -1417,7 +1451,7 @@ index 0fe13f5360a4c5978de132adc936cf9802381de8..231a03f67f36ea04f099b67d0ca22618
 +/// build without them. Modified by Triya Solid: Triya's web app leaves the codecs out of its
 +/// download, so no picker or menu offers those formats there.
 +pub fn in_build(id: &str) -> bool {
-+    solidcraft_cadmpeg::CODECS || !matches!(id, "fcstd" | "3dm" | "usd")
++    solidcraft_cadmpeg::CODECS || !matches!(id, "fcstd" | "3dm" | "usd" | "creo")
 +}
 +
 +/// [`in_build`] for the format of the extension `ext` (lower case, no dot).
