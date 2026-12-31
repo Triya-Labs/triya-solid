@@ -19,7 +19,7 @@ fn model(text: &str) -> VesselModel {
 }
 
 fn marks(v: &View) -> Vec<String> {
-    v.labels.iter().map(|l| l.text.clone()).collect()
+    v.labels.iter().flat_map(|l| l.text.split(", ").map(str::to_string)).collect()
 }
 
 /// The bounding box of an edge's points (lines and polylines; others ignored).
@@ -111,7 +111,15 @@ fn an_exchangers_ga_prints_nothing_over_the_title_block_or_itself() {
                 assert!(text_width(&d.text, TEXT_H) <= length, "{} on {length:.1} mm ({})", d.text, d.source);
             }
         }
-        assert!(v.labels.iter().any(|l| l.text.starts_with("STATIONARY TUBESHEET")) && !v.labels.iter().any(|l| l.text.contains("FLAT COVER")));
+        // The parts of the girth joints go by their marks, clear of each other.
+        for (i, a) in v.labels.iter().enumerate() {
+            for b in v.labels.iter().skip(i + 1) {
+                let w = (text_width(&a.text, a.height) + text_width(&b.text, b.height)) / 2.0;
+                let (dx, dy) = ((a.at.x - b.at.x).abs() * v.scale, (a.at.y - b.at.y).abs() * v.scale);
+                assert!(dx >= w || dy >= a.height.max(b.height), "`{}` over `{}`", a.text, b.text);
+            }
+        }
+        assert!(v.labels.iter().any(|l| l.text == "TS1") && !v.labels.iter().any(|l| l.text.contains("FLAT COVER")));
         assert!(!sheet.title_block.title.contains("VESSEL"), "{}", sheet.title_block.title);
     }
 }

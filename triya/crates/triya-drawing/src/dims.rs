@@ -275,13 +275,15 @@ pub fn elevation(m: &VesselModel, view: &mut View) {
         (prev_z, prev_ids) = (*z, ids.clone());
     }
     if !row2.is_empty() {
+        let datum = format!("DATUM ({})", m.datum_name());
         view.labels.push(Label {
             at: rows.point(rows.lat(1) + side * sheet_mm(4.0, scale), 0.0).add(if m.vertical() {
                 P2::new(0.0, -sheet_mm(4.0, scale))
             } else {
-                P2::new(-sheet_mm(4.0, scale), 0.0)
+                // (centred on its point: it ends where the first dimension starts)
+                P2::new(-sheet_mm(2.0 + text_width(&datum, 2.5) / 2.0, scale), 0.0)
             }),
-            text: format!("DATUM ({})", m.datum_name()),
+            text: datum,
             leader: None,
             style: LabelStyle::Note,
             height: 2.5,
@@ -401,7 +403,27 @@ fn nozzle_projections(m: &VesselModel, view: &mut View, doc: &Value) {
             n = n.mul(-1.0);
         }
         let r = g.flange.map_or(g.neck_od, |f| f.od) / 2.0;
-        let line_at = p1.add(n.mul(r + sheet_mm(8.0, scale)));
+        let mut line_at = p1.add(n.mul(r + sheet_mm(8.0, scale)));
+        if m.doc.exchanger.is_some() {
+            // Beside a girth joint its flanges and bolts would run through the number: it goes to
+            // the nozzle's other side, and where a joint is there too, to the nozzle schedule.
+            let ax = m.axial_dir();
+            let free = |side: f64| {
+                let z = dot2(p1, ax);
+                let (a, b) = (z + side * r, z + side * (r + sheet_mm(10.0, scale)));
+                let (lo, hi) = (a.min(b), a.max(b));
+                !m.r.stations.iter().any(|s| {
+                    matches!(s.kind, "body_flange" | "flat_cover") && s.z_from.min(s.z_to) - sheet_mm(2.0, scale) < hi && s.z_from.max(s.z_to) > lo
+                })
+            };
+            let side = dot2(n, ax).signum();
+            if !free(side) {
+                if !free(-side) {
+                    continue;
+                }
+                line_at = p1.add(n.mul(-(r + sheet_mm(8.0, scale))));
+            }
+        }
         let mut text = format!("{} FROM {from}", mm(projection.mm));
         if m.doc.exchanger.is_some() && !text_fits(&text, p1.dist(p0), scale) {
             // Beside a short nozzle the words would run on into the rows above it; the nozzle
@@ -438,16 +460,14 @@ fn saddles(m: &VesselModel, view: &mut View, doc: &Value, bottom: f64) {
     }
 }
 
-/// A note per element: `1600 ID x 12 THK`, the head's type, a cone's angle.
+/// A note per element: `1600 ID x 12 THK`, the head's type, a cone's angle. An exchanger's short
+/// parts have no room for one: they get their mark in the parts list, the flanges, covers and
+/// tubesheets of a girth joint in two rows under the view so that neighbours stand clear.
 fn notes(m: &VesselModel, view: &mut View) {
+    let bottom = view.edges.iter().flat_map(|e| e.edge.sample(16)).map(|p| p.y).fold(0.0, f64::min);
+    let mut low = 0usize;
     for st in &m.r.stations {
         let t = num(st.thickness);
-        // An exchanger's parts go by their role: a tubesheet is not "a flat cover".
-        let role = |kind: &str| {
-            let of = m.doc.exchanger.as_ref().and_then(|_| m.doc.element(&st.id)).and_then(|e| e.description.as_deref());
-            let of = of.and_then(|d| d.split('(').next()).map(|d| d.trim().to_ascii_uppercase());
-            of.filter(|d| !d.is_empty() && d.len() <= 28).unwrap_or_else(|| kind.to_string())
-        };
         let (text, z) = match (st.kind, st.profile) {
             ("cylinder", _) => (format!("{} ID x {t} THK", mm(2.0 * st.r_from)), (st.z_from + st.z_to) / 2.0),
             ("skirt", _) => (format!("SKIRT {} ID x {t} THK", mm(2.0 * st.r_from)), (st.z_from + st.z_to) / 2.0),
@@ -467,16 +487,32 @@ fn notes(m: &VesselModel, view: &mut View) {
                 let _ = sf;
                 (format!("{kind} {t} THK"), z)
             }
-            ("body_flange", _) => (format!("{} {} ID", role("BODY FLANGE"), mm(2.0 * st.r_from)), (st.z_from + st.z_to) / 2.0),
-            ("flat_cover", _) => (format!("{} {t} THK", role("FLAT COVER")), (st.z_from + st.z_to) / 2.0),
+            ("body_flange", _) => (format!("BODY FLANGE {} ID", mm(2.0 * st.r_from)), (st.z_from + st.z_to) / 2.0),
+            ("flat_cover", _) => (format!("FLAT COVER {t} THK"), (st.z_from + st.z_to) / 2.0),
             _ => continue,
         };
-        // A horizontal vessel's heads, flanges and tubesheets are narrow on the sheet: their notes
-        // run across the axis, and so does that of a course shorter than its note; shell notes sit
-        // below the centre line, clear of nozzles on it.
-        let narrow =
-            matches!(st.kind, "body_flange" | "flat_cover") || m.doc.exchanger.is_some() && text_width(&text, 2.5) > st.length() * view.scale;
-        let head = st.kind == "head" || narrow;
+        if m.doc.exchanger.is_some() {
+            if matches!(st.kind, "body_flange" | "flat_cover") {
+                let rim = match st.detail {
+                    triya_vessel::eval::Detail::Flange(f) => f.od / 2.0,
+                    _ => st.r_from.max(st.r_to),
+                };
+                let tip = m.side_pt(rim, z, -1.0);
+                let row = if low % 2 == 0 { 5.0 } else { 9.5 };
+                let at = P2::new(tip.x, bottom.min(tip.y) - sheet_mm(row, view.scale));
+                view.labels.push(Label { at, text: st.id.clone(), leader: Some(tip), style: LabelStyle::Mark, height: 2.5, angle: 0.0 });
+                low += 1;
+                continue;
+            }
+            if text_width(&text, 2.5) > st.length() * view.scale {
+                let at = m.side_pt(0.45 * st.r_from.max(st.r_to), z, -1.0);
+                view.labels.push(Label { at, text: st.id.clone(), leader: None, style: LabelStyle::Note, height: 2.5, angle: 0.0 });
+                continue;
+            }
+        }
+        // A horizontal vessel's heads are narrow on the sheet: their notes run across the axis;
+        // shell notes sit below the centre line, clear of nozzles on it.
+        let head = st.kind == "head";
         let (lat, angle) = if m.vertical() {
             (0.0, 0.0)
         } else if head {

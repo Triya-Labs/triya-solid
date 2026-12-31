@@ -830,7 +830,13 @@ fn annotate(s: &mut Session, run: &mut Run, k: ViewKind, av: &View, frame: &View
             run.draw_once(s, &frame.id);
             let r = crate::call(s, "drawing.dimension.add", p).inspect_err(|_| refused = true)?;
             run.report.dimensions += 1;
-            Ok(crate::text(&r, "dimension"))
+            let id = crate::text(&r, "dimension");
+            // A number between its own lines stands clear of its neighbours': where only the arrows
+            // have no room (SolidCraft then puts the number outside too), it is centred again.
+            if let (Some(id), Some(to)) = (&id, centred_text(&r, along, value * frame.scale)) {
+                let _ = crate::call(s, "drawing.dimension.edit", json!({"dimension": id, "set": {"text_to_mm": to}}));
+            }
+            Ok(id)
         });
         if refused {
             fixed.push(d);
@@ -882,13 +888,37 @@ fn annotate(s: &mut Session, run: &mut Run, k: ViewKind, av: &View, frame: &View
     centre_lines(s, run, k, frame);
 }
 
+/// Where the text of a dimension `length` mm long on paper goes to stand between its extension
+/// lines, from what `drawing.dimension.add` answers (its layout in paper mm): its box moved along
+/// the dimension's direction to the middle of its lines. `None` when it stands there already or is
+/// longer than the dimension.
+fn centred_text(added: &Value, along: [f64; 2], length: f64) -> Option<[f64; 2]> {
+    let points = |v: &Value| -> Vec<[f64; 2]> {
+        v.as_array().into_iter().flatten().filter_map(|p| Some([p.get(0)?.as_f64()?, p.get(1)?.as_f64()?])).collect()
+    };
+    let on = |p: &[f64; 2]| p[0] * along[0] + p[1] * along[1];
+    let span = |ps: &mut dyn Iterator<Item = f64>| ps.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
+    let layout = added.get("layout")?;
+    let text = points(layout.get("text_boxes")?.get(0)?);
+    let (t0, t1) = span(&mut text.iter().map(on));
+    let lines: Vec<f64> = layout.get("extension_lines")?.as_array()?.iter().filter_map(|l| points(l).first().map(on)).collect();
+    let (l0, l1) = span(&mut lines.into_iter());
+    if !(t0.is_finite() && l0.is_finite()) || (l1 - l0 - length).abs() > 0.5 || t1 - t0 > length + 1.0 {
+        return None;
+    }
+    let by = (l0 + l1 - t0 - t1) / 2.0;
+    let n = text.len() as f64;
+    let centre = [text.iter().map(|p| p[0]).sum::<f64>() / n, text.iter().map(|p| p[1]).sum::<f64>() / n];
+    (by.abs() > 0.5).then(|| [centre[0] + by * along[0], centre[1] + by * along[1]])
+}
+
 /// A label as a note on its view; with a leader, anchored to the part it names.
 pub(crate) fn note_params(run: &Run, frame: &ViewFrame, basis: &Basis, l: &Label) -> Value {
     let at = paper_xy(frame.rel(model_point(basis, l.at)));
     let cap = if l.height.is_finite() && l.height > 0.5 { (l.height * CAP).min(100.0) } else { 3.5 * CAP };
     let mut anchor = json!({"view": frame.id});
     if let Some(leader) = l.leader {
-        let id = l.text.split_whitespace().next().unwrap_or("");
+        let id = l.text.split([' ', ',']).next().unwrap_or("");
         let mut bodies = run.bodies_of(id);
         if bodies.is_empty()
             && let Some(a) = run.m.attachment(id)

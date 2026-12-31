@@ -19,6 +19,21 @@ use crate::vessel_views::VesselModel;
 /// Most rows a table shows (the rest is summarised in its last row).
 pub const MAX_ROWS: usize = 120;
 
+/// A cell's text as wide as SolidCraft's font sets it: capitals wider than [`text_width`]'s mean
+/// letter, spaces and points narrower; at least what `plot::fit_text` cuts a cell at.
+fn cell_width(text: &str) -> f64 {
+    let em: f64 = text
+        .chars()
+        .map(|c| match c {
+            ' ' | '.' | ',' | ':' | '/' | '-' | '(' | ')' | '\'' | '|' => 0.31,
+            'M' | 'W' | 'm' | '%' | '@' => 0.86,
+            c if c.is_uppercase() => 0.69,
+            _ => 0.56,
+        })
+        .sum();
+    (em * TABLE_TEXT_H).max(text_width(text, TABLE_TEXT_H))
+}
+
 /// Column widths from the contents (header and rows), within `[min, max]` mm.
 pub fn fit_columns(t: &mut Table, min: f64, max: f64) {
     t.column_widths = (0..t.columns.len())
@@ -26,7 +41,7 @@ pub fn fit_columns(t: &mut Table, min: f64, max: f64) {
             std::iter::once(t.columns.get(i))
                 .chain(t.rows.iter().map(|r| r.get(i)))
                 .flatten()
-                .map(|c| text_width(c, TABLE_TEXT_H) + 3.0)
+                .map(|c| cell_width(c) + 3.0)
                 .fold(min, f64::max)
                 .min(max)
         })
