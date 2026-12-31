@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Vessel weights and centre of gravity</title>
+  <path d="M23 48L41 48L44 58L20 58Z" fill="#8e9faf" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M15 16A17 10 0 0 1 49 16L49 46A17 10 0 0 1 15 46Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="31" r="9.5" fill="#ffffff" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 31L32 21.5A9.5 9.5 0 0 1 41.5 31Z" fill="#236ead"/>
+  <path d="M32 31L32 40.5A9.5 9.5 0 0 1 22.5 31Z" fill="#236ead"/>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Vessel BOM and weights</title>
+  <path d="M20 26L24 26" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 22L24 30" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4 18A8 5.5 0 0 1 20 18L20 46A8 5.5 0 0 1 4 46Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4 19L20 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4 45L20 45" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M30 7L60 7L60 57L30 57Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="36" cy="17" r="2.6" fill="#236ead"/>
+  <path d="M43 17L54 17" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="36" cy="27" r="2.6" fill="#236ead"/>
+  <path d="M43 27L54 27" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="36" cy="37" r="2.6" fill="#236ead"/>
+  <path d="M43 37L54 37" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="36" cy="47" r="2.6" fill="#236ead"/>
+  <path d="M43 47L54 47" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

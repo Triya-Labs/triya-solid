@@ -4,13 +4,15 @@
 elements (or vocab.U() to copy an MIT OR Apache-2.0 upstream master unchanged).
 
 An id that names a function in originals.py (with a trailing underscore for Python keywords and
-builtins, e.g. `line_`) draws that; weld_symbols.MASTERS gives the Weld panel's signs, and the
-tables below the Tabler-based ones.
+builtins, e.g. `line_`) draws that; weld_symbols.MASTERS gives the Weld panel's signs,
+vessel_icons.MASTERS the Vessel tab's commands (ids of Triya's own, which upstream does not have),
+and the tables below the Tabler-based ones.
 """
 import inspect
 import os
 
 import originals
+import vessel_icons
 import weld_symbols
 from vocab import T, badge, U
 
@@ -282,6 +284,10 @@ MODEL.update({
 
 # The Weld panel's pickers: types, grooves, finishes and sides (weld_symbols.py).
 FLAT.update(weld_symbols.MASTERS)
+
+# The Vessel tab's commands (vessel_icons.py): ids upstream does not draw.
+MODEL.update(vessel_icons.MASTERS)
+TITLES.update(vessel_icons.TITLES)
 
 # ---------------------------------------------------------------------------------------------
 

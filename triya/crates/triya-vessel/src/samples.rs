@@ -108,7 +108,7 @@ pub(crate) mod specs {
     pub const SAMPLE_OPEN_SPEC: CommandSpec =
         CommandSpec::new("vessel.sample.open", "Open Sample Vessel", solidcraft_engine::checked!("vessel.sample.open", open))
             .at(TAB, "CREATE")
-            .icon("library")
+            .icon("vessel_sample_open")
             .doc_only()
             .contract(&OPEN)
             .output(output_schema_for::<SampleOpenReply>)
@@ -121,7 +121,7 @@ pub(crate) mod specs {
     pub const SAMPLE_LIST_SPEC: CommandSpec =
         CommandSpec::new("vessel.sample.list", "Sample Vessels", solidcraft_engine::checked!("vessel.sample.list", list))
             .at(TAB, "CREATE")
-            .icon("library")
+            .icon("vessel_sample_list")
             .noundo()
             .doc_only()
             .contract(&LIST)

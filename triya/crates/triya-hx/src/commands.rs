@@ -411,7 +411,7 @@ const LOD: TypedContract<crate::bundle_cmds::LodParams> = TypedContract::new();
 pub static COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("hx.new", "New Exchanger", solidcraft_engine::checked!("hx.new", new))
         .at(TAB, "CREATE")
-        .icon("cylinder")
+        .icon("hx_new")
         .doc_only()
         .contract(&NEW)
         .output(output_schema_for::<NewReply>)
@@ -426,7 +426,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         ),
     CommandSpec::new("hx.set", "Change Exchanger", solidcraft_engine::checked!("hx.set", set))
         .at(TAB, "MODIFY")
-        .icon("params")
+        .icon("hx_change")
         .enabled(has_exchanger)
         .doc_only()
         .contract(&SET)
@@ -438,7 +438,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         ),
     CommandSpec::new("hx.inspect", "Inspect Exchanger", solidcraft_engine::checked!("hx.inspect", inspect))
         .at(TAB, "INSPECT")
-        .icon("measure")
+        .icon("hx_inspect")
         .noundo()
         .enabled(has_exchanger)
         .doc_only()
@@ -447,7 +447,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         .params("→ designation, front, shell, rear (in words), every dimension, derived: [fields], note, layout, pull: {removable, bundle_length_mm, pull_space_mm}"),
     CommandSpec::new("hx.pull", "Check Bundle Pull", solidcraft_engine::checked!("hx.pull", crate::assembly::pull))
         .at(TAB, "INSPECT")
-        .icon("interference")
+        .icon("hx_pull")
         .noundo()
         .enabled(has_exchanger)
         .contract(&PULL)
@@ -459,7 +459,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         ),
     CommandSpec::new("hx.layout", "Tube Layout", solidcraft_engine::checked!("hx.layout", crate::bundle_cmds::layout))
         .at(TAB, "INSPECT")
-        .icon("pattern_rect")
+        .icon("hx_layout")
         .noundo()
         .enabled(has_exchanger)
         .doc_only()
@@ -475,7 +475,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         ),
     CommandSpec::new("hx.tube.set", "Tubes", solidcraft_engine::checked!("hx.tube.set", crate::bundle_cmds::tube_set))
         .at(TAB, "MODIFY")
-        .icon("params")
+        .icon("hx_tubes")
         .enabled(has_exchanger)
         .doc_only()
         .contract(&TUBE)
@@ -486,7 +486,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         ),
     CommandSpec::new("hx.bundle.set", "Tube Bundle", solidcraft_engine::checked!("hx.bundle.set", crate::bundle_cmds::bundle_set))
         .at(TAB, "MODIFY")
-        .icon("pattern_rect")
+        .icon("hx_bundle")
         .enabled(has_exchanger)
         .doc_only()
         .contract(&BUNDLE)
@@ -499,7 +499,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         ),
     CommandSpec::new("hx.baffles.set", "Baffles", solidcraft_engine::checked!("hx.baffles.set", crate::bundle_cmds::baffles_set))
         .at(TAB, "MODIFY")
-        .icon("params")
+        .icon("hx_baffles")
         .enabled(has_exchanger)
         .doc_only()
         .contract(&BAFFLES)
@@ -510,7 +510,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         ),
     CommandSpec::new("hx.lod", "Bundle Detail", solidcraft_engine::checked!("hx.lod", crate::bundle_cmds::lod))
         .at(TAB, "MODIFY")
-        .icon("pattern_rect")
+        .icon("hx_detail")
         .enabled(has_exchanger)
         .contract(&LOD)
         .output(output_schema_for::<crate::bundle_cmds::LodReply>)
@@ -521,7 +521,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         ),
     CommandSpec::new("hx.types", "Exchanger Types", solidcraft_engine::checked!("hx.types", types))
         .at(TAB, "CREATE")
-        .icon("library")
+        .icon("hx_types")
         .noundo()
         .doc_only()
         .contract(&TYPES)
