@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use solidcraft_engine::{Sel, Session};
 use solidcraft_ui_egui::{Services, SolveApp};
 use triya_ui::vessel::edits;
+use triya_ui::vessel::nozzle_parts as parts;
 use triya_ui::vessel::{Page, VesselPanel};
 
 const VESSEL_A: &str = include_str!("../../triya-vessel/tests/reference/vessel-a.json");
@@ -96,19 +97,9 @@ fn right_edge(shape: &egui::Shape) -> f32 {
     }
 }
 
-/// The inspector is 394 wide inside its card on a laptop: a nozzle's rows stay in it, with every
-/// flange, pad and manway control in reach.
-#[test]
-fn a_nozzles_rows_fit_the_panel_on_a_laptop() {
-    let mut app = app_with(VESSEL_A);
-    app.run(
-        "vessel.set",
-        json!({"patch": [
-            {"op": "add", "path": "/attachments/0/pad", "value": {"width_mm": 100, "thickness_mm": 10}},
-            {"op": "add", "path": "/attachments/0/manway", "value": {"davit": true}},
-        ]}),
-    )
-    .unwrap();
+/// The inspector's rows for `N1` as painted 394 points wide (the card's inside on a laptop):
+/// their text, and where the widest one ends.
+fn laptop_rows(app: &mut SolveApp) -> (String, f32) {
     let mut panel = VesselPanel::default();
     panel.page = Page::Attachments;
     app.session.selection = vec![Sel::Body { name: "Vessel N1 flange".into() }];
@@ -120,8 +111,8 @@ fn a_nozzles_rows_fit_the_panel_on_a_laptop() {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1440.0, 2000.0));
         let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
             ui.set_max_width(394.0);
-            panel.sync(&app);
-            panel.contents(&mut app, ui);
+            panel.sync(app);
+            panel.contents(app, ui);
         });
         out.textures_delta.clear();
         text.clear();
@@ -129,11 +120,79 @@ fn a_nozzles_rows_fit_the_panel_on_a_laptop() {
         right = out.shapes.iter().map(|c| right_edge(&c.shape)).fold(0.0, f32::max);
     }
     assert_eq!(panel.selected_attachment.as_deref(), Some("N1"));
-    for want in ["Weld end", "Reinforcing pad", "davit", "Inside projection"] {
-        assert!(text.contains(want), "`{want}` not painted:\n{text}");
-    }
-    // Half a point for the stroke of the separators, which are as wide as the panel.
-    assert!(right <= 394.5, "a row ends at {right}");
+    (text, right)
+}
+
+/// A nozzle's rows stay in the inspector, with every flange, pad and manway control in reach,
+/// however its neck and flange are made.
+#[test]
+fn a_nozzles_rows_fit_the_panel_on_a_laptop() {
+    let mut app = app_with(VESSEL_A);
+    app.run(
+        "vessel.set",
+        json!({"patch": [
+            {"op": "add", "path": "/attachments/0/pad", "value": {"width_mm": 100, "thickness_mm": 10}},
+            {"op": "add", "path": "/attachments/0/manway", "value": {"davit": true}},
+        ]}),
+    )
+    .unwrap();
+    let tables = triya_stdlib::TableSet::embedded().unwrap();
+    // The panel's own edit of N1, as a click would make it.
+    let edit = |app: &mut SolveApp,
+                f: &dyn Fn(
+        &triya_vessel::VesselDoc,
+        Option<&triya_vessel::eval::Resolved>,
+        &triya_vessel::model::Attachment,
+    ) -> Option<edits::Action>| {
+        let d = doc(&app.session);
+        let r = triya_vessel::eval::resolve(&d).unwrap();
+        let a = d.attachments.iter().find(|a| a.id == "N1").unwrap();
+        let action = f(&d, Some(&r), a).unwrap();
+        VesselPanel::default().run(app, action).unwrap();
+        let d = doc(&app.session);
+        let r = triya_vessel::eval::resolve(&d).unwrap();
+        let a = d.attachments.iter().find(|a| a.id == "N1").unwrap();
+        triya_vessel::nozzle::resolve(&d, &r, a, &tables).unwrap()
+    };
+    let fits = |app: &mut SolveApp, wants: &[&str]| {
+        let (text, right) = laptop_rows(app);
+        for want in wants {
+            assert!(text.contains(want), "`{want}` not painted:\n{text}");
+        }
+        // Half a point for the stroke of the separators, which are as wide as the panel.
+        assert!(right <= 394.5, "a row ends at {right} ({wants:?})");
+    };
+    fits(
+        &mut app,
+        &["Weld end", "Reinforcing pad", "davit", "Inside projection", "Neck material", "Flange material", "Pad material", "Cover material"],
+    );
+
+    let hub = edit(&mut app, &|d, r, a| parts::set_neck(d, r, Some(&tables), a, "hub"));
+    assert!(hub.hub.is_some() && hub.neck_od > hub.pipe_od, "{hub:?}");
+    fits(&mut app, &["Pipe with a hub", "thick", "taper"]);
+    let rolled = edit(&mut app, &|d, r, a| parts::set_neck(d, r, Some(&tables), a, "rolled"));
+    assert!(rolled.hub.is_none() && (rolled.neck_od - hub.pipe_od).abs() < 0.01, "a rolled neck starts as the pipe it was: {rolled:?}");
+    fits(&mut app, &["Rolled plate", "wall"]);
+
+    // Its own size: the same flange as the table's, now with every dimension to type.
+    let was = rolled.flange.unwrap();
+    let own = edit(&mut app, &|d, r, a| parts::set_standard(d, r, Some(&tables), a, "custom")).flange.unwrap();
+    assert_eq!(
+        (own.od, own.bolt_circle, own.bolt_count, own.thickness, own.hub_od),
+        (was.od, was.bolt_circle, was.bolt_count, was.thickness, was.hub_od)
+    );
+    fits(&mut app, &["Own size", "Flange size", "Bolt circle", "Hub length", "Face height"]);
+    // Metric, then a studding outlet, which has no neck of its own and stands low on the shell.
+    let en = edit(&mut app, &|d, r, a| parts::set_standard(d, r, Some(&tables), a, "EN1092-1"));
+    assert!(en.flange.unwrap().od != own.od);
+    fits(&mut app, &["EN 1092-1", "PN 16"]);
+    let outlet = edit(&mut app, &|d, r, a| parts::set_kind(d, r, Some(&tables), a, "studding"));
+    assert!(outlet.flange.unwrap().tapped.is_some() && outlet.neck_od == outlet.flange.unwrap().od, "{outlet:?}");
+    assert!(outlet.frame.s_outer < outlet.s_face && outlet.s_face - outlet.frame.s_outer < 150.0, "{outlet:?}");
+    fits(&mut app, &["Studding outlet"]);
+    // And back: a neck again, at a new nozzle's projection.
+    let back = edit(&mut app, &|d, r, a| parts::set_kind(d, r, Some(&tables), a, "wn"));
+    assert!(back.s_face - back.frame.s_outer >= 200.0 - 1e-6, "{back:?}");
 }
 
 /// An attachment's elevation from the datum.

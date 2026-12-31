@@ -16,6 +16,7 @@ use triya_vessel::model::{Attachment, AttachmentKind, AxialRef, Frame, VesselDoc
 
 use super::VesselPanel;
 use super::edits::{self, Action, fmt_num};
+use super::nozzle_parts;
 
 const FIELD_W: f32 = 64.0;
 /// A drop-down that shares its line with others.
@@ -119,7 +120,7 @@ fn default_frame(name: &str) -> Value {
 }
 
 /// A combo box over `options`; returns the pick when it differs from `current`.
-fn pick(ui: &mut egui::Ui, salt: &str, current: &str, options: &[(&str, &str)]) -> Option<String> {
+pub(super) fn pick(ui: &mut egui::Ui, salt: &str, current: &str, options: &[(&str, &str)]) -> Option<String> {
     let mut x = current.to_string();
     let shown = options.iter().find(|(v, _)| *v == current).map_or(current, |(_, l)| *l);
     egui::ComboBox::from_id_salt(salt).selected_text(shown).show_ui(ui, |ui| {
@@ -433,28 +434,16 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
             ui.spacing_mut().combo_width = NARROW;
             ui.horizontal(|ui| {
                 let std = serde_json::to_value(f.standard).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-                if let Some(s) = pick(ui, "triya_flange_std", &std, &[("B16.5", "B16.5"), ("B16.47A", "B16.47 A"), ("B16.47B", "B16.47 B")]) {
-                    ed.set(&["flange", "standard"], Some(json!(s)));
+                if let Some(s) = pick(ui, "triya_flange_std", &std, &nozzle_parts::STANDARDS) {
+                    ed.actions.push(nozzle_parts::set_standard(ed.doc, p.resolved(), p.tables.as_deref(), ed.a, &s));
                 }
-                let class = f.class.to_string();
-                let classes = [
-                    ("150", "Cl 150"),
-                    ("300", "Cl 300"),
-                    ("400", "Cl 400"),
-                    ("600", "Cl 600"),
-                    ("900", "Cl 900"),
-                    ("1500", "Cl 1500"),
-                    ("2500", "Cl 2500"),
-                ];
-                if let Some(c) = pick(ui, "triya_flange_class", &class, &classes)
+                if let Some(c) = pick(ui, "triya_flange_class", &f.class.to_string(), nozzle_parts::ratings(f.standard))
                     && let Ok(c) = c.parse::<u32>()
                 {
                     ed.set(&["flange", "class"], Some(json!(c)));
                 }
-                let kind = serde_json::to_value(f.kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-                let kinds = [("wn", "WN"), ("so", "SO"), ("lwn", "LWN"), ("blind", "Blind"), ("lj", "LJ"), ("sw", "SW")];
-                if let Some(k) = pick(ui, "triya_flange_type", &kind, &kinds) {
-                    ed.set(&["flange", "type"], Some(json!(k)));
+                if let Some(k) = pick(ui, "triya_flange_type", f.kind.code(), nozzle_parts::kinds(f.standard)) {
+                    ed.actions.push(nozzle_parts::set_kind(ed.doc, p.resolved(), p.tables.as_deref(), ed.a, &k));
                 }
             });
             ui.horizontal(|ui| {
@@ -477,6 +466,7 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
         }
     });
     ui.end_row();
+    nozzle_parts::rows(p, ui, ed.doc, ed.a, ed.actions);
     ui.label("Outside projection").on_hover_text("Along the nozzle to its flange face, or to the pipe's end on a weld end.");
     ui.horizontal(|ui| {
         let from = serde_json::to_value(projection.from).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
@@ -556,6 +546,7 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     ui.end_row();
     text(p, ui, ed, "Service", &["service"], service.as_deref(), 140.0);
     ui.end_row();
+    nozzle_parts::material_rows(p, ui, ed.doc, ed.a, ed.actions);
 }
 
 /// `standard_ref` + `size_key` of a support or detail, with the preset keys the tables have.

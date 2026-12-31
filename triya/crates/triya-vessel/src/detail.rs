@@ -49,8 +49,8 @@ use triya_stdlib::{FlangeKind, TableSet};
 use crate::emit::{CommandCall, REF, Seg};
 use crate::eval::{Detail, Resolved, Station};
 use crate::model::{
-    Attachment, AttachmentKind, ElbowTurn, Element, ElementKind, Facing, GasketKind, GasketSpec, InternalPipe, Manway, ManwayKind, NeckType, Rating,
-    VesselDoc, VortexBreaker, VortexStyle,
+    Attachment, AttachmentKind, ElbowTurn, Element, ElementKind, Facing, FlangeStandard, GasketKind, GasketSpec, InternalPipe, Manway, ManwayKind,
+    NeckType, Rating, VesselDoc, VortexBreaker, VortexStyle,
 };
 use crate::nozzle::{NozzleGeom, V3, add, cross, dot, mul, perpendiculars, sub, unit, vessel_axis};
 use crate::support::{Part, SupportGeom, area_moment, hole, plate, polygon, rect, rod};
@@ -163,8 +163,8 @@ fn nozzle_gasket(a: &Attachment, g: &NozzleGeom, spec: &GasketSpec, tables: &Tab
     let AttachmentKind::Nozzle { nps, flange: Some(fl), .. } = &a.kind else { return Err(invalid(&a.id, "a gasket needs a flange")) };
     let f = g.flange.ok_or_else(|| invalid(&a.id, "a gasket needs a flange"))?;
     let bore = g.neck_id();
-    let class = fl.class.to_string();
-    let b16_5 = fl.standard == crate::model::FlangeStandard::B16_5;
+    let class = fl.class_key();
+    let b16_5 = fl.standard == FlangeStandard::B16_5;
     let inside_bolts = f.bolt_circle - f.bolt_hole - 3.0;
     let flat_od = if f.rf_d > bore && !f.lap { f.rf_d } else { inside_bolts };
     let flat = |thk: f64, what: &str| -> GasketGeom {
@@ -192,7 +192,7 @@ fn nozzle_gasket(a: &Attachment, g: &NozzleGeom, spec: &GasketSpec, tables: &Tab
                 GasketGeom { bands, thickness: wt, what: format!("spiral-wound gasket NPS {nps} Cl {class} (B16.20)"), ring: None }
             }
             None => {
-                warnings.push(format!("nozzle `{}`: no B16.20 spiral-wound row for NPS {nps} class {class}; drawn as a ring", a.id));
+                warnings.push(format!("nozzle `{}`: no B16.20 spiral-wound row for {} {}; drawn as a ring", a.id, fl.size(nps), fl.rating()));
                 flat(spec.thickness_mm.unwrap_or(SPIRAL_WOUND_THK), "spiral-wound")
             }
         },
@@ -200,7 +200,10 @@ fn nozzle_gasket(a: &Attachment, g: &NozzleGeom, spec: &GasketSpec, tables: &Tab
             if fl.facing != Facing::Rtj {
                 return Err(invalid(&a.id, "a ring-joint gasket needs an `rtj` facing"));
             }
-            let row = tables.ring_groove(nps, &class).ok_or_else(|| invalid(&a.id, format!("no ring-groove row for NPS {nps} class {class}")))?;
+            let row = tables
+                .ring_groove(nps, &class)
+                .filter(|_| !matches!(fl.standard, FlangeStandard::En1092_1 | FlangeStandard::Custom))
+                .ok_or_else(|| invalid(&a.id, format!("no ring-groove row for {} {}", fl.size(nps), fl.rating())))?;
             let w = row.ring_width.unwrap_or(row.width - 0.8);
             let h = row.ring_height.unwrap_or(2.0 * row.depth);
             GasketGeom {
@@ -261,6 +264,35 @@ pub fn bolting(id: &str, origin: V3, dir: V3, x: V3, z: V3, circle: f64, n: u32,
     }
 }
 
+/// Studs from the `bottom` of tapped holes to `far`, a nut on the far side of each.
+#[allow(clippy::too_many_arguments)]
+fn tapped_bolting(
+    id: &str,
+    origin: V3,
+    dir: V3,
+    x: V3,
+    z: V3,
+    circle: f64,
+    n: u32,
+    d: f64,
+    bottom: f64,
+    far: f64,
+    nuts: bool,
+    parts: &mut Vec<Part>,
+) {
+    let a = PI / f64::from(n);
+    let at = |s: f64| add(add(origin, mul(dir, s)), add(mul(x, circle / 2.0 * a.det_cos()), mul(z, circle / 2.0 * a.det_sin())));
+    let end = far + stud_protrusion(d) + if nuts { nut_size(d).1 } else { 0.0 };
+    let mut st = stud(&name(id, "stud"), d, at(bottom), dir, end - bottom);
+    pattern(&mut st, origin, dir, n);
+    parts.push(st);
+    if nuts {
+        let mut p = nut(&name(id, "nut far"), d, at(far), dir);
+        pattern(&mut p, origin, dir, n);
+        parts.push(p);
+    }
+}
+
 /// A nozzle's details.
 fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom, tables: &TableSet) -> Result<Option<SupportGeom>> {
     let AttachmentKind::Nozzle { nps, flange: fl, manway, internal, vortex_breaker, gasket, bolting: bolts, neck_type, fitting, .. } = &a.kind else {
@@ -294,8 +326,8 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
     // The cover (a manway's blind on the gasket).
     let mut far_thk = None;
     if let (Some(m), Some(f), Some(fl)) = (cover, g.flange, fl.as_ref()) {
-        let blind = tables.flange_in(crate::nozzle::standard_name(fl.standard), nps, &fl.class.to_string(), FlangeKind::Blind);
-        let thk = blind.map_or(f.thickness, |b| b.thickness);
+        let blind = tables.flange_in(crate::nozzle::standard_name(fl.standard), nps, &fl.class_key(), FlangeKind::Blind);
+        let thk = blind.map_or(f.mating_thk, |b| b.thickness);
         let s0 = g.s_face + gap;
         let body = name(id, "cover");
         let mut p = rod(&body, &format!("{} cover OD {} x {thk}", kind_word(&m), f.od), g.frame.at(s0), g.frame.dir, f.od / 2.0, thk);
@@ -303,14 +335,14 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
         let n = f.bolt_count.max(1);
         let ang = PI / f64::from(n);
         let first = add(g.frame.at(s0), add(mul(x, f.bolt_circle / 2.0 * ang.det_cos()), mul(z, f.bolt_circle / 2.0 * ang.det_sin())));
-        hole(&mut p, "bolt hole", first, g.frame.dir, thk, f.bolt_hole);
+        hole(&mut p, "bolt hole", first, g.frame.dir, thk, f.mating_hole);
         if n > 1 {
             p.calls.push(CommandCall {
                 id: "solid.pattern.circular".into(),
                 params: json!({"features": [format!("{body} bolt hole")], "axis": {"origin": g.frame.origin, "dir": g.frame.dir}, "count": n,
                     "name": format!("{body} bolt holes")}),
             });
-            p.volume -= f64::from(n - 1) * PI * f.bolt_hole * f.bolt_hole / 4.0 * thk;
+            p.volume -= f64::from(n - 1) * PI * f.mating_hole * f.mating_hole / 4.0 * thk;
         }
         out.parts.push(p);
         far_thk = Some(thk);
@@ -323,15 +355,21 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
     // Studs and nuts through the flange, the gasket and the cover (or a mating flange).
     if let (Some(b), Some(f)) = (bolts, g.flange) {
         let d = b.stud_dia_mm.unwrap_or(f.bolt_d);
-        if !(d < f.bolt_hole) {
-            return Err(invalid(id, format!("studs of {d} mm do not pass the {} mm holes", f.bolt_hole)));
+        if !(d < f.mating_hole) || (f.tapped.is_some() && d > f.bolt_hole) {
+            return Err(invalid(id, format!("studs of {d} mm do not go in the {} mm holes", f.bolt_hole)));
         }
-        let (_, back) = f.ring(g.s_face);
-        let far = g.s_face + gap + far_thk.unwrap_or(f.thickness + f.rf_h);
-        bolting(id, g.frame.origin, g.frame.dir, x, cross(g.frame.dir, x), f.bolt_circle, f.bolt_count.max(1), d, back, far, b.nuts, &mut out.parts);
+        let (face, back) = f.ring(g.s_face);
+        let far = g.s_face + gap + far_thk.unwrap_or(f.mating_thk + f.rf_h);
+        let (circle, n) = (f.bolt_circle, f.bolt_count.max(1));
+        let across = cross(g.frame.dir, x);
+        match f.tapped {
+            // Screwed into the tapped holes, a nut on the far side only.
+            Some(deep) => tapped_bolting(id, g.frame.origin, g.frame.dir, x, across, circle, n, d, face - deep, far, b.nuts, &mut out.parts),
+            None => bolting(id, g.frame.origin, g.frame.dir, x, across, circle, n, d, back, far, b.nuts, &mut out.parts),
+        }
     }
     if let Some(ip) = internal {
-        if fitting.is_some() || *neck_type != NeckType::Pipe {
+        if fitting.is_some() || !matches!(neck_type, NeckType::Pipe | NeckType::Rolled | NeckType::Hub) {
             out.warnings.push(format!("nozzle `{id}`: an internal pipe continues a pipe neck; not built on a forged neck or fitting"));
         } else {
             internal_pipe(doc, host, id, g, ip, &mut out)?;
@@ -459,7 +497,7 @@ pub fn elbow_axis(p: V3, d: V3, v: V3, r: f64) -> (V3, V3) {
 }
 
 fn internal_pipe(doc: &VesselDoc, host: &Station, id: &str, g: &NozzleGeom, ip: &InternalPipe, out: &mut SupportGeom) -> Result<()> {
-    let (od, idd) = (g.neck_od, g.neck_id());
+    let (od, idd) = (g.pipe_od, g.neck_id());
     let d_in = mul(g.frame.dir, -1.0);
     // From the deepest point of the inside surface under the neck (or the inside projection's end).
     let start = if g.inside_projection > 0.0 {
@@ -557,8 +595,8 @@ fn internal_pipe(doc: &VesselDoc, host: &Station, id: &str, g: &NozzleGeom, ip: 
 }
 
 fn vortex(doc: &VesselDoc, host: &Station, id: &str, g: &NozzleGeom, v: &VortexBreaker, out: &mut SupportGeom) -> Result<()> {
-    let wd = v.width_mm.unwrap_or(2.0 * g.neck_od);
-    let ht = v.height_mm.unwrap_or(0.5 * g.neck_od);
+    let wd = v.width_mm.unwrap_or(2.0 * g.pipe_od);
+    let ht = v.height_mm.unwrap_or(0.5 * g.pipe_od);
     let tk = v.thk_mm.unwrap_or(6.0);
     if !(tk < wd / 2.0) {
         return Err(invalid(id, "the vortex breaker's plates are thicker than half its width"));

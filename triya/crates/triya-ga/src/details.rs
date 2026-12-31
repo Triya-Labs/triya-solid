@@ -218,7 +218,7 @@ fn nozzle_kind(m: &triya_drawing::vessel_views::VesselModel, g: &NozzleGeom) -> 
     let f = g.flange.map(|f| format!("{:?}/{}/{}/{}/{}", f.kind, num(f.od), num(f.thickness), num(f.rf_d), f.lap));
     let pad = g.pad.map(|p| format!("{}/{}", num(p.od), num(p.thickness)));
     format!(
-        "{host}|{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}",
+        "{host}|{}|{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}|{:?}",
         num(g.s_face - g.frame.s_outer),
         num(g.neck_od),
         num(g.neck_wall),
@@ -229,7 +229,8 @@ fn nozzle_kind(m: &triya_drawing::vessel_views::VesselModel, g: &NozzleGeom) -> 
         g.manway,
         g.fitting,
         g.socket.map(|(d, h)| (num(d), num(h))),
-        g.lap.map(|(d, h)| (num(d), num(h)))
+        g.lap.map(|(d, h)| (num(d), num(h))),
+        g.hub.map(|(a, b)| (num(a - g.frame.s_outer), num(b - a), num(g.pipe_od)))
     )
 }
 
@@ -475,17 +476,36 @@ fn nozzle_detail(
         notes.dim(a, b, at(f.s_outer, 0.0).sub(along.mul(8.0)), n, format!("{} PAD OD", mm(pad.od)));
     }
     // Where the welds are, and the neck.
-    let neck = at((f.s_outer + g.s_neck_end) / 2.0, g.neck_od / 2.0);
-    notes.leader(neck.add(n.mul(30.0)).add(along.mul(4.0)), neck, &format!("NECK OD {} x {}", num(g.neck_od), num(g.neck_wall)));
+    let studding = g.flange.is_some_and(|f| f.kind.code() == "studding");
+    let neck_at = g.hub.map_or((f.s_outer + g.s_neck_end) / 2.0, |h| (f.s_outer + h.0) / 2.0);
+    let neck = at(neck_at, g.neck_od / 2.0);
+    let what = match (studding, g.hub) {
+        (true, _) => format!("STUDDING OUTLET, BORE {}", num(g.neck_id())),
+        (_, Some(_)) => format!("HUB OD {} x {}", num(g.neck_od), num(g.neck_wall)),
+        _ => format!("NECK OD {} x {}", num(g.neck_od), num(g.neck_wall)),
+    };
+    notes.leader(neck.add(n.mul(30.0)).add(along.mul(4.0)), neck, &what);
+    if let Some((_, s1)) = g.hub.filter(|h| h.1 < g.s_neck_end - 1.0) {
+        let pipe = at((s1 + g.s_neck_end) / 2.0, g.pipe_od / 2.0);
+        notes.leader(
+            pipe.add(n.mul(26.0)).add(along.mul(4.0)),
+            pipe,
+            &format!("PIPE OD {} x {}", num(g.pipe_od), num((g.pipe_od - g.neck_id()) / 2.0)),
+        );
+    }
     let root = at(f.s_outer, -g.neck_od / 2.0);
     notes.leader(root.sub(n.mul(22.0)).sub(along.mul(16.0)), root, "WELD: NECK TO HOST");
     if let Some(pad) = g.pad {
         let edge = at(f.s_outer + pad.thickness, -pad.od / 2.0);
         notes.leader(edge.sub(n.mul(18.0)).add(along.mul(10.0)), edge, "WELD: PAD");
     }
-    if g.flange.is_some() && g.s_neck_end < g.s_face {
-        let joint = at(g.s_neck_end, -g.neck_od / 2.0);
-        notes.leader(joint.sub(n.mul(16.0)).sub(along.mul(4.0)), joint, "WELD: NECK TO FLANGE");
+    if g.flange.is_some_and(|f| !f.integral) && g.s_neck_end < g.s_face {
+        let joint = at(g.s_neck_end, -g.pipe_od / 2.0);
+        notes.leader(
+            joint.sub(n.mul(16.0)).sub(along.mul(4.0)),
+            joint,
+            if g.flange.is_some_and(|f| f.kind.code() == "th") { "THREADED" } else { "WELD: NECK TO FLANGE" },
+        );
     }
     notes.draw(s, run, &frame, &format!("Detail {}", g.id));
     // The title and what it is, under the cell's view.

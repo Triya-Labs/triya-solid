@@ -605,6 +605,14 @@ fn table_objects(s: &Section, nozzles: bool) -> Result<Vec<Value>, String> {
         if nozzles && (says("class") || says("type")) {
             obj.insert("flange".into(), Value::Null);
         }
+        // `PN 16` where the class goes: an EN 1092-1 flange.
+        if nozzles && let Some(Value::Object(f)) = obj.get_mut("flange") {
+            let pn = f.get("class").and_then(Value::as_str).map(|c| c.trim().to_lowercase());
+            if let Some(n) = pn.as_deref().and_then(|c| c.strip_prefix("pn")).and_then(|n| n.trim().parse::<u32>().ok()) {
+                f.insert("class".into(), json!(n));
+                f.insert("standard".into(), json!("EN1092-1"));
+            }
+        }
         if !obj.is_empty() {
             out.push(Value::Object(obj));
         }

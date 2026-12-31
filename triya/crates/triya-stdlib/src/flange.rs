@@ -20,10 +20,16 @@ pub enum FlangeKind {
     Sw,
     /// Long weld neck.
     Lwn,
+    /// Threaded: a hub like a slip-on's, screwed onto the pipe.
+    Th,
+    /// Studding outlet: a flat pad on the shell with the weld neck's face and tapped holes for
+    /// studs, no neck. No table has rows of this kind; the weld neck's row gives its face.
+    Studding,
 }
 
 impl FlangeKind {
-    /// The short code tables and size keys use (`wn`, `so`, `blind`, `lj`, `sw`, `lwn`).
+    /// The short code tables and size keys use (`wn`, `so`, `blind`, `lj`, `sw`, `lwn`, `th`,
+    /// `studding`).
     pub fn code(self) -> &'static str {
         match self {
             FlangeKind::Wn => "wn",
@@ -32,12 +38,14 @@ impl FlangeKind {
             FlangeKind::Lj => "lj",
             FlangeKind::Sw => "sw",
             FlangeKind::Lwn => "lwn",
+            FlangeKind::Th => "th",
+            FlangeKind::Studding => "studding",
         }
     }
 
     /// The kind named by its code (case-insensitive).
     pub fn parse(code: &str) -> Option<FlangeKind> {
-        [FlangeKind::Wn, FlangeKind::So, FlangeKind::Blind, FlangeKind::Lj, FlangeKind::Sw, FlangeKind::Lwn]
+        [FlangeKind::Wn, FlangeKind::So, FlangeKind::Blind, FlangeKind::Lj, FlangeKind::Sw, FlangeKind::Lwn, FlangeKind::Th, FlangeKind::Studding]
             .into_iter()
             .find(|k| k.code().eq_ignore_ascii_case(code.trim()))
     }
@@ -76,7 +84,8 @@ pub struct FlangeRow {
     #[serde(default)]
     pub raised_face_h: f64,
     pub length_through_hub: f64,
-    /// Bore of a slip-on, socket-weld or lap-joint flange (fits over the pipe).
+    /// Bore of a slip-on, socket-weld or lap-joint flange (fits over the pipe); a threaded
+    /// flange's is the pipe's OD, the thread itself is not a dimension of the table.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bore: Option<f64>,
     /// Socket depth of a socket-weld flange.

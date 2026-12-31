@@ -118,6 +118,113 @@ fn d1_4_d1_5_every_nozzle_type_and_detail_builds() {
     assert!(bom["warnings"].as_array().unwrap().is_empty(), "{:#}", bom["warnings"]);
 }
 
+/// Rolled necks, the hub neck, studding outlets, threaded, metric and custom flanges, on a shell
+/// and a head: each joins by its reference volume, each flange weighs as its row, and each part
+/// has its own material in the parts list and the take-off.
+fn parts_vessel() -> Value {
+    let en = |class: u32, kind: &str| json!({"standard": "EN1092-1", "class": class, "type": kind, "facing": "rf"});
+    json!({"schema": "triya.vessel/0.1", "id": "PT",
+        "elements": [
+            {"id": "S1", "kind": "cylinder", "diameter_mm": 1600, "length_mm": 3000, "thickness_mm": 12},
+            {"id": "H1", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 12, "straight_flange_mm": 40}],
+        "attachments": [
+            radial("N1", 0.0, 700.0, "24", json!({"neck_type": "rolled", "neck_od_mm": 610, "neck_thk_mm": 12, "flange": en(10, "wn"),
+                "pad": {"width_mm": 100, "thickness_mm": 12},
+                "materials": {"neck": "SA-516 70", "flange": "SA-105", "pad": "SA-36", "cover": "SA-240 304"}, "manway": {"davit": true}, "bolting": {}})),
+            radial("N2", 90.0, 700.0, "6", json!({"schedule": "40", "neck_type": "hub", "hub": {"thk_mm": 30, "height_mm": 40}, "flange": flange(300, "wn", "rf")})),
+            radial("N3", 180.0, 700.0, "4", json!({"schedule": "80", "flange": flange(150, "studding", "rf"), "gasket": {"kind": "spiral_wound"}, "bolting": {},
+                "projection": {"from": "od", "mm": 60}})),
+            radial("N4", 270.0, 700.0, "2", json!({"schedule": "80", "flange": flange(150, "th", "rf")})),
+            radial("N5", 60.0, 1900.0, "4", json!({"schedule": "40", "flange": en(16, "so"), "bolting": {}})),
+            radial("N6", 180.0, 1900.0, "10", json!({"neck_type": "rolled", "bore_mm": 250, "neck_thk_mm": 10, "flange": {"standard": "custom", "type": "so", "facing": "rf",
+                "dims": {"od_mm": 420, "bolt_circle_mm": 365, "bolt_count": 12, "bolt_hole_mm": 26, "thickness_mm": 30, "rf_d_mm": 320, "rf_h_mm": 3}}})),
+            {"id": "N7", "kind": "nozzle", "host": "H1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "head_radial_at_r", "radius_mm": 400},
+             "nps": "3", "schedule": "80", "neck_type": "hub", "hub": {"thk_mm": 20, "height_mm": 30, "bevel_deg": 45}, "flange": flange(150, "wn", "rf"),
+             "projection": {"from": "od", "mm": 200}},
+            {"id": "N8", "kind": "nozzle", "host": "H1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 180, "frame": {"type": "head_radial_at_r", "radius_mm": 300},
+             "nps": "2", "schedule": "80", "attach": "set_on", "flange": en(40, "studding"), "projection": {"from": "od", "mm": 60}}]})
+}
+
+fn check_built(s: &mut Session, r: &Value, built: &str) -> Value {
+    eprintln!("warnings: {:#}", r["warnings"]);
+    for n in r["nozzles"].as_array().unwrap() {
+        eprintln!("{} {} expected {} measured {} flange {}", n["id"], n["built"], n["expected_mm3"], n["measured_mm3"], n["flange"]);
+        assert_eq!(n["built"], built, "{n:#}");
+        assert!(n["flange"].is_null() || n["flange"] == "built", "{n:#}");
+    }
+    for p in r["supports"].as_array().unwrap().iter().flat_map(|sp| sp["parts"].as_array().unwrap()) {
+        let (e, m) = (p["expected_mm3"].as_f64().unwrap(), p["measured_mm3"].as_f64().unwrap_or(f64::NAN));
+        assert!(((m - e) / e).abs() < 5e-3, "{p:#}");
+    }
+    let bom = s.execute("vessel.bom", &json!({})).unwrap();
+    for i in bom["items"].as_array().unwrap().iter().filter(|i| i["delta_pct"].is_number() && i["id"].as_str().is_some_and(|x| x.starts_with('N'))) {
+        eprintln!("{} {} [{}]: {} kg ({} %)", i["id"], i["description"], i["material"], i["weight_kg"], i["delta_pct"]);
+        // (a pad on a shell is a little more than its flat ring)
+        let limit = if i["description"].as_str().unwrap_or("").starts_with("pad ") { 5.0 } else { 1.0 };
+        assert!(i["delta_pct"].as_f64().unwrap().abs() < limit, "{i:#}");
+    }
+    bom
+}
+
+#[test]
+fn rolled_hub_studding_threaded_metric_and_custom_nozzles_build() {
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": parts_vessel()})).unwrap();
+    let r = s.execute("vessel.regenerate", &json!({"join_nozzles": true})).unwrap_or_else(|e| panic!("{e}"));
+    let bom = check_built(&mut s, &r, "joined");
+    let line = |id: &str, what: &str| {
+        let hit = bom["items"].as_array().unwrap().iter().find(|i| i["id"] == id && i["description"].as_str().unwrap_or("").contains(what));
+        hit.unwrap_or_else(|| panic!("no `{what}` line for {id}: {:#}", bom["items"])).clone()
+    };
+    assert_eq!(line("N1", "neck")["material"], "SA-516 70");
+    assert_eq!(line("N1", "PN 10")["material"], "SA-105");
+    assert_eq!(line("N1", "pad")["material"], "SA-36");
+    assert_eq!(line("N1", "manway cover")["material"], "SA-240 304");
+    assert!(line("N5", "PN 16")["description"].as_str().unwrap().contains("DN 100"));
+    let takeoff = s.execute("vessel.mto", &json!({})).unwrap();
+    for m in ["SA-516 70", "SA-105", "SA-36", "SA-240 304"] {
+        assert!(takeoff["lines"].as_array().unwrap().iter().any(|l| l["material"] == m), "{m}: {:#}", takeoff["lines"]);
+    }
+
+    // The same nozzles as separate bodies (the browser's quick build).
+    let r = s.execute("vessel.regenerate", &json!({"join_nozzles": false, "full": true})).unwrap_or_else(|e| panic!("{e}"));
+    check_built(&mut s, &r, "separate");
+}
+
+/// What cannot be built is refused with its reason, before any geometry.
+#[test]
+fn nozzle_parts_that_do_not_fit_are_refused() {
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let wn = flange(150, "wn", "rf");
+    for (extra, why) in [
+        (json!({"neck_type": "rolled", "neck_thk_mm": 10}), "neck_od_mm"),
+        (json!({"neck_type": "rolled", "neck_thk_mm": 10, "neck_od_mm": 200, "bore_mm": 180}), "either"),
+        (json!({"neck_type": "rolled", "neck_thk_mm": 100, "neck_od_mm": 200}), "no bore"),
+        (json!({"neck_type": "hub"}), "needs `hub`"),
+        (json!({"hub": {"thk_mm": 20, "height_mm": 30}}), "neck_type: hub"),
+        (json!({"neck_type": "hub", "hub": {"thk_mm": 5, "height_mm": 30}, "schedule": "40"}), "thicker"),
+        (json!({"neck_type": "hub", "hub": {"thk_mm": 30, "height_mm": 240}, "schedule": "40"}), "lengthen"),
+        (json!({"schedule": "40", "flange": {"standard": "custom", "type": "so", "facing": "ff"}}), "dims"),
+        (
+            json!({"schedule": "40", "flange": {"standard": "B16.5", "class": 150, "type": "so", "facing": "ff", "dims": {"od_mm": 1, "bolt_circle_mm": 1, "bolt_count": 1, "bolt_hole_mm": 1, "thickness_mm": 1}}}),
+            "custom",
+        ),
+        (json!({"schedule": "40", "flange": {"standard": "EN1092-1", "class": 150, "type": "wn", "facing": "rf"}}), "PN150"),
+        (json!({"neck_type": "rolled", "neck_od_mm": 300, "neck_thk_mm": 10, "flange": wn}), "does not fit"),
+    ] {
+        let doc = json!({"schema": "triya.vessel/0.1", "id": "R", "elements": [{"id": "S1", "kind": "cylinder", "diameter_mm": 1600, "length_mm": 1500, "thickness_mm": 12}],
+            "attachments": [radial("N1", 0.0, 700.0, "4", extra.clone())]});
+        let mut s = Session::default();
+        let new = s.execute("vessel.new", &json!({"doc": doc}));
+        let said = match new.and_then(|_| s.execute("vessel.regenerate", &json!({}))) {
+            Ok(r) => r["warnings"].to_string() + &r["nozzles"].to_string(),
+            Err(e) => e.to_string(),
+        };
+        assert!(said.contains(why), "{extra}: wanted `{why}` in: {said}");
+    }
+}
+
 fn sp_has(r: &Value, id: &str, names: &[&str]) -> bool {
     let Some(sp) = r["supports"].as_array().unwrap().iter().find(|x| x["id"] == id) else { return false };
     names.iter().all(|n| sp["parts"].as_array().unwrap().iter().any(|p| p["name"] == *n))

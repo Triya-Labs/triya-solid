@@ -106,7 +106,7 @@ fn round_rod(st: &Station, ax: V3, g: &NozzleGeom, r: &dyn Fn(f64) -> f64, off: 
             // Where the rod's line at this angle leaves the surface (a tapered neck's radius follows
             // `s`, so found again at the radius it has there).
             let mut s = f.s_outer;
-            for _ in 0..if g.neck_top_od.is_some() { 6 } else { 1 } {
+            for _ in 0..if g.neck_top_od.is_some() || g.hub.is_some() { 6 } else { 1 } {
                 s = nozzle::crossing(st, ax, add(f.origin, mul(e, r(s))), f.dir, f.s_cavity, reach, off)?;
             }
             let p = add(f.at(s), mul(e, r(s)));
