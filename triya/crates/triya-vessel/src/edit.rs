@@ -16,8 +16,8 @@ use solidcraft_engine::params::{bad, num, str_};
 use solidcraft_engine::{EngineError, Session};
 
 use crate::commands::{load, store};
-use crate::eval::{Resolved, Station};
-use crate::model::{Attachment, Element, ElementKind, Orientation, VesselDoc};
+use crate::eval::{Resolved, Seat, Station};
+use crate::model::{Attachment, AttachmentKind, Element, ElementKind, Orientation, VesselDoc};
 use crate::{eval, presets};
 
 /// At most this many fields in a given `element` / `attachment` object.
@@ -364,7 +364,7 @@ fn attachment_defaults(
     host: &Element,
     st: &Station,
 ) -> solidcraft_engine::Result<Map<String, Value>> {
-    let on_head = matches!(host.kind, ElementKind::Head { .. } | ElementKind::FlatCover { .. });
+    let on_head = st.takes() == Some(Seat::Head);
     let length = st.z_to - st.z_from;
     let horizontal = doc.global.orientation == Orientation::Horizontal;
     let mid = json!({"ref": "host_from", "mm": (length / 2.0).round()});
@@ -373,12 +373,10 @@ fn attachment_defaults(
             let mut m = obj(json!({
                 "nps": "4", "schedule": "40",
                 "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"},
-                "projection": {"from": "od", "mm": 200.0},
             }));
             if on_head {
                 m.insert("axial".into(), json!({"ref": "host_from", "mm": 0.0}));
                 m.insert("frame".into(), json!({"type": "parallel_to_axis", "radius_mm": 0.0}));
-                m.insert("projection".into(), json!({"from": "cl", "mm": (st.r_from.max(st.r_to) + 300.0).round()}));
             } else {
                 m.insert("axial".into(), mid);
             }
@@ -482,12 +480,23 @@ pub(crate) fn make_attachment(
     }
     let mut fields = attachment_defaults(cmd, s, doc, kind, host, st)?;
     overlay(cmd, &mut fields, given, "attachment")?;
+    let start = kind == "nozzle" && !fields.contains_key("projection");
+    if start {
+        fields.insert("projection".into(), json!({"from": "od", "mm": 0.0}));
+    }
     let id = match fields.get("id").and_then(Value::as_str) {
         Some(id) => id.to_string(),
         None => free_id(doc, prefix(kind)),
     };
     fields.insert("id".into(), json!(id));
-    let a: Attachment = serde_json::from_value(Value::Object(fields)).map_err(|e| bad(cmd, format!("`attachment`: {e}")))?;
+    let mut a: Attachment = serde_json::from_value(Value::Object(fields)).map_err(|e| bad(cmd, format!("`attachment`: {e}")))?;
+    if start {
+        // By its size, from the outside of the shell or head it is on.
+        let fit = crate::nozzle::start_projection(doc, r, &a, &crate::presets::tables(s)?);
+        if let AttachmentKind::Nozzle { projection, .. } = &mut a.kind {
+            *projection = fit;
+        }
+    }
     if doc.element(&a.id).is_some() || doc.attachments.iter().any(|x| x.id == a.id) {
         return Err(bad(cmd, format!("`{}` is already used", a.id)));
     }

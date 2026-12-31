@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
 //! The nozzle schedule (Plan-2 C.4): every nozzle and manway as one row of a grid, each cell
-//! editable (mark, size, rating, elevation, orientation, projection, service), and rows pasted
+//! editable (mark, size, rating, elevation, orientation, projections, service), and rows pasted
 //! from a spreadsheet: copy the datasheet's nozzle table in Excel (or any sheet), paste it here,
 //! and the rows become nozzles in one `vessel.set` patch (one undo step). Rows whose mark is
 //! already a nozzle update it. Headers are optional; known ones (`Mark`, `Size`/`NPS`, `Rating`/
@@ -12,8 +12,10 @@ use egui::RichText;
 use serde_json::{Value, json};
 use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
-use triya_vessel::eval::Resolved;
-use triya_vessel::model::{AttachmentKind, VesselDoc};
+use triya_vessel::datasheet::weld_end;
+use triya_vessel::eval::{Resolved, Seat, Station};
+use triya_vessel::model::{AttachmentKind, NozzleAttach, VesselDoc};
+use triya_vessel::nozzle::default_projection_mm;
 
 use super::edits::{self, Action, fmt_num};
 use super::units::Units;
@@ -39,6 +41,8 @@ pub enum Col {
     Elevation,
     Angle,
     Projection,
+    /// How far the pipe reaches into the vessel.
+    Inside,
     Service,
     /// On a head: the distance from the axis.
     Radius,
@@ -62,6 +66,8 @@ fn column_of(header: &str) -> Option<Col> {
         Col::Elevation
     } else if contains(&["orient", "angle", "azimuth"]) || has(&["deg"]) {
         Col::Angle
+    } else if contains(&["proj"]) && contains(&["inside", "inward", "internal"]) {
+        Col::Inside
     } else if contains(&["proj", "standout", "stand-out", "outstand"]) {
         Col::Projection
     } else if contains(&["service", "description", "duty", "function"]) {
@@ -81,9 +87,12 @@ pub struct Row {
     pub mark: String,
     pub size: Option<String>,
     pub class: Option<u32>,
+    /// The table says the nozzle has no flange (`BW`, `weld end`).
+    pub weld_end: bool,
     pub elevation_mm: Option<f64>,
     pub angle_deg: Option<f64>,
     pub projection_mm: Option<f64>,
+    pub inside_mm: Option<f64>,
     pub service: Option<String>,
     pub radius_mm: Option<f64>,
 }
@@ -163,10 +172,12 @@ pub fn parse(text: &str, units: Units) -> Result<Vec<Row>, String> {
             match col {
                 Col::Mark => row.mark = cell.clone(),
                 Col::Size => row.size = Some(size_of(cell).ok_or_else(|| bad("a size"))?),
+                Col::Class if weld_end(cell) => row.weld_end = true,
                 Col::Class => row.class = Some(class_of(cell).ok_or_else(|| bad("a flange class"))?),
                 Col::Elevation => row.elevation_mm = Some(units.parse(cell).ok_or_else(|| bad("a length"))?),
                 Col::Angle => row.angle_deg = Some(angle_of(cell).ok_or_else(|| bad("an angle"))?.rem_euclid(360.0)),
                 Col::Projection => row.projection_mm = Some(units.parse(cell).ok_or_else(|| bad("a length"))?),
+                Col::Inside => row.inside_mm = Some(units.parse(cell).ok_or_else(|| bad("a length"))?),
                 Col::Service => row.service = Some(cell.clone()),
                 Col::Radius => row.radius_mm = Some(units.parse(cell).ok_or_else(|| bad("a length"))?.abs()),
                 Col::Skip => {}
@@ -185,15 +196,16 @@ pub fn parse(text: &str, units: Units) -> Result<Vec<Row>, String> {
 
 /// Where elevation `z` is: a shell course (cylinder or cone) there, else the head at that end.
 fn host_at(r: &Resolved, z: f64) -> Option<(String, bool)> {
-    let shell = |k: &str| matches!(k, "cylinder" | "cone");
-    if let Some(s) = r.stations.iter().find(|s| shell(s.kind) && s.z_from - 1e-6 <= z && z <= s.z_to + 1e-6) {
+    let shell = |s: &Station| s.takes() == Some(Seat::Shell);
+    let head = |s: &Station| s.takes() == Some(Seat::Head);
+    if let Some(s) = r.stations.iter().find(|s| shell(s) && s.z_from - 1e-6 <= z && z <= s.z_to + 1e-6) {
         return Some((s.id.clone(), false));
     }
-    if let Some(s) = r.stations.iter().find(|s| s.kind == "head" && s.z_from - 1e-6 <= z && z <= s.z_to + 1e-6) {
+    if let Some(s) = r.stations.iter().find(|s| head(s) && s.z_from - 1e-6 <= z && z <= s.z_to + 1e-6) {
         return Some((s.id.clone(), true));
     }
-    let heads: Vec<_> = r.stations.iter().filter(|s| s.kind == "head").collect();
-    let lo = r.stations.iter().filter(|s| shell(s.kind)).map(|s| s.z_from).fold(f64::INFINITY, f64::min);
+    let heads: Vec<_> = r.stations.iter().filter(|s| head(s)).collect();
+    let lo = r.stations.iter().filter(|s| shell(s)).map(|s| s.z_from).fold(f64::INFINITY, f64::min);
     let end = if z < lo { heads.first() } else { heads.last() };
     end.map(|s| (s.id.clone(), true))
 }
@@ -202,10 +214,6 @@ fn host_at(r: &Resolved, z: f64) -> Option<(String, bool)> {
 pub fn paste_action(doc: &VesselDoc, r: &Resolved, rows: &[Row]) -> Result<Action, String> {
     let mut ops = Vec::new();
     let mut taken: Vec<String> = doc.elements.iter().map(|e| e.id.clone()).chain(doc.attachments.iter().map(|a| a.id.clone())).collect();
-    let flange = |nps: &str, class: u32| {
-        let big = nps.parse::<f64>().is_ok_and(|n| n >= 26.0);
-        json!({"standard": if big { "B16.47A" } else { "B16.5" }, "class": class, "type": "wn", "facing": "rf"})
-    };
     for row in rows {
         let known = doc
             .attachments
@@ -222,11 +230,17 @@ pub fn paste_action(doc: &VesselDoc, r: &Resolved, rows: &[Row]) -> Result<Actio
             let mut set = |field: &[&str], v: Value| ops.push(json!({"op": "add", "path": at(field), "value": v}));
             if let Some(nps) = &row.size {
                 set(&["nps"], json!(nps));
+                if let Some(mm) = edits::projection_for_size(a, nps) {
+                    set(&["projection", "mm"], json!(mm));
+                }
             }
-            if let (Some(c), AttachmentKind::Nozzle { flange: Some(_), .. }) = (row.class, &a.kind) {
-                set(&["flange", "class"], json!(c));
+            if let (Some(c), AttachmentKind::Nozzle { flange, nps, fitting: None, .. }) = (row.class, &a.kind) {
+                match flange {
+                    Some(_) => set(&["flange", "class"], json!(c)),
+                    None => set(&["flange"], edits::default_flange(row.size.as_deref().unwrap_or(nps), c)),
+                }
             }
-            let on_head = doc.element(&a.host).is_some_and(|e| e.kind.name() == "head");
+            let on_head = r.station(&a.host).and_then(Station::takes) == Some(Seat::Head);
             match row.elevation_mm.and_then(|z| host_at(r, z).map(|h| (z, h))) {
                 // Onto (or along) the shell: radial there, unless it already has a shell frame.
                 Some((z, (host, false))) => {
@@ -254,8 +268,14 @@ pub fn paste_action(doc: &VesselDoc, r: &Resolved, rows: &[Row]) -> Result<Actio
             if let Some(p) = row.projection_mm {
                 set(&["projection", "mm"], json!(p));
             }
+            if let Some(p) = row.inside_mm {
+                set(&["inside_projection_mm"], json!(p));
+            }
             if let Some(s) = &row.service {
                 set(&["service"], json!(s));
+            }
+            if row.weld_end {
+                ops.extend(edits::weld_end_ops(a, &i.to_string()));
             }
             continue;
         }
@@ -274,14 +294,18 @@ pub fn paste_action(doc: &VesselDoc, r: &Resolved, rows: &[Row]) -> Result<Actio
         let nps = row.size.clone().unwrap_or_else(|| "2".into());
         let mut a = json!({
             "id": id, "kind": "nozzle", "host": host, "angle_deg": row.angle_deg.unwrap_or(0.0),
-            "nps": nps, "schedule": "STD", "flange": flange(&nps, row.class.unwrap_or(150)),
-            "projection": {"from": "od", "mm": row.projection_mm.unwrap_or(200.0)},
+            "nps": nps, "schedule": "STD",
+            "flange": if row.weld_end { Value::Null } else { edits::default_flange(&nps, row.class.unwrap_or(150)) },
+            "projection": {"from": "od", "mm": row.projection_mm.unwrap_or_else(|| default_projection_mm(&nps))},
         });
         if on_head {
             a["axial"] = json!({"ref": "host_from", "mm": 0.0});
             a["frame"] = json!({"type": "parallel_to_axis", "radius_mm": row.radius_mm.unwrap_or(0.0)});
         } else {
             a["axial"] = json!({"ref": "datum", "mm": z});
+        }
+        if let Some(p) = row.inside_mm {
+            a["inside_projection_mm"] = json!(p);
         }
         if !row.mark.is_empty() {
             a["mark"] = json!(row.mark);
@@ -334,10 +358,18 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     let mut nozzles = nozzles;
     nozzles.sort_by(|a, b| view3d::elevation(&r, a).total_cmp(&view3d::elevation(&r, b)));
     egui::ScrollArea::horizontal().id_salt("triya_schedule_h").show(ui, |ui| {
-        egui::Grid::new("triya_schedule").striped(true).num_columns(8).spacing(egui::vec2(6.0, 3.0)).show(ui, |ui| {
-            for h in
-                ["Mark", "Size", "Class", &format!("Elev. ({})", units.suffix()), "Angle°", &format!("Proj. ({})", units.suffix()), "Service", "On"]
-            {
+        egui::Grid::new("triya_schedule").striped(true).num_columns(9).spacing(egui::vec2(6.0, 3.0)).show(ui, |ui| {
+            for h in [
+                "Mark",
+                "Size",
+                "Class",
+                &format!("Elev. ({})", units.suffix()),
+                "Angle°",
+                &format!("Proj. ({})", units.suffix()),
+                &format!("Inside ({})", units.suffix()),
+                "Service",
+                "On",
+            ] {
                 ui.label(RichText::new(h).strong().size(11.0));
             }
             ui.end_row();
@@ -350,7 +382,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
 }
 
 fn row(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Resolved, a: &triya_vessel::model::Attachment) {
-    let AttachmentKind::Nozzle { nps, flange, projection, service, .. } = &a.kind else { return };
+    let AttachmentKind::Nozzle { nps, flange, projection, inside_projection_mm, attach, service, fitting, .. } = &a.kind else { return };
     let key = |c: &str| format!("sched:{}:{c}", a.id);
     let selected = p.selected_attachment.as_deref() == Some(a.id.as_str());
     if let Some(m) = p.text_field(ui, &key("mark"), tree::mark(a), "mark", 44.0) {
@@ -360,7 +392,7 @@ fn row(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Resolved, a:
     }
     if let Some(n) = p.text_field(ui, &key("nps"), nps, "NPS", 40.0) {
         match size_of(&n) {
-            Some(n) => p.queue(edits::attachment_field(doc, &a.id, &["nps"], Some(json!(n)))),
+            Some(n) => p.queue(edits::nozzle_size(doc, &a.id, &n)),
             None => p.error = Some(format!("`{}` is not a size", n.trim())),
         }
     }
@@ -370,8 +402,13 @@ fn row(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Resolved, a:
                 p.queue(edits::attachment_field(doc, &a.id, &["flange", "class"], Some(json!(c.round() as u32))));
             }
         }
-        None => {
+        None if fitting.is_some() => {
             ui.label("—");
+        }
+        None => {
+            if ui.small_button("Weld end").on_hover_text("No flange. Click to give it a class 150 flange").clicked() {
+                p.queue(edits::attachment_field(doc, &a.id, &["flange"], Some(edits::default_flange(nps, 150))));
+            }
         }
     }
     if let Some(Some(z)) = p.len_field(ui, &key("elev"), Some(view3d::elevation(r, a)), "", 60.0) {
@@ -382,6 +419,11 @@ fn row(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Resolved, a:
     }
     if let Some(Some(pr)) = p.len_field(ui, &key("proj"), Some(projection.mm), "", 52.0) {
         p.queue(edits::attachment_field(doc, &a.id, &["projection", "mm"], Some(json!(pr))));
+    }
+    if *attach == NozzleAttach::SetOn {
+        ui.label("—").on_hover_text("A set-on pipe stops at the outside of the wall");
+    } else if let Some(Some(x)) = p.len_field(ui, &key("inside"), Some(*inside_projection_mm), "0", 52.0) {
+        p.queue(edits::attachment_field(doc, &a.id, &["inside_projection_mm"], Some(json!(x))));
     }
     if let Some(s) = p.text_field(ui, &key("service"), service.as_deref().unwrap_or(""), "service", 90.0) {
         let v = (!s.trim().is_empty()).then(|| json!(s.trim()));
@@ -476,9 +518,11 @@ mod tests {
                 mark: "N1".into(),
                 size: Some("6".into()),
                 class: Some(300),
+                weld_end: false,
                 elevation_mm: Some(2500.0),
                 angle_deg: Some(90.0),
                 projection_mm: None,
+                inside_mm: None,
                 service: Some("Inlet".into()),
                 radius_mm: None,
             }

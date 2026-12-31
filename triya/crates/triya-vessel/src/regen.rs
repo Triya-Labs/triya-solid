@@ -52,7 +52,7 @@ pub fn element(doc: &VesselDoc, r: &Resolved, st: &Station) -> crate::Result<(Ve
 /// The fingerprint of nozzle `g` as resolved, joined into a host with the fingerprint `host_fp` or
 /// built as a separate body.
 pub fn nozzle(g: &NozzleGeom, join: bool, host_fp: u64) -> u64 {
-    fingerprint(&["nozzle", &format!("{g:?}"), if join { "join" } else { "separate" }, &format!("{host_fp:016x}")])
+    fingerprint(&["nozzle/2", &format!("{g:?}"), if join { "join" } else { "separate" }, &format!("{host_fp:016x}")])
 }
 
 /// One part as this regeneration would build it.

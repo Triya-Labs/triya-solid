@@ -96,7 +96,7 @@ fn add_nozzle_from_the_ribbon_is_a_plain_attachment() {
     let r = run(&mut s, "vessel.attachment.add", json!({"attachment": {"host": "E3", "nps": "2"}}));
     let n = find(&r["doc"], "attachments", r["id"].as_str().unwrap());
     assert_eq!(n["frame"], json!({"type": "parallel_to_axis", "radius_mm": 0.0}));
-    assert_eq!(n["projection"]["from"], "cl");
+    assert_eq!(n["projection"], json!({"from": "od", "mm": 200.0}));
     // The stored nozzle places: inspect resolves it.
     let i = run(&mut s, "vessel.inspect", json!({}));
     let placed = i["nozzles"].as_array().unwrap().iter().find(|n| n["id"] == "N4").unwrap();

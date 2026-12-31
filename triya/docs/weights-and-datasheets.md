@@ -118,7 +118,8 @@ rev,date,by,desc
   change the fields they give, a new `id` is added from its kind's defaults (as
   `vessel.attachment.add`). Text with no sections is a nozzle table; its headings may be another
   datasheet's (`Mark`, `Size`, `Rating`, `Elevation` (from the datum), `Orientation`,
-  `Projection` (from the shell), `Service`, `Schedule`, `Host`, `Facing`, `Type`). One undo step.
+  `Projection` (from the shell), `Inside projection`, `Service`, `Schedule`, `Host`, `Facing`,
+  `Type`). `BW`, `weld end` or `none` as the rating or type is a nozzle without a flange. One undo step.
 
 Exit: vessel A exported as CSV, TSV and JSON, imported into a new design and regenerated gives
 the same bodies (by name and volume) and the same weight cases (`tests/weights.rs`); every
@@ -134,7 +135,7 @@ browser `dir: "/downloads"` makes each file a download.
 
 ## 5. In the Vessel workspace
 
-The commands are on the VESSEL tab's INSPECT panel (import on CREATE). In the workspace
+The commands are on the Vessel / Exchanger tab's INSPECT panel (import on CREATE). In the workspace
 (`triya-ui`): the toolbar's **Export ▾** menu has BOM, material take-off (Excel, CSV), datasheet
 (CSV, Excel), STEP per component (a folder on the desktop, downloads in the browser) and
 *Import datasheet…*; **Tables ▾ → Weights and CoG** lists every case with its handbook delta

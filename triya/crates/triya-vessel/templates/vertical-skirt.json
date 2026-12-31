@@ -12,7 +12,7 @@
   ],
   "attachments": [
     {"id": "N1", "mark": "N1", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 2500}, "angle_deg": 90, "nps": "6", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Inlet"},
-    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E3", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "2", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "cl", "mm": 1300}, "service": "Vent"},
+    {"id": "N2", "mark": "N2", "kind": "nozzle", "host": "E3", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "2", "schedule": "XS", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Vent"},
     {"id": "N3", "mark": "N3", "kind": "nozzle", "host": "E2", "axial": {"ref": "host_from", "mm": 500}, "angle_deg": 270, "nps": "4", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 200}, "service": "Outlet"},
     {"id": "AC1", "kind": "anchor_chair", "host": "E0", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 22.5, "count": 8, "height_mm": 300, "width_mm": 200, "gusset_thk_mm": 16, "top_plate_thk_mm": 25, "bolt_dia_mm": 30}
   ]

@@ -210,6 +210,7 @@ pub fn elevation(m: &VesselModel, view: &mut View) {
         }
         if let Some(host) = m.r.station(&a.host)
             && host.kind != "head"
+            && !a.frame.on_head()
         {
             add_mark(triya_vessel::support::axial_z(a, host), &a.id);
         }
@@ -337,13 +338,12 @@ fn nozzle_projections(m: &VesselModel, view: &mut View, doc: &Value) {
             ProjectionFrom::Insulation => g.frame.s_outer + m.doc.global.insulation_thickness_mm,
         };
         let from = match projection.from {
-            ProjectionFrom::Cl => {
-                if m.r.station(&g.host).is_some_and(|h| h.kind == "head") {
-                    "TL"
-                } else {
-                    "CL"
-                }
-            }
+            // (where the frame starts: `nozzle.rs` "Projection")
+            ProjectionFrom::Cl => match a.frame {
+                Frame::ParallelToAxis { .. } => "TL",
+                Frame::HeadRadialAtR { .. } => "OD",
+                _ => "CL",
+            },
             ProjectionFrom::Od => "OD",
             ProjectionFrom::Insulation => "INSUL.",
         };

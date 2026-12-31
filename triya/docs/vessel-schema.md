@@ -156,12 +156,19 @@ How the frames are read (T3.3, `triya-vessel/src/nozzle.rs`):
   `radius_mm` from the axis.
 - `projection.from = cl` is measured along the nozzle axis from the vessel centreline (cylinder
   frames) or from the head's tangent-line plane (head frames). `od` is measured from where the
-  axis leaves the host's outside surface.
+  axis leaves the host's outside surface: the usual one, and what a new nozzle gets when
+  `projection` is left out: 200 mm below NPS 20, 250 mm from NPS 20 up.
+- Hosts: cylinders and cones (eccentric ones too) take the shell frames; heads and flat covers
+  that close an end take the head frames; a cone that closes an end takes both. A nozzle moved
+  between a shell and a head gets the frame its new host starts with.
 - `set_in` and `set_on` build the same joined solid (host + neck outside it − bore); the weld
-  details differ only on the drawing. `inside_projection_mm` is a square cut at that distance
-  inside where the axis meets the inside surface.
-- Pads are built on cylinders only in the beta (on a head: a warning; the pad is drawn on the
-  sheet).
+  details differ only on the drawing. The neck ends flush with the host's inside surface all
+  round, whatever the host's shape. `inside_projection_mm` (set-in only; 0 or left out: flush)
+  cuts it square at that distance inside where the axis meets the inside surface; where the
+  host curves away further than that, the neck still ends at the wall there.
+- `flange: null` (or left out) is a weld end: the pipe's end is at `projection`, for the piping
+  to be welded to.
+- A pad follows its host's outside surface, on every host.
 
 - Flanges (T3.4) are their own body (`Vessel <id> flange`), the B16.5/B16.47 row's section
   revolved about the nozzle axis with its bolt holes (straddling the centrelines). `projection`

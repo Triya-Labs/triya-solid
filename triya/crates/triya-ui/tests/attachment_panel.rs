@@ -67,7 +67,7 @@ fn the_attachment_page_follows_the_3d_selection() {
     app.session.selection = vec![Sel::Body { name: "Vessel N3 flange".into() }];
     let text = painted(&mut panel, &mut app);
     assert_eq!(panel.selected_attachment.as_deref(), Some("N3"));
-    for want in ["N1", "N2", "N4", "Nozzle", "separate", "N3 · Nozzle", "Host", "Projection", "snaps to 22.5°"] {
+    for want in ["N1", "N2", "N4", "Nozzle", "separate", "N3 · Nozzle", "Host", "Outside projection", "Inside projection", "snaps to 22.5°"] {
         assert!(text.contains(want), "`{want}` not painted:\n{text}");
     }
     app.session.selection = vec![Sel::Body { name: "Vessel E3".into() }];
@@ -85,6 +85,55 @@ fn the_attachment_page_follows_the_3d_selection() {
     painted(&mut panel, &mut app);
     assert_eq!(panel.selected_element.as_deref(), Some("E3"));
     assert!(panel.take_queued().is_empty(), "drawing alone changes nothing");
+}
+
+/// The right edge of the farthest text and field in a shape.
+fn right_edge(shape: &egui::Shape) -> f32 {
+    match shape {
+        egui::Shape::Vec(v) => v.iter().map(right_edge).fold(0.0, f32::max),
+        egui::Shape::Noop => 0.0,
+        s => s.visual_bounding_rect().right(),
+    }
+}
+
+/// The inspector is 394 wide inside its card on a laptop: a nozzle's rows stay in it, with every
+/// flange, pad and manway control in reach.
+#[test]
+fn a_nozzles_rows_fit_the_panel_on_a_laptop() {
+    let mut app = app_with(VESSEL_A);
+    app.run(
+        "vessel.set",
+        json!({"patch": [
+            {"op": "add", "path": "/attachments/0/pad", "value": {"width_mm": 100, "thickness_mm": 10}},
+            {"op": "add", "path": "/attachments/0/manway", "value": {"davit": true}},
+        ]}),
+    )
+    .unwrap();
+    let mut panel = VesselPanel::default();
+    panel.page = Page::Attachments;
+    app.session.selection = vec![Sel::Body { name: "Vessel N1 flange".into() }];
+    let ctx = egui::Context::default();
+    solidcraft_ui_egui::fonts::setup_fonts(&ctx);
+    solidcraft_theme::apply(&ctx);
+    let (mut right, mut text) = (0.0_f32, String::new());
+    for _ in 0..4 {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1440.0, 2000.0));
+        let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+            ui.set_max_width(394.0);
+            panel.sync(&app);
+            panel.contents(&mut app, ui);
+        });
+        out.textures_delta.clear();
+        text.clear();
+        out.shapes.iter().for_each(|c| collect(&c.shape, &mut text));
+        right = out.shapes.iter().map(|c| right_edge(&c.shape)).fold(0.0, f32::max);
+    }
+    assert_eq!(panel.selected_attachment.as_deref(), Some("N1"));
+    for want in ["Weld end", "Reinforcing pad", "davit", "Inside projection"] {
+        assert!(text.contains(want), "`{want}` not painted:\n{text}");
+    }
+    // Half a point for the stroke of the separators, which are as wide as the panel.
+    assert!(right <= 394.5, "a row ends at {right}");
 }
 
 /// An attachment's elevation from the datum.

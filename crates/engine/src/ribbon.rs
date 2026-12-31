@@ -853,6 +853,7 @@ pub fn placements(id: &str) -> Vec<Placement> {
                             "DRAWING ANNOTATE" => "Annotate",
                             "DRAWING PARTS" => "Parts & Tables",
                             "DRAWING REVIEW" => "Review",
+                            "VESSEL" => "Vessel / Exchanger", // Modified by Triya Solid: as `tab_label` in ui-egui
                             tab => tab,
                         }),
                         group: word_cased(section.panel),
