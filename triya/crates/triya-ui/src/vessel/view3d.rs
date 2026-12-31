@@ -519,7 +519,7 @@ fn place_tool(
 /// One of the place tool's lists: (value, label, tip) rows; the pick when it changes.
 fn dropdown(ui: &mut egui::Ui, name: &str, shown: &str, width: f32, current: &str, rows: &[(String, String, &str)]) -> Option<String> {
     let mut pick = None;
-    let r = egui::ComboBox::from_id_salt(("triya_place", name)).selected_text(shown).width(width).show_ui(ui, |ui| {
+    let r = egui::ComboBox::from_id_salt(("triya_place", name)).selected_text(shown).width(width).height(super::attach::LIST_H).show_ui(ui, |ui| {
         for (value, label, tip) in rows {
             let mut r = ui.selectable_label(value == current, label);
             publish(&format!("place:{name}:{value}"), r.rect);

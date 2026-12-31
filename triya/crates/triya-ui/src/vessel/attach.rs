@@ -19,6 +19,8 @@ use super::edits::{self, Action, fmt_num};
 use super::nozzle_panel::{self, choose, row};
 
 const FIELD_W: f32 = 64.0;
+/// How tall a drop-down's list may be before it scrolls: every nozzle type is in sight.
+pub(super) const LIST_H: f32 = 320.0;
 
 /// The element or attachment id a vessel body belongs to: `Vessel E2`, `Vessel N1 flange`,
 /// `Vessel SD1 base plate` → `E2`, `N1`, `SD1`.
@@ -121,7 +123,7 @@ fn default_frame(name: &str) -> Value {
 pub(super) fn pick(ui: &mut egui::Ui, salt: &str, current: &str, options: &[(&str, &str)]) -> Option<String> {
     let mut x = current.to_string();
     let shown = options.iter().find(|(v, _)| *v == current).map_or(current, |(_, l)| *l);
-    egui::ComboBox::from_id_salt(salt).selected_text(shown).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(salt).selected_text(shown).height(LIST_H).show_ui(ui, |ui| {
         for (v, l) in options {
             ui.selectable_value(&mut x, v.to_string(), *l);
         }
