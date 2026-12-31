@@ -51,6 +51,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   TRUNK_VERSION: v0.21.14
+  # As on GitHub's runners (triya-ci.yml).
+  LC_ALL: C.UTF-8
 
 jobs:
   changes:
@@ -136,8 +138,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.site == 'true'
     # wasm-bindgen needs more than 16 GB for the ~310 MB linked wasm since v0.53.
-    # 8 vCPU / 32 GB; the override is explained in triya-ci.yml.
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
+    # Boat, 16 vCPU / 32 GB; the override is explained in triya-ci.yml.
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'boat-xlarge' }}
     timeout-minutes: 60
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -155,6 +157,10 @@ jobs:
         run: bash triya/ci/runner-usage.sh start
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: wasm32-unknown-unknown }
+      - name: Programs from `cargo install` on the PATH
+        # wrangler.toml installs and runs `worker-build`. Boat's machines come with rustup outside the
+        # job's home, so the toolchain action adds nothing to the PATH there.
+        run: echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: triya-web
@@ -195,6 +201,11 @@ jobs:
           big="$(find site -type f -size +25M)"
           if [ -n "$big" ]; then echo "::error::over Cloudflare's 25 MiB file limit: $big"; exit 1; fi
           ls -l site r2
+      - name: Build the Worker (no deploy)
+        # Also on pull requests, so a machine that can't build the Worker is found before main.
+        working-directory: triya/cloudflare
+        env: { WRANGLER_SEND_METRICS: 'false' }
+        run: npx -y wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/worker"
       - name: Keep the tested site for a look in a browser
         # The site as it would be deployed; the .wasm is the .br file under r2/. A local build needs
         # over 16 GB of memory, so this is how to open a pull request's web app.
