@@ -21,11 +21,13 @@ use solidcraft_engine::kernel::api::Vec3;
 use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
 use solidcraft_ui_egui::viewport::Proj;
+use triya_stdlib::{FlangeKind, TableSet};
 use triya_vessel::eval::{Resolved, Seat, Station};
 use triya_vessel::model::{Attachment, AttachmentKind, Frame, VesselDoc};
 use triya_vessel::nozzle::{self, NozzleGeom, V3};
 
 use super::edits::{self, Action, fmt_num};
+use super::nozzle_panel::CLASSES;
 use super::units::snap_to;
 use super::workspace::publish;
 use super::{VesselPanel, tree};
@@ -238,21 +240,88 @@ fn spot_at(doc: &VesselDoc, r: &Resolved, ray: (V3, V3), coarse: bool, units: su
     })
 }
 
-/// The new attachment's fields for the place tool (the size picked for nozzles).
+/// What the place tool can set, with its label and tip.
+pub const PLACE_TYPES: [(&str, &str, &str); 6] = [
+    ("wn", "Weld neck", "A pipe neck with a weld neck flange"),
+    ("so", "Slip-on", "A pipe neck with a slip-on flange"),
+    ("lwn", "Long weld neck", "Neck and flange in one forging"),
+    ("coupling", "Coupling", "A socket-weld half coupling (ASME B16.11)"),
+    ("weldolet", "Weldolet", "A weld-on branch outlet (MSS SP-97)"),
+    ("weld_end", "Weld end", "No flange: the pipe ends bevelled, to weld the piping to"),
+];
+
+/// The flange kind of a place type that has a flange.
+fn place_flange(kind: &str) -> Option<FlangeKind> {
+    match kind {
+        "wn" => Some(FlangeKind::Wn),
+        "so" => Some(FlangeKind::So),
+        "lwn" => Some(FlangeKind::Lwn),
+        _ => None,
+    }
+}
+
+/// The fitting a place type sets, with the picked rating.
+fn place_fitting(p: &VesselPanel) -> Option<serde_json::Value> {
+    let mut f = edits::default_fitting(p.place_type)?;
+    match p.place_type {
+        "coupling" => f["class"] = json!(p.place_coupling),
+        _ => f["weight"] = json!(p.place_weight),
+    }
+    Some(f)
+}
+
+/// The standard's name for a flange of size `nps` ([`edits::default_flange`]).
+fn place_standard(nps: &str) -> String {
+    edits::default_flange(nps, 150)["standard"].as_str().unwrap_or("B16.5").to_string()
+}
+
+/// The tables have what the place tool would set in size `nps` (in any flange class).
+fn place_has(p: &VesselPanel, tables: &TableSet, nps: &str) -> bool {
+    match (place_fitting(p), place_flange(p.place_type)) {
+        (Some(f), _) => edits::fitting_in_tables(tables, &f, nps),
+        (_, Some(k)) => CLASSES.iter().any(|(c, _)| edits::flange_in_tables(tables, &place_standard(nps), nps, *c, k)),
+        _ => true,
+    }
+}
+
+/// Move the picked size, then the class, to the nearest ones the tables have for the picked type.
+pub fn settle_place(p: &mut VesselPanel, tables: &TableSet) {
+    if let Some(n) = edits::nearest_size(&edits::sizes(tables), &p.place_nps, |n| place_has(p, tables, n)) {
+        p.place_nps = n;
+    }
+    if let Some(k) = place_flange(p.place_type) {
+        let std = place_standard(&p.place_nps);
+        let has = |c: u32| edits::flange_in_tables(tables, &std, &p.place_nps, c, k);
+        if let Some((c, _)) = CLASSES.iter().filter(|(c, _)| has(*c)).min_by_key(|(c, _)| c.abs_diff(p.place_class)) {
+            p.place_class = *c;
+        }
+    }
+}
+
+/// The new attachment's fields for the place tool (the type, size and class picked for nozzles).
 pub fn place_fields(p: &VesselPanel, kind: &str) -> serde_json::Value {
     let mut fields = match kind {
-        "nozzle" => json!({
-            "nps": p.place_nps, "schedule": "STD",
-            "flange": if p.place_weld_end { serde_json::Value::Null } else { super::edits::default_flange(&p.place_nps, p.place_class) },
-        }),
+        "nozzle" => match (place_fitting(p), place_flange(p.place_type)) {
+            (Some(f), _) => json!({"nps": p.place_nps, "fitting": f, "attach": "set_on", "flange": null}),
+            (_, Some(k)) => {
+                let mut v = json!({"nps": p.place_nps, "schedule": "STD", "flange": edits::default_flange(&p.place_nps, p.place_class)});
+                v["flange"]["type"] = json!(k);
+                if k == FlangeKind::Lwn {
+                    v["neck_type"] = json!("lwn");
+                }
+                v
+            }
+            _ => json!({"nps": p.place_nps, "schedule": "STD", "flange": null, "weld_prep": edits::default_weld_prep()}),
+        },
         "manway" => json!({
             "nps": "20", "schedule": "STD", "manway": {"davit": true},
-            "flange": {"standard": "B16.5", "class": p.place_class, "type": "wn", "facing": "rf"},
+            "flange": edits::default_flange("20", p.place_class),
         }),
         _ => json!({}),
     };
-    if p.place_pad && matches!(kind, "nozzle" | "manway") {
-        fields["pad"] = super::edits::default_pad();
+    let padded = kind == "manway" || (kind == "nozzle" && place_fitting(p).is_none());
+    if p.place_pad && padded {
+        fields["pad"] = edits::default_pad();
     }
     fields
 }
@@ -443,40 +512,76 @@ fn place_tool(
     }
 }
 
-/// The size picker and hints while the place tool runs.
+/// One of the place tool's lists: (value, label, tip) rows; the pick when it changes.
+fn dropdown(ui: &mut egui::Ui, name: &str, shown: &str, width: f32, current: &str, rows: &[(String, String, &str)]) -> Option<String> {
+    let mut pick = None;
+    let r = egui::ComboBox::from_id_salt(("triya_place", name)).selected_text(shown).width(width).show_ui(ui, |ui| {
+        for (value, label, tip) in rows {
+            let mut r = ui.selectable_label(value == current, label);
+            publish(&format!("place:{name}:{value}"), r.rect);
+            if !tip.is_empty() {
+                r = r.on_hover_text(*tip);
+            }
+            if r.clicked() && value != current {
+                pick = Some(value.clone());
+            }
+        }
+    });
+    publish(&format!("place:{name}"), r.response.rect);
+    pick
+}
+
+/// The type, size and class pickers and hints while the place tool runs.
 pub fn place_options(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     let t = Tokens::get();
     let Some(tool) = p.place.clone() else { return };
     let name = super::workspace::PLACE_KINDS.iter().find(|(_, k, _)| *k == tool.kind).map_or("Nozzle", |(l, _, _)| *l);
     ui.label(RichText::new(format!("Placing: {name}")).strong());
+    if p.pipe_sizes.is_empty() {
+        p.pipe_sizes = super::attach::pipe_sizes(app);
+    }
+    let Some(tables) = p.tables.clone() else { return };
+    let before = (p.place_type, p.place_nps.clone(), p.place_class, p.place_coupling, p.place_weight);
     if tool.kind == "nozzle" {
-        if p.pipe_sizes.is_empty() {
-            p.pipe_sizes = super::attach::pipe_sizes(app);
+        let label = PLACE_TYPES.iter().find(|(k, ..)| *k == p.place_type).map_or("", |(_, l, _)| *l);
+        let types: Vec<(String, String, &str)> = PLACE_TYPES.iter().map(|(k, l, tip)| (k.to_string(), l.to_string(), *tip)).collect();
+        if let Some(k) = dropdown(ui, "type", label, 108.0, p.place_type, &types)
+            && let Some((k, ..)) = PLACE_TYPES.iter().find(|(x, ..)| *x == k)
+        {
+            p.place_type = k;
         }
-        let sizes: Vec<String> = p.pipe_sizes.iter().map(|(n, _)| n.clone()).collect();
-        let r = egui::ComboBox::from_id_salt("triya_place_nps").selected_text(format!("NPS {}", p.place_nps)).width(80.0).show_ui(ui, |ui| {
-            for s in &sizes {
-                let r = ui.selectable_value(&mut p.place_nps, s.clone(), format!("NPS {s}"));
-                publish(&format!("place:nps:{s}"), r.rect);
-            }
-        });
-        publish("place:nps", r.response.rect);
+        let sizes: Vec<(String, String, &str)> =
+            p.pipe_sizes.iter().filter(|(n, _)| place_has(p, &tables, n)).map(|(n, _)| (n.clone(), format!("NPS {n}"), "")).collect();
+        if let Some(n) = dropdown(ui, "nps", &format!("NPS {}", p.place_nps), 80.0, &p.place_nps, &sizes) {
+            p.place_nps = n;
+        }
     }
     if matches!(tool.kind, "nozzle" | "manway") {
-        let weld_end = tool.kind == "nozzle" && p.place_weld_end;
-        for c in [150u32, 300, 600] {
-            if super::workspace::toggle(ui, !weld_end && p.place_class == c, &format!("Cl {c}"), "Flange class (WN RF)", &format!("place:class:{c}"))
-            {
-                p.place_class = c;
-                p.place_weld_end = false;
+        let (nps, flange) = if tool.kind == "manway" { ("20", Some(FlangeKind::Wn)) } else { (p.place_nps.as_str(), place_flange(p.place_type)) };
+        let rating = |c: u32| (c.to_string(), format!("Cl {c}"), "");
+        if let Some(k) = flange {
+            let std = place_standard(nps);
+            let classes: Vec<_> =
+                CLASSES.iter().filter(|(c, _)| edits::flange_in_tables(&tables, &std, nps, *c, k)).map(|(c, _)| rating(*c)).collect();
+            if let Some(c) = dropdown(ui, "class", &format!("Cl {}", p.place_class), 76.0, &p.place_class.to_string(), &classes) {
+                p.place_class = c.parse().unwrap_or(150);
+            }
+        } else if p.place_type == "coupling" {
+            let classes = [rating(3000), rating(6000)];
+            if let Some(c) = dropdown(ui, "class", &format!("Cl {}", p.place_coupling), 76.0, &p.place_coupling.to_string(), &classes) {
+                p.place_coupling = c.parse().unwrap_or(3000);
+            }
+        } else if p.place_type == "weldolet" {
+            let weights = ["STD", "XS"].map(|w| (w.to_string(), w.to_string(), ""));
+            if let Some(w) = dropdown(ui, "class", p.place_weight, 76.0, p.place_weight, &weights) {
+                p.place_weight = if w == "XS" { "XS" } else { "STD" };
             }
         }
-        if tool.kind == "nozzle"
-            && super::workspace::toggle(ui, weld_end, "Weld end", "No flange: the pipe ends plain, to weld the piping to", "place:weld_end")
-        {
-            p.place_weld_end = !p.place_weld_end;
+        if (p.place_type, p.place_nps.clone(), p.place_class, p.place_coupling, p.place_weight) != before && tool.kind == "nozzle" {
+            settle_place(p, &tables);
         }
-        if super::workspace::toggle(ui, p.place_pad, "Pad", "With a reinforcing pad (its size can be changed afterwards)", "place:pad") {
+        let padded = tool.kind == "manway" || place_fitting(p).is_none();
+        if padded && super::workspace::toggle(ui, p.place_pad, "Pad", "With a reinforcing pad (its size can be changed afterwards)", "place:pad") {
             p.place_pad = !p.place_pad;
         }
         let tip = "On heads and cones: square to the surface, instead of along the vessel's axis (heads) or level (cones)";
@@ -735,5 +840,47 @@ mod tests {
         assert_eq!(d.commit(&doc).unwrap().params["patch"][0]["value"], json!({"type": "tilted", "tilt_deg": 15.0}));
         let d = Drag { id: "N4".into(), what: DragWhat::Tilt, start: 15.0, value: 0.0, copy: false };
         assert_eq!(d.commit(&doc).unwrap().params["patch"][0]["value"], json!({"type": "radial"}));
+    }
+
+    /// Every type, in every size and class the place tool offers, places a nozzle that resolves
+    /// without a warning and joins no table it does not have.
+    #[test]
+    fn the_place_tool_offers_only_what_it_can_place() {
+        let doc = VesselDoc::from_json(include_str!("../../../triya-vessel/tests/reference/vessel-a.json")).unwrap();
+        let r = triya_vessel::eval::resolve(&doc).unwrap();
+        let tables = TableSet::embedded().unwrap();
+        let host = r.stations.iter().find(|s| s.kind == "cylinder").unwrap();
+        let spot = Spot {
+            on_head: false,
+            host: host.id.clone(),
+            host_kind: "cylinder",
+            axial_mm: (host.z_from + host.z_to) / 2.0,
+            angle_deg: 20.0,
+            radius_mm: 800.0,
+            ray: ([0.0; 3], [1.0, 0.0, 0.0]),
+        };
+        let mut p = VesselPanel { tables: Some(std::rc::Rc::new(tables.clone())), ..VesselPanel::default() };
+        let tool = PlaceTool::new("nozzle");
+        let mut placed = 0;
+        for (kind, ..) in PLACE_TYPES {
+            p.place_type = kind;
+            for nps in ["1", "3", "8", "24", "30"] {
+                for class in [150, 900, 2500] {
+                    (p.place_nps, p.place_class) = (nps.into(), class);
+                    settle_place(&mut p, &tables);
+                    assert!(place_has(&p, &tables, &p.place_nps), "{kind} {nps} {class}");
+                    let g = ghost(&p, &doc, &r, &tool, &spot).unwrap_or_else(|| panic!("{kind} NPS {} Cl {}", p.place_nps, p.place_class));
+                    assert_eq!(g.flange.is_some(), place_flange(kind).is_some());
+                    assert_eq!(g.bevel.is_some(), kind == "weld_end", "{kind}");
+                    placed += 1;
+                }
+            }
+        }
+        assert_eq!(placed, 90);
+        // The command a click runs carries the picked type.
+        (p.place_type, p.place_nps) = ("lwn", "4".into());
+        settle_place(&mut p, &tables);
+        let a = place_action(&p, &tool, &spot);
+        assert_eq!((&a.params["attachment"]["neck_type"], &a.params["attachment"]["flange"]["type"]), (&json!("lwn"), &json!("lwn")));
     }
 }

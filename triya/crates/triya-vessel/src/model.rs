@@ -723,6 +723,13 @@ pub enum AttachmentKind {
         /// Studs and nuts through the flange (and a mating flange of the same thickness).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bolting: Option<Bolting>,
+        /// A blind flange on the nozzle's flange, with its gasket and studs (`gasket` and
+        /// `bolting` change them). A manway has its own (`manway.cover`).
+        #[serde(default, skip_serializing_if = "is_false")]
+        blind_cover: bool,
+        /// The bevel on the end of a nozzle without a flange (absent: cut square).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        weld_prep: Option<WeldPrep>,
     },
     /// A horizontal vessel's saddle; the host is a cylinder.
     Saddle {
@@ -1297,6 +1304,57 @@ pub enum Facing {
     Rtj,
 }
 
+/// Where a nozzle flange's bolt holes are about its axis, from the plane through the nozzle and
+/// the vessel's axis.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "at", rename_all = "snake_case")]
+pub enum HolePosition {
+    /// Two holes either side of each centreline (the usual position).
+    #[default]
+    Straddle,
+    /// A hole on the centreline.
+    OnCentreline,
+    /// Turned from the straddling position by `deg` (counter-clockwise, looking at the flange
+    /// face).
+    Turned { deg: f64 },
+}
+
+impl HolePosition {
+    /// The first hole's angle (degrees) from the centreline, for `n` holes.
+    pub fn first_deg(&self, n: u32) -> f64 {
+        let half = 180.0 / f64::from(n.max(1));
+        match self {
+            HolePosition::Straddle => half,
+            HolePosition::OnCentreline => 0.0,
+            HolePosition::Turned { deg } => half + deg,
+        }
+    }
+}
+
+/// The weld preparation on a nozzle's plain end: a V bevel at `angle_deg` from the plane of the
+/// end, down to a root face `land_mm` wide at the bore (ASME B16.25: 37.5°, 1.6 mm).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct WeldPrep {
+    #[serde(default = "bevel_angle")]
+    pub angle_deg: f64,
+    #[serde(default = "bevel_land")]
+    pub land_mm: f64,
+}
+
+fn bevel_angle() -> f64 {
+    37.5
+}
+
+fn bevel_land() -> f64 {
+    1.6
+}
+
+impl Default for WeldPrep {
+    fn default() -> Self {
+        WeldPrep { angle_deg: bevel_angle(), land_mm: bevel_land() }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct NozzleFlange {
     pub standard: FlangeStandard,
@@ -1306,6 +1364,9 @@ pub struct NozzleFlange {
     pub kind: FlangeKind,
     #[serde(default)]
     pub facing: Facing,
+    /// The bolt holes' position about the nozzle's axis (default: straddling the centrelines).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub holes: HolePosition,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1337,8 +1398,15 @@ pub enum NozzleAttach {
 /// A reinforcing pad around a nozzle or under a lug.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Pad {
+    /// Beyond the neck (or lug) all round.
     pub width_mm: f64,
     pub thickness_mm: f64,
+    /// A nozzle's pad in two halves, parted across the vessel's axis.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub halves: bool,
+    /// The diameter of a nozzle pad's tell-tale hole (one in each half).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tell_tale_mm: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1696,6 +1764,13 @@ fn gasket_spec(at: &str, g: &GasketSpec) -> Result<()> {
 
 fn pad(at: &str, p: &Pad) -> Result<()> {
     positive(at, "pad.width_mm", p.width_mm)?;
+    opt_positive(at, "pad.tell_tale_mm", p.tell_tale_mm)?;
+    if p.tell_tale_mm.is_some_and(|d| d >= p.width_mm) {
+        return Err(invalid(at, "`pad.tell_tale_mm` must be smaller than the pad's width"));
+    }
+    if p.halves && p.width_mm <= crate::nozzle::PAD_GAP_MM {
+        return Err(invalid(at, "the pad is too narrow to part in two halves"));
+    }
     positive(at, "pad.thickness_mm", p.thickness_mm)
 }
 
@@ -2142,6 +2217,8 @@ impl Attachment {
                 gasket,
                 bolting,
                 manway,
+                blind_cover,
+                weld_prep,
                 ..
             } => {
                 ident(at, "nps", nps)?;
@@ -2199,6 +2276,19 @@ impl Attachment {
                 }
                 if (gasket.is_some() || bolting.is_some()) && flange.is_none() {
                     return Err(invalid(at, "a gasket or bolting needs a `flange`"));
+                }
+                if *blind_cover && flange.is_none() {
+                    return Err(invalid(at, "a `blind_cover` needs a `flange`"));
+                }
+                if let Some(w) = weld_prep {
+                    if flange.is_some() || fitting.is_some() {
+                        return Err(invalid(at, "a `weld_prep` is on a nozzle that ends without a `flange` or `fitting`"));
+                    }
+                    within(at, "weld_prep.angle_deg", w.angle_deg, 1.0, 75.0)?;
+                    non_negative(at, "weld_prep.land_mm", w.land_mm)?;
+                }
+                if let Some(HolePosition::Turned { deg }) = flange.as_ref().map(|f| f.holes) {
+                    within(at, "flange.holes.deg", deg, -360.0, 360.0)?;
                 }
                 if let Some(g) = gasket {
                     gasket_spec(at, g)?;
@@ -2372,6 +2462,9 @@ impl Attachment {
                 positive(at, "plate.thk_mm", lp.thk_mm)?;
                 positive(at, "hole_dia_mm", *hole_dia_mm)?;
                 if let Some(p) = p {
+                    if p.halves || p.tell_tale_mm.is_some() {
+                        return Err(invalid(at, "`halves` and `tell_tale_mm` are for a nozzle's pad"));
+                    }
                     pad(at, p)?;
                 }
                 Ok(())

@@ -324,7 +324,13 @@ fn shell_outline(m: &VesselModel, view: &mut View, scale: f64, warnings: &mut Ve
 fn draw_nozzle(wire: &mut Wire, g: &NozzleGeom) {
     let (o, d) = (g.frame.origin, g.frame.dir);
     let at = |s: f64| add(o, mul(d, s));
-    wire.frustum(at(g.s_start), d, g.s_neck_end - g.s_start, g.neck_od / 2.0, g.neck_od / 2.0, Layer::Visible);
+    let bevel = g.bevel.as_ref().map_or(0.0, |b| b.depth());
+    wire.frustum(at(g.s_start), d, g.s_neck_end - bevel - g.s_start, g.neck_od / 2.0, g.neck_od / 2.0, Layer::Visible);
+    for w in g.bevel.iter().flat_map(|b| b.outline.windows(2)) {
+        if let [a, b] = w {
+            wire.frustum(at(g.s_neck_end - b[1]), d, b[1] - a[1], b[0], a[0], Layer::Visible);
+        }
+    }
     if let Some(p) = g.pad {
         wire.frustum(at(g.frame.s_outer), d, p.thickness, p.od / 2.0, p.od / 2.0, Layer::Visible);
     }

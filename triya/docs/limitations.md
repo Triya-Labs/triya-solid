@@ -61,6 +61,12 @@ the browser.
 - A nozzle whose boolean fails or measures wrong (more than 2 % off its reference volume) is
   kept as a separate body and flagged (`flags.boolean_failed`); the regeneration never fails as
   a whole. Every sample joins every nozzle (`triya-hx/src/sample_tests.rs`).
+- **Nozzle details are geometry, not design**: a weld bevel, a pad's gap and its tell-tale hole take the
+  usual shop sizes (37.5° and 1.6 mm, 3 mm, 11 mm) and nothing checks them against a code. The hole is
+  drilled plain, with no thread. A 3 mm gap between a pad's halves is where their weld goes; the weld
+  itself is not drawn.
+- *Level flange faces* works on the nozzles that run along the vessel's axis on one head; couplings and
+  weldolets keep their table's length.
 - Baffle and support plate holes are not drilled above 3,000 holes a plate by default (2,500 take
   about 18 s a plate); tubesheets are always drilled.
 - Floating-head pass partitions of 4+ pass P/S/T heads are reported, not built. A kettle stands
