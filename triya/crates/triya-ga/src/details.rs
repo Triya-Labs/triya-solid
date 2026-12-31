@@ -500,6 +500,8 @@ fn nozzle_detail(
     }
     if let Some(fit) = &g.fitting {
         what.push(fit.to_ascii_uppercase());
+    } else if g.flange.is_none() {
+        what.push("WELD END, NO FLANGE".into());
     }
     if g.inside_projection > 0.0 {
         what.push(format!("INSIDE PROJECTION {}", mm(g.inside_projection)));

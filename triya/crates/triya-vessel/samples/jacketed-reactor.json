@@ -74,8 +74,8 @@
         "facing": "rf"
       },
       "projection": {
-        "from": "cl",
-        "mm": 1100
+        "from": "od",
+        "mm": 300
       },
       "service": "Agitator"
     },
@@ -102,8 +102,8 @@
         "facing": "rf"
       },
       "projection": {
-        "from": "cl",
-        "mm": 1000
+        "from": "od",
+        "mm": 200
       },
       "service": "Feed"
     },
@@ -130,8 +130,8 @@
         "facing": "rf"
       },
       "projection": {
-        "from": "cl",
-        "mm": 1000
+        "from": "od",
+        "mm": 200
       },
       "service": "Vent"
     },
@@ -158,8 +158,8 @@
         "facing": "rf"
       },
       "projection": {
-        "from": "cl",
-        "mm": 700
+        "from": "od",
+        "mm": 200
       },
       "service": "Bottom outlet"
     },
@@ -186,8 +186,8 @@
         "facing": "rf"
       },
       "projection": {
-        "from": "cl",
-        "mm": 950
+        "from": "od",
+        "mm": 200
       },
       "manway": {
         "davit": false

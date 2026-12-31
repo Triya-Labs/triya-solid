@@ -149,7 +149,7 @@
       "nps": "2",
       "projection": {
         "from": "od",
-        "mm": 250.0
+        "mm": 200.0
       },
       "schedule": "80",
       "service": "Drain"
@@ -185,7 +185,7 @@
       "nps": "20",
       "projection": {
         "from": "od",
-        "mm": 300.0
+        "mm": 250.0
       },
       "schedule": "STD",
       "service": "Manway"
@@ -255,7 +255,7 @@
       "thickness_mm": 10.0
     },
     {
-      "description": "5000 TL\u2013TL less two 35 mm straight flanges",
+      "description": "5000 TL–TL less two 35 mm straight flanges",
       "id": "E2",
       "kind": "cylinder",
       "length_mm": 4930.0,
@@ -283,7 +283,7 @@
   },
   "id": "V-201",
   "notes": [
-    "A horizontal drum with Kl\u00f6pper heads on a fixed and a sliding saddle, a manway in the head and lifting trunnions."
+    "A horizontal drum with Klöpper heads on a fixed and a sliding saddle, a manway in the head and lifting trunnions."
   ],
   "revisions": [
     {

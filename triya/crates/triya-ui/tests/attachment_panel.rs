@@ -67,7 +67,7 @@ fn the_attachment_page_follows_the_3d_selection() {
     app.session.selection = vec![Sel::Body { name: "Vessel N3 flange".into() }];
     let text = painted(&mut panel, &mut app);
     assert_eq!(panel.selected_attachment.as_deref(), Some("N3"));
-    for want in ["N1", "N2", "N4", "Nozzle", "separate", "N3 · Nozzle", "Host", "Projection", "snaps to 22.5°"] {
+    for want in ["N1", "N2", "N4", "Nozzle", "separate", "N3 · Nozzle", "Host", "Outside projection", "Inside projection", "snaps to 22.5°"] {
         assert!(text.contains(want), "`{want}` not painted:\n{text}");
     }
     app.session.selection = vec![Sel::Body { name: "Vessel E3".into() }];

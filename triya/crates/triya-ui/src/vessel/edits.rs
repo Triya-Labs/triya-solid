@@ -6,8 +6,10 @@
 //! exactly the JSON a script or an MCP client would send.
 
 use serde_json::{Value, json};
-use triya_vessel::eval::Resolved;
-use triya_vessel::model::{AxialRef, ElementKind, VesselDoc};
+use triya_stdlib::TableSet;
+use triya_vessel::eval::{Resolved, Seat};
+use triya_vessel::model::{Attachment, AttachmentKind, AxialRef, ElementKind, NeckType, ProjectionFrom, VesselDoc};
+use triya_vessel::nozzle::{default_projection_mm, frame_fits, seat_frame};
 use triya_vessel::patch::escape;
 
 /// One command the panel runs through `app.run`: `vessel.*` here, `vessel.ga.*` on the Drawing page.
@@ -99,6 +101,54 @@ pub fn attachment_field(doc: &VesselDoc, id: &str, field: &[&str], value: Option
         Some(v) => json!({"op": "add", "path": path, "value": v}),
         None => json!({"op": "remove", "path": path}),
     }]))
+}
+
+/// The projection nozzle `a` takes with a new size: the new size's default, when it has the old
+/// size's. One that was set to something else stays as it is.
+pub fn projection_for_size(a: &Attachment, nps: &str) -> Option<f64> {
+    let AttachmentKind::Nozzle { nps: old, projection, .. } = &a.kind else { return None };
+    let (was, now) = (default_projection_mm(old), default_projection_mm(nps));
+    (projection.from == ProjectionFrom::Od && projection.mm == was && now != was).then_some(now)
+}
+
+/// Set a nozzle's size, its default projection with it ([`projection_for_size`]).
+pub fn nozzle_size(doc: &VesselDoc, id: &str, nps: &str) -> Option<Action> {
+    let j = attachment_index(doc, id)?;
+    let at = |field: &[&str]| pointer(&[&["attachments", &j.to_string()], field].concat());
+    let mut ops = vec![json!({"op": "add", "path": at(&["nps"]), "value": nps})];
+    if let Some(mm) = projection_for_size(&doc.attachments[j], nps) {
+        ops.push(json!({"op": "add", "path": at(&["projection", "mm"]), "value": mm}));
+    }
+    Some(Action::set(ops))
+}
+
+/// The flange a nozzle gets when nothing else is asked for: a weld neck, raised face.
+pub fn default_flange(nps: &str, class: u32) -> Value {
+    let big = nps.parse::<f64>().is_ok_and(|n| n >= 26.0);
+    json!({"standard": if big { "B16.47A" } else { "B16.5" }, "class": class, "type": "wn", "facing": "rf"})
+}
+
+/// The patch operations that leave nozzle `a` (at `/attachments/<j>`) a weld end: no flange, and
+/// nothing that only a flange has.
+pub fn weld_end_ops(a: &Attachment, j: &str) -> Vec<Value> {
+    let AttachmentKind::Nozzle { flange, gasket, bolting, neck_type, .. } = &a.kind else { return Vec::new() };
+    let mut ops: Vec<Value> = [("flange", flange.is_some()), ("gasket", gasket.is_some()), ("bolting", bolting.is_some())]
+        .iter()
+        .filter(|(_, there)| *there)
+        .map(|(f, _)| json!({"op": "remove", "path": pointer(&["attachments", j, f])}))
+        .collect();
+    if *neck_type == NeckType::Lwn {
+        // A long weld neck is a flange's; the pipe is what is left to weld to.
+        ops.push(json!({"op": "add", "path": pointer(&["attachments", j, "neck_type"]), "value": "pipe"}));
+    }
+    ops
+}
+
+/// Leave a nozzle a weld end: the pipe's plain end, to weld the piping to.
+pub fn weld_end(doc: &VesselDoc, id: &str) -> Option<Action> {
+    let j = attachment_index(doc, id)?;
+    let ops = weld_end_ops(&doc.attachments[j], &j.to_string());
+    (!ops.is_empty()).then(|| Action::set(ops))
 }
 
 /// Set one field of `global`.
@@ -226,6 +276,23 @@ pub fn axial_ref(doc: &VesselDoc, r: &Resolved, id: &str, to: AxialRef) -> Optio
     Some(Action::set(vec![json!({"op": "add", "path": pointer(&["attachments", &js, "axial"]), "value": {"ref": to, "mm": round3(mm)}})]))
 }
 
+/// Nozzle `a`'s projection measured from another reference (`cl`, `od`, `insulation`), its face
+/// where it is.
+pub fn projection_from(doc: &VesselDoc, r: &Resolved, tables: &TableSet, a: &Attachment, from: &str) -> Option<f64> {
+    let g = triya_vessel::nozzle::resolve(doc, r, a, tables).ok()?;
+    let start = match from {
+        "cl" => 0.0,
+        "insulation" => g.frame.s_outer + doc.global.insulation_thickness_mm,
+        _ => g.frame.s_outer,
+    };
+    Some(round3(g.s_face - start))
+}
+
+/// The pad a nozzle gets when one is asked for.
+pub fn default_pad() -> Value {
+    json!({"width_mm": 100.0, "thickness_mm": 10.0})
+}
+
 /// Move an attachment to another host, keeping its place: a datum-referenced elevation stays;
 /// one measured from its host is re-measured from the new host's start.
 pub fn rehost(doc: &VesselDoc, r: &Resolved, id: &str, host: &str) -> Option<Action> {
@@ -239,7 +306,23 @@ pub fn rehost(doc: &VesselDoc, r: &Resolved, id: &str, host: &str) -> Option<Act
     if a.axial.reference == AxialRef::HostFrom
         && let (Some(old), Some(new)) = (r.station(&a.host), r.station(host))
     {
-        ops.push(json!({"op": "add", "path": pointer(&["attachments", &js, "axial", "mm"]), "value": round3(a.axial.mm + old.z_from - new.z_from)}));
+        let mut mm = a.axial.mm + old.z_from - new.z_from;
+        if matches!(a.kind, AttachmentKind::Nozzle { .. }) {
+            // On a head a nozzle is placed by its radius; one from elsewhere starts half way along a shell.
+            if new.takes() == Some(Seat::Head) {
+                mm = 0.0;
+            } else if mm <= 0.0 || mm >= new.length() {
+                mm = new.length() / 2.0;
+            }
+        }
+        ops.push(json!({"op": "add", "path": pointer(&["attachments", &js, "axial", "mm"]), "value": round3(mm)}));
+    }
+    // From a shell to a head or back: the frame its new host starts with.
+    if matches!(a.kind, AttachmentKind::Nozzle { .. })
+        && let Some(new) = r.station(host)
+        && !frame_fits(new, &a.frame)
+    {
+        ops.push(json!({"op": "add", "path": pointer(&["attachments", &js, "frame"]), "value": seat_frame(new, 0.0)}));
     }
     Some(Action::set(ops))
 }
@@ -341,6 +424,21 @@ mod tests {
         let e1 = r.station("E1").unwrap().z_from;
         let e2 = r.station("E2").unwrap().z_from;
         assert_eq!(a.params["patch"][1]["value"], json!(round3(1200.0 + e2 - e1)));
+        // A nozzle taken from the shell to a head, or back, gets a frame its new host takes.
+        let a = rehost(&doc, &r, "N1", "E3").unwrap();
+        assert_eq!(
+            a.params["patch"][1],
+            json!({"op": "add", "path": "/attachments/1/frame", "value": {"type": "parallel_to_axis", "radius_mm": 0.0}})
+        );
+        let a = rehost(&doc, &r, "N3", "E2").unwrap();
+        assert_eq!(a.params["patch"][1]["value"], json!(1200.0));
+        assert_eq!(a.params["patch"][2]["value"], json!({"type": "radial"}));
+        // The projection read from another reference: the flange face stays (N3: 900 from the
+        // tangent line of a hemisphere of 450 inside, 8 thick).
+        let tables = TableSet::embedded().unwrap();
+        let n3 = doc.attachment("N3").unwrap();
+        assert_eq!(projection_from(&doc, &r, &tables, n3, "od"), Some(442.0));
+        assert_eq!(projection_from(&doc, &r, &tables, n3, "cl"), Some(900.0));
         let k = change_kind(&doc, Some(&r), "E2", "cone").unwrap();
         assert_eq!(k.params["patch"][0]["value"]["kind"], "cone");
         assert_eq!(k.params["patch"][0]["value"]["thickness_mm"], 8.0);

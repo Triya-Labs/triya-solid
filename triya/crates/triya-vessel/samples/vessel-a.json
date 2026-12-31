@@ -28,8 +28,8 @@
         "width_mm": 50.0
       },
       "projection": {
-        "from": "cl",
-        "mm": 1100.0
+        "from": "od",
+        "mm": 200.0
       },
       "schedule": "STD",
       "service": "Inlet"
@@ -183,8 +183,8 @@
       "neck_type": "pipe",
       "nps": "24",
       "projection": {
-        "from": "cl",
-        "mm": 1600.0
+        "from": "od",
+        "mm": 250.0
       },
       "schedule": "STD",
       "service": "Manway"

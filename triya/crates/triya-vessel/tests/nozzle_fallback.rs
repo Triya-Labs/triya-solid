@@ -5,15 +5,16 @@
 //!
 //! PLAN names equal-radius crossing cylinders, but the kernel joins that case correctly (a 6 in
 //! STD neck on a 6 in STD pipe: +476,885 mm³ measured against 473,544 expected; an 8 in neck
-//! through the same pipe joins too; 18 Oct 2026). The degenerate case here is a pad wider
-//! than its shell, which no conforming plate can be.
+//! through the same pipe joins too; 18 Oct 2026). A pad wider than its shell was the degenerate
+//! case until such pads wrapped round it (31 Dec 2026); now it is an inside projection longer
+//! than the vessel is wide, out through the far wall.
 
 use serde_json::json;
 use solidcraft_engine::Session;
 use solidcraft_engine_app as _; // installs the command families when the binary loads
 
 #[test]
-fn a_pad_wider_than_its_shell_engages_the_fallback() {
+fn an_inside_projection_through_the_far_wall_engages_the_fallback() {
     solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
     let doc = json!({
         "schema": "triya.vessel/0.1", "id": "T9",
@@ -21,7 +22,7 @@ fn a_pad_wider_than_its_shell_engages_the_fallback() {
         "elements": [{"id": "S1", "kind": "cylinder", "diameter_mm": 154.08, "length_mm": 800, "thickness_mm": 7.11}],
         "attachments": [
             {"id": "N1", "kind": "nozzle", "host": "S1", "axial": {"ref": "host_from", "mm": 400}, "angle_deg": 0, "frame": {"type": "radial"},
-                "nps": "2", "schedule": "STD", "projection": {"from": "od", "mm": 150}, "pad": {"width_mm": 60, "thickness_mm": 6}}
+                "nps": "2", "schedule": "STD", "projection": {"from": "od", "mm": 150}, "inside_projection_mm": 400}
         ],
     });
     let mut s = Session::default();

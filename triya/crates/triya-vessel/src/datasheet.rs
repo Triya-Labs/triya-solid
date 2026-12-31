@@ -529,13 +529,20 @@ fn alias(header: &str) -> Option<&'static str> {
         "schedule" | "sch" | "sch." => "schedule",
         "elevation" | "elev" | "el" | "height" => "axial.mm",
         "orientation" | "angle" | "azimuth" => "angle_deg",
-        "projection" | "standout" | "stand-out" => "projection.mm",
+        "projection" | "outside projection" | "projection outside" | "standout" | "stand-out" => "projection.mm",
+        "inside projection" | "projection inside" | "inward projection" => "inside_projection_mm",
         "service" | "duty" | "function" => "service",
         "host" | "on" | "element" => "host",
         "facing" | "face" => "flange.facing",
         "flange type" | "type" => "flange.type",
         _ => return None,
     })
+}
+
+/// Whether a flange's class or type, as typed, says there is no flange.
+pub fn weld_end(text: &str) -> bool {
+    let t = text.trim().to_lowercase().replace(['-', '_', '.'], " ");
+    matches!(t.trim(), "bw" | "we" | "be" | "none" | "no flange" | "plain end") || t.contains("weld end") || t.contains("butt weld")
 }
 
 /// A section's key-value rows as an object.
@@ -592,6 +599,11 @@ fn table_objects(s: &Section, nozzles: bool) -> Result<Vec<Value>, String> {
             if let Some(Value::Object(pr)) = obj.get_mut("projection") {
                 pr.entry("from").or_insert(json!("od"));
             }
+        }
+        // `BW` or `weld end` where the flange's class or type goes: the nozzle has none.
+        let says = |k: &str| obj.get("flange").and_then(|f| f.get(k)).and_then(Value::as_str).is_some_and(weld_end);
+        if nozzles && (says("class") || says("type")) {
+            obj.insert("flange".into(), Value::Null);
         }
         if !obj.is_empty() {
             out.push(Value::Object(obj));

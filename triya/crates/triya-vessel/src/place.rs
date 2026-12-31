@@ -20,7 +20,7 @@ use solidcraft_engine::{CommandSpec, EngineError, Session};
 
 use crate::commands::{TAB, has_vessel, load, store};
 use crate::edit::{free_id, make_attachment, prefix, resolved};
-use crate::eval::Resolved;
+use crate::eval::{Resolved, Seat};
 use crate::model::{Attachment, AttachmentKind, AxialRef, Frame, VesselDoc};
 use crate::schema::*;
 use crate::{nozzle, presets, shapes, storage};
@@ -131,7 +131,7 @@ fn spot_fields(cmd: &str, doc: &VesselDoc, r: &Resolved, kind: &str, spot: &Spot
             (None, None) => None,
         };
         if let Some(f) = from_host {
-            if kind == "nozzle" && st.kind == "head" {
+            if kind == "nozzle" && st.takes() == Some(Seat::Head) {
                 m.insert("axial".into(), json!({"ref": "host_from", "mm": 0.0}));
             } else {
                 m.insert("axial".into(), json!({"ref": "host_from", "mm": (f * 1e3).round() / 1e3}));
@@ -145,20 +145,21 @@ fn spot_fields(cmd: &str, doc: &VesselDoc, r: &Resolved, kind: &str, spot: &Spot
 }
 
 /// The fields a ray hit sets on a new attachment of `kind`.
-fn hit_fields(cmd: &str, kind: &str, hit: &shapes::Picked) -> solidcraft_engine::Result<serde_json::Map<String, Value>> {
+fn hit_fields(cmd: &str, r: &Resolved, kind: &str, hit: &shapes::Picked) -> solidcraft_engine::Result<serde_json::Map<String, Value>> {
     let mut m = serde_json::Map::new();
     m.insert("host".into(), json!(hit.host));
     m.insert("angle_deg".into(), json!(hit.angle_deg.map_or(0.0, |a| (a * 1e3).round() / 1e3)));
-    match (kind, hit.kind) {
-        ("nozzle", "cylinder") => {
+    let seat = r.station(&hit.host).and_then(|st| st.takes());
+    match (kind, seat) {
+        ("nozzle", Some(Seat::Shell)) => {
             m.insert("axial".into(), json!({"ref": "host_from", "mm": (hit.from_host_mm * 10.0).round() / 10.0}));
             m.insert("frame".into(), json!({"type": "radial"}));
         }
-        ("nozzle", "head") => {
+        ("nozzle", Some(Seat::Head)) => {
             m.insert("axial".into(), json!({"ref": "host_from", "mm": 0.0}));
             m.insert("frame".into(), json!({"type": "parallel_to_axis", "radius_mm": (hit.radius_mm * 10.0).floor() / 10.0}));
         }
-        ("nozzle", other) => return Err(bad(cmd, format!("nozzles go on cylinders and heads (the ray meets a {other})"))),
+        ("nozzle", None) => return Err(bad(cmd, format!("nozzles go on cylinders, cones, heads and end covers (the ray meets a {})", hit.kind))),
         _ => {
             m.insert("axial".into(), json!({"ref": "host_from", "mm": (hit.from_host_mm * 10.0).round() / 10.0}));
         }
@@ -182,7 +183,7 @@ fn place(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
         (Some(spot), None) => (spot_fields(CMD, &doc, &r, &kind, spot)?, None),
         (None, Some(ray)) => {
             let hit = ray_hit(CMD, &doc, &r, ray)?;
-            (hit_fields(CMD, &kind, &hit)?, Some(hit))
+            (hit_fields(CMD, &r, &kind, &hit)?, Some(hit))
         }
         (None, None) => (serde_json::Map::new(), None),
     };
@@ -250,7 +251,7 @@ fn move_(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
                 }
                 Some(spot_fields(CMD, &shell, &r, kind, &spot)?)
             }
-            (_, Some(ray)) => Some(hit_fields(CMD, kind, &ray_hit(CMD, &shell, &r, ray)?)?),
+            (_, Some(ray)) => Some(hit_fields(CMD, &r, kind, &ray_hit(CMD, &shell, &r, ray)?)?),
             _ => None,
         };
         let Some(a) = doc.attachments.iter_mut().find(|a| &a.id == id) else { continue };
@@ -266,10 +267,21 @@ fn move_(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
             }
             *a = serde_json::from_value(v).map_err(|e| bad(CMD, e.to_string()))?;
         }
+        suit_frame(&r, a);
     }
     placeable(CMD, s, &doc, &ids)?;
     store(s, &doc, &generated)?;
     reply(&MoveReply { doc: doc.to_value()?, moved: ids })
+}
+
+/// A nozzle moved from a shell to a head, or back, takes the frame its new host starts with.
+fn suit_frame(r: &Resolved, a: &mut Attachment) {
+    if matches!(a.kind, AttachmentKind::Nozzle { .. })
+        && let Some(host) = r.station(&a.host)
+        && !nozzle::frame_fits(host, &a.frame)
+    {
+        a.frame = nozzle::seat_frame(host, 0.0);
+    }
 }
 
 /// The document without its attachments (for spot and ray lookups, which only need elements).
@@ -355,7 +367,7 @@ fn mirrored(cmd: &str, doc: &VesselDoc, r: &Resolved, a: &Attachment, plane: &Mi
         (None, Some(z0)) => {
             let z0 = finite(cmd, "about.axial_mm", z0)?;
             let host = r.station(&a.host).ok_or_else(|| bad(cmd, format!("attachment `{}` has no host", a.id)))?;
-            if host.kind == "head" || host.kind == "flat_cover" {
+            if host.takes() == Some(Seat::Head) {
                 // On the head at the other end: the same spot on that head.
                 let mid = 0.5 * (host.z_from + host.z_to);
                 let other = 2.0 * z0 - mid;
@@ -374,6 +386,7 @@ fn mirrored(cmd: &str, doc: &VesselDoc, r: &Resolved, a: &Attachment, plane: &Mi
                 if let Frame::Tilted { tilt_deg } = a.frame {
                     m.frame = Frame::Tilted { tilt_deg: -tilt_deg };
                 }
+                suit_frame(r, &mut m);
             }
         }
         _ => return Err(bad(cmd, "`about` takes `angle_deg` or `axial_mm`")),

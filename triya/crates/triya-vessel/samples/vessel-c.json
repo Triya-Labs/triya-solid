@@ -52,7 +52,7 @@
       "nps": "3",
       "projection": {
         "from": "insulation",
-        "mm": 150.0
+        "mm": 200.0
       },
       "schedule": "10S",
       "service": "Inlet"
@@ -81,7 +81,7 @@
       "nps": "3",
       "projection": {
         "from": "insulation",
-        "mm": 150.0
+        "mm": 200.0
       },
       "schedule": "10S",
       "service": "Outlet"
@@ -110,8 +110,8 @@
       "neck_type": "pipe",
       "nps": "2",
       "projection": {
-        "from": "cl",
-        "mm": 900.0
+        "from": "od",
+        "mm": 200.0
       },
       "schedule": "40S",
       "service": "Vent"

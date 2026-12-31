@@ -800,8 +800,6 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
         let kept = previous.parts.get(&g.id).filter(|_| !rebuild(&g.id));
         let report = match kept {
             Some(rec) => {
-                // Planned again only to adjust `g` as the build did (parameters and warnings).
-                let _ = nozzle::plan(&doc.global, &resolved, host, &mut g);
                 parts.insert(g.id.clone(), rec.clone());
                 rec.report.clone()
             }
