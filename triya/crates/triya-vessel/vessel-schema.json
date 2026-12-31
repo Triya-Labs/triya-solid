@@ -173,6 +173,28 @@
               "description": "`\"4\"`, `\"1/2\"`, `\"24\"`.",
               "type": "string"
             },
+            "outside_elbow": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OutsideElbow"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The nozzle turns outside the vessel: an elbow and a straight run to the flange or weld\nend. `projection` is then to where the two centrelines meet."
+            },
+            "oval": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Oval"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An elliptical neck (a manway), `neck_type: rolled`; its cover seats on the neck's inner\nend."
+            },
             "pad": {
               "anyOf": [
                 {
@@ -715,6 +737,13 @@
             "kind": {
               "const": "skirt_opening",
               "type": "string"
+            },
+            "nozzle": {
+              "description": "The nozzle whose elbow's run leaves through it: the opening then stands where the run\ncrosses the skirt (`axial` and `angle_deg` are not used).",
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "projection_mm": {
               "description": "How far the sleeve stands out of the skirt's outside; default 100 mm (access, pipe\nsleeve), 50 mm (vent).",
@@ -1317,6 +1346,35 @@
         "thickness_mm"
       ],
       "type": "object"
+    },
+    "BendTurn": {
+      "description": "Which way an elbow outside the vessel turns its run.",
+      "oneOf": [
+        {
+          "enum": [
+            "down",
+            "up",
+            "counterclockwise",
+            "toward_end"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "clockwise",
+          "description": "Around the vessel, clockwise or counter-clockwise seen from above (from the left end,\nhorizontal vessels).",
+          "type": "string"
+        },
+        {
+          "const": "toward_start",
+          "description": "Along the vessel's axis toward its start (the bottom or left end) or its end.",
+          "type": "string"
+        },
+        {
+          "const": "azimuth",
+          "description": "Toward the azimuth `azimuth_deg`: for nozzles along the vessel's axis.",
+          "type": "string"
+        }
+      ]
     },
     "BoltHoles": {
       "properties": {
@@ -2849,6 +2907,21 @@
       },
       "type": "object"
     },
+    "LongAxis": {
+      "description": "Which way an elliptical neck's long side lies.",
+      "oneOf": [
+        {
+          "const": "around",
+          "description": "Around the vessel: the short side along the axis.",
+          "type": "string"
+        },
+        {
+          "const": "along",
+          "description": "Along the vessel's axis (on a head: toward the axis).",
+          "type": "string"
+        }
+      ]
+    },
     "LugPlate": {
       "properties": {
         "height_mm": {
@@ -3171,6 +3244,75 @@
           "type": "string"
         }
       ]
+    },
+    "OutsideElbow": {
+      "description": "An elbow and a straight run outside the vessel.",
+      "properties": {
+        "angle_deg": {
+          "description": "How far the elbow turns.",
+          "format": "double",
+          "type": "number"
+        },
+        "azimuth_deg": {
+          "description": "For `turn: azimuth`, on the vessel's own angles.",
+          "format": "double",
+          "type": "number"
+        },
+        "radius_mm": {
+          "description": "A bend of its own centreline radius.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "run_mm": {
+          "description": "From where the two centrelines meet to the flange face or weld end.",
+          "format": "double",
+          "type": "number"
+        },
+        "short_radius": {
+          "description": "Short radius (1.0 D) instead of long radius (1.5 D, ASME B16.9).",
+          "type": "boolean"
+        },
+        "turn": {
+          "$ref": "#/$defs/BendTurn",
+          "default": "down"
+        }
+      },
+      "required": [
+        "run_mm"
+      ],
+      "type": "object"
+    },
+    "Oval": {
+      "description": "An elliptical neck, by its inside (clear) opening.",
+      "properties": {
+        "cover_thk_mm": {
+          "description": "The inside cover's plate; default 20 mm.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "long_axis": {
+          "$ref": "#/$defs/LongAxis"
+        },
+        "long_mm": {
+          "format": "double",
+          "type": "number"
+        },
+        "short_mm": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "long_mm",
+        "short_mm"
+      ],
+      "type": "object"
     },
     "Pad": {
       "description": "A reinforcing pad around a nozzle or under a lug.",

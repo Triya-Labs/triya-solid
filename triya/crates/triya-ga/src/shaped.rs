@@ -107,7 +107,7 @@ pub(crate) fn detail(
             let top = g.s_face + if covered { c.yoke[1] + 2.0 * c.stud } else { 0.0 };
             let (a, b_) = (at(top, -ri), at(top, ri));
             let text = format!("{} x {} OPENING", mm(2.0 * ri), mm(2.0 * (ri - o.less)));
-            notes.dim(a, b_, a.add(along.mul(10.0)), n, text);
+            notes.dim(a, b_, a.add(clear(along, n, &text)), n, text);
             if covered {
                 let ro = g.neck_od / 2.0;
                 let mut rect = |s0: f64, s1: f64, k0: f64, k1: f64, rising: bool| {
@@ -138,7 +138,7 @@ pub(crate) fn detail(
         }
         (None, None) => {}
     }
-    label(&mut notes, neck, n.mul(30.0).add(along.mul(4.0)), &format!("NECK {} THK", num(g.neck_wall)));
+    label(&mut notes, neck, n.mul(30.0).add(along.mul(if along.y.abs() > 0.7 { 4.0 } else { 26.0 })), &format!("NECK {} THK", num(g.neck_wall)));
     let root = at(f.s_outer, -g.neck_od / 2.0);
     label(&mut notes, root, along.mul(-16.0).sub(n.mul(22.0)), "WELD: NECK TO HOST");
     if let Some(pad) = g.pad {
@@ -148,6 +148,13 @@ pub(crate) fn detail(
     sheet_texts(s, run, notes, sheet);
     title(s, run, g, marks, sheet, frame.scale, P2::new(vc.x, text_top));
     Ok(())
+}
+
+/// How far `away` from what it measures a dimension along `dir` stands: a text on an upright one is
+/// left of its line, so on the right side it needs room there.
+fn clear(away: P2, dir: P2, text: &str) -> P2 {
+    let beside = if dir.y.abs() > 0.9 && away.x > 0.0 { triya_drawing::plot::text_width(text, 3.5) } else { 0.0 };
+    away.mul(8.0 + beside)
 }
 
 /// The elbow, the run and its flange with their sizes. `at(s, k)` is the paper point `s` along the
@@ -160,6 +167,8 @@ fn bend(notes: &mut Notes, g: &NozzleGeom, b: &Bend, frame: &ViewFrame, at: &dyn
         notes.cut(&wall.iter().map(|p| frame.paper(*p)).collect::<Vec<P2>>(), false);
     }
     let Some(out) = frame.paper_dir(tip.frame.dir).unit() else { return };
+    // Hatched across the run, also where it slopes as the hatching does; the flange the other way.
+    let rising = out.x * out.y <= 1e-6;
     // Across the run, away from the vessel.
     let over = if out.perp().x * along.x + out.perp().y * along.y < 0.0 { out.perp().mul(-1.0) } else { out.perp() };
     let run_at = |s_: f64, k: f64| frame.paper(tip.frame.at(s_)).add(over.mul(k * frame.scale));
@@ -172,12 +181,12 @@ fn bend(notes: &mut Notes, g: &NozzleGeom, b: &Bend, frame: &ViewFrame, at: &dyn
                 wall = vec![run_at(tip.frame.s_outer, k * r), run_at(tip.s_neck_end, k * r)];
             }
             wall.extend([run_at(tip.s_neck_end, k * ri), run_at(tip.frame.s_outer, k * ri)]);
-            notes.cut(&wall, true);
+            notes.cut(&wall, rising);
         }
     }
     if let Some(section) = flange_section(tip) {
         for k in [-1.0, 1.0] {
-            notes.cut(&section.iter().map(|p| run_at(p[1], k * p[0])).collect::<Vec<P2>>(), false);
+            notes.cut(&section.iter().map(|p| run_at(p[1], k * p[0])).collect::<Vec<P2>>(), !rising);
         }
     }
     // The centre lines, to the corner and on.
@@ -187,18 +196,23 @@ fn bend(notes: &mut Notes, g: &NozzleGeom, b: &Bend, frame: &ViewFrame, at: &dyn
     let f = &g.frame;
     notes.dim(at(f.s_outer, 0.0), corner, at(f.s_outer, across).add(n.mul(6.0)), along, format!("{} PROJ.", mm(b.s_corner - f.s_outer)));
     let r = tip.flange.map_or(tip.neck_od, |f| f.od) / 2.0;
-    notes.dim(corner, run_at(tip.s_face, 0.0), run_at(tip.s_face, r).add(over.mul(8.0)), out, format!("{} RUN", mm(tip.s_face)));
+    let text = format!("{} RUN", mm(tip.s_face));
+    notes.dim(corner, run_at(tip.s_face, 0.0), run_at(tip.s_face, r).add(clear(over, out, &text)), out, text);
     if let Some(fl) = tip.flange {
         let (a, e) = (run_at(tip.s_face, -fl.od / 2.0), run_at(tip.s_face, fl.od / 2.0));
-        notes.dim(a, e, a.add(out.mul(9.0)), over, format!("{} FLANGE OD", mm(fl.od)));
+        let text = format!("{} FLANGE OD", mm(fl.od));
+        notes.dim(a, e, a.add(clear(out, over, &text)), over, text);
     }
-    // The outside of the elbow, half way round: past the corner's inner side.
-    let half = (b.angle_deg.to_radians() / 2.0, b.radius + g.pipe_od / 2.0);
+    // The inside of the elbow, half way round, its note between the neck and the run.
+    let half = (b.angle_deg.to_radians() / 2.0, b.radius - g.pipe_od / 2.0);
     let (sn, cs) = {
         use cad_geom::det::DetMath as _;
         half.0.det_sin_cos()
     };
     let back = at(b.s_corner - b.tangent + half.1 * sn, half.1 * cs - b.radius);
     let kind = if b.short_radius { "SHORT RADIUS " } else { "" };
-    notes.leader(back.add(n.mul(16.0)).add(along.mul(12.0)), back, &format!("{} {kind}ELBOW, R {}", deg(b.angle_deg), num(b.radius)));
+    let text = format!("{} {kind}ELBOW, R {}", deg(b.angle_deg), num(b.radius));
+    let away = n.add(along).mul(-1.0);
+    let step = P2::new(away.x.signum() * (triya_drawing::plot::text_width(&text, 2.5) / 2.0 + 6.0), away.y.signum() * 28.0);
+    notes.leader(back.add(step), back, &text);
 }

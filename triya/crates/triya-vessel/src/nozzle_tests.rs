@@ -475,13 +475,13 @@ fn a_nozzle_stands_on_a_nozzle() {
         "vertical",
     );
     let g = resolved(&doc);
-    let ro = 323.85 / 2.0;
+    let ro = g[0].neck_od / 2.0;
     // Up and down off a level 12 in neck, 200 from the shell.
     assert!(norm(sub(g[1].frame.at(g[1].s_face), [812.0 + 200.0, 0.0, 1500.0 + ro + 100.0])) < 1e-6, "{:?}", g[1].frame);
     assert!(norm(sub(g[2].frame.at(g[2].s_face), [812.0 + 200.0, 0.0, 1500.0 - ro - 100.0])) < 1e-6, "{:?}", g[2].frame);
     // Off the upright run at 0° (plant north), 100 below the elbow's end.
     let at = g[4].frame.at(g[4].s_face);
-    assert!(norm(sub(at, [0.0, 812.0 + 500.0 + 168.275 / 2.0 + 100.0, 1500.0 - 228.6 - 100.0])) < 1e-6, "{at:?}");
+    assert!(norm(sub(at, [0.0, 812.0 + 500.0 + g[3].neck_od / 2.0 + 100.0, 1500.0 - 228.6 - 100.0])) < 1e-6, "{at:?}");
     // Not two deep, and nothing but a nozzle.
     for (id, host) in [("X", "V1"), ("X", "X")] {
         let mut v = doc.to_value().unwrap();
@@ -507,6 +507,8 @@ fn an_elliptical_neck_measures_as_its_ellipses() {
     let (opening, outside) = (std::f64::consts::PI * 203.0 * 152.5, std::f64::consts::PI * 215.0 * 164.5);
     let r = eval::resolve(&doc).unwrap();
     let dv = nozzle::expected_change(&doc.global, r.station("S1").unwrap(), g, 64).unwrap();
-    let want = (outside - opening) * 150.0 - opening * 12.0;
-    assert!(close(dv, want, 5e-3 * want.abs()), "{dv} {want}");
+    // The shell falls away under the neck by y²/D: the ring reaches down to it.
+    let fall = |a: f64, b: f64| std::f64::consts::PI * a.powi(3) * b / 4.0 / 60024.0;
+    let want = (outside - opening) * 150.0 + fall(215.0, 164.5) - fall(203.0, 152.5) - opening * 12.0;
+    assert!(close(dv, want, 1e-4 * want.abs()), "{dv} {want}");
 }

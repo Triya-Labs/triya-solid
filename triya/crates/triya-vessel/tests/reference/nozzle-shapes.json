@@ -1,0 +1,21 @@
+{
+  "schema": "triya.vessel/0.1", "id": "T5", "global": {"datum": "bottom_tl"},
+  "elements": [
+    {"id": "K1", "kind": "skirt", "height_mm": 2000, "thickness_mm": 12, "base_ring": {"od_mm": 1800, "id_mm": 1500, "thickness_mm": 25}},
+    {"id": "H0", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1600, "thickness_mm": 12, "straight_flange_mm": 40},
+    {"id": "S1", "kind": "cylinder", "length_mm": 3000, "thickness_mm": 12},
+    {"id": "H1", "kind": "head", "preset": "ellipsoidal_2_1", "thickness_mm": 12, "straight_flange_mm": 40}
+  ],
+  "attachments": [
+    {"id": "N1", "kind": "nozzle", "host": "H0", "axial": {"ref": "host_from", "mm": 0}, "frame": {"type": "parallel_to_axis", "radius_mm": 0}, "nps": "6", "schedule": "40", "projection": {"from": "od", "mm": 450}, "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "outside_elbow": {"turn": "azimuth", "azimuth_deg": 90, "run_mm": 1100}},
+    {"id": "SO1", "kind": "skirt_opening", "host": "K1", "axial": {"ref": "host_from", "mm": 900}, "purpose": "pipe_sleeve", "diameter_mm": 220, "nozzle": "N1"},
+    {"id": "N1A", "kind": "nozzle", "host": "N1", "axial": {"ref": "host_from", "mm": 250}, "angle_deg": 180, "frame": {"type": "radial"}, "nps": "2", "schedule": "80", "projection": {"from": "od", "mm": 120}, "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}},
+    {"id": "N2", "kind": "nozzle", "host": "S1", "axial": {"ref": "host_from", "mm": 900.0}, "angle_deg": 180.0, "frame": {"type": "radial"}, "nps": "8", "schedule": "40", "flange": null, "weld_prep": {}, "pad": {"width_mm": 80, "thickness_mm": 12}, "projection": {"from": "od", "mm": 550}, "outside_elbow": {"turn": "down", "run_mm": 600}},
+    {"id": "N3", "kind": "nozzle", "host": "S1", "axial": {"ref": "host_from", "mm": 900.0}, "angle_deg": 270.0, "frame": {"type": "radial"}, "nps": "4", "schedule": "80", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 300}, "outside_elbow": {"turn": "up", "angle_deg": 45, "short_radius": true, "run_mm": 300}},
+    {"id": "N4", "kind": "nozzle", "host": "S1", "axial": {"ref": "host_from", "mm": 900.0}, "angle_deg": 0.0, "frame": {"type": "radial"}, "nps": "24", "schedule": "STD", "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "projection": {"from": "od", "mm": 450}, "manway": {}},
+    {"id": "N4A", "kind": "nozzle", "host": "N4", "axial": {"ref": "host_from", "mm": 150}, "angle_deg": 0, "frame": {"type": "radial"}, "nps": "2", "schedule": "80", "projection": {"from": "od", "mm": 200}, "flange": null, "weld_prep": {}},
+    {"id": "M1", "kind": "nozzle", "host": "S1", "axial": {"ref": "host_from", "mm": 2200.0}, "angle_deg": 90.0, "frame": {"type": "radial"}, "nps": "16", "neck_type": "rolled", "neck_thk_mm": 12, "oval": {"long_mm": 406, "short_mm": 305}, "manway": {}, "projection": {"from": "od", "mm": 150}, "inside_projection_mm": 60, "pad": {"width_mm": 80, "thickness_mm": 12}},
+    {"id": "M2", "kind": "nozzle", "host": "S1", "axial": {"ref": "host_from", "mm": 2200.0}, "angle_deg": 270.0, "frame": {"type": "radial"}, "nps": "16", "neck_type": "rolled", "neck_thk_mm": 12, "attach": "set_on", "oval": {"long_mm": 500, "short_mm": 300, "long_axis": "along"}, "projection": {"from": "od", "mm": 200}},
+    {"id": "M3", "kind": "nozzle", "host": "H1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 45, "frame": {"type": "parallel_to_axis", "radius_mm": 300}, "nps": "16", "neck_type": "rolled", "neck_thk_mm": 12, "oval": {"long_mm": 406, "short_mm": 305}, "projection": {"from": "od", "mm": 200}}
+  ]
+}

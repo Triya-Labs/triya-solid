@@ -208,7 +208,10 @@ pub fn elevation(m: &VesselModel, view: &mut View) {
         if !positioned || matches!(a.kind, AttachmentKind::Saddle { .. }) && !m.vertical() {
             continue;
         }
-        if let Some(host) = m.r.station(&a.host)
+        if let Some(c) = m.crossing(a) {
+            // (an opening that follows a nozzle is where that one leaves)
+            add_mark(c.z, &a.id);
+        } else if let Some(host) = m.r.station(&a.host)
             && host.kind != "head"
             && !a.frame.on_head()
         {
@@ -219,7 +222,11 @@ pub fn elevation(m: &VesselModel, view: &mut View) {
     let mut row2 = Vec::new();
     let (mut prev_z, mut prev_ids): (f64, Vec<String>) = (0.0, Vec::new());
     for (z, ids) in &marks {
-        let mut c: Vec<String> = prev_ids.iter().chain(ids.iter()).map(|i| format!("{i}.axial.mm")).collect();
+        let field = |i: &String| match m.attachment(i).and_then(|a| m.crossing(a)) {
+            Some(c) => format!("{}.projection.mm", c.nozzle),
+            None => format!("{i}.axial.mm"),
+        };
+        let mut c: Vec<String> = prev_ids.iter().chain(ids.iter()).map(field).collect();
         c.dedup();
         row2.push(AxialDim { z0: prev_z, z1: *z, text: mm(z - prev_z), source: source(&doc, &c) });
         let at = rows.point(rows.lat(1) + side * sheet_mm(4.0, scale), *z);
@@ -330,7 +337,8 @@ fn nozzle_projections(m: &VesselModel, view: &mut View, doc: &Value) {
         if dot(g.frame.dir, basis.toward).abs() > 0.1 {
             continue;
         }
-        let Some(a) = m.attachment(&g.id) else { continue };
+        // (a nozzle on another nozzle has its projection in the schedule and its detail)
+        let Some(a) = m.attachment(&g.id).filter(|a| !on_nozzle(m, a)) else { continue };
         let AttachmentKind::Nozzle { projection, .. } = &a.kind else { continue };
         let s_ref = match projection.from {
             ProjectionFrom::Cl => 0.0,
@@ -527,7 +535,7 @@ pub fn plan(m: &VesselModel, view: &mut View) {
 }
 
 /// Whether `a` is on another nozzle's neck.
-fn on_nozzle(m: &VesselModel, a: &triya_vessel::model::Attachment) -> bool {
+pub(crate) fn on_nozzle(m: &VesselModel, a: &triya_vessel::model::Attachment) -> bool {
     m.r.station(&a.host).is_some_and(|st| st.neck.is_some())
 }
 

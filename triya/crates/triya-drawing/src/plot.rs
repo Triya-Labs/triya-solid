@@ -247,9 +247,9 @@ pub fn plot_label(plotter: &mut dyn Plotter, label: &Label, map: &dyn Fn(P2) -> 
         let k = if label.style == LabelStyle::Balloon {
             (1.0 - hw / d.len().max(1e-9)).max(0.0)
         } else {
-            let tx = if d.x.abs() > 1e-9 { (d.x.abs() - hw) / d.x.abs() } else { 1.0 };
-            let ty = if d.y.abs() > 1e-9 { (d.y.abs() - hh) / d.y.abs() } else { 1.0 };
-            // (inside the box once within it both ways)
+            // (it enters the box where it is within both its width and its height)
+            let tx = if d.x.abs() > 1e-9 { (d.x.abs() - hw) / d.x.abs() } else { 0.0 };
+            let ty = if d.y.abs() > 1e-9 { (d.y.abs() - hh) / d.y.abs() } else { 0.0 };
             tx.max(ty).max(0.0)
         };
         let end = l.add(d.mul(k));

@@ -150,6 +150,12 @@ impl VesselModel {
         }
     }
 
+    /// Where the run that the skirt opening `a` follows leaves the skirt.
+    pub fn crossing(&self, a: &Attachment) -> Option<&triya_vessel::bend::Crossing> {
+        let AttachmentKind::SkirtOpening { nozzle: Some(n), .. } = &a.kind else { return None };
+        self.r.crossings.iter().find(|c| c.nozzle == *n && c.skirt == a.host)
+    }
+
     /// Where a nozzle's elevation is read: the attachment's axial position from the datum on a
     /// shell element, `None` for head frames.
     pub fn nozzle_z(&self, g: &NozzleGeom) -> Option<f64> {
@@ -161,6 +167,23 @@ impl VesselModel {
         }
         Some(triya_vessel::support::axial_z(a, host))
     }
+}
+
+/// Whether the nozzle `g` stands on another nozzle and is out of sight behind or under the
+/// vessel: no mark, which would point at nothing.
+fn unseen_branch(m: &VesselModel, basis: &Basis, g: &NozzleGeom, plan: bool) -> bool {
+    if !m.attachment(&g.id).is_some_and(|a| crate::dims::on_nozzle(m, a)) {
+        return false;
+    }
+    let p = g.frame.at(g.s_face);
+    if plan {
+        let z = dot(p, m.axis());
+        let rv = sub(p, mul(m.axis(), z));
+        // (seen from above, or from the left end)
+        let near = if m.vertical() { m.r.z_max - z } else { z - m.r.z_min };
+        return dot(rv, rv).sqrt() < m.max_radius() && near > 0.0;
+    }
+    ShellOccluder { m, basis: *basis }.hidden(p)
 }
 
 /// The shell (and skirt) as the occluder of a side view.
@@ -470,7 +493,7 @@ pub fn elevation(m: &VesselModel, scale: f64) -> Result<View> {
             coil_band(m, &mut view, g, scale);
         }
     }
-    for g in &m.nozzles {
+    for g in m.nozzles.iter().filter(|g| !unseen_branch(m, &basis, g, false)) {
         nozzle_mark(&mut view, &basis, g, scale);
     }
     support_marks(m, &mut view, &basis, scale, false);
@@ -482,6 +505,10 @@ pub fn elevation(m: &VesselModel, scale: f64) -> Result<View> {
 fn support_marks(m: &VesselModel, view: &mut View, basis: &Basis, scale: f64, plan: bool) {
     for g in &m.supports {
         if plan && plan_skips(g.kind) || g.kind == "limpet_coil" {
+            continue;
+        }
+        // (seen from above, an opening that follows a nozzle is under that nozzle's own mark)
+        if plan && m.attachment(&g.id).is_some_and(|a| m.crossing(a).is_some()) {
             continue;
         }
         let Some(first) = g.parts.first() else { continue };
@@ -555,7 +582,7 @@ pub fn plan(m: &VesselModel, scale: f64) -> Result<View> {
         }
     }
     wire.into_view(&mut view);
-    for g in &m.nozzles {
+    for g in m.nozzles.iter().filter(|g| !unseen_branch(m, &basis, g, true)) {
         nozzle_mark(&mut view, &basis, g, scale);
     }
     support_marks(m, &mut view, &basis, scale, true);
