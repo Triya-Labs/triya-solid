@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Export material take-off</title>
+  <path d="M4 24L22 11L56 11L38 24Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M4 24L38 24L38 31L4 31Z" fill="#b8c3cf" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 24L56 11L56 18L38 31Z" fill="#8e9faf" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14 39L49 39A6 9 0 0 1 49 57L14 57Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14 39A6 9 0 0 1 14 57A6 9 0 0 1 14 39Z" fill="#ffffff" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 48L60 48" fill="none" stroke="#ffffff" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M52.16 53.36L60 48L52.16 42.64" fill="none" stroke="#ffffff" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 48L60 48" fill="none" stroke="#236ead" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M52.16 53.36L60 48L52.16 42.64" fill="none" stroke="#236ead" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

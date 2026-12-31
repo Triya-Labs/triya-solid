@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Mirror attachments</title>
+  <path d="M22 27L11 27" fill="none" stroke="currentColor" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M11 35.5L11 18.5" fill="none" stroke="currentColor" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42 27L53 27" fill="none" stroke="#236ead" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M53 18.5L53 35.5" fill="none" stroke="#236ead" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M19 17A13 8 0 0 1 45 17L45 47A13 8 0 0 1 19 47Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 3L32 10" fill="none" stroke="#236ead" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 17L32 27" fill="none" stroke="#236ead" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 34L32 44" fill="none" stroke="#236ead" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 51L32 61" fill="none" stroke="#236ead" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
