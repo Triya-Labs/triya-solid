@@ -73,3 +73,66 @@ fn the_drum_shows_its_baffle_weir_and_sliding_saddle() {
     // The baffle and weir are inside: hidden lines in the elevation.
     assert!(v.edges.iter().any(|e| e.layer == Layer::Hidden));
 }
+
+/// An exchanger's GA on A1: its long parts list stands beside the title block and the revisions, a
+/// list too long for the sheet says what is left out, and no number of the row of elements is wider
+/// than what it measures (flange, tubesheet and flange were printed over each other).
+#[test]
+fn an_exchangers_ga_prints_nothing_over_the_title_block_or_itself() {
+    use triya_drawing::ga::{GaOptions, REVISION_WIDTH, general_arrangement};
+    use triya_drawing::model::{DimKind, TEXT_H, TableKind, ViewKind};
+    use triya_drawing::plot::{text_width, title_block_rect};
+    let m = model(include_str!("../../triya-vessel/samples/hx-aes.json"));
+    for n in [49, 119] {
+        let items: Vec<_> = (0..n)
+            .map(|i| serde_json::json!({"id": format!("P{i}"), "description": format!("part {i} of the exchanger"), "material": "SA-516 Gr.70", "qty": 1, "weight_kg": 1.0 + i as f64}))
+            .collect();
+        let sheet = general_arrangement(&m, Some(&serde_json::json!({ "items": items })), &GaOptions::default()).unwrap();
+        let (w, h) = sheet.size.mm();
+        let (block, _, _) = title_block_rect(&sheet).unwrap();
+        let bom = sheet.tables.iter().find(|t| t.kind == TableKind::Bom).unwrap();
+        let clear = block.x.min(w - 10.0 - REVISION_WIDTH);
+        assert!(bom.at.x + bom.width() <= clear || bom.at.y - bom.height() >= block.y, "{n}: {:?} over the title block", bom.at);
+        assert!(bom.at.y <= h && bom.at.y - bom.height() >= 0.0, "{n}: {:?} {}", bom.at, bom.height());
+        let cut = bom.rows.iter().any(|r| r.iter().any(|c| c.contains("MORE ITEMS")));
+        assert_eq!(cut, n > 100, "{n} items: {} rows", bom.rows.len());
+        assert!(bom.rows.last().unwrap().iter().any(|c| c.starts_with("TOTAL")));
+
+        let v = sheet.views.iter().find(|v| v.kind == ViewKind::Elevation).unwrap();
+        let row = v.dimensions.iter().filter(|d| d.source.contains("FCH.length_mm")).find_map(|d| match d.kind {
+            DimKind::Linear { line_at, .. } => Some(line_at.y),
+            _ => None,
+        });
+        for d in &v.dimensions {
+            if let DimKind::Linear { a, b, line_at, .. } = d.kind
+                && Some(line_at.y) == row
+            {
+                let length = (b.x - a.x).abs() * v.scale;
+                assert!(text_width(&d.text, TEXT_H) <= length, "{} on {length:.1} mm ({})", d.text, d.source);
+            }
+        }
+        assert!(v.labels.iter().any(|l| l.text.starts_with("STATIONARY TUBESHEET")) && !v.labels.iter().any(|l| l.text.contains("FLAT COVER")));
+        assert!(!sheet.title_block.title.contains("VESSEL"), "{}", sheet.title_block.title);
+    }
+}
+
+/// A small sheet has no room for table columns beside the title block: they stand above it, and
+/// the vessel is still drawn, with nothing over the block.
+#[test]
+fn a_vessel_still_fits_a_small_sheet() {
+    use triya_drawing::ga::{GaOptions, REVISION_WIDTH, general_arrangement};
+    use triya_drawing::model::{SheetSize, TableKind};
+    use triya_drawing::plot::title_block_rect;
+    let script: serde_json::Value = serde_json::from_str(include_str!("../../triya-vessel/examples/vessel-a-shell.json")).unwrap();
+    let m = model(&script["commands"][0]["params"]["doc"].to_string());
+    let sheet = general_arrangement(&m, None, &GaOptions { size: SheetSize::A3, ..Default::default() }).unwrap();
+    assert!(sheet.views.iter().all(|v| v.scale >= 1.0 / 1000.0) && !sheet.views.is_empty());
+    let (w, h) = sheet.size.mm();
+    let (block, _, _) = title_block_rect(&sheet).unwrap();
+    let revisions = sheet.tables.iter().find(|t| t.kind == TableKind::Revisions).map_or(block.y, |t| t.at.y);
+    for t in sheet.tables.iter().filter(|t| t.kind != TableKind::Revisions) {
+        let beside = t.at.x + t.width() <= block.x.min(w - 10.0 - REVISION_WIDTH);
+        assert!(beside || t.at.y - t.height() >= revisions, "{:?} over the title block", t.kind);
+        assert!(t.at.x >= 0.0 && t.at.y <= h, "{:?} at {:?}", t.kind, t.at);
+    }
+}

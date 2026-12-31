@@ -306,6 +306,19 @@ pub fn bom(m: &VesselModel, bom: &Value) -> Table {
     t
 }
 
+/// Leave out the last rows of the bill of materials `t` until it is at most `room` tall, keeping its
+/// total, and say how many are missing.
+pub(crate) fn cut_bom(t: &mut Table, room: f64) {
+    let over = ((t.height() - room) / t.row_h()).ceil().max(0.0) as usize;
+    let Some(total) = t.rows.pop() else { return };
+    // (a row goes for the line that says so)
+    let keep = t.rows.len().saturating_sub(over + 1);
+    let gone = t.rows.len() - keep;
+    t.rows.truncate(keep);
+    t.rows.push(vec![String::new(), String::new(), String::new(), format!("… {gone} MORE ITEMS (SEE BOM EXPORT)")]);
+    t.rows.push(total);
+}
+
 /// The general notes: the drawing's defaults, then the document's own notes.
 pub fn notes(m: &VesselModel) -> Table {
     let gl = &m.doc.global;

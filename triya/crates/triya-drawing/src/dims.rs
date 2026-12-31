@@ -74,6 +74,41 @@ struct AxialDim {
     source: String,
 }
 
+/// A dimension's text stands between its extension lines on the sheet, arrows outside.
+fn text_fits(text: &str, length: f64, scale: f64) -> bool {
+    text_width(text, TEXT_H) + 1.0 <= length.abs() * scale
+}
+
+/// An exchanger's row of elements at a small scale: a girth joint (flange, tubesheet, flange) whose
+/// parts are too short for their numbers is one dimension over all of them, and so is a head with
+/// its straight flange. The single thicknesses are in the notes and on the detail sheets.
+/// `joins[i]`: element `i` may be taken together with the one before it.
+fn join_short(dims: Vec<AxialDim>, joins: &[bool], scale: f64) -> Vec<AxialDim> {
+    let mut out: Vec<AxialDim> = Vec::new();
+    let mut run: Vec<AxialDim> = Vec::new();
+    let mut close = |run: &mut Vec<AxialDim>| {
+        if run.len() > 1 && run.iter().any(|d| !text_fits(&d.text, d.z1 - d.z0, scale)) {
+            let z0 = run.iter().map(|d| d.z0.min(d.z1)).fold(f64::INFINITY, f64::min);
+            let z1 = run.iter().map(|d| d.z0.max(d.z1)).fold(f64::NEG_INFINITY, f64::max);
+            let mut fields: Vec<&str> = run.iter().flat_map(|d| d.source.split(',')).filter(|s| !s.is_empty()).collect();
+            fields.dedup();
+            let source = fields.join(",");
+            out.push(AxialDim { z0, z1, text: mm(z1 - z0), source });
+            run.clear();
+        } else {
+            out.append(run);
+        }
+    };
+    for (d, joins) in dims.into_iter().zip(joins) {
+        if !joins {
+            close(&mut run);
+        }
+        run.push(d);
+    }
+    close(&mut run);
+    out
+}
+
 /// Lays dimensions out in the elevation's side rows.
 struct Rows<'a> {
     m: &'a VesselModel,
@@ -152,8 +187,13 @@ pub fn elevation(m: &VesselModel, view: &mut View) {
 
     // Row 1: elements.
     let mut row1 = Vec::new();
+    // Which of them may be one dimension with the one before ([`join_short`]).
+    let mut joins: Vec<bool> = Vec::new();
+    let joint = |k: &str| matches!(k, "body_flange" | "flat_cover");
+    let mut before = "";
     for st in m.r.stations.iter().filter(|s| s.envelope) {
         let id = &st.id;
+        let first = row1.len();
         match st.profile {
             Profile::Head { side: hs, sf, .. } => {
                 let (Some(tl), Some(crown)) = (st.tl, crown_outer(st)) else { continue };
@@ -170,6 +210,11 @@ pub fn elevation(m: &VesselModel, view: &mut View) {
             }
             _ => row1.push(AxialDim { z0: st.z_from, z1: st.z_to, text: mm(st.length()), source: source(&doc, &[format!("{id}.length_mm")]) }),
         }
+        joins.extend((first..row1.len()).map(|i| i > first || (joint(before) && joint(st.kind))));
+        before = st.kind;
+    }
+    if m.doc.exchanger.is_some() {
+        row1 = join_short(row1, &joins, scale);
     }
     rows.place(view, 0, &row1);
 
@@ -357,14 +402,13 @@ fn nozzle_projections(m: &VesselModel, view: &mut View, doc: &Value) {
         }
         let r = g.flange.map_or(g.neck_od, |f| f.od) / 2.0;
         let line_at = p1.add(n.mul(r + sheet_mm(8.0, scale)));
-        view.dimensions.push(Dimension::linear(
-            p0,
-            p1,
-            line_at,
-            u,
-            format!("{} FROM {from}", mm(projection.mm)),
-            source(doc, &[format!("{}.projection.mm", g.id)]),
-        ));
+        let mut text = format!("{} FROM {from}", mm(projection.mm));
+        if m.doc.exchanger.is_some() && !text_fits(&text, p1.dist(p0), scale) {
+            // Beside a short nozzle the words would run on into the rows above it; the nozzle
+            // schedule says what the projection is measured from.
+            text = mm(projection.mm);
+        }
+        view.dimensions.push(Dimension::linear(p0, p1, line_at, u, text, source(doc, &[format!("{}.projection.mm", g.id)])));
     }
 }
 
@@ -398,6 +442,12 @@ fn saddles(m: &VesselModel, view: &mut View, doc: &Value, bottom: f64) {
 fn notes(m: &VesselModel, view: &mut View) {
     for st in &m.r.stations {
         let t = num(st.thickness);
+        // An exchanger's parts go by their role: a tubesheet is not "a flat cover".
+        let role = |kind: &str| {
+            let of = m.doc.exchanger.as_ref().and_then(|_| m.doc.element(&st.id)).and_then(|e| e.description.as_deref());
+            let of = of.and_then(|d| d.split('(').next()).map(|d| d.trim().to_ascii_uppercase());
+            of.filter(|d| !d.is_empty() && d.len() <= 28).unwrap_or_else(|| kind.to_string())
+        };
         let (text, z) = match (st.kind, st.profile) {
             ("cylinder", _) => (format!("{} ID x {t} THK", mm(2.0 * st.r_from)), (st.z_from + st.z_to) / 2.0),
             ("skirt", _) => (format!("SKIRT {} ID x {t} THK", mm(2.0 * st.r_from)), (st.z_from + st.z_to) / 2.0),
@@ -417,13 +467,16 @@ fn notes(m: &VesselModel, view: &mut View) {
                 let _ = sf;
                 (format!("{kind} {t} THK"), z)
             }
-            ("body_flange", _) => (format!("BODY FLANGE {} ID", mm(2.0 * st.r_from)), (st.z_from + st.z_to) / 2.0),
-            ("flat_cover", _) => (format!("FLAT COVER {t} THK"), (st.z_from + st.z_to) / 2.0),
+            ("body_flange", _) => (format!("{} {} ID", role("BODY FLANGE"), mm(2.0 * st.r_from)), (st.z_from + st.z_to) / 2.0),
+            ("flat_cover", _) => (format!("{} {t} THK", role("FLAT COVER")), (st.z_from + st.z_to) / 2.0),
             _ => continue,
         };
-        // A horizontal vessel's heads are narrow on the sheet: their notes run across the axis;
-        // shell notes sit below the centre line, clear of nozzles on it.
-        let head = st.kind == "head";
+        // A horizontal vessel's heads, flanges and tubesheets are narrow on the sheet: their notes
+        // run across the axis, and so does that of a course shorter than its note; shell notes sit
+        // below the centre line, clear of nozzles on it.
+        let narrow =
+            matches!(st.kind, "body_flange" | "flat_cover") || m.doc.exchanger.is_some() && text_width(&text, 2.5) > st.length() * view.scale;
+        let head = st.kind == "head" || narrow;
         let (lat, angle) = if m.vertical() {
             (0.0, 0.0)
         } else if head {
