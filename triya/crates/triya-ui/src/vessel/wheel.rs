@@ -13,6 +13,7 @@ use triya_vessel::model::{AttachmentKind, Global};
 use triya_vessel::nozzle::azimuth;
 
 use super::edits::fmt_num;
+use super::labels::{self, Label};
 use super::plan::{angle_at, screen_dir};
 use super::units::snap_to;
 use super::view3d::{Drag, DragWhat};
@@ -58,12 +59,17 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     painter.arrow(c, zero * (ring * 0.45), Stroke::new(1.2, t.accent));
     let coarse = ui.input(|i| i.modifiers.shift);
     let ctrl = ui.input(|i| i.modifiers.command);
-    for a in &doc.attachments {
+    let mut marks = Vec::new();
+    // The selected one last: where markers share an angle, its grip is the one on top.
+    let mut order: Vec<_> = doc.attachments.iter().enumerate().collect();
+    order.sort_by_key(|(_, a)| p.selected_attachment.as_deref() == Some(a.id.as_str()));
+    for (i, a) in order {
         let on_shell = matches!(
             a.kind,
             AttachmentKind::Nozzle { .. } | AttachmentKind::LiftingLug { .. } | AttachmentKind::Clip { .. } | AttachmentKind::Saddle { .. }
         );
-        if !on_shell {
+        // (a nozzle on a nozzle turns about that nozzle, not about the vessel)
+        if !on_shell || doc.parent_nozzle(a).is_some() {
             continue;
         }
         let dragging = p.drag.as_ref().filter(|d| d.id == a.id && d.what == DragWhat::Angle).map(|d| d.value);
@@ -82,7 +88,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
         if clash {
             painter.circle_stroke(tip, 7.0, Stroke::new(1.5, t.warning));
         }
-        painter.text(at(d, ring + 27.0), Align2::CENTER_CENTER, tree::mark(a), FontId::proportional(9.5), col);
+        marks.push((i, Label { id: a.id.clone(), text: tree::mark(a).to_string(), at: at(d, ring + 27.0), out: d, size: 9.5, color: col }));
         if let Some(v) = dragging {
             painter.text(c, Align2::CENTER_CENTER, format!("{}°", fmt_num(v)), FontId::proportional(12.0), t.accent);
         }
@@ -118,6 +124,11 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
             }
             p.queue(d.commit(&doc));
         }
+    }
+    marks.sort_by_key(|(i, _)| *i);
+    let marks: Vec<Label> = marks.into_iter().map(|(_, l)| l).collect();
+    if let Some(id) = labels::show(ui, &marks, rect, "wheel:mark") {
+        p.select_attachment(&id);
     }
 }
 

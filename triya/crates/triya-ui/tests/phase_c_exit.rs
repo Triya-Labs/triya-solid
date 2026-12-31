@@ -506,6 +506,34 @@ fn a_drag_on_the_strip_is_kept() {
     assert!((length(&run) - was).abs() > 20.0, "E2 stayed {was} long");
 }
 
+/// Marks at one angle or height stand beside each other on the wheel and on the strip, inside
+/// the drawing, and a click on a mark selects its part (of two markers at one angle only the
+/// upper one's grip can be reached).
+#[test]
+fn marks_that_share_a_place_can_all_be_read_and_clicked() {
+    for (w, h) in [(1600.0, 1000.0), (1280.0, 585.0)] {
+        let mut run = workspace("vessel-a", w, h);
+        for drawing in ["wheel", "strip"] {
+            let within = rect_of(&format!("triya:{drawing}")).expect("the drawing").expand(0.5);
+            let marks: Vec<(String, Rect)> =
+                run.doc().attachments.iter().filter_map(|a| Some((a.id.clone(), rect_of(&format!("triya:{drawing}:mark:{}", a.id))?))).collect();
+            assert!(marks.len() >= 6, "{w}x{h}: {drawing} {marks:?}");
+            for (i, (a, ra)) in marks.iter().enumerate() {
+                assert!(within.contains_rect(*ra), "{w}x{h}: {a} {ra:?} leaves the {drawing} {within:?}");
+                for (b, rb) in &marks[i + 1..] {
+                    assert!(!ra.shrink(0.1).intersects(rb.shrink(0.1)), "{w}x{h}: {a} {ra:?} over {b} {rb:?} on the {drawing}");
+                }
+            }
+        }
+        // N5 and the lug L2 are both at 270 degrees.
+        for id in ["N5", "L2", "N5"] {
+            run.click(&format!("wheel:mark:{id}"), "a mark on the wheel");
+            run.frames(2);
+            assert_eq!(run.panel.selected_attachment.as_deref(), Some(id), "{w}x{h}");
+        }
+    }
+}
+
 /// Delete takes away the part selected in the workspace, and leaves a text field's keys alone.
 #[test]
 fn delete_takes_away_the_selected_part() {
