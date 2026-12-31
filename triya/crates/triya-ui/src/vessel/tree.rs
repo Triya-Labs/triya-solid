@@ -9,7 +9,7 @@ use egui::{RichText, Sense};
 use serde_json::json;
 use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
-use triya_vessel::model::{Attachment, AttachmentKind, Element, ElementKind, Orientation};
+use triya_vessel::model::{Attachment, AttachmentKind, Element, ElementKind, Orientation, VesselDoc};
 
 use super::edits::{self, Action, fmt_num};
 use super::units::Units;
@@ -37,6 +37,15 @@ pub fn element_line(p: &VesselPanel, e: &Element) -> String {
     let u: Units = p.units;
     let d = p.resolved().and_then(|r| r.station(&e.id)).map(|s| s.diameter_mm).or(e.diameter_mm);
     let ds = d.map(|d| u.show(d)).unwrap_or_else(|| "?".into());
+    // An exchanger's parts go by their role: a tubesheet is not "a flat cover".
+    if p.doc.as_ref().is_some_and(|d| d.exchanger.is_some())
+        && let Some(role) = role(e)
+    {
+        return match &e.kind {
+            ElementKind::Cylinder { length_mm, .. } => format!("{role} {ds} × {}", u.show(*length_mm)),
+            _ => format!("{role} {ds}"),
+        };
+    }
     match &e.kind {
         ElementKind::Cylinder { length_mm, .. } => format!("Cylinder {ds} × {}", u.show(*length_mm)),
         ElementKind::Cone { length_mm, diameter_small_mm, diameter_large_mm, .. } => {
@@ -54,6 +63,18 @@ pub fn element_line(p: &VesselPanel, e: &Element) -> String {
         #[allow(unreachable_patterns)]
         _ => e.kind.name().replace('_', " "),
     }
+}
+
+/// An element's description as a name: "Stationary tubesheet".
+fn role(e: &Element) -> Option<String> {
+    let text = e.description.as_deref()?.trim();
+    let first = text.chars().next()?;
+    Some(first.to_uppercase().chain(text.chars().skip(1)).collect())
+}
+
+/// What the design is when its document has no title.
+pub fn design_kind(doc: &VesselDoc) -> &'static str {
+    if doc.exchanger.is_some() { "Exchanger" } else { "Vessel" }
 }
 
 /// An attachment's display mark: its `mark`, else its id.
@@ -120,7 +141,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     };
     let _ = app;
     let vessel_sel = p.focus == Focus::Vessel;
-    let title = format!("{} · {}", doc.id, doc.title.clone().unwrap_or_else(|| "Vessel".into()));
+    let title = format!("{} · {}", doc.id, doc.title.clone().unwrap_or_else(|| design_kind(&doc).into()));
     let r = row(ui, vessel_sel, RichText::new(title).strong(), 0.0).on_hover_text("The vessel's settings in the inspector");
     publish("tree:vessel", r.rect);
     if r.clicked() {

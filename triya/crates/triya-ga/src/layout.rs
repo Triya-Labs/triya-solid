@@ -29,7 +29,8 @@ pub const TABLE_GAP: f64 = 5.0;
 /// The title block's top edge above the paper's bottom edge.
 pub const BLOCK_TOP: f64 = 10.0 + title_block::SIZE[1];
 
-/// Stack `tables` in columns from the right, the first just above the title block; returns the
+/// Stack `tables` in columns from the right, the first just above the title block and the others
+/// from the border's bottom, clear of the title block; returns the
 /// left edge of what they take (the title block's left edge when there are none).
 pub fn place_tables(tables: &mut [Table], w: f64, h: f64) -> f64 {
     let top = h - EDGE;
@@ -50,7 +51,10 @@ pub fn place_tables(tables: &mut [Table], w: f64, h: f64) -> f64 {
     }
     let mut col_right = right;
     let mut left = block_left;
-    for c in &cols {
+    for (n, c) in cols.iter().enumerate() {
+        if n > 0 {
+            col_right = col_right.min(block_left - GAP);
+        }
         let cw = c.iter().filter_map(|(i, _)| tables.get(*i)).map(Table::width).fold(0.0, f64::max);
         if cw <= 0.0 {
             continue;

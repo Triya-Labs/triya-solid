@@ -70,8 +70,8 @@ fn key(it: &Item) -> (&'static str, String, &'static str, f64) {
             (if tube { "tubes" } else { "pipe" }, what, "m", length * n * 1e-3)
         }
         Stock::Flange { spec } => ("flanges", spec.clone(), "pcs", n),
-        Stock::Stud { dia, length } => ("studs", format!("stud bolt M{} x {}", mm(*dia), mm(*length)), "pcs", n),
-        Stock::Nut { dia } => ("nuts", format!("heavy hex nut M{}", mm(*dia)), "pcs", n),
+        Stock::Stud { dia, length } => ("studs", format!("stud bolt {} x {}", crate::bom::bolt_size(*dia), mm(*length)), "pcs", n),
+        Stock::Nut { dia } => ("nuts", format!("heavy hex nut {}", crate::bom::bolt_size(*dia)), "pcs", n),
         Stock::Gasket => ("gaskets", it.description.clone(), "pcs", n),
         Stock::Bar { dia, length } => ("bars", format!("round bar dia {}", mm(*dia)), "m", length * n * 1e-3),
         Stock::Section { name, length } => ("sections", name.clone(), "m", length * n * 1e-3),

@@ -46,7 +46,9 @@ pub static COMMANDS: &[CommandSpec] = &[
     crate::samples::specs::SAMPLE_LIST_SPEC,
     crate::edit::specs::ELEMENT_ADD,
     crate::edit::specs::FLANGE_PAIR_INSERT,
+    start("vessel.attachment.add.start", "Add Nozzle or Attachment", attachment_start, "INSERT", "vessel_attachment_add").doc_only(),
     crate::edit::specs::ATTACHMENT_ADD,
+    start("vessel.place.start", "Place", place_start, "INSERT", "vessel_place").doc_only(),
     crate::place::specs::PLACE_SPEC,
     crate::edit::specs::SUPPORT_ADD,
     CommandSpec::new("vessel.import_tables", "Import Standard Tables", import_tables).at(TAB, "INSERT").icon("vessel_tables_import").doc_only().params(
@@ -68,6 +70,7 @@ pub static COMMANDS: &[CommandSpec] = &[
          joined|separate|none, expected_mm3, measured_mm3, warning}]; other attachments are not built yet → warnings. A nozzle that \
          cannot be placed is an error and nothing changes",
     ),
+    start("vessel.datum.start", "Change Datum", datum_start, "MODIFY", "vessel_datum").doc_only(),
     crate::edit::specs::DATUM,
     crate::place::specs::MOVE_SPEC,
     crate::place::specs::COPY_SPEC,
@@ -82,6 +85,7 @@ pub static COMMANDS: &[CommandSpec] = &[
          result is validated before it is stored → doc",
     ),
     crate::place::specs::CHECK_SPEC,
+    start("vessel.bom.export.start", "Export BOM", bom_export_start, "INSPECT", "vessel_bom_export").noundo(),
     crate::edit::specs::BOM_EXPORT,
     CommandSpec::new("vessel.bom", "Vessel BOM and Weights", bom_cmd).at(TAB, "INSPECT").icon("vessel_bom").noundo().enabled(has_vessel).params(
         "→ items: [{item, id, body, description, material, qty, basis: measured|measured less nozzles|computed|not built, density_kg_m3, \
@@ -89,8 +93,8 @@ pub static COMMANDS: &[CommandSpec] = &[
          part, any other `Vessel …` body), totals: {empty_kg, operating_kg, test_kg, water_m3, placeholders: [what is not modelled]}, \
          warnings. Weights from the measured bodies (regenerate first) × the material's density; handbook values from the dimensions",
     ),
-    CommandSpec::new("vessel.weights", "Vessel Weights and Centre of Gravity", crate::weights::weights_cmd)
-        .at(TAB, "INSPECT")
+    start("vessel.weights.start", "Vessel Weights and Centre of Gravity", weights_start, "INSPECT", "vessel_weights").noundo(),
+    CommandSpec::new("vessel.weights", "Vessel Weights and Centre of Gravity (Reply)", crate::weights::weights_cmd)
         .icon("vessel_weights")
         .noundo()
         .enabled(has_vessel)
@@ -111,11 +115,13 @@ pub static COMMANDS: &[CommandSpec] = &[
          mesh by volume), total_kg, bom_measured_kg, shell_plates: [{element, ring, plates, thickness_mm, material, width_mm, length_mm}] \
          (cut sizes, where a plate layout is given), warnings. Weights as vessel.bom (regenerate first)",
     ),
-    CommandSpec::new("vessel.mto.export", "Export Material Take-off", crate::mto::mto_export).at(TAB, "INSPECT").icon("vessel_mto_export").noundo().enabled(has_vessel).params(
+    start("vessel.mto.export.start", "Export Material Take-off", mto_export_start, "INSPECT", "vessel_mto_export").noundo(),
+    CommandSpec::new("vessel.mto.export", "Export Material Take-off to a File", crate::mto::mto_export).icon("vessel_mto_export").noundo().enabled(has_vessel).params(
         "format?: csv|xlsx|json (default csv); path?: where to write it (desktop path; in the browser `/downloads/<name>` becomes a download; \
          xlsx needs it) → path, filename, bytes | text, filename; warnings",
     ),
-    CommandSpec::new("vessel.datasheet.export", "Export Datasheet", crate::datasheet::export_cmd).at(TAB, "INSPECT").icon("vessel_datasheet_export").noundo().enabled(has_vessel).params(
+    start("vessel.datasheet.export.start", "Export Datasheet", datasheet_export_start, "INSPECT", "vessel_datasheet_export").noundo(),
+    CommandSpec::new("vessel.datasheet.export", "Export Datasheet to a File", crate::datasheet::export_cmd).icon("vessel_datasheet_export").noundo().enabled(has_vessel).params(
         "format?: csv|tsv|json|xlsx (default csv: sections [Vessel], [Design data], [Exchanger] as key, value rows with dotted keys; \
          [Elements], [Nozzles], [Attachments], [Revisions] as tables; [Notes]); path?: where to write it (desktop; `/downloads/<name>` in \
          the browser; xlsx needs it) → path, filename, bytes | text, filename. vessel.datasheet.import reads it back unchanged",
@@ -127,7 +133,8 @@ pub static COMMANDS: &[CommandSpec] = &[
          added from its kind's defaults). A sheet without sections is a nozzle table (headings Mark, Size, Rating, Elevation, Orientation, \
          Projection, Service, Schedule, Host) → mode: replace|change, id, added, changed, elements, attachments, nozzles. Regenerate after",
     ),
-    CommandSpec::new("vessel.export.step", "Export STEP per Component", crate::step::step_cmd).at(TAB, "INSPECT").icon("vessel_step_export").noundo().enabled(has_vessel).params(
+    start("vessel.export.step.start", "Export STEP per Component", step_start, "INSPECT", "vessel_step_export").noundo(),
+    CommandSpec::new("vessel.export.step", "Export STEP per Component to a Folder", crate::step::step_cmd).icon("vessel_step_export").noundo().enabled(has_vessel).params(
         "dir: the folder to write in (`/downloads` in the browser: each file a download); by?: component|part (default component: an \
          exchanger's components, or a vessel's shell, nozzles, supports, internals and outfit; part: one file per element or attachment) \
          → by, files: [{group, path, bodies, bytes}]. Regenerate first",
@@ -632,6 +639,49 @@ pub mod window {
 
     pub fn attach() {
         ATTACHED.store(true, Ordering::Relaxed);
+        ASKS.with_borrow_mut(|asks| {
+            asks.get_or_insert_default();
+        });
+    }
+
+    /// What a ribbon button leaves to the window because its command needs an answer first (where
+    /// to write a file, which datum) or takes what is selected there: run bare, such a command only
+    /// says which parameter is missing.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Ask {
+        AddAttachment,
+        Place,
+        Datum,
+        ExportBom,
+        ExportMto,
+        ExportDatasheet,
+        ExportStep,
+        ExportDrawing,
+        Weights,
+    }
+
+    thread_local! {
+        /// The requests left on the window's thread, where the ribbon's commands run too; `None` on
+        /// a thread with no window (a worker's commands run there and then).
+        static ASKS: std::cell::RefCell<Option<Vec<Ask>>> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// The next request, oldest first.
+    pub fn take_ask() -> Option<Ask> {
+        ASKS.with_borrow_mut(|asks| asks.as_mut().filter(|a| !a.is_empty()).map(|a| a.remove(0)))
+    }
+
+    /// Leave `what` to the window; false when there is none, or the caller gave parameters (a
+    /// script that says what it wants).
+    pub fn leave(what: Ask, params: &serde_json::Value) -> bool {
+        let bare = params.is_null() || params.as_object().is_some_and(serde_json::Map::is_empty);
+        bare && ASKS.with_borrow_mut(|asks| {
+            let Some(asks) = asks.as_mut() else { return false };
+            if asks.len() < 16 && !asks.contains(&what) {
+                asks.push(what);
+            }
+            true
+        })
     }
 
     /// The regeneration asked for since the last call: whether every part is rebuilt.
@@ -650,6 +700,40 @@ pub mod window {
         }
         attached
     }
+}
+
+/// A ribbon button's command: left to the window ([`window::Ask`]), else the command itself.
+macro_rules! starts {
+    ($($name:ident, $ask:ident, $run:path;)*) => {
+        $(pub(crate) fn $name(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+            if window::leave(window::Ask::$ask, p) { Ok(json!({"started": true})) } else { $run(s, p) }
+        })*
+    };
+}
+
+starts! {
+    attachment_start, AddAttachment, crate::edit::attachment_add;
+    place_start, Place, crate::place::place_cmd;
+    datum_start, Datum, crate::edit::datum;
+    bom_export_start, ExportBom, crate::edit::bom_export;
+    mto_export_start, ExportMto, crate::mto::mto_export;
+    datasheet_export_start, ExportDatasheet, crate::datasheet::export_cmd;
+    step_start, ExportStep, crate::step::step_cmd;
+    weights_start, Weights, crate::weights::weights_cmd;
+}
+
+/// The help of a `.start` command.
+const START: &str = "In the app window, without parameters: the window asks for what is missing (a file, a choice) or takes what is selected there \
+     → started: true. With parameters, or without a window (a script, MCP): the command of the same name without `.start`, with its reply";
+
+const fn start(
+    id: &'static str,
+    label: &'static str,
+    run: fn(&mut Session, &Value) -> solidcraft_engine::Result<Value>,
+    panel: &'static str,
+    icon: &'static str,
+) -> CommandSpec {
+    CommandSpec::new(id, label, run).at(TAB, panel).icon(icon).enabled(has_vessel).params(START)
 }
 
 fn regenerate_start(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {

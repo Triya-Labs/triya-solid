@@ -162,6 +162,8 @@ impl Worker {
         s.undo.clear();
         let done = reply.and_then(|reply| {
             let saved = s.model.saved(&s.doc).ok_or_else(|| bad("the design has no model to send back"))?;
+            // What the command hid is the session's, not the design's: sent beside it.
+            let reply = Reply { reply, hidden_joints: s.visibility.hidden_joints.clone() };
             join(REPLY_MAGIC, &reply, &pack(&s.doc, Some(&saved))?, MAX_REPLY)
         });
         self.0 = Some(s);
@@ -169,11 +171,19 @@ impl Worker {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+struct Reply {
+    reply: Value,
+    hidden_joints: Vec<u64>,
+}
+
 /// What a worker's reply holds: the finished design, its evaluated model and the command's reply.
 pub struct Computed {
     doc: Document,
     model: Model,
     reply: Value,
+    /// The joints the command made and hid (an exchanger's bundle slider).
+    hidden_joints: Vec<u64>,
     /// The bodies whose pictures [`Self::warm`] has made.
     warmed: usize,
 }
@@ -181,11 +191,11 @@ pub struct Computed {
 /// Read a worker's reply.
 pub fn read(reply: &[u8]) -> solidcraft_engine::Result<Computed> {
     let (head, design) = split(REPLY_MAGIC, reply, MAX_REPLY)?;
-    let head: Value = serde_json::from_slice(head).map_err(bad)?;
+    let head: Reply = serde_json::from_slice(head).map_err(bad)?;
     let (doc, saved) = io::read_design_with_model(design).map_err(bad)?;
     let saved = saved.ok_or_else(|| bad("a reply without a model"))?;
     let model = Model::adopt_whole(&doc, &saved).map_err(bad)?;
-    Ok(Computed { doc, model, reply: head, warmed: 0 })
+    Ok(Computed { doc, model, reply: head.reply, hidden_joints: head.hidden_joints, warmed: 0 })
 }
 
 /// Whether `a` and `b` are the same design but for the vessel's own data (its document and what
@@ -251,8 +261,14 @@ impl Computed {
     /// building, and the evaluation takes the worker's results. [`withdraw`] after it ran.
     pub fn offer(&self, s: &mut Session, command: &str, params: &Value) {
         s.model.prime(&self.model);
-        let offer =
-            Offer { command: command.to_string(), params: params.clone(), base: s.doc.clone(), doc: self.doc.clone(), reply: self.reply.clone() };
+        let offer = Offer {
+            command: command.to_string(),
+            params: params.clone(),
+            base: s.doc.clone(),
+            doc: self.doc.clone(),
+            reply: self.reply.clone(),
+            hidden_joints: self.hidden_joints.clone(),
+        };
         OFFER.with(|o| *o.borrow_mut() = Some(offer));
     }
 }
@@ -264,6 +280,7 @@ struct Offer {
     base: Arc<Document>,
     doc: Document,
     reply: Value,
+    hidden_joints: Vec<u64>,
 }
 
 thread_local! {
@@ -292,6 +309,8 @@ pub(crate) fn take(s: &mut Session, command: &str, params: &Value) -> Option<Val
             return None;
         }
     }
+    let known: Vec<u64> = s.doc.assembly.joints.iter().map(|j| j.id).chain(s.visibility.hidden_joints.iter().copied()).collect();
+    s.visibility.hidden_joints.extend(offer.hidden_joints.iter().filter(|j| !known.contains(j)));
     let mut doc = offer.doc;
     doc.next_id = doc.next_id.max(s.doc.next_id);
     s.doc = Arc::new(doc);

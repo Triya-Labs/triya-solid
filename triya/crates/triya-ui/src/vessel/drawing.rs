@@ -299,6 +299,16 @@ impl DrawingPage {
     }
 }
 
+/// Ask where to write the drawing as `format`, then export it.
+pub(super) fn export_as(p: &mut VesselPanel, app: &mut SolveApp, format: &str) {
+    let stem = match (&p.drawing.sheet, &p.doc) {
+        (Some(sheet), _) => sheet.title_block.drawing_number.clone(),
+        (None, Some(doc)) => format!("{}-ga", doc.id),
+        _ => "drawing".into(),
+    };
+    p.save_as(app, &format!("{stem}.{format}"), format, "vessel.ga.export", json!({ "format": format }));
+}
+
 pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
     let t = Tokens::get();
     let stored = triya_drawing::commands::stored_options(&app.session).size;
@@ -331,8 +341,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
             ("pdf", "vessel.ga.export: PDF, one page per sheet"),
         ] {
             if ui.button(fmt.to_ascii_uppercase()).on_hover_text(hint).clicked() {
-                let stem = p.drawing.sheet.as_ref().map_or_else(|| "drawing".to_string(), |s| s.title_block.drawing_number.clone());
-                p.save_as(app, &format!("{stem}.{fmt}"), fmt, "vessel.ga.export", json!({ "format": fmt }));
+                export_as(p, app, fmt);
             }
         }
     });

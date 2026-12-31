@@ -103,7 +103,11 @@ pub fn title_block(m: &VesselModel, scale: f64, opts: &GaOptions) -> TitleBlock 
     let extra = |k: &str| d.extra.get(k).and_then(Value::as_str).map(str::to_string);
     let last = d.revisions.last();
     let mut tb = TitleBlock {
-        title: d.title.clone().unwrap_or_else(|| format!("VESSEL {}", d.id)).to_ascii_uppercase(),
+        title: d
+            .title
+            .clone()
+            .unwrap_or_else(|| format!("{} {}", if d.exchanger.is_some() { "EXCHANGER" } else { "VESSEL" }, d.id))
+            .to_ascii_uppercase(),
         drawing_number: extra("drawing_no").unwrap_or_else(|| format!("{}-GA-001", d.id)),
         project: extra("project").unwrap_or_default().to_ascii_uppercase(),
         organization: extra("organization").unwrap_or_else(|| triya_brand::ORG.to_ascii_uppercase()),
@@ -209,10 +213,21 @@ fn place(views: &mut [View], area: (P2, P2)) -> bool {
     false
 }
 
+/// The width SolidCraft draws its own revision table with: wider than the title block it stands on.
+pub const REVISION_WIDTH: f64 = 196.0;
+
+/// Where the raised columns of [`place_tables`] start: above the title block and the revisions.
+fn raised_bottom(tables: &[Table], tb_top: f64) -> f64 {
+    let revisions = tables.iter().find(|t| t.kind == crate::model::TableKind::Revisions).map_or(0.0, |t| t.height() + TABLE_GAP);
+    tb_top + TABLE_GAP + 2.0 + revisions
+}
+
 /// Stack `tables` in columns from the right edge of the frame, the first above the title block
 /// (whose top is at `tb_top` and left edge at `tb_left`); returns the left edge of what they and
-/// the title block take.
-fn place_tables(tables: &mut [Table], sheet_w: f64, sheet_h: f64, tb_top: f64, tb_left: f64) -> f64 {
+/// the title block take. The other columns start at the bottom of the frame, clear of the title
+/// block and of the revisions above it, however narrow the tables over them are; `raised`, for a
+/// small sheet, they stand above the two instead and take less of the sheet's width.
+fn place_tables(tables: &mut [Table], sheet_w: f64, sheet_h: f64, tb_top: f64, tb_left: f64, raised: bool) -> f64 {
     let top = sheet_h - FRAME_MARGIN - 4.0;
     let right = sheet_w - FRAME_MARGIN - 4.0;
     // Bottom-up: (column, y of the table's bottom).
@@ -222,7 +237,7 @@ fn place_tables(tables: &mut [Table], sheet_w: f64, sheet_h: f64, tb_top: f64, t
         let h = t.height();
         if y + h > top && cols.last().is_some_and(|c| !c.is_empty()) {
             cols.push(Vec::new());
-            y = FRAME_MARGIN + 4.0;
+            y = if raised { raised_bottom(tables, tb_top) } else { FRAME_MARGIN + 4.0 };
         }
         if let Some(c) = cols.last_mut() {
             c.push((i, y));
@@ -231,7 +246,12 @@ fn place_tables(tables: &mut [Table], sheet_w: f64, sheet_h: f64, tb_top: f64, t
     }
     let mut col_right = right;
     let mut left = tb_left;
-    for c in &cols {
+    let has_revisions = tables.iter().any(|t| t.kind == crate::model::TableKind::Revisions);
+    let block_left = if has_revisions { tb_left.min(sheet_w - FRAME_MARGIN - REVISION_WIDTH) } else { tb_left };
+    for (n, c) in cols.iter().enumerate() {
+        if n > 0 && !raised {
+            col_right = col_right.min(block_left - GAP);
+        }
         let w = c.iter().filter_map(|(i, _)| tables.get(*i)).map(Table::width).fold(0.0, f64::max);
         for (i, y) in c {
             if let Some(t) = tables.get_mut(*i) {
@@ -286,32 +306,48 @@ pub fn general_arrangement_with(m: &VesselModel, bom: Option<&Value>, opts: &GaO
     for t in &mut tables {
         t.row_height = 5.0;
     }
-    let left = place_tables(&mut tables, w, h, tb_corner.y, tb_corner.x);
-    sheet.tables = tables;
-    let area = (P2::new(FRAME_MARGIN + 8.0, FRAME_MARGIN + 8.0 + TITLE_ROOM), P2::new(left - GAP, h - FRAME_MARGIN - 8.0));
-    if area.1.x - area.0.x < 50.0 {
-        return Err(DrawingError::Invalid(format!("the tables leave no room for the views on {}: choose a larger sheet", opts.size.name())));
-    }
     let candidates: Vec<f64> = match opts.scale {
         Some(s) if s.is_finite() && s > 0.0 && s <= 100.0 => vec![s],
         Some(s) => return Err(DrawingError::Invalid(format!("`scale` must be in (0, 100] (got {s})"))),
         None => SCALES.iter().map(|d| 1.0 / d).collect(),
     };
     let mut placed: Option<(f64, Vec<View>)> = None;
-    for s in &candidates {
-        let mut views = views_at(m, &opts.views, *s)?;
-        if place(&mut views, area) || opts.scale.is_some() {
-            if opts.scale.is_some() && views.iter().all(|v| v.origin == P2::default()) {
-                // Forced and too big: put the views side by side from the top-left anyway.
-                let mut x = area.0.x;
-                for v in views.iter_mut() {
-                    if let Some((lo, hi)) = extent(v) {
-                        v.origin = P2::new(x - lo.x, area.1.y - hi.y);
-                        x += hi.x - lo.x + GAP;
+    // Beside the title block; where that leaves the views too little (a small sheet), above it.
+    for raised in [false, true] {
+        let mut tables = tables.clone();
+        // A list taller than the sheet ends with how many rows are left out.
+        let bottom = if raised { raised_bottom(&tables, tb_corner.y) } else { FRAME_MARGIN + 4.0 };
+        let room = h - FRAME_MARGIN - 4.0 - bottom;
+        for t in tables.iter_mut().filter(|t| t.kind == T::Bom && t.height() > room) {
+            tables::cut_bom(t, room);
+        }
+        let left = place_tables(&mut tables, w, h, tb_corner.y, tb_corner.x, raised);
+        sheet.tables = tables;
+        let area = (P2::new(FRAME_MARGIN + 8.0, FRAME_MARGIN + 8.0 + TITLE_ROOM), P2::new(left - GAP, h - FRAME_MARGIN - 8.0));
+        if area.1.x - area.0.x < 50.0 {
+            if raised {
+                return Err(DrawingError::Invalid(format!("the tables leave no room for the views on {}: choose a larger sheet", opts.size.name())));
+            }
+            continue;
+        }
+        for s in &candidates {
+            let mut views = views_at(m, &opts.views, *s)?;
+            if place(&mut views, area) || opts.scale.is_some() {
+                if opts.scale.is_some() && views.iter().all(|v| v.origin == P2::default()) {
+                    // Forced and too big: put the views side by side from the top-left anyway.
+                    let mut x = area.0.x;
+                    for v in views.iter_mut() {
+                        if let Some((lo, hi)) = extent(v) {
+                            v.origin = P2::new(x - lo.x, area.1.y - hi.y);
+                            x += hi.x - lo.x + GAP;
+                        }
                     }
                 }
+                placed = Some((*s, views));
+                break;
             }
-            placed = Some((*s, views));
+        }
+        if placed.is_some() {
             break;
         }
     }

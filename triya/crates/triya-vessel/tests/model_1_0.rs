@@ -316,7 +316,11 @@ fn place_by_ray_puts_a_nozzle_where_the_ray_meets_the_shell() {
 #[test]
 fn move_copy_pattern_mirror_and_renumber() {
     let mut s = session_with(reference("b"));
-    // N1 at datum 500, angle 0 on the horizontal shell; move it along and around.
+    // N1 at datum 500, angle 0 on the horizontal shell; move it along and around. Moved to a place
+    // from the datum it goes on measuring from the datum.
+    let r = run(&mut s, "vessel.move", json!({"ids": "N1", "to": {"axial_mm": 900}}));
+    assert_eq!(att(&r["doc"], "N1")["axial"], json!({"ref": "datum", "mm": 900.0}));
+    run(&mut s, "vessel.move", json!({"ids": "N1", "to": {"axial_mm": 500}}));
     let r = run(&mut s, "vessel.move", json!({"ids": "N1", "by": {"axial_mm": 250, "angle_deg": -30}}));
     let n1 = att(&r["doc"], "N1");
     assert_eq!((n1["axial"]["mm"].as_f64(), n1["angle_deg"].as_f64()), (Some(750.0), Some(330.0)));

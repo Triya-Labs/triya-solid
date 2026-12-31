@@ -19,7 +19,7 @@ use triya_vessel::nozzle::{self, V3};
 
 use super::edits::{Action, fmt_num};
 use super::units::snap_to;
-use super::view3d::{Drag, DragWhat, elevation, preview};
+use super::view3d::{DragWhat, drag, elevation, preview};
 use super::workspace::publish;
 use super::{Focus, VesselPanel, tree};
 
@@ -101,9 +101,10 @@ fn length_of(doc: &VesselDoc, id: &str) -> Option<f64> {
     }
 }
 
-/// Which side of the strip an attachment at `angle` is drawn on: +1 up (0°…180°), −1 down.
+/// Which side of the strip an attachment at `angle` is drawn on: +1 up (from 0°), −1 down (from
+/// 180°), so that one at 0° and one at 180° stand opposite each other.
 fn side(angle: f64) -> f64 {
-    if angle.to_radians().det_sin() >= -1e-9 { 1.0 } else { -1.0 }
+    if (angle + 1e-6).rem_euclid(360.0) < 180.0 { 1.0 } else { -1.0 }
 }
 
 pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
@@ -338,26 +339,7 @@ fn ctx_cursor(ui: &egui::Ui) {
 
 /// Follow a strip drag along the axis: the value is `f(start, total dx)`; the release commits.
 fn follow(p: &mut VesselPanel, resp: &egui::Response, id: &str, what: DragWhat, current: f64, f: impl Fn(f64, f32) -> f64) {
-    if resp.drag_started() {
-        p.drag = Some(Drag { id: id.to_string(), what, start: current, value: current, copy: false });
-    }
-    let Some(d) = p.drag.as_ref().filter(|d| d.id == id && d.what == what) else { return };
-    let start = d.start;
-    let dx = resp.ctx.input(|i| i.pointer.press_origin().zip(i.pointer.interact_pos()).map_or(0.0, |(a, b)| b.x - a.x));
-    let value = f(start, dx);
-    if resp.dragged()
-        && let Some(d) = p.drag.as_mut()
-    {
-        d.value = value;
-    }
-    if resp.drag_stopped()
-        && let Some(mut d) = p.drag.take()
-    {
-        d.value = value;
-        if let Some(doc) = p.doc.clone() {
-            p.queue(d.commit(&doc));
-        }
-    }
+    drag(p, resp, id, what, current, false, |start, by| f(start, by.x));
 }
 
 #[cfg(test)]
@@ -404,5 +386,6 @@ mod tests {
         assert!(f.x(r.z_max) <= 800.0 && f.x(r.z_min) >= 0.0);
         assert_eq!(side(90.0), 1.0);
         assert_eq!(side(270.0), -1.0);
+        assert_eq!((side(0.0), side(180.0), side(360.0), side(179.0), side(-1.0)), (1.0, -1.0, 1.0, 1.0, -1.0));
     }
 }

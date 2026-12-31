@@ -100,7 +100,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
         }
         if r.drag_started() {
             p.select_attachment(&a.id);
-            p.drag = Some(Drag { id: a.id.clone(), what: DragWhat::Angle, start: a.angle_deg, value: a.angle_deg, copy: ctrl });
+            p.drag = Some(Drag { id: a.id.clone(), what: DragWhat::Angle, start: a.angle_deg, value: a.angle_deg, copy: ctrl, from: None });
         }
         let value = r.interact_pointer_pos().map(|pos| drag_angle(&g, pos - c, coarse, p.no_snap));
         if r.dragged()

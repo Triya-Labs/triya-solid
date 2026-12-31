@@ -522,6 +522,8 @@ fn paste_box(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Resolv
             && let Ok(rows) = &parsed
         {
             match paste_action(doc, r, rows) {
+                // A row the tables have no nozzle for keeps the whole paste out, and in the box to mend.
+                Ok(a) if let Some(why) = p.tables.as_deref().and_then(|t| edits::refusal(doc, t, &a)) => p.error = Some(why),
                 Ok(a) => {
                     p.queue(Some(a));
                     p.schedule.pasted.clear();

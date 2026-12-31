@@ -3,7 +3,7 @@
   "id": "V-103",
   "title": "Horizontal drum on saddles",
   "template": {"id": "horizontal-saddles", "version": 1},
-  "global": {"orientation": "horizontal", "datum": "left_tl", "diameter_basis": "inside", "angle_zero": "plus_y", "angle_sense": "clockwise_from_above", "default_material": "SA-516 Gr.70", "corrosion_allowance_mm": 1.5},
+  "global": {"orientation": "horizontal", "datum": "left_tl", "diameter_basis": "inside", "angle_zero": "plant_north", "angle_sense": "clockwise_from_above", "default_material": "SA-516 Gr.70", "corrosion_allowance_mm": 1.5},
   "elements": [
     {"id": "E1", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 1200, "thickness_mm": 10, "straight_flange_mm": 40},
     {"id": "E2", "kind": "cylinder", "length_mm": 5000, "thickness_mm": 10},

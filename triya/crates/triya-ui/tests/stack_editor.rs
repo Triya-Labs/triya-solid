@@ -466,3 +466,80 @@ fn a_sample_link_opens_the_sample_and_builds_it_beside_the_page() {
     let nowhere = SampleLink::parse("?sample=no-such-vessel&regenerate").unwrap();
     assert!(!nowhere.open(&mut app, &mut panel) && app.status.as_ref().is_some_and(|(text, _, error)| *error && text.contains("no-such-vessel")));
 }
+
+/// The shell's diameter in an exchanger is the exchanger's: the flanges, the tubesheets and the
+/// channel follow, and what was set on single parts stays.
+#[test]
+fn an_exchangers_shell_diameter_moves_its_flanges_too() {
+    triya_ui::register().unwrap();
+    let mut app = SolveApp::new(Session::default(), Services::default());
+    app.run("hx.new", json!({"designation": "AES 600-4000"})).unwrap();
+    app.ui.tab = triya_vessel::commands::TAB.into();
+    let mut panel = VesselPanel::default();
+    panel.sync(&app);
+    let d = doc(&app);
+    let heavier = d.element("SH").unwrap().thickness_mm + 4.0;
+    panel.run(&mut app, edits::element_field(&d, "SH", &["thickness_mm"], Some(json!(heavier))).unwrap()).unwrap();
+    let set = edits::element_field(&doc(&app), "SH", &["diameter_mm"], Some(json!(700.0))).unwrap();
+    assert_eq!(set.id, "hx.set");
+    panel.regen.stale = false;
+    panel.run(&mut app, set).unwrap();
+    assert!(panel.regen.stale, "the solid is owed a regeneration");
+    let d = doc(&app);
+    for id in ["FCH", "TS1", "SF1", "SH", "SF2"] {
+        assert_eq!(d.element(id).unwrap().diameter_mm, Some(700.0), "{id}");
+    }
+    assert_eq!(d.element("SH").unwrap().thickness_mm, heavier, "the shell keeps its own wall");
+    // The shell's length is the tubes'.
+    let length = |d: &triya_vessel::VesselDoc| match d.element("SH").unwrap().kind {
+        triya_vessel::model::ElementKind::Cylinder { length_mm } => length_mm,
+        _ => 0.0,
+    };
+    let was = length(&d);
+    panel.run(&mut app, edits::element_field(&d, "SH", &["length_mm"], Some(json!(was + 500.0))).unwrap()).unwrap();
+    assert!((length(&doc(&app)) - was - 500.0).abs() < 1e-6);
+}
+
+/// An edit that would leave a nozzle no table has is refused with the reason: stored, it kept the
+/// whole vessel from regenerating.
+#[test]
+fn an_edit_that_leaves_a_nozzle_unbuildable_is_refused() {
+    let app = app_with(include_str!("../../triya-vessel/tests/reference/vessel-c.json"));
+    let d = doc(&app);
+    let tables = triya_stdlib::TableSet::embedded().unwrap();
+    let bad = edits::attachment_field(&d, "N1", &["nps"], Some(json!("77"))).unwrap();
+    let why = edits::refusal(&d, &tables, &bad).expect("NPS 77 is refused");
+    assert!(why.contains("N1"), "{why}");
+    let good = edits::attachment_field(&d, "N1", &["nps"], Some(json!("3"))).unwrap();
+    assert_eq!(edits::refusal(&d, &tables, &good), None);
+    // Already like that: any edit may be the one that mends it.
+    let mut broken = d.clone();
+    if let triya_vessel::model::AttachmentKind::Nozzle { nps, .. } = &mut broken.attachments.iter_mut().find(|a| a.id == "N1").unwrap().kind {
+        *nps = "77".into();
+    }
+    let other = edits::attachment_field(&broken, "N1", &["angle_deg"], Some(json!(30.0))).unwrap();
+    assert_eq!(edits::refusal(&broken, &tables, &other), None);
+}
+
+/// An edit undone before its regeneration ran owes none: it changed nothing, and was one more step
+/// to undo.
+#[test]
+fn an_edit_undone_at_once_owes_no_regeneration() {
+    let _one = one_at_a_time();
+    let (mut app, mut panel, host, ctx) = beside();
+    host.open.set(true);
+    panel.regen.start(&mut app, true, false, false);
+    assert!(matches!(finish(&mut panel, &mut app, &ctx), Some(triya_ui::vessel::regen::Finished::Done(_))));
+    panel.sync(&app);
+    let steps = app.session.undo.len();
+    move_n1(&mut panel, &mut app, 50.0);
+    panel.sync(&app);
+    assert!(panel.regen.stale);
+    app.run("edit.undo", json!({})).unwrap();
+    panel.sync(&app);
+    assert!(!panel.regen.stale && app.session.undo.len() == steps && !app.session.redo.is_empty());
+    // Done again it owes one again.
+    move_n1(&mut panel, &mut app, 50.0);
+    panel.sync(&app);
+    assert!(panel.regen.stale);
+}

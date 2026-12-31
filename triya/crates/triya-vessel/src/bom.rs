@@ -317,6 +317,26 @@ impl Item {
     }
 }
 
+/// A bolt's size as it is ordered: `3/4"` or `1-1/8"` where its diameter is a whole number of
+/// eighths of an inch and no whole millimetre (the ASME tables hold inch bolts in mm), else `M20`.
+pub fn bolt_size(d: f64) -> String {
+    let eighths = d / 25.4 * 8.0;
+    let n = eighths.round();
+    if (eighths - n).abs() > 1e-3 || (d - d.round()).abs() < 1e-6 || !(1.0..=64.0).contains(&n) {
+        return format!("M{}", round2(d));
+    }
+    let n = n as u32;
+    let (whole, mut top, mut bottom) = (n / 8, n % 8, 8);
+    while top > 0 && top.is_multiple_of(2) {
+        (top, bottom) = (top / 2, bottom / 2);
+    }
+    match (whole, top) {
+        (w, 0) => format!("{w}\""),
+        (0, t) => format!("{t}/{bottom}\""),
+        (w, t) => format!("{w}-{t}/{bottom}\""),
+    }
+}
+
 pub fn round2(x: f64) -> f64 {
     (x * 100.0).round() / 100.0
 }
@@ -389,6 +409,12 @@ mod tests {
         };
         let v = PI / 4.0 * (700.0_f64.det_powi(2) - 20.0 * 31.8_f64.det_powi(2)) * 41.3 + PI / 4.0 * 584.2_f64.det_powi(2) * 2.0;
         assert!((flange_volume(&blind, 488.9) - v).abs() < 1.0);
+    }
+
+    #[test]
+    fn bolts_go_by_the_size_they_are_ordered_in() {
+        let sizes = [19.049999999999997, 15.875, 12.7, 25.4, 28.575, 38.1, 20.0, 16.0, 30.0, 23.2];
+        assert_eq!(sizes.map(bolt_size), ["3/4\"", "5/8\"", "1/2\"", "1\"", "1-1/8\"", "1-1/2\"", "M20", "M16", "M30", "M23.2"]);
     }
 
     #[test]

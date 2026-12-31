@@ -187,6 +187,9 @@ pub fn calls(s: &Session, doc: &VesselDoc, hx: &Hx) -> crate::Result<Vec<Command
                 "quiet": true,
             }),
         });
+        // Its symbol would stand alone at the vessel's origin, off the shell's end; the joint works
+        // hidden, and the browser shows it again.
+        out.push(CommandCall { id: "browser.visibility".into(), params: json!({"joints": [joint], "visible": false}) });
     }
     Ok(out)
 }

@@ -51,26 +51,67 @@ pub struct Docks {
     pub view: Rect,
 }
 
+/// What upstream's own panels leave of the viewport: they float over it, as the docks do.
+#[derive(Clone, Copy, Debug)]
+pub struct Room {
+    pub viewport: Rect,
+    /// The first free line below the ribbon card.
+    pub top: f32,
+    /// The last free line: above the History bar when it lies along the bottom.
+    pub bottom: f32,
+    /// How far the Browser reaches from the left: the tree covers all of it, never a part.
+    pub browser: Option<f32>,
+}
+
+impl Room {
+    fn of(app: &SolveApp, viewport: Rect, container: &Container) -> Room {
+        use solidcraft_ui_egui::panel_runtime::egui_rect;
+        // In the floating layout the ribbon card lies over the viewport's top; start below it.
+        let top = if container.floating() { viewport.top() + 2.0 * container.gap() + ribbon_height(app) } else { viewport.top() + GAP };
+        let mut room = Room { viewport, top, bottom: viewport.bottom() - GAP, browser: None };
+        let Some(frame) = app.universal_panel_frame() else { return room };
+        if container.floating() {
+            // (The ribbon drops its labels by itself in a small window.)
+            let free = egui_rect(frame.layout.capacity).top();
+            if free > viewport.top() && free < viewport.center().y {
+                room.top = free;
+            }
+        }
+        for section in &frame.layout.sections {
+            let rect = egui_rect(section.outer).intersect(viewport);
+            if !rect.is_positive() {
+                continue;
+            }
+            match section.instance.0.as_str() {
+                "history" if rect.width() > rect.height() && rect.top() > viewport.center().y => room.bottom = room.bottom.min(rect.top() - GAP),
+                "browser" if rect.center().x < viewport.center().x => room.browser = Some(rect.right()),
+                _ => {}
+            }
+        }
+        room
+    }
+}
+
 impl Docks {
-    /// The docks for viewport `vp`, the first free line `top` (below the ribbon card) and the
-    /// height the toolbar takes there.
-    pub fn layout(vp: Rect, top: f32, toolbar_h: f32, p: &VesselPanel) -> Docks {
+    /// The docks for the free `room` and the height the toolbar takes at its top.
+    pub fn layout(room: Room, toolbar_h: f32, p: &VesselPanel) -> Docks {
+        let Room { viewport: vp, top, bottom, browser } = room;
         let narrow = vp.width() < 1200.0;
-        let (lw, rw) = if narrow { (230.0, 320.0) } else { (280.0, 410.0) };
-        let tree = (!p.hide_tree).then(|| Rect::from_min_max(pos2(vp.left() + GAP, top), pos2(vp.left() + GAP + lw, vp.bottom() - GAP)));
+        let (lw, rw) = if narrow { (230.0_f32, 320.0) } else { (280.0, 410.0) };
+        let lw = lw.max(browser.map_or(0.0, |x| x - vp.left() - GAP).min(0.3 * vp.width()));
+        let tree = (!p.hide_tree).then(|| Rect::from_min_max(pos2(vp.left() + GAP, top), pos2(vp.left() + GAP + lw, bottom)));
         // The inspector starts below upstream's view cube (top right of the viewport).
-        let inspector =
-            (!p.hide_inspector).then(|| Rect::from_min_max(pos2(vp.right() - GAP - rw, top + 112.0), pos2(vp.right() - GAP, vp.bottom() - GAP)));
+        let inspector = (!p.hide_inspector).then(|| Rect::from_min_max(pos2(vp.right() - GAP - rw, top + 112.0), pos2(vp.right() - GAP, bottom)));
         let left = tree.map_or(vp.left() + GAP, |r| r.right() + GAP);
         let right = inspector.map_or(vp.right() - VIEW_CUBE, |r| r.left() - GAP);
-        // Above upstream's navigation bar (bottom centre).
+        // Above the History bar; without one, above upstream's navigation bar (bottom centre).
         let strip_h = if vp.height() < 760.0 { 160.0 } else { 196.0 };
-        let strip_bottom = vp.bottom() - 58.0;
+        let strip_bottom = bottom.min(vp.bottom() - 58.0);
         let strip = (!p.hide_strip && right - left > 360.0)
             .then(|| Rect::from_min_max(pos2(left, (strip_bottom - strip_h).max(top + 200.0)), pos2(right, strip_bottom)));
         // As far as upstream's view cube: the inspector starts below it.
         let toolbar = Rect::from_min_max(pos2(left, top), pos2((vp.right() - VIEW_CUBE).max(left + 200.0), top + toolbar_h));
-        let view = Rect::from_min_max(pos2(left, toolbar.bottom()), pos2(right.max(left + 1.0), strip.map_or(vp.bottom(), |s| s.top())));
+        let view = Rect::from_min_max(pos2(left, toolbar.bottom()), pos2(right.max(left + 1.0), strip.map_or(bottom, |s| s.top())));
         Docks { tree, inspector, strip, toolbar, view }
     }
 }
@@ -114,14 +155,11 @@ fn dock(ctx: &egui::Context, container: &Container, id: &str, rect: Rect, add: i
 pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
     let vp = app.viewport.rect.unwrap_or_else(|| ctx.content_rect());
     let container = Container::new(ctx, Surface::Panel);
-    // In the floating layout the ribbon card lies over the viewport's top; start below it.
-    let top = if container.floating() { vp.top() + 2.0 * container.gap() + ribbon_height(app) } else { vp.top() + GAP };
     // As tall as it was last frame: its groups take a second and a third row where they must.
     let toolbar_h = ctx.memory(|m| m.area_rect(egui::Id::unique(TOOLBAR))).map_or(70.0, |r| r.height());
-    let docks = Docks::layout(vp, top, toolbar_h, p);
+    let docks = Docks::layout(Room::of(app, vp, &container), toolbar_h, p);
     keys::handle(p, app, ctx);
     publish("view", docks.view);
-    p.view_rect = Some(docks.view);
     // For scripts: the solid has caught up with the model.
     if p.doc.is_some() && !p.regen.busy() && !p.regen.stale && p.queued.is_empty() {
         publish("idle", docks.toolbar);
@@ -154,6 +192,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
             });
         });
     }
+    view3d::end_drag(p, ctx);
     gallery::show(p, app, ctx);
     keys::show_map(p, app, ctx);
     checks::refresh(p, app);
@@ -403,6 +442,8 @@ fn status(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
             p.regen.show(ui);
         } else if p.regen.stale {
             ui.label(RichText::new("Changed").color(t.warning));
+        } else if p.regen.failed {
+            ui.label(RichText::new("Not regenerated").color(t.error)).on_hover_text(p.error.clone().unwrap_or_default());
         } else if p.regen.last_s > 0.0 {
             ui.label(RichText::new(format!("Regenerated {:.1} s ✓", p.regen.last_s)).color(t.text_dim));
         }
@@ -477,7 +518,7 @@ pub fn page_tabs(p: &mut VesselPanel, ui: &mut egui::Ui) {
                 mark.unwrap_or_else(|| a.clone())
             }
             (Focus::Element, Some(e), _) => e.clone(),
-            _ => "Vessel".into(),
+            _ => p.doc.as_ref().map_or("Vessel", super::tree::design_kind).into(),
         };
         let n = p.checks.count();
         let checks = if n > 0 { format!("Checks ({n})") } else { "Checks".into() };
@@ -526,13 +567,18 @@ mod tests {
     fn docks_leave_the_view_in_the_middle() {
         let p = VesselPanel::default();
         let vp = Rect::from_min_size(pos2(0.0, 160.0), vec2(1600.0, 790.0));
-        let d = Docks::layout(vp, 168.0, 70.0, &p);
+        let room = Room { viewport: vp, top: 168.0, bottom: 900.0, browser: Some(270.0) };
+        let d = Docks::layout(room, 70.0, &p);
         let (tree, insp, strip) = (d.tree.unwrap(), d.inspector.unwrap(), d.strip.unwrap());
         assert!(tree.right() < strip.left() && strip.right() < insp.left(), "{tree:?} {strip:?} {insp:?}");
         assert!(d.view.width() > 700.0 && d.view.height() > 300.0, "{:?}", d.view);
         assert!(strip.bottom() < vp.bottom() - 40.0, "clear of the navigation bar");
+        assert!([tree, insp, strip].iter().all(|r| r.bottom() <= 900.0), "above the History bar");
+        // A small window: the tree still covers the Browser behind it.
+        let small = Room { viewport: Rect::from_min_size(pos2(0.0, 34.0), vec2(1100.0, 560.0)), top: 141.0, bottom: 526.0, browser: Some(257.0) };
+        assert!(Docks::layout(small, 70.0, &p).tree.unwrap().right() >= 257.0);
         let p = VesselPanel { hide_tree: true, hide_inspector: true, hide_strip: true, ..VesselPanel::default() };
-        let d = Docks::layout(vp, 168.0, 70.0, &p);
+        let d = Docks::layout(room, 70.0, &p);
         assert!(d.tree.is_none() && d.inspector.is_none() && d.strip.is_none());
     }
 }

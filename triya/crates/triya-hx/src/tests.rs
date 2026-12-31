@@ -316,6 +316,29 @@ fn regenerate_and_measure(
     (doc, measured, expected, secs)
 }
 
+/// The bundle's slider is made hidden, its mark standing alone off the shell's end; the same when
+/// the web app's worker built the exchanger.
+#[test]
+fn the_bundles_slider_is_made_hidden() {
+    use triya_vessel::ahead;
+    const REGENERATE: &str = "vessel.regenerate";
+    registered();
+    solidcraft_engine::io::set_evaluation_source("triya-hx tests");
+    let mut page = Session::default();
+    run(&mut page, "hx.new", json!({"designation": "AES 300-1500", "defaults": false}));
+    let mut here = page.scratch();
+    run(&mut here, REGENERATE, json!({}));
+    let request = ahead::request(&page, REGENERATE, &json!({}), false).unwrap();
+    let reply = ahead::Worker::default().answer(&request).unwrap();
+    ahead::read(&reply).unwrap().offer(&mut page, REGENERATE, &json!({}));
+    run(&mut page, REGENERATE, json!({}));
+    assert!(ahead::withdraw(&mut page), "the worker's result was taken");
+    for s in [&here, &page] {
+        let j = s.doc.assembly.joints.iter().find(|j| j.name == joint_name("E-101")).unwrap();
+        assert!(!s.joint_visible(j.id));
+    }
+}
+
 /// The exit check for one designation (no nozzles or saddles: their volumes are the vessel
 /// engine's own tests).
 fn exit_check(designation: &str) {

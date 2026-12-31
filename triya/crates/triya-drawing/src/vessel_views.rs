@@ -31,6 +31,7 @@ use triya_vessel::support::{SupportGeom, outside_radius};
 
 use crate::model::{Edge, HatchRegion, Label, LabelStyle, Layer, LineStyle, P2, StyledEdge, View, ViewKind, angle_pt};
 use crate::parts;
+use crate::plot::text_width;
 use crate::proj::{Basis, NoOcclusion, Occluder, Wire, dedupe};
 use crate::shaped;
 use crate::{DrawingError, Result};
@@ -501,6 +502,28 @@ pub fn elevation(m: &VesselModel, scale: f64) -> Result<View> {
     Ok(view)
 }
 
+/// Marks printed on the same spot (an end view's nozzles behind each other, its two saddles) are
+/// one mark naming them all; the first one's leader stays.
+fn join_marks(view: &mut View) {
+    let scale = view.scale;
+    let mut out: Vec<Label> = Vec::new();
+    for l in std::mem::take(&mut view.labels) {
+        let over = |o: &Label| {
+            let w = (text_width(&o.text, o.height) + text_width(&l.text, l.height)) / 2.0;
+            o.style == LabelStyle::Mark
+                && l.style == LabelStyle::Mark
+                && (o.at.x - l.at.x).abs() * scale < w
+                && (o.at.y - l.at.y).abs() * scale < o.height.max(l.height)
+        };
+        match out.iter_mut().find(|o| over(o)) {
+            Some(o) if !o.text.split(", ").any(|t| t == l.text) => o.text = format!("{}, {}", o.text, l.text),
+            Some(_) => {}
+            None => out.push(l),
+        }
+    }
+    view.labels = out;
+}
+
 /// A boxed id beside each support (saddles, legs, brackets, lugs, chairs, clips, internals, outfit).
 fn support_marks(m: &VesselModel, view: &mut View, basis: &Basis, scale: f64, plan: bool) {
     for g in &m.supports {
@@ -586,6 +609,9 @@ pub fn plan(m: &VesselModel, scale: f64) -> Result<View> {
         nozzle_mark(&mut view, &basis, g, scale);
     }
     support_marks(m, &mut view, &basis, scale, true);
+    if !m.vertical() {
+        join_marks(&mut view);
+    }
     // The 0° reference and, for plant north, a north arrow.
     let gl = &m.doc.global;
     let zero = basis.d(azimuth(gl, 0.0)).unit().unwrap_or(P2::new(0.0, 1.0));
@@ -609,8 +635,10 @@ pub fn plan(m: &VesselModel, scale: f64) -> Result<View> {
             layer: Layer::Visible,
             style: LineStyle::Continuous,
         });
+        // (above the 0° mark where the plane goes through it)
+        let clear = if u.mul(s).dist(zero) < 0.1 { 11.0 } else { 4.0 };
         view.labels.push(Label {
-            at: u.mul(s * (reach_a + sheet_mm(4.0, scale))),
+            at: u.mul(s * (reach_a + sheet_mm(clear, scale))),
             text: "A".into(),
             leader: None,
             style: LabelStyle::Note,

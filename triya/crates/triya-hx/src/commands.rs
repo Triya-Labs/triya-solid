@@ -14,7 +14,7 @@ use solidcraft_engine::schema::{TypedContract, output_schema_for};
 use solidcraft_engine::{CommandSpec, EngineError, Session};
 use triya_vessel::model::VesselDoc;
 
-use crate::compose::{self, Layout};
+use crate::compose::{self, Layout, ids};
 use crate::designation::{self, Front, Rear, Shell};
 use crate::model::{Hx, HxSpec};
 use crate::rules::DERIVED_NOTE;
@@ -320,10 +320,95 @@ pub fn recompose(doc: &VesselDoc, defaults: bool) -> crate::Result<(Value, Hx, V
     Ok((v, hx, dropped))
 }
 
+/// The exchanger's own fields that give element `id` the size `value` in `field` (`diameter_mm`,
+/// `length_mm` or `thickness_mm`), for `hx.set`: the shell, its flanges, the tubesheets, the
+/// channel and the bundle all follow from them, so a size changed on the one element alone would
+/// leave a shell that no longer fits its flanges. `None` where the element's size is its own.
+pub fn size_fields(doc: &VesselDoc, id: &str, field: &str, value: f64) -> Option<serde_json::Map<String, Value>> {
+    let (d, spec) = HxSpec::of(doc)?.ok()?;
+    let hx = spec.resolve(d).ok()?;
+    let e = doc.element(id)?;
+    let same = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    let mut out = serde_json::Map::new();
+    let mut put = |k: &str, v: f64| {
+        out.insert(k.to_string(), json!(v));
+    };
+    use triya_vessel::model::ElementKind;
+    match (field, id) {
+        ("diameter_mm", ids::KETTLE_SHELL | ids::KETTLE_HEAD) => put("kettle_id_mm", value),
+        // The larger cover over an S head follows the shell.
+        ("diameter_mm", ids::COVER_FLANGE | ids::SHELL_COVER | ids::SHELL_COVER_HEAD) if !same(hx.cover_id, hx.id) => {
+            put("shell_id_mm", hx.id + value - hx.cover_id);
+        }
+        ("diameter_mm", _) if e.diameter_mm.is_some_and(|d| same(d, hx.id)) => put("shell_id_mm", value),
+        ("length_mm", ids::SHELL | ids::SHELL_A | ids::SHELL_B | ids::KETTLE_SHELL) => {
+            // (a kettle's port length is not the tubes')
+            let ElementKind::Cylinder { length_mm, .. } = &e.kind else { return None };
+            if id == ids::SHELL && hx.kettle_id.is_some() {
+                return None;
+            }
+            put("tube_length_mm", spec.tube_length_mm + value - length_mm);
+        }
+        ("length_mm", ids::CHANNEL | ids::REAR_CHANNEL) => put("channel_length_mm", value),
+        ("thickness_mm", ids::TUBESHEET | ids::REAR_TUBESHEET) => put("tubesheet_thk_mm", value),
+        ("thickness_mm", ids::FRONT_COVER | ids::REAR_COVER) => {
+            let of_cover = if e.thickness_mm > 0.0 && hx.cover > 0.0 { e.thickness_mm / hx.cover } else { 1.0 };
+            put("cover_thk_mm", value / of_cover);
+        }
+        _ => return None,
+    }
+    if spec.size.is_some() && (out.contains_key("shell_id_mm") || out.contains_key("tube_length_mm") || out.contains_key("kettle_id_mm")) {
+        // The size as entered says the same (it is what the title block and the lists show).
+        let now = |k: &str, old: f64| out.get(k).and_then(Value::as_f64).unwrap_or(old);
+        let n = |x: f64| format!("{}", (x * 10.0).round() / 10.0);
+        let bore = match hx.kettle_id {
+            Some(k) => format!("{}/{}", n(now("shell_id_mm", hx.id)), n(now("kettle_id_mm", k))),
+            None => n(now("shell_id_mm", hx.id)),
+        };
+        let size = format!("{bore}-{}", n(now("tube_length_mm", spec.tube_length_mm)));
+        out.insert("size".into(), json!(size));
+    }
+    Some(out)
+}
+
+/// What the user set on single elements of the old stack (a heavier wall, a material, a mark, a
+/// head's shape, …), laid over the new one: composing again replaces the elements. A field the new
+/// composition itself changed is the composition's, but a wall that only follows from the new
+/// diameter by the rules gives way to the user's.
+fn carry_over(old: &VesselDoc, new: &mut Value) {
+    const OWN: [&str; 6] = ["thickness_mm", "material", "mark", "description", "preset", "straight_flange_mm"];
+    let composed = HxSpec::of(old).and_then(|x| x.ok()).and_then(|(d, spec)| compose::elements(&spec.resolve(d).ok()?).ok());
+    let Some((composed, _)) = composed else { return };
+    // Read and written, so that both have the model's defaults filled in.
+    let full = |v: &Value| serde_json::from_value::<triya_vessel::model::Element>(v.clone()).ok().and_then(|e| serde_json::to_value(e).ok());
+    let walls = |x: Option<&Value>| ["shell_thk_mm", "tubesheet_thk_mm", "cover_thk_mm"].map(|k| x.and_then(|x| x.get(k)).cloned());
+    let was_block = old.exchanger.as_ref().and_then(|x| serde_json::to_value(x).ok());
+    let same_walls = walls(was_block.as_ref()) == walls(new.get("exchanger"));
+    let Some(els) = new["elements"].as_array_mut() else { return };
+    for e in els {
+        let Some(id) = e["id"].as_str() else { continue };
+        let was = old.element(id).and_then(|x| serde_json::to_value(x).ok());
+        let from = composed.iter().find(|c| c["id"] == id).and_then(full);
+        let (Some(was), Some(from), Some(now)) = (was, from, full(e)) else { continue };
+        if was["kind"] != now["kind"] {
+            continue;
+        }
+        for k in OWN {
+            if was.get(k) != from.get(k)
+                && (from.get(k) == now.get(k) || (k == "thickness_mm" && same_walls))
+                && let Some(v) = was.get(k)
+            {
+                e[k] = v.clone();
+            }
+        }
+    }
+}
+
 fn set(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     const CMD: &str = "hx.set";
     let prm: SetParams = parse(CMD, p)?;
-    let mut doc = triya_vessel::commands::stored_doc(s)?;
+    let before = triya_vessel::commands::stored_doc(s)?;
+    let mut doc = before.clone();
     let x = doc.exchanger.get_or_insert_with(Default::default);
     if let Some(text) = &prm.designation {
         let (d, size) = designation::parse(text).map_err(|e| hx_err(CMD, e))?;
@@ -348,7 +433,8 @@ fn set(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
             x.fields.insert(k, v);
         }
     }
-    let (v, hx, dropped) = recompose(&doc, prm.defaults.unwrap_or(false)).map_err(|e| hx_err(CMD, e))?;
+    let (mut v, hx, dropped) = recompose(&doc, prm.defaults.unwrap_or(false)).map_err(|e| hx_err(CMD, e))?;
+    carry_over(&before, &mut v);
     let r = sub(s, "vessel.set", json!({"doc": v}))?;
     reply(&SetReply { doc: r.get("doc").cloned().unwrap_or(Value::Null), exchanger: summary(&hx)?, dropped })
 }
