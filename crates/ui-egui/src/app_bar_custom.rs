@@ -664,7 +664,11 @@ fn body(app: &mut SolveApp, ui: &mut egui::Ui, width: f32, version: &str) {
     let gap = t.space_24 + t.space_2;
     let sections = [
         ("app_bar.commands", &["documents", "home", "save", "undo", "redo", "assistant", "settings", "help"][..]),
-        ("app_bar.links", &["report", "donate", "discord", "version"][..]),
+        // Modified by Triya Solid: no Donate and Discord tiles when the product drops those links
+        (
+            "app_bar.links",
+            if crate::links::shown().is_empty() { &["report", "version"][..] } else { &["report", "donate", "discord", "version"][..] },
+        ),
         ("app_bar.layout", &["separator", "space"][..]),
     ];
     let quick: Vec<_> =

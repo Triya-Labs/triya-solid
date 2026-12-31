@@ -1611,8 +1611,10 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
         }));
     }
     // Support and community links, always listed; the status bar's buttons are optional.
-    rail.push(start_page::RailItem::Separator);
-    // Modified by Triya Solid: SolidCraft's community links only when the product keeps them
+    // Modified by Triya Solid: SolidCraft's community links (and their separator) only when the product keeps them
+    if !crate::links::shown().is_empty() {
+        rail.push(start_page::RailItem::Separator);
+    }
     for link in crate::links::shown() {
         rail.push(start_page::RailItem::Entry(start_page::RailEntry {
             id: format!("home:{}", link.id).into(),

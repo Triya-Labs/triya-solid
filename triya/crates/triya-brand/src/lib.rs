@@ -34,6 +34,8 @@ pub const RELEASES: &str = "https://github.com/Triya-Labs/triya-solid/releases";
 pub const LIMITATIONS: &str = "https://github.com/Triya-Labs/triya-solid/blob/main/triya/docs/limitations.md";
 /// The user documentation: the tutorials (Help ▸ Documentation).
 pub const DOCS: &str = "https://github.com/Triya-Labs/triya-solid/tree/main/triya/docs/tutorials#readme";
+/// The guide to writing plugins (Preferences ▸ Plugins): the copy in this repository.
+pub const PLUGINS: &str = "https://github.com/Triya-Labs/triya-solid/blob/main/docs/plugins.md";
 /// The name the MCP server reports in `serverInfo.name` (`triya-cli mcp`).
 pub const MCP_SERVER_NAME: &str = "triya-solid";
 /// The upstream project Triya Solid is a downstream fork of.

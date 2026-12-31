@@ -361,7 +361,8 @@ fn about(app: &mut SolveApp, ctx: &egui::Context) {
             );
             crate::policy::note(app, ui, "about:managed");
             ui.horizontal(|ui| {
-                for link in crate::links::LINKS {
+                // Modified by Triya Solid: SolidCraft's community links only when the product keeps them
+                for link in crate::links::shown() {
                     let button = ui_kit::button(ui, solidcraft_ui_text::tr_by_id(link.label), ui_kit::Button::Normal).backing_on_hover_text(link.url);
                     crate::scenario::publish_target(&format!("about:{}", link.id), button.rect);
                     if button.clicked() {
