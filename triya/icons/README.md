@@ -8,7 +8,7 @@ which does not allow distributing them outside SolidCraft, so Triya never compil
 
 ## How the swap works
 
-- `svg/{model,flat,workspace}` hold one master per icon id upstream's look draws (621 today), and in
+- `svg/{model,flat,workspace}` hold one master per icon id upstream's look draws (636 today), and in
   `model/` 43 more for the Vessel tab's own commands (ids `vessel_*` and `hx_*`, which upstream lacks).
   `small/` (upstream's optional 16 px variants) is empty: every icon draws from its main master.
 - `solidcraft-look` built with the `overlay-icons` feature compiles these instead of upstream's
