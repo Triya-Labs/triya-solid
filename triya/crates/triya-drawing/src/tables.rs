@@ -5,9 +5,11 @@
 //! document, its resolved geometry or the BOM; nothing is typed into the drawing.
 
 use serde_json::Value;
-use triya_vessel::model::{AngleSense, AngleZero, Attachment, AttachmentKind, Facing, Frame, NeckType, Orientation, ProjectionFrom, Rating};
-
-use triya_vessel::nozzle::NozzleGeom;
+use triya_stdlib::FlangeKind;
+use triya_vessel::model::{
+    AngleSense, AngleZero, Attachment, AttachmentKind, Facing, FlangeStandard, Frame, NeckType, Orientation, ProjectionFrom, Rating,
+};
+use triya_vessel::nozzle::{NozzleGeom, standard_name};
 
 use crate::fmt::{deg, mm, num};
 use crate::model::{Table, TableKind};
@@ -143,7 +145,8 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
         &[],
     );
     for a in &m.doc.attachments {
-        let AttachmentKind::Nozzle { nps, schedule, neck_thk_mm, neck_type, flange, projection, pad, manway, service, attach, fitting, .. } = &a.kind
+        let AttachmentKind::Nozzle { nps, schedule, neck_thk_mm, neck_type, flange, projection, pad, manway, service, attach, fitting, hub, .. } =
+            &a.kind
         else {
             continue;
         };
@@ -155,18 +158,19 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
         };
         let (rating, facing, kind) = match flange {
             Some(f) => (
-                format!(
-                    "{} {}",
-                    serde_json::to_value(f.standard).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
-                    rating(&Rating::Class(f.class))
-                ),
+                match f.standard {
+                    FlangeStandard::Custom if f.class == 0 => "CUSTOM".into(),
+                    FlangeStandard::Custom => format!("CUSTOM {}", rating(&Rating::Class(f.class))),
+                    FlangeStandard::En1092_1 => format!("{} {}", standard_name(f.standard), f.rating()),
+                    _ => format!("{} {}", standard_name(f.standard), rating(&Rating::Class(f.class))),
+                },
                 match f.facing {
                     Facing::Rf => "RF",
                     Facing::Ff => "FF",
                     Facing::Rtj => "RTJ",
                 }
                 .to_string(),
-                f.kind.code().to_ascii_uppercase(),
+                if f.kind == FlangeKind::Studding { "STUDDING OUTLET".into() } else { f.kind.code().to_ascii_uppercase() },
             ),
             None => ("-".into(), "-".into(), if fitting.is_some() { "-".into() } else { "WELD END".to_string() }),
         };
@@ -196,6 +200,8 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
                 NeckType::Lwn => "LWN".into(),
                 NeckType::Forged => "FORGED".into(),
                 NeckType::HeavyBarrel => "HEAVY BARREL".into(),
+                NeckType::Rolled => "ROLLED NECK".into(),
+                NeckType::Hub => hub.map_or("HUB".into(), |h| format!("HUB {} THK x {}", num(h.thk_mm), num(h.height_mm))),
                 NeckType::Pipe => String::new(),
             });
         }
@@ -212,7 +218,12 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
         t.rows.push(vec![
             a.id.clone(),
             "1".into(),
-            format!("{nps}\""),
+            match (g, flange) {
+                // A rolled neck by its own diameter, a metric flange by its DN.
+                (Some(g), _) if *neck_type == NeckType::Rolled => format!("OD {}", num(g.neck_od)),
+                (_, Some(f)) if f.standard == FlangeStandard::En1092_1 => f.size(nps),
+                _ => format!("{nps}\""),
+            },
             sch,
             rating,
             facing,

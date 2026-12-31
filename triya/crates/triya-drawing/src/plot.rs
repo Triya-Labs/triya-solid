@@ -249,7 +249,8 @@ pub fn plot_label(plotter: &mut dyn Plotter, label: &Label, map: &dyn Fn(P2) -> 
         } else {
             let tx = if d.x.abs() > 1e-9 { (d.x.abs() - hw) / d.x.abs() } else { 1.0 };
             let ty = if d.y.abs() > 1e-9 { (d.y.abs() - hh) / d.y.abs() } else { 1.0 };
-            tx.min(ty).max(0.0)
+            // (inside the box once within it both ways)
+            tx.max(ty).max(0.0)
         };
         let end = l.add(d.mul(k));
         plotter.set_layer(Layer::Dimension);
@@ -514,6 +515,26 @@ mod tests {
         assert!(pen.texts.iter().any(|(a, t)| t == "40" && (a - std::f64::consts::FRAC_PI_2).abs() < 1e-9), "{:?}", pen.texts);
         assert_eq!(upright(std::f64::consts::PI), 0.0);
         assert!((upright(-std::f64::consts::FRAC_PI_2) - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
+    }
+
+    /// A note nearly straight above what it points at still has its leader, up to the text's box.
+    #[test]
+    fn a_leader_reaches_its_text() {
+        let mut view = View::new("v", P2::new(0.0, 0.0), 1.0);
+        let style = LabelStyle::Note;
+        view.labels.push(Label {
+            at: P2::new(4.0, 30.0),
+            text: "NECK OD 168.3".into(),
+            leader: Some(P2::new(0.0, 0.0)),
+            style,
+            height: 2.5,
+            angle: 0.0,
+        });
+        let mut pen = Pen::default();
+        plot_view(&mut pen, &view).unwrap();
+        assert_eq!(pen.lines.len(), 1, "{:?}", pen.lines);
+        assert!((pen.lines[0].1.y - (30.0 - 1.75)).abs() < 1e-9, "{:?}", pen.lines);
+        assert_eq!(pen.fills, 1);
     }
 
     #[test]

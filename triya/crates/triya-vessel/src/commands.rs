@@ -470,9 +470,10 @@ fn inspect(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<Value> {
                         "bevel": g.bevel.as_ref().map(|b| json!({"angle_deg": b.angle_deg, "land_mm": b.land, "depth_mm": b.depth()})), "manway": g.manway, "davit": g.davit,
                         "s_neck_end": g.s_neck_end, "flange": g.flange.map(|f| json!({"kind": f.kind.code(), "od": f.od, "bolt_circle": f.bolt_circle,
                             "bolt_count": f.bolt_count, "bolt_hole": f.bolt_hole, "thickness": f.thickness, "hub_od": f.hub_od, "rf_d": f.rf_d, "rf_h": f.rf_h,
-                            "integral": f.integral, "lap": f.lap, "bolt_d": f.bolt_d, "first_hole_deg": f.first_hole_deg,
+                            "integral": f.integral, "lap": f.lap, "bolt_d": f.bolt_d, "tapped": f.tapped, "first_hole_deg": f.first_hole_deg,
                             "groove": f.groove.map(|(p, d, w)| json!({"pitch_d": p, "depth": d, "width": w}))})),
-                        "neck_top_od": g.neck_top_od, "socket": g.socket.map(|(d, h)| json!({"d": d, "depth": h})),
+                        "neck_top_od": g.neck_top_od, "pipe_od": g.pipe_od,
+                        "hub": g.hub.map(|(s0, s1)| json!({"height": s0 - g.frame.s_outer, "taper": s1 - s0})), "socket": g.socket.map(|(d, h)| json!({"d": d, "depth": h})),
                         "lap": g.lap.map(|(d, t)| json!({"d": d, "thickness": t})), "fitting": g.fitting,
                         "extra_pads": g.extra_pads.iter().map(pad_json).collect::<Vec<_>>(),
                         "warnings": g.warnings,
@@ -1055,7 +1056,7 @@ fn build_nozzle(
         Err(why) => {
             let mut trial = s.scratch();
             let (mut f, mut st) = (Vec::new(), Vec::new());
-            match run_calls(&mut trial, &nozzle::plan_separate(g), &mut f, &mut st).and_then(|()| s.accept_computed(trial)) {
+            match run_calls(&mut trial, &nozzle::plan_separate(&doc.global, g), &mut f, &mut st).and_then(|()| s.accept_computed(trial)) {
                 Ok(()) => {
                     features.extend(f.into_iter().filter(|id| !features.contains(id)).collect::<Vec<_>>());
                     steps.extend(st);

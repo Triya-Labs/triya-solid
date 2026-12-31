@@ -28,6 +28,7 @@ pub mod inspector;
 pub mod keys;
 pub mod link;
 mod nozzle_panel;
+pub mod nozzle_parts;
 pub mod plan;
 pub mod regen;
 pub mod schedule;

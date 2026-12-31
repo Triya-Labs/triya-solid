@@ -37,8 +37,10 @@ fn b16_5_class_150_and_300_tables_are_complete() {
             assert_eq!(count(class, kind), 21, "Class {class} {kind:?}");
         }
         assert_eq!(count(class, FlangeKind::Sw), 8, "Class {class} SW");
+        // Threaded: the same sizes but NPS 22.
+        assert_eq!(count(class, FlangeKind::Th), 20, "Class {class} threaded");
     }
-    assert_eq!(b165.rows.iter().filter(|r| r.class == "150" || r.class == "300").count(), 2 * (4 * 21 + 8));
+    assert_eq!(b165.rows.iter().filter(|r| r.class == "150" || r.class == "300").count(), 2 * (4 * 21 + 8 + 20));
 
     // NPS 4 Class 150 WN: B16.5's metric table gives OD 230 (the inch table's 9.00 in is 228.6),
     // 8 bolts 5/8 in on 190.5 in 3/4 in holes, tf 22.3, hub 135, Y 75, RF 157.2.
@@ -54,6 +56,41 @@ fn b16_5_class_150_and_300_tables_are_complete() {
     assert_eq!(t.flange("2", "150", FlangeKind::So).unwrap().bore, Some(61.9));
     assert_eq!(t.flange("1", "300", FlangeKind::Sw).unwrap().socket_depth, Some(13.0));
     assert_eq!(t.flange("6", "300", FlangeKind::Blind).unwrap().hub_od, 0.0);
+    // A threaded flange is the slip-on's forging with the pipe's thread for a bore.
+    let (th, so) = (t.flange("2", "150", FlangeKind::Th).unwrap(), t.flange("2", "150", FlangeKind::So).unwrap());
+    assert_eq!((th.od, th.thickness, th.hub_od, th.length_through_hub, th.bore), (so.od, so.thickness, so.hub_od, so.length_through_hub, Some(60.3)));
+}
+
+/// EN 1092-1 PN 6 to PN 100: the shipped sizes, spot values against the vendor tables (their C
+/// and H count the raised face; these do not), and the size by DN or NPS.
+#[test]
+fn en_1092_1_tables() {
+    let t = TableSet::embedded().unwrap();
+    let en = t.flanges.iter().find(|t| t.is_for("EN 1092-1")).unwrap();
+    let count = |class: &str, kind: FlangeKind| en.rows.iter().filter(|r| r.class == class && r.kind == kind).count();
+    for (class, wn, so, th) in [
+        ("PN6", 25, 15, 12),
+        ("PN10", 25, 20, 12),
+        ("PN16", 25, 24, 12),
+        ("PN25", 24, 20, 12),
+        ("PN40", 20, 20, 12),
+        ("PN63", 17, 12, 11),
+        ("PN100", 16, 12, 12),
+    ] {
+        let n = [FlangeKind::Wn, FlangeKind::Blind, FlangeKind::So, FlangeKind::Th].map(|k| count(class, k));
+        assert_eq!(n, [wn, wn, so, th], "{class}");
+    }
+    // DN 100 PN 16, type 11: D 220, K 180, 8 × M16 in 18, C 20, H 52, N1 131, f1 3.
+    let r = t.flange_in("EN 1092-1", "DN100", "PN16", FlangeKind::Wn).unwrap();
+    assert_eq!((r.od, r.bolt_circle, r.bolt_count, r.bolt_size.as_str(), r.bolt_hole), (220.0, 180.0, 8, "M16", Some(18.0)));
+    assert_eq!((r.thickness + r.raised_face_h, r.length_through_hub + r.raised_face_h, r.hub_od, r.raised_face_d), (20.0, 52.0, 131.0, 158.0));
+    assert_eq!(r.verified, Verified::TwoSource);
+    assert_eq!(t.flange_in("EN 1092-1", "4", "PN16", FlangeKind::Wn), Some(r));
+    // DN 200 has 8 bolts at PN 10 and 12 at PN 16.
+    let bolts = |pn: &str| t.flange_in("EN 1092-1", "8", pn, FlangeKind::Blind).unwrap().bolt_count;
+    assert_eq!((bolts("PN10"), bolts("PN16")), (8, 12));
+    // An EN size is never found without its standard's class, nor an ASME class in its table.
+    assert!(t.flange_in("EN 1092-1", "4", "150", FlangeKind::Wn).is_none() && t.flange_in("B16.5", "4", "PN16", FlangeKind::Wn).is_none());
 }
 
 #[test]
@@ -65,7 +102,7 @@ fn b36_10_schedules_are_complete() {
     assert_eq!(t.pipe("4", "XS").unwrap().wall, 8.56);
     assert_eq!(t.pipe("24", "STD").unwrap().wall, 9.53);
     assert_eq!(t.pipe("1/2", "160").unwrap().wall, 4.78);
-    assert_eq!(t.pipe_schedules[0].rows.len(), 279);
+    assert_eq!(t.pipe_schedules[0].rows.len(), 227);
     for nps in ["1/2", "3/4", "1", "1-1/4", "1-1/2", "2", "3", "4", "6", "8", "10", "12", "16", "24"] {
         for sch in ["STD", "XS", "40", "80"] {
             assert!(t.pipe(nps, sch).is_some(), "NPS {nps} {sch}");

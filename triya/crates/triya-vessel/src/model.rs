@@ -700,10 +700,12 @@ pub enum AttachmentKind {
         /// Text for the nozzle schedule.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         service: Option<String>,
-        /// A forged neck's outside diameter (`heavy_barrel`; `lwn` defaults to the flange row's hub).
+        /// A forged neck's outside diameter (`heavy_barrel`; `lwn` defaults to the flange row's hub),
+        /// or a `rolled` neck's.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         neck_od_mm: Option<f64>,
-        /// A forged neck's bore (default: the schedule's pipe bore).
+        /// A forged neck's bore (default: the schedule's pipe bore), or a `rolled` neck's inside
+        /// diameter.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bore_mm: Option<f64>,
         /// A forged fitting instead of a pipe neck and flange: a coupling or a branch outlet.
@@ -723,6 +725,12 @@ pub enum AttachmentKind {
         /// Studs and nuts through the flange (and a mating flange of the same thickness).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bolting: Option<Bolting>,
+        /// The material of each part, where it is not the attachment's `material`.
+        #[serde(default, skip_serializing_if = "is_default")]
+        materials: NozzleMaterials,
+        /// The reinforcing hub of a `hub` neck.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hub: Option<NeckHub>,
         /// A blind flange on the nozzle's flange, with its gasket and studs (`gasket` and
         /// `bolting` change them). A manway has its own (`manway.cover`).
         #[serde(default, skip_serializing_if = "is_false")]
@@ -1192,6 +1200,53 @@ pub enum NeckType {
     Forged,
     /// A forged heavy-wall neck of `neck_od_mm` and `bore_mm`.
     HeavyBarrel,
+    /// Rolled from plate `neck_thk_mm` thick to `neck_od_mm` or `bore_mm`; `nps` is then only its
+    /// nominal size (and the table size of its flange).
+    Rolled,
+    /// Pipe with a thick reinforcing hub at the shell (`hub`), tapering to the pipe.
+    Hub,
+}
+
+/// A nozzle's materials part by part; a part without one has the attachment's `material`, else
+/// `global.default_material`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct NozzleMaterials {
+    /// The neck, or the coupling or outlet in its place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub neck: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flange: Option<String>,
+    /// Every pad.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pad: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+}
+
+/// A part of a nozzle that has its own material.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NozzlePart {
+    Neck,
+    Flange,
+    Pad,
+    Cover,
+}
+
+/// The reinforcing hub of a `hub` neck: the neck is `thk_mm` thick through the wall and
+/// `height_mm` beyond the host's outside, then tapers to the pipe. The bore stays the pipe's.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct NeckHub {
+    /// Total wall at the shell.
+    pub thk_mm: f64,
+    /// The straight part, from where the nozzle's axis leaves the host's outside.
+    pub height_mm: f64,
+    /// The taper's angle to the nozzle's axis.
+    #[serde(default = "default_hub_bevel")]
+    pub bevel_deg: f64,
+}
+
+fn default_hub_bevel() -> f64 {
+    30.0
 }
 
 /// A forged fitting on the shell in place of a pipe neck and flange.
@@ -1293,6 +1348,12 @@ pub enum FlangeStandard {
     B16_47A,
     #[serde(rename = "B16.47B")]
     B16_47B,
+    /// EN 1092-1; `class` is the PN number.
+    #[serde(rename = "EN1092-1", alias = "EN 1092-1")]
+    En1092_1,
+    /// No table: the flange's own `dims`.
+    #[serde(rename = "custom")]
+    Custom,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1358,7 +1419,9 @@ impl Default for WeldPrep {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct NozzleFlange {
     pub standard: FlangeStandard,
-    /// 150, 300, 600, 900, 1500, 2500.
+    /// 150, 300, 600, 900, 1500, 2500; the PN number (6 … 100) for `EN1092-1`; 0 when a `custom`
+    /// flange has none.
+    #[serde(default)]
     pub class: u32,
     #[serde(rename = "type")]
     pub kind: FlangeKind,
@@ -1367,6 +1430,62 @@ pub struct NozzleFlange {
     /// The bolt holes' position about the nozzle's axis (default: straddling the centrelines).
     #[serde(default, skip_serializing_if = "is_default")]
     pub holes: HolePosition,
+    /// A `custom` flange's dimensions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dims: Option<NozzleFlangeDims>,
+}
+
+impl NozzleFlange {
+    /// The class as the tables write it: `150`, `PN16`.
+    pub fn class_key(&self) -> String {
+        if self.standard == FlangeStandard::En1092_1 { format!("PN{}", self.class) } else { self.class.to_string() }
+    }
+
+    /// The rating as people write it: `Cl 150`, `PN 16`, `custom`.
+    pub fn rating(&self) -> String {
+        match self.standard {
+            FlangeStandard::En1092_1 => format!("PN {}", self.class),
+            FlangeStandard::Custom if self.class == 0 => "custom".into(),
+            _ => format!("Cl {}", self.class),
+        }
+    }
+
+    /// The nominal size in the standard's own terms: `NPS 4`, `DN 100`.
+    pub fn size(&self, nps: &str) -> String {
+        match triya_stdlib::dn_of_nps(nps).filter(|_| self.standard == FlangeStandard::En1092_1) {
+            Some(dn) => format!("DN {dn}"),
+            None => format!("NPS {}", nps.trim()),
+        }
+    }
+}
+
+/// A nozzle flange given by its dimensions (`flange.standard: custom`). A flange without a hub is
+/// a plate ring.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct NozzleFlangeDims {
+    pub od_mm: f64,
+    pub bolt_circle_mm: f64,
+    pub bolt_count: u32,
+    pub bolt_hole_mm: f64,
+    /// The ring, without the raised face.
+    pub thickness_mm: f64,
+    /// The hub's diameter where it meets the ring.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hub_od_mm: Option<f64>,
+    /// The hub's length behind the ring.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hub_len_mm: Option<f64>,
+    /// Raised-face diameter and height; without them the face is flat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rf_d_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rf_h_mm: Option<f64>,
+    /// Bore of a slip-on, lap-joint or socket-weld flange; default the neck's OD plus 1.6 mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bore_mm: Option<f64>,
+    /// Stud diameter; default the hole less 3 mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bolt_dia_mm: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1723,6 +1842,11 @@ fn within(at: &str, name: &str, x: f64, lo: f64, hi: f64) -> Result<()> {
 
 fn count(at: &str, name: &str, n: u32) -> Result<()> {
     if (1..=MAX_COUNT).contains(&n) { Ok(()) } else { Err(invalid(at, format!("`{name}` must be 1 … {MAX_COUNT} (got {n})"))) }
+}
+
+/// A flange's class or PN, up to class 2500.
+fn rating(at: &str, class: u32) -> Result<()> {
+    if (1..=2500).contains(&class) { Ok(()) } else { Err(invalid(at, format!("`flange.class` must be 1 … 2500 (got {class})"))) }
 }
 
 fn ident(at: &str, name: &str, s: &str) -> Result<()> {
@@ -2172,7 +2296,52 @@ impl Element {
     }
 }
 
+fn nozzle_flange(at: &str, f: &NozzleFlange) -> Result<()> {
+    if f.standard != FlangeStandard::Custom {
+        if f.dims.is_some() {
+            return Err(invalid(at, "`flange.dims` are for `flange.standard: custom`"));
+        }
+        return rating(at, f.class);
+    }
+    if f.class != 0 {
+        rating(at, f.class)?;
+    }
+    let d = f.dims.as_ref().ok_or_else(|| invalid(at, "a `custom` flange needs its `flange.dims`"))?;
+    positive(at, "flange.dims.od_mm", d.od_mm)?;
+    positive(at, "flange.dims.bolt_circle_mm", d.bolt_circle_mm)?;
+    count(at, "flange.dims.bolt_count", d.bolt_count)?;
+    positive(at, "flange.dims.bolt_hole_mm", d.bolt_hole_mm)?;
+    positive(at, "flange.dims.thickness_mm", d.thickness_mm)?;
+    opt_positive(at, "flange.dims.hub_od_mm", d.hub_od_mm)?;
+    opt_positive(at, "flange.dims.hub_len_mm", d.hub_len_mm)?;
+    opt_positive(at, "flange.dims.rf_d_mm", d.rf_d_mm)?;
+    opt_positive(at, "flange.dims.rf_h_mm", d.rf_h_mm)?;
+    opt_positive(at, "flange.dims.bore_mm", d.bore_mm)?;
+    opt_positive(at, "flange.dims.bolt_dia_mm", d.bolt_dia_mm)
+}
+
 impl Attachment {
+    /// The material of a nozzle's part, where the document names one. A neck forged with its
+    /// flange has the flange's.
+    pub fn part_material(&self, part: NozzlePart) -> Option<&str> {
+        let own = match &self.kind {
+            AttachmentKind::Nozzle { materials: m, flange, neck_type, .. } => {
+                let forged = matches!(neck_type, NeckType::Lwn | NeckType::HeavyBarrel)
+                    || flange.as_ref().is_some_and(|f| matches!(f.kind, FlangeKind::Lwn | FlangeKind::Studding));
+                match part {
+                    NozzlePart::Neck if forged => m.neck.as_ref().or(m.flange.as_ref()),
+                    NozzlePart::Flange if forged => m.flange.as_ref().or(m.neck.as_ref()),
+                    NozzlePart::Neck => m.neck.as_ref(),
+                    NozzlePart::Flange => m.flange.as_ref(),
+                    NozzlePart::Pad => m.pad.as_ref(),
+                    NozzlePart::Cover => m.cover.as_ref(),
+                }
+            }
+            _ => None,
+        };
+        own.or(self.material.as_ref()).map(String::as_str)
+    }
+
     pub fn validate(&self) -> Result<()> {
         ident("attachment", "id", &self.id)?;
         let at = format!("attachment `{}`", self.id);
@@ -2217,6 +2386,8 @@ impl Attachment {
                 gasket,
                 bolting,
                 manway,
+                materials,
+                hub,
                 blind_cover,
                 weld_prep,
                 ..
@@ -2231,6 +2402,36 @@ impl Attachment {
                 }
                 if *neck_type == NeckType::HeavyBarrel && neck_od_mm.is_none() {
                     return Err(invalid(at, "a `heavy_barrel` neck needs `neck_od_mm`"));
+                }
+                for (name, m) in [
+                    ("materials.neck", &materials.neck),
+                    ("materials.flange", &materials.flange),
+                    ("materials.pad", &materials.pad),
+                    ("materials.cover", &materials.cover),
+                ] {
+                    opt_text(at, name, m, 256)?;
+                }
+                if *neck_type == NeckType::Rolled {
+                    if neck_thk_mm.is_none() || neck_od_mm.is_some() == bore_mm.is_some() {
+                        return Err(invalid(at, "a `rolled` neck needs `neck_thk_mm` and either `neck_od_mm` or `bore_mm`"));
+                    }
+                    if let (Some(od), Some(t)) = (neck_od_mm, neck_thk_mm)
+                        && 2.0 * t >= *od
+                    {
+                        return Err(invalid(at, "`neck_thk_mm` leaves no bore in a neck of `neck_od_mm`"));
+                    }
+                }
+                match hub {
+                    Some(h) => {
+                        if *neck_type != NeckType::Hub {
+                            return Err(invalid(at, "`hub` is for `neck_type: hub`"));
+                        }
+                        positive(at, "hub.thk_mm", h.thk_mm)?;
+                        positive(at, "hub.height_mm", h.height_mm)?;
+                        within(at, "hub.bevel_deg", h.bevel_deg, 5.0, 85.0)?;
+                    }
+                    None if *neck_type == NeckType::Hub => return Err(invalid(at, "a `hub` neck needs `hub`: its `thk_mm` and `height_mm`")),
+                    None => {}
                 }
                 if let Some(f) = fitting {
                     if flange.is_some() || manway.is_some() || *neck_type != NeckType::Pipe {
@@ -2307,7 +2508,13 @@ impl Attachment {
                 }
                 opt_positive(at, "neck_thk_mm", *neck_thk_mm)?;
                 if let Some(f) = flange {
-                    count(at, "flange.class", f.class)?;
+                    nozzle_flange(at, f)?;
+                    if f.kind == FlangeKind::Lwn && matches!(neck_type, NeckType::Rolled | NeckType::Hub) {
+                        return Err(invalid(at, "a long weld neck has its own neck: leave `neck_type` out"));
+                    }
+                    if f.kind == FlangeKind::Studding && *neck_type != NeckType::Pipe {
+                        return Err(invalid(at, "a studding outlet has no neck: leave `neck_type` out"));
+                    }
                 }
                 within(at, "projection.mm", projection.mm, -MAX_LENGTH_MM, MAX_LENGTH_MM)?;
                 non_negative(at, "inside_projection_mm", *inside_projection_mm)?;

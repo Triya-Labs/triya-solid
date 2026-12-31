@@ -39,6 +39,11 @@ fn high_class_b16_5_rows_are_there() {
             assert_eq!(n, sizes, "Class {class} {kind:?}");
         }
     }
+    // The weld end is the pipe, whatever the class.
+    for r in t.flanges.iter().filter(|x| x.is_for("B16.5")).flat_map(|x| &x.rows).filter(|r| r.kind == FlangeKind::Wn) {
+        let pipe = t.pipe_rows().find(|p| p.nps == r.nps).unwrap_or_else(|| panic!("{}", r.size_key())).od;
+        assert!(r.hub_weld_d.is_none_or(|d| (d - pipe).abs() < 1.5), "{}: weld end {:?}, pipe {pipe}", r.size_key(), r.hub_weld_d);
+    }
     // NPS 4 Class 600 WN: OD 275, 8 × 7/8 in on 215.9 in 1 in holes, tf 38.1 (7 mm RF on top).
     let r = t.flange_in("B16.5", "4", "600", FlangeKind::Wn).unwrap();
     assert_eq!((r.od, r.bolt_circle, r.bolt_count, r.bolt_size.as_str(), r.bolt_hole), (275.0, 215.9, 8, "7/8", Some(25.4)));

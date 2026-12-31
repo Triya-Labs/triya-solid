@@ -241,10 +241,12 @@ fn spot_at(doc: &VesselDoc, r: &Resolved, ray: (V3, V3), coarse: bool, units: su
 }
 
 /// What the place tool can set, with its label and tip.
-pub const PLACE_TYPES: [(&str, &str, &str); 6] = [
+pub const PLACE_TYPES: [(&str, &str, &str); 8] = [
     ("wn", "Weld neck", "A pipe neck with a weld neck flange"),
     ("so", "Slip-on", "A pipe neck with a slip-on flange"),
+    ("th", "Threaded flange", "A pipe neck screwed into its flange"),
     ("lwn", "Long weld neck", "Neck and flange in one forging"),
+    ("studding", "Studding outlet", "A thick ring on the shell, its face drilled and tapped for studs"),
     ("coupling", "Coupling", "A socket-weld half coupling (ASME B16.11)"),
     ("weldolet", "Weldolet", "A weld-on branch outlet (MSS SP-97)"),
     ("weld_end", "Weld end", "No flange: the pipe ends bevelled, to weld the piping to"),
@@ -255,7 +257,9 @@ fn place_flange(kind: &str) -> Option<FlangeKind> {
     match kind {
         "wn" => Some(FlangeKind::Wn),
         "so" => Some(FlangeKind::So),
+        "th" => Some(FlangeKind::Th),
         "lwn" => Some(FlangeKind::Lwn),
+        "studding" => Some(FlangeKind::Studding),
         _ => None,
     }
 }
@@ -515,7 +519,7 @@ fn place_tool(
 /// One of the place tool's lists: (value, label, tip) rows; the pick when it changes.
 fn dropdown(ui: &mut egui::Ui, name: &str, shown: &str, width: f32, current: &str, rows: &[(String, String, &str)]) -> Option<String> {
     let mut pick = None;
-    let r = egui::ComboBox::from_id_salt(("triya_place", name)).selected_text(shown).width(width).show_ui(ui, |ui| {
+    let r = egui::ComboBox::from_id_salt(("triya_place", name)).selected_text(shown).width(width).height(super::attach::LIST_H).show_ui(ui, |ui| {
         for (value, label, tip) in rows {
             let mut r = ui.selectable_label(value == current, label);
             publish(&format!("place:{name}:{value}"), r.rect);
@@ -876,7 +880,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(placed, 90);
+        assert_eq!(placed, 120);
         // The command a click runs carries the picked type.
         (p.place_type, p.place_nps) = ("lwn", "4".into());
         settle_place(&mut p, &tables);

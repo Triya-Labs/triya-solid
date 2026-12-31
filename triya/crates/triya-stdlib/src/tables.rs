@@ -27,6 +27,7 @@ pub const MAX_TABLES: usize = 64;
 const B16_5_JSON: &str = include_str!("../data/asme-b16.5.json");
 const B16_47A_JSON: &str = include_str!("../data/asme-b16.47a.json");
 const B16_47B_JSON: &str = include_str!("../data/asme-b16.47b.json");
+const EN_1092_1_JSON: &str = include_str!("../data/en-1092-1.json");
 const B36_10_JSON: &str = include_str!("../data/asme-b36.10.json");
 const B36_19_JSON: &str = include_str!("../data/asme-b36.19.json");
 const HEAD_PRESETS_JSON: &str = include_str!("../data/head_presets.json");
@@ -220,11 +221,26 @@ pub fn parse_support_table(text: &str, strict: bool) -> Result<Table<SupportRow>
 }
 
 impl TableSet {
-    /// The tables compiled into the crate (ASME B16.5, B16.47 Series A and B, B36.10M, B36.19M, head
-    /// presets, support presets).
+    /// The tables compiled into the crate (ASME B16.5, B16.47 Series A and B, EN 1092-1,
+    /// B36.10M, B36.19M, head and support presets).
     pub fn embedded() -> Result<TableSet> {
+        // Read and checked once: every vessel command asks for them.
+        static SET: std::sync::OnceLock<TableSet> = std::sync::OnceLock::new();
+        if let Some(set) = SET.get() {
+            return Ok(set.clone());
+        }
+        let set = TableSet::read_embedded()?;
+        Ok(SET.get_or_init(|| set).clone())
+    }
+
+    fn read_embedded() -> Result<TableSet> {
         Ok(TableSet {
-            flanges: vec![parse_flange_table(B16_5_JSON, true)?, parse_flange_table(B16_47A_JSON, true)?, parse_flange_table(B16_47B_JSON, true)?],
+            flanges: vec![
+                parse_flange_table(B16_5_JSON, true)?,
+                parse_flange_table(B16_47A_JSON, true)?,
+                parse_flange_table(B16_47B_JSON, true)?,
+                parse_flange_table(EN_1092_1_JSON, true)?,
+            ],
             pipe_schedules: vec![parse_pipe_table(B36_10_JSON, true)?, parse_pipe_table(B36_19_JSON, true)?],
             head_presets: parse_table("head_presets", HEAD_PRESETS_JSON)?,
             supports: vec![parse_support_table(SUPPORT_PRESETS_JSON, true)?],
@@ -404,7 +420,11 @@ mod tests {
         assert!(t.flange_by_key("2/150/nope").is_none());
         assert!(t.flange_in("B16.5", "2", "150", FlangeKind::Wn).is_some());
         assert!(t.flange_in("ASME B16.5", "2", "150", FlangeKind::Wn).is_some());
+        // EN 1092-1 has PN ratings, no ASME classes, and takes DN sizes too.
         assert!(t.flange_in("EN 1092-1", "2", "150", FlangeKind::Wn).is_none());
+        for (standard, size) in [("EN 1092-1", "2"), ("EN1092-1", "DN50"), ("1092-1", "dn 50")] {
+            assert_eq!(t.flange_in(standard, size, "PN16", FlangeKind::Wn).map(|r| r.od), Some(165.0), "{standard} {size}");
+        }
         let p = t.pipe("2", "std").unwrap();
         assert!((p.id() - (60.3 - 2.0 * 3.91)).abs() < 1e-9, "{p:?}");
         assert_eq!(t.pipe("2", "Sch 40").map(|r| r.wall), Some(3.91));
