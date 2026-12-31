@@ -131,8 +131,8 @@ pub fn pattern(part: &mut Part, origin: V3, dir: V3, n: u32) {
 
 /// A stud of diameter `d` from `from` along `dir` for `len`.
 pub fn stud(body: &str, d: f64, from: V3, dir: V3, len: f64) -> Part {
-    let mut p = rod(body, &format!("stud bolt {d} x {len:.0}"), from, dir, d / 2.0, len);
-    p.what = format!("stud bolt M{d} x {len:.0}");
+    let mut p = rod(body, &format!("stud bolt {} x {len:.0}", crate::bom::bolt_size(d)), from, dir, d / 2.0, len);
+    p.what = format!("stud bolt {} x {len:.0}", crate::bom::bolt_size(d));
     p.stock = crate::bom::Stock::Stud { dia: d, length: len };
     p
 }
@@ -153,7 +153,7 @@ fn nut(body: &str, d: f64, from: V3, dir: V3) -> Part {
             segs.push(Seg::Arc { c: [0.0, 0.0], a: *a, b: *b });
         }
     }
-    let mut p = plate(body, &format!("heavy hex nut M{d}"), from, e1, y, &segs, h, false);
+    let mut p = plate(body, &format!("heavy hex nut {}", crate::bom::bolt_size(d)), from, e1, y, &segs, h, false);
     // The hexagon less the hole (the plate helper reads one loop).
     p.volume = (3f64.sqrt() / 2.0 * af * af - PI * r * r) * h;
     p.stock = crate::bom::Stock::Nut { dia: d };

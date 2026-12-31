@@ -617,7 +617,9 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                 |ui| {
                     ui_kit::text(
                         ui,
-                        solidcraft_ui_text::tr_label("SolidCraft closed before these designs were saved. Their last autosave can be opened."),
+                        // Modified by Triya Solid: product name from the shell
+                        &solidcraft_ui_text::tr_label("SolidCraft closed before these designs were saved. Their last autosave can be opened.")
+                            .replace("SolidCraft", crate::toolbar::app_name().0),
                         ui_kit::Text::Report("intro", false),
                     );
                     for (index, e) in app.recoverable.iter().take(20).enumerate() {

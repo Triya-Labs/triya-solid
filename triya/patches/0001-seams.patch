@@ -1676,10 +1676,18 @@ index 751047af1c70289bbd3b3e12c0cede399052dfc2..1001cff91e3db49db2ff2bcc360785db
                      crate::scenario::publish_target(&format!("about:{}", link.id), button.rect);
                      if button.clicked() {
 diff --git a/crates/ui-egui/src/home.rs b/crates/ui-egui/src/home.rs
-index 80515d65d18d1813d80201d1c06fd551e27d08d5..063d9bcdecc356ce3543e113a583511919b224c0 100644
+index 80515d65d18d1813d80201d1c06fd551e27d08d5..0956f4925aa7b9d35b5775aa955b66d80e9d399a 100644
 --- a/crates/ui-egui/src/home.rs
 +++ b/crates/ui-egui/src/home.rs
-@@ -1594,7 +1594,7 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
+@@ -1543,6 +1543,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
+                 Section::Recovery => "home.recovery_hint",
+                 Section::Export => "home.export_hint",
+             })
++            .replace("SolidCraft", crate::toolbar::app_name().0) // Modified by Triya Solid: product name from the shell
+             .into(),
+         error: app.status.as_ref().filter(|(_, _, error)| *error).map(|(message, _, _)| {
+             if let Some(text) = crate::prefs::import_limit_notice(app) {
+@@ -1594,7 +1595,7 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
          ("home:settings", tr!(app, "home.settings").into(), format!("{primary},"), None, true, FileAction::Settings),
          ("home:shortcuts", tr!(app, "home.shortcuts").into(), String::new(), None, true, FileAction::Shortcuts),
          ("home:crashes", tr!(app, "home.crashes").into(), String::new(), None, true, FileAction::Crashes),
@@ -1688,7 +1696,7 @@ index 80515d65d18d1813d80201d1c06fd551e27d08d5..063d9bcdecc356ce3543e113a5835119
      ];
      let mut rail = Vec::with_capacity(nav.len() + 2 + crate::links::LINKS.len() + 1);
      for (index, (id, label, shortcut, section, enabled, chosen)) in nav.into_iter().enumerate() {
-@@ -1611,8 +1611,11 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
+@@ -1611,8 +1612,11 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
          }));
      }
      // Support and community links, always listed; the status bar's buttons are optional.
@@ -1702,7 +1710,7 @@ index 80515d65d18d1813d80201d1c06fd551e27d08d5..063d9bcdecc356ce3543e113a5835119
          rail.push(start_page::RailItem::Entry(start_page::RailEntry {
              id: format!("home:{}", link.id).into(),
              label: solidcraft_ui_text::tr_by_id(link.label).into(),
-@@ -1869,6 +1872,7 @@ fn export_tiles(app: &SolveApp) -> start_page::Tiles<'_, FileAction> {
+@@ -1869,6 +1873,7 @@ fn export_tiles(app: &SolveApp) -> start_page::Tiles<'_, FileAction> {
          .into_iter()
          // cadmpeg's Rhino writer needs a temporary file, which the browser has not.
          .filter(|(id, ..)| *id != "3dm" || !cfg!(target_arch = "wasm32"))
@@ -1861,6 +1869,21 @@ index 082b863e1b21539036d5fa4e1f11c19320883a11..9f1c57d5abf90715ccd4d5f178ec5ab8
          ui_kit::settings_section(ui, "encryption", tr!(app, "prefs.security.encryption"), |ui| {
              // A wrapping row: the note is a sentence, wider than the page (#29070).
              let note = ui.horizontal_wrapped(|ui| ui_kit::settings_inline_note(ui, tr!(app, "prefs.security.encryption_note")));
+diff --git a/crates/ui-egui/src/recovery_ui.rs b/crates/ui-egui/src/recovery_ui.rs
+index 5cae9d272d0328e92492104515162870120089fd..a9cb4d1565ec1be1b4eed517d0432fd99ef7a487 100644
+--- a/crates/ui-egui/src/recovery_ui.rs
++++ b/crates/ui-egui/src/recovery_ui.rs
+@@ -617,7 +617,9 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
+                 |ui| {
+                     ui_kit::text(
+                         ui,
+-                        solidcraft_ui_text::tr_label("SolidCraft closed before these designs were saved. Their last autosave can be opened."),
++                        // Modified by Triya Solid: product name from the shell
++                        &solidcraft_ui_text::tr_label("SolidCraft closed before these designs were saved. Their last autosave can be opened.")
++                            .replace("SolidCraft", crate::toolbar::app_name().0),
+                         ui_kit::Text::Report("intro", false),
+                     );
+                     for (index, e) in app.recoverable.iter().take(20).enumerate() {
 diff --git a/crates/ui-egui/src/starting.rs b/crates/ui-egui/src/starting.rs
 index 012a2d324e02047b81c752342e0d19164c16c95a..b685932114d0ae8c4e27118eac8a41b7988047fb 100644
 --- a/crates/ui-egui/src/starting.rs

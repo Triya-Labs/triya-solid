@@ -498,7 +498,7 @@ fn notes(m: &VesselModel, view: &mut View) {
                     _ => st.r_from.max(st.r_to),
                 };
                 let tip = m.side_pt(rim, z, -1.0);
-                let row = if low % 2 == 0 { 5.0 } else { 9.5 };
+                let row = if low.is_multiple_of(2) { 5.0 } else { 9.5 };
                 let at = P2::new(tip.x, bottom.min(tip.y) - sheet_mm(row, view.scale));
                 view.labels.push(Label { at, text: st.id.clone(), leader: Some(tip), style: LabelStyle::Mark, height: 2.5, angle: 0.0 });
                 low += 1;
