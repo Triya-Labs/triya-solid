@@ -171,7 +171,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context) {
         dock(ctx, &container, "triya_inspector", r, |ui| {
             // (a nozzle's section picture stays in sight under its fields)
             let h = ui.available_height();
-            let rows = h - nozzle_picture::room(p, h);
+            let rows = h - nozzle_picture::room(p, ui, h);
             egui::ScrollArea::vertical()
                 .id_salt("triya_inspector_scroll")
                 .auto_shrink([false, false])

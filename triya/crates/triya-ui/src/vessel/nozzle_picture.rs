@@ -30,6 +30,8 @@ const WORD: f32 = 9.5;
 const LABEL_H: f32 = 25.0;
 /// An inspector shorter than this starts with the picture folded away.
 const TALL: f32 = 380.0;
+/// The line between the fields and the picture, with the space it keeps.
+const SEPARATOR: f32 = 6.0;
 
 /// The picture's height in an inspector `h` tall (its heading not counted).
 fn height(h: f32) -> f32 {
@@ -114,11 +116,15 @@ fn open(p: &VesselPanel, h: f32) -> bool {
 }
 
 /// How much of an inspector `h` tall the picture takes, its heading included; 0 without a nozzle.
-pub(super) fn room(p: &VesselPanel, h: f32) -> f32 {
+pub(super) fn room(p: &VesselPanel, ui: &egui::Ui, h: f32) -> f32 {
+    // The line, the heading's row and the gap above each of them.
+    let s = ui.spacing();
+    let button = ui.text_style_height(&egui::TextStyle::Button) + 2.0 * s.button_padding.y;
+    let heading = SEPARATOR + button.max(s.interact_size.y) + 2.0 * s.item_spacing.y;
     match (selected(p).is_some(), open(p, h)) {
         (false, _) => 0.0,
-        (true, true) => height(h) + 34.0,
-        (true, false) => 30.0,
+        (true, true) => heading + s.item_spacing.y + height(h),
+        (true, false) => heading,
     }
 }
 
@@ -127,7 +133,7 @@ pub(super) fn show(p: &mut VesselPanel, ui: &mut egui::Ui, h: f32) {
     let Some(a) = selected(p) else { return };
     let t = Tokens::get();
     let open = open(p, h);
-    ui.separator();
+    ui.add(egui::Separator::default().spacing(SEPARATOR));
     let cut = p.section_cut.as_ref().filter(|(id, _)| *id == a.id).map(|(_, c)| *c);
     let saved = shown(p, &a, cut);
     let mut pick = None;
@@ -598,6 +604,11 @@ mod tests {
 
     #[test]
     fn a_short_inspector_starts_with_the_picture_folded() {
+        let room = |p: &VesselPanel, h: f32| {
+            let mut out = 0.0;
+            egui::Context::default().run_ui(egui::RawInput::default(), |ui| out = room(p, ui, h)).textures_delta.clear();
+            out
+        };
         let mut p = panel(json!([]));
         assert!(room(&p, 300.0) < 40.0 && room(&p, 640.0) > 200.0);
         assert!(!all(&painted(&mut p, 300.0)).contains("neck"));

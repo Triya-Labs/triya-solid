@@ -478,7 +478,7 @@ fn workspace(sample: &str, w: f32, h: f32) -> Run {
 #[test]
 fn the_docks_leave_the_history_bar_free_on_a_laptop() {
     for (w, h) in [(1440.0, 900.0), (1536.0, 730.0), (1280.0, 585.0)] {
-        let run = workspace("vessel-a", w, h);
+        let mut run = workspace("vessel-a", w, h);
         let frame = run.app.universal_panel_frame().expect("upstream's panels are laid out");
         let of = |id: &str| {
             let s = frame.layout.sections.iter().find(|s| s.instance.0 == id);
@@ -493,6 +493,14 @@ fn the_docks_leave_the_history_bar_free_on_a_laptop() {
         }
         if let Some(browser) = of("browser") {
             assert!(area("triya_tree").right() >= browser.right() - 0.5, "{w}x{h}: the Browser {browser:?} shows beside the tree");
+        }
+        // A nozzle's section picture under its fields, open and folded, makes the dock no taller.
+        run.click("tree:N1", "select N1");
+        for _ in 0..2 {
+            run.frames(3);
+            let r = run.ctx.memory(|m| m.area_rect(egui::Id::unique("triya_inspector"))).expect("the inspector");
+            assert!(r.bottom() <= history.top() + 0.5, "{w}x{h}: with the section picture {r:?} over the History bar {history:?}");
+            run.click("section:fold", "fold or open the picture");
         }
     }
 }
