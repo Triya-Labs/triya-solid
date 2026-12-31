@@ -2,10 +2,10 @@
 
 (Named Triya CAD 3D until 2026-12-05, ADR-0008; dated entries below keep the name they were written with.)
 
-**Phase:** Triya 2.0 done (`triya/PLAN-2.md`, phases A to H), on SolidCraft v0.69.1 for the **beta on 1 January 2027** (tag `triya-v0.3.0-beta`, owner gate) · **Next:** the owner tests the release candidate, then the tag; handoffs `triya/docs/handoff/A.md` … `H.md`
+**Phase:** Triya 2.0 done (`triya/PLAN-2.md`, phases A to H), **0.3.0-beta** live and tagged on SolidCraft v0.69.1 · **Next:** 0.4.0-beta on SolidCraft v0.78.0, with faster tube bundles and a click-by-click review of the app; handoffs `triya/docs/handoff/A.md` … `H.md`
 **Live:** https://triya-solid.openengtools.com/ since 2026-12-26; every app change merged to `main` deploys by itself (`triya/docs/cloudflare.md`).
-**Blockers:** the tag waits for the owner. The 0.1 beta tag (T7.5) was never created and will not be: 0.2.0 is the first tag.
-**Upstream base:** SolidCraft v0.69.1 @ a8f497e (merged 2026-12-22, PR #57; v0.55.0 @ 021f715 from 2026-12-05, PR #52; v0.53.0 @ 3e72c48 from 2026-12-01, Phase A; v0.25.1 @ 37a586d from 2026-10-28, PR #35; v0.22.0 @ 0537623 from 2026-10-25, PR #34; was v0.14.0 @ 2bb9c81)
+**Blockers:** none. The 0.1 beta tag (T7.5) was never created and will not be: 0.2.0 is the first tag.
+**Upstream base:** SolidCraft v0.78.0 @ 318a441 (merged 2026-12-31; v0.69.1 @ a8f497e from 2026-12-22, PR #57; v0.55.0 @ 021f715 from 2026-12-05, PR #52; v0.53.0 @ 3e72c48 from 2026-12-01, Phase A; v0.25.1 @ 37a586d from 2026-10-28, PR #35; v0.22.0 @ 0537623 from 2026-10-25, PR #34; was v0.14.0 @ 2bb9c81)
 
 ## Done
 | id | task | PR | date | notes |

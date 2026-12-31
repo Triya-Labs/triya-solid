@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
+// Copied from SolidCraft v0.78.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
 //! Opt-in WebHID discovery and bounded tap correlation. Never writes device reports.
 use serde::Deserialize;
 use solidcraft_ui_egui::pen_detection::Capabilities;
