@@ -56,6 +56,7 @@ pub fn product() -> solidcraft_ui_egui::links::Product {
         version: triya_brand::VERSION,
         release_notes: triya_brand::RELEASES,
         docs: triya_brand::DOCS,
+        plugins: triya_brand::PLUGINS,
         issues: triya_brand::ISSUES,
         community_links: false,
     }

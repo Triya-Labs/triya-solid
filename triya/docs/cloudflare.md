@@ -75,7 +75,8 @@ Analytics' automatic script, email obfuscation) would break that silently; `_hea
 | `Live site: … does not serve the build` | the deploy went through but the address does not answer yet, or still answers with an older build | wait a few minutes, then re-run the failed job; if it stays, look at Workers & Pages → triya-solid → Settings → Domains & Routes |
 | the same with `Name or service not known`, on the very first deploy to an address | the check looked the address up before its DNS record was visible, and the runner's resolver may keep "no such name" for half an hour (seen on 26 Dec 2026, while the site already answered elsewhere) | nothing: run `check-site.py` from another machine; the next deploy is not affected |
 | `Files the offline copy needs: …: HTTP 404` right after a deploy | Cloudflare had not spread a new file everywhere yet (seen on 28 Dec 2026, five seconds after the deploy; the file answered later). The check now asks again for two minutes | run `check-site.py` again; if the file is still missing, re-run the failed job |
-| `changed on the way` | a Cloudflare feature rewrites a file | turn that feature off for the domain; offline use is broken until then |
+| `The build that was deployed: site has …` or `changed on the way` right after a deploy | for some seconds Cloudflare answers from the old and the new build in turn (seen on 31 Dec 2026, 17 seconds after the deploy). The check now asks again for two minutes, for each file, until it is the new build's | run `check-site.py` again |
+| `changed on the way`, and it stays | a Cloudflare feature rewrites a file | turn that feature off for the domain; offline use is broken until then |
 | Offline/update test: `the worker retires` timed out | known timing flake (~1 run in 8) | re-run failed jobs |
 
 In CI Wrangler replaces a DNS record of the same name without asking; the setup check warns when

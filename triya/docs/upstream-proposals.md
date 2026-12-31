@@ -174,3 +174,23 @@ and a per-tab flag to hide the model browser while a tab is active (or a `Worksp
 app can register for a tab, drawing into the same docks upstream's workspaces use).
 
 (Context as above.)
+
+---
+
+## 7. Keep a body's display plan and mesh when an equal body replaces it
+
+**Title:** Let an evaluated body take the display plan and mesh of an equal body it replaces
+
+Our web app evaluates a design in a worker, reads the finished model back with `Model::adopt_whole`
+and takes its results through `Model::prime`. After a change to one part of a 417-body design, every
+body after the changed feature comes from the worker's copy: equal in content to the body on screen,
+but with empty display cells, so all of their plans and meshes are made again (5.4 s natively for a
+change that took 2.9 s to evaluate, more in a browser). `ModelBody`'s cells are private, so an app
+cannot hand them over.
+
+Proposal: a method such as `Model::take_displays(&mut self, from: &Model)` that gives each body
+without a plan or mesh those of the body with the same feature, name and `Body::same_content` in
+`from` (`Model::prime` could do it by itself).
+
+(Context: Triya Solid, https://github.com/Triya-Labs/triya-solid, a downstream fork based on
+SolidCraft v0.78.0, not affiliated with the project.)

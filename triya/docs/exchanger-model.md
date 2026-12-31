@@ -176,15 +176,29 @@ default for a kettle).
 |---|---|---|
 | envelope (default) | E1's envelope at the outer tube limit | none |
 | outline | every tube as a solid rod (a row of tubes is one body) | the outer row's and the tie rods' |
-| full | every tube hollow, U-bends revolved, dummy tubes and spacers | every hole in the tubesheets; in the baffles and support plates too up to 800 holes (`bundle.drill_plates` overrides: a plate with 2,000 holes takes about a minute) |
+| full | every tube hollow, U-bends revolved, dummy tubes and spacers | every hole in the tubesheets; in the baffles and support plates too up to 3,000 holes (`bundle.drill_plates` overrides) |
 
-The tubes of a row are one body (a tube patterned along the row, then joined into one body of
-separate pieces): moving bodies into a component is a feature a body, each holding the model's
-body list, so 2,000 separate tubes ran out of memory there. The holes are cut in a post hook after the
-tubesheets are built: drill bodies (a cylinder a run of holes, patterned along the row), one
-`solid.combine` a tubesheet or plate piece with the drills that reach it, then the drills removed. Changing the level is one field
-(`hx.lod … regenerate: false`), so it is instant; the 3D rebuild runs off the window thread in the
-app.
+**How a bundle is built.** The kernel's work grows with what it cuts, so each distinct thing is
+modelled once and the rest are copies:
+
+- One tube is modelled, copied to the start of each row, patterned along the row and joined into
+  one body of separate pieces. (Moving bodies into a component is a feature a body, each holding
+  the model's body list, so 2,000 separate tubes ran out of memory there.)
+- A single segmental bundle has two distinct baffles however many it has: each is drawn once with its
+  holes, the others are copies moved along the axis. Tie rods and spacers are copied the same way.
+  A copy's volume is its source's, so only distinct parts are measured. A row or plate whose copy
+  fails is built on its own.
+- Holes are drawn, not cut: a baffle's sketch holds its outline and the holes inside it, and only
+  the holes across its cut edge are cut, together. A tubesheet's core is taken out and put back as
+  a disc drawn with its holes. A cut's time grows with the square of the holes (2,000 in a plate:
+  47 s with a tool each, 26 s with one joined tool, 8 s drawn). The circles go into the sketch in
+  one step, as a drawing (`sketch.insert_dxf` with `text`); a circle a step takes 40 s there.
+- Holes belong to the tubesheet or plate they are in: the element hook (`ext::register_element`)
+  makes the stack's tubesheets' holes, and a floating or inner tubesheet is a part with its holes. So a
+  change elsewhere makes none of them again. Holes that fail leave the plate whole, with a warning.
+
+Changing the level is one field (`hx.lod … regenerate: false`), so it is instant; the 3D rebuild
+runs off the window thread in the app.
 
 **The bundle BOM** (`vessel.bom`, through the BOM hook in `triya_vessel::ext`) weighs the tubes
 (straight length, or legs and bend for each U-tube), dummy tubes, tie rods, spacers, baffles and

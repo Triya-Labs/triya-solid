@@ -159,6 +159,12 @@ pub fn parts(doc: &VesselDoc, r: &Resolved, hx: &Hx) -> Result<(Vec<SupportGeom>
     // The bundle's tubes (at its level of detail), baffles, tie rods, strips and impingement
     // plates (Plan-2 E2); at envelope level the tubes are the envelope above.
     let b = crate::bundle::resolve(hx, doc, r).map_err(|e| VesselError::Invalid(e.to_string()))?;
+    // The inner tubesheets of a double tubesheet (the only parts so far) get the tubes' holes.
+    if let Some(gap) = hx.double_gap {
+        for (p, z) in out.iter_mut().flat_map(|g: &mut SupportGeom| &mut g.parts).zip([zi + gap, zb]) {
+            crate::bundle::drill_tubesheet(&b, p, z, hx.ts);
+        }
+    }
     pending.extend(b.warnings.iter().map(|w| format!("{}: {w}", hx.d)));
     out.extend(crate::bundle::parts(&b, &|s: &str| c.pid(s), tb));
     // Pass partitions.
@@ -251,7 +257,12 @@ pub fn parts(doc: &VesselDoc, r: &Resolved, hx: &Hx) -> Result<(Vec<SupportGeom>
     }
     // The floating head.
     if let Some(fh) = hx.fh {
-        out.push(floating_head(&c, &fh, zb)?);
+        let mut g = floating_head(&c, &fh, zb)?;
+        // Its tubesheet is the first part of every kind, from `zb` to the tubes' far end.
+        if let Some(p) = g.parts.first_mut() {
+            crate::bundle::drill_tubesheet(&b, p, zb, z0 + hx.l - zb);
+        }
+        out.push(g);
     }
     // A kettle's weir.
     if let (Some(k), Some(w)) = (hx.kettle_id, hx.weir) {

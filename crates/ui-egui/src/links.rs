@@ -22,12 +22,14 @@ pub struct Product {
     /// Its release notes, documentation and GitHub new-issue page (Report an Issue's draft).
     pub release_notes: &'static str,
     pub docs: &'static str,
+    /// Its guide to writing plugins (Preferences › Plugins).
+    pub plugins: &'static str,
     pub issues: &'static str,
     /// Whether SolidCraft's own support and community links ([`LINKS`]) are listed anywhere.
     pub community_links: bool,
 }
 pub static PRODUCT: std::sync::OnceLock<Product> = std::sync::OnceLock::new();
-/// The links listed in the Help menu, the start page and the title bar: none for a product without them.
+/// The links listed in the Help menu, About, the start page and the title bar: none for a product without them.
 pub fn shown() -> &'static [Link] {
     if PRODUCT.get().is_some_and(|p| !p.community_links) { &[] } else { LINKS }
 }
@@ -101,7 +103,8 @@ pub const LINKS: &[Link] = &[
 ];
 
 pub fn by_id(id: &str) -> Option<&'static Link> {
-    LINKS.iter().find(|l| l.id == id)
+    // Modified by Triya Solid: none when the product drops them
+    shown().iter().find(|l| l.id == id)
 }
 
 /// Open `url` in the system browser, as the Help menu's Documentation does.

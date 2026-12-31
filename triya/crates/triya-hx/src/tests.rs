@@ -260,7 +260,13 @@ fn regenerate_and_measure(
     let warnings: Vec<&str> = reply["warnings"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
     let bad: Vec<&&str> = warnings
         .iter()
-        .filter(|w| w.contains("measures") || w.contains("not built") || w.contains("failed") || w.contains("after the build"))
+        .filter(|w| {
+            w.contains("measures")
+                || w.contains("not built")
+                || w.contains("failed")
+                || w.contains("after the build")
+                || w.contains("without its holes")
+        })
         .collect();
     assert!(bad.is_empty(), "{designation}: {bad:#?}");
     let doc = triya_vessel::commands::stored_doc(s).unwrap();
@@ -392,7 +398,12 @@ fn exit_variants() {
         let reply = run(&mut s, "vessel.regenerate", json!({}));
         let secs = started.elapsed().as_secs_f64();
         for w in reply["warnings"].as_array().unwrap().iter().filter_map(Value::as_str) {
-            if w.contains("measures") || w.contains("not built") || w.contains("failed") || w.contains("after the build") {
+            if w.contains("measures")
+                || w.contains("not built")
+                || w.contains("failed")
+                || w.contains("after the build")
+                || w.contains("without its holes")
+            {
                 failed.push(format!("{d}: {w}"));
             }
         }
@@ -635,7 +646,9 @@ fn lod_check(designation: &str, level: &str, fields: Value) -> (usize, f64) {
     let drilled = run(&mut s, "hx.layout", json!({"holes": false}))["baffles"]["drilled"] == json!(true);
     let sheets = |n: &str| n == "Vessel TS1" || n == "Vessel TS2";
     let plate = |n: &str| n.starts_with("Vessel BF") || n.starts_with("Vessel HX-BF");
-    let cut = |n: &str| level != "envelope" && (sheets(n) || (drilled && plate(n)));
+    // The stack's tubesheets are drilled as elements (checked below); every other part, each plate
+    // and the inner and floating tubesheets with their holes, measures its own closed form.
+    let cut = |n: &str| level != "envelope" && sheets(n);
     let (doc, measured, expected, secs) = regenerate_and_measure(&mut s, designation, &cut);
     if level == "envelope" {
         return (measured.len(), secs);
@@ -680,6 +693,82 @@ fn bundle_levels_build_and_measure() {
     }
 }
 
+/// Every kind of plate and lattice drills right: rotated and staggered lattices (whose drills' boxes
+/// overlap), double-segmental and support plates, a longitudinal baffle's split plates, edited holes;
+/// and the tubesheets that are no stack elements: a double tubesheet's inner plates, a floating one.
+/// Each plate, drilled or copied, measures its closed form ([`lod_check`]).
+#[test]
+fn every_plate_and_lattice_is_drilled() {
+    for (d, fields) in [
+        ("BEM 200-1000", json!({"tubes": {"layout_deg": 45, "passes": 2}, "baffles": {"kind": "double_segmental", "cut_pct": 30}})),
+        ("BEM 200-1000", json!({"tubes": {"layout_deg": 60, "passes": 1}, "baffles": {"orientation": "vertical"}})),
+        ("BFU 250-1000", json!({"tubes": {"layout_deg": 90, "passes": 2}})),
+        (
+            "BEM 200-1000",
+            json!({"tubes": {"passes": 1}, "bundle": {"edits": [{"at": [0.0, 0.0], "as": "removed"}]}, "baffles": {"kind": "support_plates"}}),
+        ),
+        ("BEM 200-1000", json!({"double_tubesheet": {"gap_mm": 40}})),
+        ("AES 300-1000", json!({})),
+        ("AEW 300-1000", json!({})),
+    ] {
+        let (n, secs) = lod_check(d, "full", fields.clone());
+        eprintln!("{d} {fields}: {n} bodies in {secs:.1} s");
+    }
+}
+
+/// Fast by construction: holes are drawn, not cut; each distinct plate is made once and the plates
+/// like it are copies; one tube, one tie rod and one spacer a length are modelled.
+#[test]
+fn a_bundle_models_each_distinct_part_once() {
+    let mut s = hx_session("BEM 300-1500");
+    run(&mut s, "hx.lod", json!({"level": "full", "regenerate": false}));
+    let reply = run(&mut s, "vessel.regenerate", json!({}));
+    let steps = reply["steps"].as_array().unwrap();
+    let named = |cmd: &str, part: &str| {
+        steps.iter().filter(|st| st["command"] == json!(cmd) && st["params"]["name"].as_str().is_some_and(|n| n.contains(part))).collect::<Vec<_>>()
+    };
+    let plates = s.model.state().bodies.iter().filter(|b| b.name.starts_with("Vessel BF ")).count();
+    assert!(plates > 4, "{plates} plates");
+    // Two alternating windows: two plates drawn with their holes, the rest copies.
+    let drawn = named("solid.extrude", " BF ").iter().filter(|e| e["params"]["operation"] == json!("new")).count();
+    assert_eq!((drawn, named("solid.move", " BF ").len()), (2, plates - 2));
+    // Only the holes across a baffle's cut edge are cut, together; every other hole is drawn.
+    let cut: Vec<&str> = steps
+        .iter()
+        .filter(|st| st["params"]["operation"] == json!("cut"))
+        .filter_map(|st| st["params"]["name"].as_str())
+        .filter(|n| n.contains(" BF ") || n.contains(" TS"))
+        .collect();
+    assert_eq!(cut.iter().filter(|n| n.contains(" BF ") && n.ends_with(" edge holes")).count(), 2, "{cut:?}");
+    assert_eq!(cut.iter().filter(|n| n.ends_with(" bore")).count(), 2, "the two tubesheets' cores: {cut:?}");
+    assert!(cut.len() <= 6, "a cut each and the flanges' bolt holes: {cut:?}");
+    let made = |part: &str| named("solid.cylinder", part).len();
+    assert_eq!((made(" TB tube"), made(" TB R"), made(" rod")), (2, 0, 1), "one tube and its bore, one tie rod");
+    // Nothing made on the way stays behind.
+    let left: Vec<String> = s
+        .model
+        .state()
+        .bodies
+        .iter()
+        .map(|b| b.name.clone())
+        .filter(|n| n.contains(" core") || n.contains("holes") || n.ends_with(" TB tube"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+    // The holes are part of their tubesheets and plates: a change elsewhere cuts none of them again.
+    let saddle = json!({"id": "S9", "kind": "saddle", "host": "SH", "axial": {"ref": "host_from", "mm": 600}, "width_mm": 100, "height_mm": 400,
+        "contact_angle_deg": 120, "web_thk_mm": 12, "rib_count": 2, "rib_thk_mm": 10, "base_plate": {"len_mm": 300, "wid_mm": 100, "thk_mm": 16}});
+    run(&mut s, "vessel.set", json!({"attachment": saddle}));
+    let again = run(&mut s, "vessel.regenerate", json!({}));
+    assert!(again["rebuilt"].as_array().unwrap().contains(&json!("S9")), "the saddle is built: {}", again["rebuilt"]);
+    let drilled: Vec<&Value> = again["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|st| st["params"]["name"].as_str().is_some_and(|n| n.contains(" core") || n.contains(" edge holes")))
+        .collect();
+    assert!(drilled.is_empty(), "{drilled:#?}");
+}
+
 /// Plan-2 E2 exit: a full bundle of 2,000 tubes or more builds and every body measures.
 #[test]
 #[ignore = "Plan-2 E2 exit check: its own job runs it (Triya CI, `Phase E2 exit`)"]
@@ -705,7 +794,7 @@ fn a_bundle_of_over_1000_tubes_goes_into_its_component() {
     run(&mut s, "hx.lod", json!({"level": "outline", "regenerate": false}));
     let reply = run(&mut s, "vessel.regenerate", json!({}));
     let warnings: Vec<&str> = reply["warnings"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
-    assert!(!warnings.iter().any(|w| w.contains("after the build") || w.contains("measures")), "{warnings:#?}");
+    assert!(!warnings.iter().any(|w| w.contains("after the build") || w.contains("without its holes") || w.contains("measures")), "{warnings:#?}");
     let bodies = s.model.state().bodies.iter().filter(|b| b.name.starts_with("Vessel TB")).count();
     assert!(bodies < 200, "{bodies} tube bodies for {tubes} tubes");
 }
@@ -809,5 +898,56 @@ fn exchanger_weights_and_sides() {
         let tb = bom["items"].as_array().unwrap().iter().find(|i| i["id"] == "TB").unwrap().clone();
         assert!(tb["kind"] == "bundle", "{tb}");
         assert!(tube * 1e9 > n * 100.0, "{d}: {tube} m³ for {n} tubes");
+    }
+}
+
+/// Where a regeneration's time goes: seconds by command and the slowest steps, for the exchangers in
+/// `TRIYA_TIMING` (`designation[/passes[/level]]`, separated by commas).
+#[test]
+#[ignore = "a measurement, not a check: run it by hand with an optimised build"]
+fn bundle_timing() {
+    let wanted = std::env::var("TRIYA_TIMING").unwrap_or_else(|_| "BEM 300-1500".into());
+    for case in wanted.split(',') {
+        let mut parts = case.split('/');
+        let d = parts.next().unwrap_or_default().trim();
+        let mut s = hx_session(d);
+        if let Some(p) = parts.next().and_then(|p| p.parse::<u32>().ok()) {
+            run(&mut s, "hx.tube.set", json!({"passes": p}));
+        }
+        run(&mut s, "hx.lod", json!({"level": parts.next().unwrap_or("full"), "regenerate": false}));
+        run(&mut s, "hx.bundle.set", json!({"drill_plates": true}));
+        let l = run(&mut s, "hx.layout", json!({"holes": false}));
+        let started = std::time::Instant::now();
+        let reply = run(&mut s, "vessel.regenerate", json!({}));
+        let total = started.elapsed().as_secs_f64();
+        let mut by: BTreeMap<String, (u32, f64)> = BTreeMap::new();
+        let mut slow = Vec::new();
+        for st in reply["steps"].as_array().unwrap() {
+            let ms = st["ms"].as_f64().unwrap();
+            let e = by.entry(st["command"].as_str().unwrap().to_string()).or_default();
+            *e = (e.0 + 1, e.1 + ms / 1e3);
+            slow.push((ms, format!("{} {}", st["command"], st["params"]["name"])));
+        }
+        let stepped: f64 = by.values().map(|x| x.1).sum();
+        eprintln!(
+            "{case}: {} tubes, {} plates, {total:.1} s, {stepped:.1} s of it in steps",
+            l["counts"]["tubes"],
+            l["baffles"]["plates"].as_array().unwrap().len()
+        );
+        let mut rows: Vec<_> = by.into_iter().collect();
+        rows.sort_by(|a, b| b.1.1.total_cmp(&a.1.1));
+        for (c, (n, secs)) in rows {
+            eprintln!("  {c}: {n} in {secs:.2} s");
+        }
+        slow.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (ms, what) in slow.iter().take(12) {
+            eprintln!("    {:.2} s {what}", ms / 1e3);
+        }
+        eprintln!("  warnings: {}", reply["warnings"]);
+        // Again, nothing changed: what a change elsewhere on the exchanger costs the bundle.
+        let started = std::time::Instant::now();
+        let reply = run(&mut s, "vessel.regenerate", json!({}));
+        eprintln!("  design {} KB", s.doc.to_json().len() / 1024);
+        eprintln!("  again: {:.1} s, rebuilt {}", started.elapsed().as_secs_f64(), reply["rebuilt"]);
     }
 }

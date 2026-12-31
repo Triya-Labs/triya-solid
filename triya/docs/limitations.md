@@ -66,8 +66,8 @@ the browser.
   itself is not drawn.
 - *Level flange faces* works on the nozzles that run along the vessel's axis on one head; couplings and
   weldolets keep their table's length.
-- Tube-plate holes are not drilled above 800 holes a plate by default (946 holes take 16 s a
-  plate, 1,964 take 55 s); tubesheets are always drilled.
+- Baffle and support plate holes are not drilled above 3,000 holes a plate by default (2,500 take
+  about 18 s a plate); tubesheets are always drilled.
 - Floating-head pass partitions of 4+ pass P/S/T heads are reported, not built. A kettle stands
   on one saddle (supports past an eccentric cone are refused). Stacked units' connecting pieces
   are not modelled. Jacket connections are not modelled.

@@ -70,6 +70,8 @@ pub struct Part {
     pub copies: u32,
     /// What it is cut from, for the material take-off (`vessel.mto`).
     pub stock: crate::bom::Stock,
+    /// The part this one is a moved copy of: its volume is that part's, measured once.
+    pub copy_of: Option<String>,
 }
 
 /// A support or detail, resolved.
@@ -179,7 +181,16 @@ pub fn plate(name: &str, what: &str, origin: V3, x: V3, y: V3, segs: &[Seg], thk
             "operation": "new", "name": name, "body_name": name}),
     });
     let (a, _) = area_moment(segs);
-    Part { name: name.into(), what: what.into(), calls, volume: a * thk, fallback: None, copies: 1, stock: crate::bom::Stock::Plate { thk } }
+    Part {
+        name: name.into(),
+        what: what.into(),
+        calls,
+        volume: a * thk,
+        fallback: None,
+        copies: 1,
+        stock: crate::bom::Stock::Plate { thk },
+        copy_of: None,
+    }
 }
 
 /// A ring (or a sector of one, `angle_deg` < 360 centred on `radial`): `segs` in (distance from
@@ -199,7 +210,7 @@ pub fn ring(name: &str, what: &str, axis: V3, radial: V3, segs: &[Seg], angle_de
     calls.push(CommandCall { id: "solid.revolve".into(), params: p });
     let (_, m) = area_moment(segs);
     let stock = crate::bom::Stock::of_section(segs);
-    Part { name: name.into(), what: what.into(), calls, volume: m * angle_deg.to_radians(), fallback: None, copies: 1, stock }
+    Part { name: name.into(), what: what.into(), calls, volume: m * angle_deg.to_radians(), fallback: None, copies: 1, stock, copy_of: None }
 }
 
 /// A hole of `dia` through a plate part, along `dir` from `from` over `len` (with 1 mm to spare
@@ -567,6 +578,7 @@ pub fn rod(name: &str, what: &str, from: V3, dir: V3, radius: f64, len: f64) -> 
         fallback: None,
         copies: 1,
         stock: crate::bom::Stock::Bar { dia: 2.0 * radius, length: len },
+        copy_of: None,
     }
 }
 
@@ -1451,6 +1463,7 @@ fn limpet_coil(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &TableSe
         fallback: None,
         copies: 1,
         stock: crate::bom::Stock::Pipe { od, wall, length: length_at(rc), size: Some(format!("NPS {pipe_nps} sch {schedule}")) },
+        copy_of: None,
     };
     if *half_pipe {
         // The half pipe itself (Plan-2 D1.6): its half-annulus section, sketched on the plane
@@ -1481,7 +1494,16 @@ fn limpet_coil(doc: &VesselDoc, a: &Attachment, host: &Station, tables: &TableSe
         });
         // Split lengthwise, a metre of pipe makes two of half pipe.
         let stock = crate::bom::Stock::Pipe { od, wall, length: length_at(rc) / 2.0, size: Some(format!("NPS {pipe_nps} sch {schedule}")) };
-        g.parts.push(Part { name: name.clone(), what, calls, volume: 2.0 * PI * n * moment, fallback: Some(Box::new(solid)), copies: 1, stock });
+        g.parts.push(Part {
+            name: name.clone(),
+            what,
+            calls,
+            volume: 2.0 * PI * n * moment,
+            fallback: Some(Box::new(solid)),
+            copies: 1,
+            stock,
+            copy_of: None,
+        });
     } else {
         g.warnings.push(format!("`{}`: a whole-pipe coil is modelled as a solid {od} mm rod along its centreline (bore not cut)", a.id));
         g.parts.push(solid);

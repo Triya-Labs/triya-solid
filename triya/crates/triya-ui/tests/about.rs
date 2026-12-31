@@ -142,3 +142,70 @@ fn feedback_and_links_go_to_triya() {
         assert_eq!(opened(&out), [want.to_string()], "{item}");
     }
 }
+
+/// No screen offers SolidCraft's Donate and Discord, nor a switch for its ticket server: not
+/// Preferences, the app bar's own editor, the start page or upstream's About.
+#[test]
+fn no_screen_offers_solidcraft_community_links() {
+    use serde_json::json;
+    use solidcraft_ui_egui::{links, prefs, scenario};
+    triya_ui::register().ok();
+    solidcraft_look::install_tables();
+    let ctx = egui::Context::default();
+    solidcraft_ui_egui::fonts::setup_bundled_fonts(&ctx);
+    let mut app = SolveApp::new(Session::default(), Services::default());
+    triya_ui::load_prefs_or_defaults(&mut app, None);
+    let draw = |app: &mut SolveApp| {
+        let mut text = String::new();
+        for _ in 0..4 {
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0)));
+            let mut out = ctx.run_ui(egui::RawInput { screen_rect, ..Default::default() }, |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            });
+            out.textures_delta.clear();
+            text.clear();
+            out.shapes.iter().for_each(|c| collect(&c.shape, &mut text));
+        }
+        text
+    };
+    let offered = || {
+        let all = ["prefs:show_", "appbar:tile:", "home:", "about:", "titlebar:"].iter().flat_map(|p| scenario::handles(p));
+        all.map(|(h, _)| h).filter(|h| ["donate", "kofi", "discord"].iter().any(|w| h.contains(w))).collect::<Vec<_>>()
+    };
+
+    // The start page, then Preferences ▸ General with the section after the one that is gone.
+    app.home.open = true;
+    let home = draw(&mut app);
+    assert!(home.contains("About Triya Solid"), "the start page's list: {home}");
+    app.home.open = false;
+    prefs::control(&mut app, &json!({"open": "General"})).unwrap();
+    draw(&mut app);
+    assert!(scenario::rect_of("prefs:check_now").is_some(), "the page is drawn to its end");
+    assert_eq!(offered(), Vec::<String>::new());
+
+    // Security: the choice of where a bug report goes needs a ticket server to choose.
+    let choice = "Report a bug opens a public GitHub draft instead";
+    prefs::control(&mut app, &json!({"open": "Security"})).unwrap();
+    let security = draw(&mut app);
+    assert!(security.contains("Check signatures when opening designs") && !security.contains(choice), "{security}");
+    app.services.tickets_http = Some(std::sync::Arc::new(|_, _| {}));
+    assert!(draw(&mut app).contains(choice), "with a server the choice shows");
+    app.services.tickets_http = None;
+    prefs::control(&mut app, &json!({"button": "cancel"})).unwrap();
+
+    // Customize the app bar, and upstream's About (Triya's shells never let it open).
+    app.start("ui.appBarCustomize");
+    draw(&mut app);
+    assert!(scenario::rect_of("appbar:tile:report").is_some() && scenario::rect_of("appbar:tile:version").is_some());
+    app.toolbar_custom.app_bar_customizing = false;
+    app.help.about = true;
+    draw(&mut app);
+    assert!(scenario::rect_of("about:copy_diagnostics").is_some());
+    assert_eq!(offered(), Vec::<String>::new());
+    assert!(links::by_id("kofi").is_none() && links::by_id("discord").is_none());
+
+    // Preferences ▸ Plugins (desktop) links to this repository's copy of the guide.
+    let guide = triya_brand::PLUGINS.strip_prefix(&format!("{}/blob/main/", triya_brand::REPO)).expect("in Triya's repository");
+    assert!(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../..")).join(guide).is_file(), "{guide}");
+}
