@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use egui::{Align2, Color32, FontId, Mesh, Painter, Pos2, Rect, RichText, Sense, Shape, Stroke, pos2, vec2};
 use serde_json::{Value, json};
 use solidcraft_theme::Tokens;
-use triya_vessel::model::{Attachment, AttachmentKind, Frame, NozzleAttach, ProjectionFrom};
+use triya_vessel::model::{Attachment, AttachmentKind, Frame, LengthUnit, NozzleAttach, ProjectionFrom};
 use triya_vessel::nozzle::{self, NozzleGeom};
 use triya_vessel::section::{self, Cut, NozzleSection, P2, Piece};
 
@@ -20,7 +20,7 @@ use super::units::Units;
 use super::workspace::{publish, toggle};
 
 /// Room beside the drawing for the sizes, above it for the flange's and under it for a caption.
-const LEFT: f32 = 82.0;
+const LEFT: f32 = 90.0;
 const RIGHT: f32 = 74.0;
 const TOP: f32 = 20.0;
 const BOTTOM: f32 = 16.0;
@@ -107,9 +107,15 @@ fn selected(p: &VesselPanel) -> Option<Attachment> {
     (p.page == super::Page::Inspector && p.focus == super::Focus::Attachment && matches!(a.kind, AttachmentKind::Nozzle { .. })).then(|| a.clone())
 }
 
+/// Whether the picture is open: as it was last left in an inspector this tall or this short (one
+/// opened beside plenty of room must not push the fields out of a small window).
+fn open(p: &VesselPanel, h: f32) -> bool {
+    p.section_open[usize::from(h >= TALL)].unwrap_or(h >= TALL)
+}
+
 /// How much of an inspector `h` tall the picture takes, its heading included; 0 without a nozzle.
 pub(super) fn room(p: &VesselPanel, h: f32) -> f32 {
-    match (selected(p).is_some(), p.section_open.unwrap_or(h >= TALL)) {
+    match (selected(p).is_some(), open(p, h)) {
         (false, _) => 0.0,
         (true, true) => height(h) + 34.0,
         (true, false) => 30.0,
@@ -120,7 +126,7 @@ pub(super) fn room(p: &VesselPanel, h: f32) -> f32 {
 pub(super) fn show(p: &mut VesselPanel, ui: &mut egui::Ui, h: f32) {
     let Some(a) = selected(p) else { return };
     let t = Tokens::get();
-    let open = p.section_open.unwrap_or(h >= TALL);
+    let open = open(p, h);
     ui.separator();
     let cut = p.section_cut.as_ref().filter(|(id, _)| *id == a.id).map(|(_, c)| *c);
     let saved = shown(p, &a, cut);
@@ -128,10 +134,10 @@ pub(super) fn show(p: &mut VesselPanel, ui: &mut egui::Ui, h: f32) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         let label = if open { "Section ▾" } else { "Section ▸" };
-        let r = ui.add(egui::Label::new(RichText::new(label).strong()).sense(Sense::click()));
+        let r = ui.add(egui::Label::new(RichText::new(label).strong()).selectable(false).sense(Sense::click()));
         publish("section:fold", r.rect);
         if r.on_hover_text("The nozzle cut along its axis, to scale. It follows the sizes as you type them").clicked() {
-            p.section_open = Some(!open);
+            p.section_open[usize::from(h >= TALL)] = Some(!open);
         }
         if let (true, Ok(s)) = (open, &saved)
             && s.s.both
@@ -180,7 +186,12 @@ pub(super) fn show(p: &mut VesselPanel, ui: &mut egui::Ui, h: f32) {
 
 fn message(painter: &Painter, rect: Rect, text: &str) {
     let t = Tokens::get();
-    let mut text = text.to_string();
+    // Which nozzle it is stands over the fields.
+    let mut text = match text.strip_prefix("invalid vessel: ").unwrap_or(text) {
+        s if s.starts_with("nozzle `") => s.split_once("`: ").map_or(s, |x| x.1),
+        s => s,
+    }
+    .replace('`', "");
     if let Some(c) = text.get(..1).map(str::to_uppercase) {
         text.replace_range(..1, &c);
     }
@@ -327,7 +338,8 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
 
     // The right column: what is measured along the axis, and from where.
     let AttachmentKind::Nozzle { projection, .. } = &d.a.kind else { return };
-    let show = |mm: f64| units.show((mm * 1e4).round() / 1e4);
+    // (a longer size would run out of its column)
+    let show = |mm: f64| units.show(if units.0 == LengthUnit::Mm { (mm * 100.0).round() / 100.0 } else { mm });
     let end = g.s_face;
     let (from, words): (f64, &[&str]) = match projection.from {
         ProjectionFrom::Od => (f.s_outer, &["outside"]),
@@ -459,7 +471,7 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
         (Some(fl), _) => format!("flange OD {}", show(fl.od)),
         (None, Some(b)) => format!("weld end, {}° bevel", edits::fmt_num(b.angle_deg)),
         (None, None) if g.fitting.is_none() => "weld end, square".into(),
-        _ => String::new(),
+        _ => g.fitting.clone().unwrap_or_default(),
     };
     painter.text(
         pos2(v.x(0.0), y),
@@ -564,10 +576,13 @@ mod tests {
                 {"op": "add", "path": "/attachments/0/extra_pads", "value": [{"width_mm": 60, "thickness_mm": 10}]}]),
             json!([{"op": "remove", "path": "/attachments/0/flange"}, {"op": "add", "path": "/attachments/0/weld_prep", "value": {}},
                 {"op": "add", "path": "/attachments/0/attach", "value": "set_on"}]),
+            json!([{"op": "remove", "path": "/attachments/0/flange"}, {"op": "remove", "path": "/attachments/0/schedule"},
+                {"op": "add", "path": "/attachments/0/nps", "value": "2"}, {"op": "add", "path": "/attachments/0/projection", "value": {"from": "od", "mm": 40}},
+                {"op": "add", "path": "/attachments/0/fitting", "value": {"type": "coupling", "class": 3000}}]),
         ];
         for patch in cases {
             let mut p = panel(patch.clone());
-            p.section_open = Some(true);
+            p.section_open = [Some(true); 2];
             for h in [300.0, 640.0] {
                 let mut t = painted(&mut p, h);
                 // (the heading's own row is laid out by egui)
@@ -587,7 +602,7 @@ mod tests {
         let mut p = panel(json!([]));
         assert!(room(&p, 300.0) < 40.0 && room(&p, 640.0) > 200.0);
         assert!(!all(&painted(&mut p, 300.0)).contains("neck"));
-        p.section_open = Some(true);
+        p.section_open = [Some(true), None];
         assert!(all(&painted(&mut p, 300.0)).contains("neck"));
         // Nothing for what is no nozzle.
         p.select_vessel();
