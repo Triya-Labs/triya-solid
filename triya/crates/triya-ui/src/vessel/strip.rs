@@ -197,7 +197,7 @@ fn attachments(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Reso
                 painter_line(ui, face - perp, face + perp, col, 2.0);
                 ui.painter().text(face + (face - root).normalized() * 9.0, Align2::CENTER_CENTER, tree::mark(a), FontId::proportional(10.0), col);
                 // The knob at the face moves it along the vessel (not on heads: there it sits at a radius).
-                let on_head = st.is_some_and(|s| s.kind == "head");
+                let on_head = a.frame.on_head();
                 let knob = Rect::from_center_size(face, vec2(14.0, 14.0));
                 let resp = ui.interact(
                     knob,

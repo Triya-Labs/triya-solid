@@ -154,7 +154,7 @@ impl VesselModel {
     pub fn nozzle_z(&self, g: &NozzleGeom) -> Option<f64> {
         let a = self.attachment(&g.id)?;
         let host = self.r.station(&g.host)?;
-        if host.kind == "head" {
+        if a.frame.on_head() {
             return None;
         }
         Some(triya_vessel::support::axial_z(a, host))

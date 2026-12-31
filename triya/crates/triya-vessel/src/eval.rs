@@ -108,6 +108,13 @@ pub enum Detail {
     },
 }
 
+/// The two families of nozzle frames ([`Station::takes`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seat {
+    Shell,
+    Head,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Station {
     pub index: usize,
@@ -137,6 +144,8 @@ pub struct Station {
     /// An eccentric cone: its straight side's unit direction across the axis, and how far its
     /// far end's axis moves (from `axis_offset`).
     pub eccentric: Option<([f64; 3], f64)>,
+    /// A flat cover that closes one end of the stack: which (its other face is the vessel's inside).
+    pub cover: Option<HeadSide>,
 }
 
 /// Bolt holes through a plate on the axis (a bolted cover).
@@ -200,6 +209,47 @@ impl Station {
         matches!(self.profile, Profile::Conical { .. }) && self.r_from.min(self.r_to) <= 0.0
     }
 
+    /// The frames a nozzle starts with on it: a shell's (radial, hillside, tangential, tilted), a
+    /// head's (parallel to the axis, normal to the surface), or none (it takes no nozzles).
+    pub fn takes(&self) -> Option<Seat> {
+        match self.kind {
+            "head" => Some(Seat::Head),
+            "cone" if self.closes() => Some(Seat::Head),
+            "flat_cover" => self.cover.map(|_| Seat::Head),
+            "cylinder" | "cone" => Some(Seat::Shell),
+            _ => None,
+        }
+    }
+
+    /// How far an eccentric cone's own circle has moved sideways at `z` (from `axis_offset`).
+    pub fn shift_at(&self, z: f64) -> [f64; 3] {
+        let Some((side, shift)) = self.eccentric else { return [0.0; 3] };
+        let k = shift * (z - self.z_from) / self.length();
+        side.map(|x| x * k)
+    }
+
+    /// How far past its ends an eccentric cone's sides are carried on to trim nozzles by, in its
+    /// lengths: one past the large end, half way to the point (at most one) past the small one.
+    pub fn eccentric_span(&self, off: f64) -> (f64, f64) {
+        let dr = self.r_to - self.r_from;
+        let small = (0.5 * (self.r_from.min(self.r_to) + off) / dr.abs().max(1e-9)).min(1.0);
+        if dr < 0.0 { (-1.0, 1.0 + small) } else { (-small, 2.0) }
+    }
+
+    /// The angle a cone's wall makes with the vessel's axis, positive where a nozzle square to it
+    /// tilts toward +axis (degrees; 0 for the others).
+    pub fn wall_tilt_deg(&self) -> f64 {
+        self.half_apex_deg.map_or(0.0, |d| {
+            if self.kind != "cone" {
+                0.0
+            } else if self.r_from >= self.r_to {
+                d
+            } else {
+                -d
+            }
+        })
+    }
+
     fn cone(&self) -> Option<(ConeFit, bool)> {
         let Profile::Conical { knuckle_from, knuckle_to } = self.profile else { return None };
         let large_first = self.r_from >= self.r_to;
@@ -221,7 +271,8 @@ impl Station {
         if u < 0.0 {
             return Some(rho - (fit.r_l + off));
         }
-        if u > fit.len {
+        // A conical head's sides carry on to where they meet, on the axis.
+        if u > fit.len && fit.r_s > 0.0 {
             return Some(rho - (fit.r_s + off));
         }
         // Along the straight part, from the large end toward the small one.
@@ -469,6 +520,11 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
             drilling: None,
             axis_offset: [0.0; 3],
             eccentric: None,
+            cover: match e.kind {
+                ElementKind::FlatCover { .. } if k == 0 && last > 0 => Some(HeadSide::CrownAtStart),
+                ElementKind::FlatCover { .. } if k == last && last > 0 => Some(HeadSide::CrownAtEnd),
+                _ => None,
+            },
         };
         let len = match &e.kind {
             ElementKind::Cone { length_mm, diameter_small_mm: ds, diameter_large_mm: dl, knuckle_large_mm, knuckle_small_mm, eccentric } => {
@@ -701,6 +757,7 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
                 drilling: None,
                 axis_offset: [0.0; 3],
                 eccentric: None,
+                cover: None,
             },
         );
     }

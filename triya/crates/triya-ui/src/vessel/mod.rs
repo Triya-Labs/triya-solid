@@ -148,6 +148,12 @@ pub struct VesselPanel {
     /// The size the place tool gives new nozzles.
     pub place_nps: String,
     pub place_class: u32,
+    /// Nozzles are placed with a weld end (no flange).
+    pub place_weld_end: bool,
+    /// The place tool gives nozzles a reinforcing pad.
+    pub place_pad: bool,
+    /// The place tool sets nozzles on heads and cones square to the surface.
+    pub place_normal: bool,
     /// A drag in progress on the strip, the wheel or a 3D handle (its preview value).
     pub drag: Option<view3d::Drag>,
     /// The view's visual style before x-ray turned it to hidden edges.
@@ -220,6 +226,9 @@ impl Default for VesselPanel {
             place: None,
             place_nps: "6".into(),
             place_class: 150,
+            place_weld_end: false,
+            place_pad: false,
+            place_normal: false,
             drag: None,
             xray_from: None,
             no_labels: false,

@@ -27,6 +27,8 @@
 //!   where the axis crosses the vessel axis.
 //!
 //! On a head (`axial` is not used; the head is the host):
+//! A flat cover that closes an end counts as a head whose tangent line is its inside face, and a
+//! cone that closes one takes both kinds of frame.
 //! - `parallel_to_axis`: parallel to the vessel axis, outward, at `radius_mm` from it; `s = 0`
 //!   in the head's tangent-line plane.
 //! - `head_radial_at_r`: normal to the head's outside surface where that surface is
@@ -36,13 +38,13 @@
 //! The flange face is `projection.mm` along the axis from: `cl`, the frame's reference (`s = 0`
 //! for the cylinder frames, which is the vessel centreline; the tangent-line plane for both head
 //! frames); `od`, where the axis leaves the host's outside surface; `insulation`, that plus
-//! `global.insulation_thickness_mm`.
+//! `global.insulation_thickness_mm`. Without one a new nozzle gets [`default_projection_mm`].
 //!
 //! # Neck and pad
 //! The neck is the pipe of the B36.10 table (`schedule`, or the table's OD with `neck_thk_mm`).
 //! `set_in` necks pass through the wall and end flush with the inside surface, or
 //! `inside_projection_mm` beyond it (a square cut at that distance from where the axis meets
-//! the inside surface); `set_on` necks sit on the outside surface over a hole of the neck's
+//! the inside surface, or the wall itself where the host curves away further); `set_on` necks sit on the outside surface over a hole of the neck's
 //! bore. Either way the joined solid is the host plus the neck outside it, less the bore; the
 //! two differ in the welds, which the drawing shows. A pad is a plate of `thickness_mm` on the
 //! host's outside, out to `width_mm` beyond the neck OD, conforming to the host.
@@ -51,8 +53,8 @@ use cad_geom::det::DetMath as _;
 use serde_json::json;
 use triya_stdlib::{FlangeKind, TableSet};
 
-use crate::emit::CommandCall;
-use crate::eval::{HeadShape, HeadSide, Profile, Resolved, Station};
+use crate::emit::{self, CommandCall};
+use crate::eval::{HeadShape, HeadSide, Profile, Resolved, Seat, Station};
 use crate::model::{
     AngleSense, AngleZero, Attachment, AttachmentKind, AxialRef, Facing, Fitting, FlangeStandard, Frame, Global, NeckType, NozzleAttach, Orientation,
     ProjectionFrom, VesselDoc,
@@ -152,6 +154,10 @@ pub fn surface(st: &Station, rho: f64, z: f64, off: f64) -> Option<f64> {
             })
         }
         ("cone", Profile::Conical { .. }) => st.cone_surface(rho, z, off),
+        ("flat_cover", _) => st.cover.map(|side| match side {
+            HeadSide::CrownAtStart => st.z_to - off - z,
+            HeadSide::CrownAtEnd => z - st.z_from - off,
+        }),
         _ => None,
     }
 }
@@ -161,6 +167,14 @@ pub fn surface(st: &Station, rho: f64, z: f64, off: f64) -> Option<f64> {
 pub(crate) fn surface_at(st: &Station, axis: V3, p: V3, off: f64) -> Option<f64> {
     let p = sub(p, st.axis_offset);
     let z = dot(p, axis);
+    if st.eccentric.is_some() {
+        // Its circles, each about its own centre, as far as `emit::eccentric_within` has them; the wall is measured across the axis, as the
+        // cone is lofted.
+        let rho = norm(sub(sub(p, st.shift_at(z)), mul(axis, z)));
+        let k = (z - st.z_from) / st.length();
+        let (k0, k1) = st.eccentric_span(off);
+        return Some((rho - (st.r_from + (st.r_to - st.r_from) * k + off)).max((k0 - k).max(k - k1) * st.length()));
+    }
     let rho = norm(sub(p, mul(axis, z)));
     surface(st, rho, z, off)
 }
@@ -191,6 +205,18 @@ pub(crate) fn crossing(st: &Station, axis: V3, o: V3, d: V3, s0: f64, s1: f64, o
         a = b;
     }
     None
+}
+
+/// The projection a nozzle gets when nobody gives one, from the outside of its shell or head to
+/// its flange face (`projection.from = od`): 200 mm below NPS 20, 250 mm from NPS 20 up.
+pub fn default_projection_mm(nps: &str) -> f64 {
+    // `"4"`, `"1/2"`, `"1-1/2"`: the inches, a part that is not a number counting nothing.
+    let part = |p: &str| match p.split_once('/') {
+        Some((a, b)) => Some(a.parse::<f64>().ok()? / b.parse::<f64>().ok()?),
+        None => p.parse::<f64>().ok(),
+    };
+    let inches: f64 = nps.trim().split(['-', ' ']).filter_map(part).sum();
+    if inches >= 20.0 { 250.0 } else { 200.0 }
 }
 
 /// A nozzle's axis.
@@ -229,8 +255,24 @@ fn head_tl(st: &Station) -> Option<(f64, f64, f64)> {
                 Some((st.z_from, 1.0, st.r_from))
             }
         }
+        // A flat cover: its inside face.
+        Profile::Straight => st.cover.map(|side| match side {
+            HeadSide::CrownAtStart => (st.z_to, -1.0, st.r_from),
+            HeadSide::CrownAtEnd => (st.z_from, 1.0, st.r_from),
+        }),
         _ => None,
     }
+}
+
+/// Whether a nozzle on `host` can have the frame `f`. A cone that closes a stack takes both kinds.
+pub fn frame_fits(host: &Station, f: &Frame) -> bool {
+    if f.on_head() { host.takes() == Some(Seat::Head) } else { matches!(host.kind, "cylinder" | "cone") }
+}
+
+/// The frame a nozzle gets on `host` when nobody gives one: radial on a shell, parallel to the
+/// axis on a head, `radius_mm` from it.
+pub fn seat_frame(host: &Station, radius_mm: f64) -> Frame {
+    if host.takes() == Some(Seat::Head) { Frame::ParallelToAxis { radius_mm } } else { Frame::Radial }
 }
 
 /// The axis of nozzle `a` on `host`, for a neck of outside diameter `neck_od`.
@@ -239,7 +281,7 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
     let u = azimuth(g, a.angle_deg);
     let t = cross(ax, u);
     let cyl_like = matches!(host.kind, "cylinder" | "cone");
-    let head_like = host.kind == "head" || host.closes();
+    let head_like = host.kind == "head" || host.closes() || host.cover.is_some();
     let cyl_frame = matches!(a.frame, Frame::Radial | Frame::Hillside { .. } | Frame::Tangential { .. } | Frame::Tilted { .. });
     let kind = match (cyl_frame, cyl_like, head_like) {
         (true, true, _) => "cylinder",
@@ -257,8 +299,9 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
             };
             // A cone's radius at the elevation (its wall measured square to the cone).
             let ri = host.radius_at(z).ok_or_else(|| invalid(a, format!("at {z:.1} mm it is not on its host `{}`", host.id)))?;
-            ro = ri + host.thickness / host.half_apex_deg.map_or(1.0, |d| d.to_radians().det_cos());
-            let on_axis = mul(ax, z);
+            let slope = host.half_apex_deg.filter(|_| host.eccentric.is_none());
+            ro = ri + host.thickness / slope.map_or(1.0, |d| d.to_radians().det_cos());
+            let on_axis = add(mul(ax, z), host.shift_at(z));
             match f {
                 Frame::Radial => (on_axis, u, 0.0),
                 Frame::Hillside { offset_mm } | Frame::Tangential { offset_mm: Some(offset_mm) } => {
@@ -290,7 +333,8 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
                     if radius_mm + neck_od / 2.0 > rs {
                         return Err(invalid(a, format!("at radius {radius_mm} mm the neck (OD {neck_od}) leaves the head (inside radius {rs})")));
                     }
-                    (add(mul(ax, tl), mul(u, radius_mm)), ax_out, 0.0)
+                    // (a flat cover's inside face is at the tangent line itself)
+                    (add(mul(ax, tl), mul(u, radius_mm)), ax_out, if host.cover.is_some() { -host.thickness } else { 0.0 })
                 }
                 Frame::HeadRadialAtR { radius_mm } => {
                     if radius_mm >= rs {
@@ -332,7 +376,7 @@ pub fn frame(g: &Global, a: &Attachment, host: &Station, neck_od: f64) -> Result
         (kind, _) => return Err(VesselError::NotSupportedYet(format!("nozzle `{}` on a {kind} (`{}`)", a.id, host.id))),
     };
     let origin = add(origin, host.axis_offset);
-    let reach = 4.0 * (ro + host.thickness) + 1000.0;
+    let reach = 4.0 * (ro + host.thickness) + host.length() + 1000.0;
     let s_inner = crossing(host, ax, origin, dir, s_cavity, s_cavity + reach, 0.0)
         .ok_or_else(|| invalid(a, "the axis does not meet the host's inside surface"))?;
     let s_outer = crossing(host, ax, origin, dir, s_cavity, s_cavity + reach, host.thickness)
@@ -695,7 +739,7 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
         NozzleAttach::SetOn if *inside_projection_mm > 0.0 => return Err(invalid(a, "a set-on neck has no inside projection")),
         NozzleAttach::SetOn => f.s_outer,
     };
-    let g = NozzleGeom {
+    let mut g = NozzleGeom {
         id: a.id.clone(),
         host: host.id.clone(),
         frame: f,
@@ -718,7 +762,17 @@ pub fn resolve(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet)
         unverified_table,
         warnings,
     };
+    g.frame.s_cavity = settle_cavity(&doc.global, host, &g);
     footprint_on_host(&doc.global, a, host, &g)?;
+    let short = if fitting.is_none() { short_by(&doc.global, host, &g) } else { 0.0 };
+    if short > 0.0 {
+        g.warnings.push(format!(
+            "nozzle `{}`: its {} is not clear of the shell all round; make the projection {:.0} mm longer",
+            a.id,
+            if g.flange.is_some() { "flange" } else { "end" },
+            short.ceil()
+        ));
+    }
     Ok(g)
 }
 
@@ -815,18 +869,91 @@ fn nozzle_flange(
     Ok(g)
 }
 
-/// The nozzle (pad included) must meet its host only within the host's own axial extent.
+/// Where the line `o + s·dir` leaves the host's surface `off`, from `from` inside it (`from` where
+/// it is outside already): by halving, as what is inside a wall has no hollows.
+fn leaves(host: &Station, ax: V3, o: V3, dir: V3, from: f64, off: f64) -> Option<f64> {
+    let outside = |s: f64| surface_at(host, ax, add(o, mul(dir, s)), off).map(|v| v >= 0.0);
+    if outside(from)? {
+        return Some(from);
+    }
+    let mut hi = from + 4.0 * (host.r_from.max(host.r_to) + host.thickness) + host.length() + 1000.0;
+    let mut lo = from;
+    if !outside(hi)? {
+        return None;
+    }
+    for _ in 0..40 {
+        let m = 0.5 * (lo + hi);
+        if outside(m)? { hi = m } else { lo = m }
+    }
+    Some(hi)
+}
+
+/// How much longer the nozzle must be for its pipe end and flange to stand clear of its host (and
+/// pad) all round, not only on its axis (mm; 0 when they do): a slanted, offset or wide nozzle is
+/// shorter on one side.
+pub fn short_by(gl: &Global, host: &Station, g: &NozzleGeom) -> f64 {
+    let ax = vessel_axis(gl.orientation);
+    let (e1, e2) = perpendiculars(g.frame.dir);
+    // The highest the wall reaches under a ring of radius `r`.
+    let wall = |r: f64, off: f64| {
+        (0..16)
+            .filter_map(|k| {
+                let th = std::f64::consts::TAU * f64::from(k) / 16.0;
+                leaves(host, ax, add(g.frame.origin, add(mul(e1, r * th.det_cos()), mul(e2, r * th.det_sin()))), g.frame.dir, g.frame.s_cavity, off)
+            })
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    let pads = host.thickness + g.pads_thickness();
+    let end = g.flange.map_or(g.s_neck_end, |f| f.back(g.s_face).min(g.s_neck_end));
+    let mut short = wall(g.neck_od / 2.0, pads) - end;
+    if let Some(f) = g.flange {
+        short = short.max(wall(f.od / 2.0, host.thickness) - f.ring(g.s_face).1);
+    }
+    short.max(0.0)
+}
+
+/// The projection a new nozzle gets: [`default_projection_mm`] from the host's outside, longer (in
+/// steps of 25 mm) only where its flange would not stand clear of the host at that.
+pub fn start_projection(doc: &VesselDoc, r: &Resolved, a: &Attachment, tables: &TableSet) -> crate::model::Projection {
+    let base = if let AttachmentKind::Nozzle { nps, .. } = &a.kind { default_projection_mm(nps) } else { 0.0 };
+    let mut a = a.clone();
+    let mut mm = base;
+    for _ in 0..24 {
+        let tried = crate::model::Projection { from: ProjectionFrom::Od, mm };
+        if let AttachmentKind::Nozzle { projection, .. } = &mut a.kind {
+            *projection = tried;
+        }
+        let short = match (resolve(doc, r, &a, tables), r.station(&a.host)) {
+            (Ok(g), Some(host)) => short_by(&doc.global, host, &g),
+            _ => 1.0,
+        };
+        if short <= 0.0 {
+            return tried;
+        }
+        mm += (short / 25.0).ceil() * 25.0;
+    }
+    crate::model::Projection { from: ProjectionFrom::Od, mm: base }
+}
+
+/// The nozzle (pad included) must go through its host's wall only within the host's own axial
+/// extent. What is inside the vessel (an inside projection) may reach past it.
 fn footprint_on_host(gl: &Global, a: &Attachment, host: &Station, g: &NozzleGeom) -> Result<()> {
     let ax = vessel_axis(gl.orientation);
     let (e1, e2) = perpendiculars(g.frame.dir);
     let r = g.footprint_r();
+    // How far the wall's outside reaches past either end: a head's apex by its thickness, a
+    // conical head's by where its outside sides meet.
+    let mut reach = host.thickness;
+    if let Some(d) = host.half_apex_deg.filter(|_| host.closes()) {
+        reach /= d.to_radians().det_sin().max(1e-3);
+    }
     for k in 0..16 {
         let th = std::f64::consts::TAU * f64::from(k) / 16.0;
-        let side = add(mul(e1, r * th.det_cos()), mul(e2, r * th.det_sin()));
-        for s in [g.frame.s_inner.min(g.s_start), g.frame.s_outer + g.pad.map_or(0.0, |p| p.thickness)] {
-            let z = dot(add(g.frame.at(s), side), ax);
-            // The wall's outside reaches one thickness past either end (a bottom head's apex).
-            if z < host.z_from - host.thickness - 1e-6 || z > host.z_to + host.thickness + 1e-6 {
+        let o = add(g.frame.origin, add(mul(e1, r * th.det_cos()), mul(e2, r * th.det_sin())));
+        for off in [0.0, host.thickness] {
+            let s = leaves(host, ax, o, g.frame.dir, g.frame.s_cavity, off).ok_or_else(|| invalid(a, format!("it misses its host `{}`", host.id)))?;
+            let z = dot(sub(add(o, mul(g.frame.dir, s)), host.axis_offset), ax);
+            if z < host.z_from - reach - 1e-6 || z > host.z_to + reach + 1e-6 {
                 return Err(invalid(
                     a,
                     format!(
@@ -857,8 +984,10 @@ pub fn expected_change(gl: &Global, host: &Station, g: &NozzleGeom, n: usize) ->
     let r_foot = g.footprint_r();
     let (r_od, r_id) = (g.neck_od / 2.0, g.neck_id() / 2.0);
     let t = host.thickness;
-    let (lo, hi) = (g.frame.s_cavity, g.s_end());
     let pads = g.pads(t);
+    // To the nozzle's end, or to where its pad climbs past that (on a wall it meets at a slant).
+    let top = pads.last().map_or(Some(f64::NEG_INFINITY), |p| crossing_range(gl, host, g, r_foot, p.2).map(|c| c.1))?;
+    let (lo, hi) = (g.frame.s_cavity, g.s_end().max(top));
     let n = n.clamp(8, 2000);
     let step = (t / 6.0).clamp(0.02, 1.0);
     let samples = ((hi - lo) / step).ceil();
@@ -894,14 +1023,16 @@ pub fn expected_change(gl: &Global, host: &Station, g: &NozzleGeom, n: usize) ->
         {
             let o = add(g.frame.origin, add(mul(e1, x), mul(e2, y)));
             // Host metal; the built solid (host, pad, neck, less the bore).
+            // A conical head's metal is cut off square at its end, short of where its sides meet.
+            let there = |p: V3| !host.closes() || (host.z_from..=host.z_to).contains(&dot(p, ax));
             let host_at = |s: f64| -> Option<bool> {
                 let p = add(o, mul(g.frame.dir, s));
-                Some(surface_at(host, ax, p, 0.0)? >= 0.0 && surface_at(host, ax, p, t)? < 0.0)
+                Some(there(p) && surface_at(host, ax, p, 0.0)? >= 0.0 && surface_at(host, ax, p, t)? < 0.0)
             };
             let built_at = |s: f64| -> Option<bool> {
                 let p = add(o, mul(g.frame.dir, s));
                 let (inner, outer) = (surface_at(host, ax, p, 0.0)?, surface_at(host, ax, p, t)?);
-                let metal = inner >= 0.0 && outer < 0.0;
+                let metal = there(p) && inner >= 0.0 && outer < 0.0;
                 let pad = outer >= 0.0 && pads.iter().any(|&(od, _, top)| rr <= od / 2.0 && surface_at(host, ax, p, top).is_some_and(|v| v < 0.0));
                 // The neck: from its start (a set-in neck fills the wall; inside the vessel only
                 // as far as its inside projection) to the face.
@@ -958,13 +1089,48 @@ fn footprint_lines(g: &NozzleGeom, r: f64) -> Vec<V3> {
     out
 }
 
-/// The range of `s` at which the lines through the footprint of radius `r` meet surface `off`.
+/// Whether the whole footprint of radius `r` is inside the vessel at `s`.
+fn clear_inside(host: &Station, ax: V3, g: &NozzleGeom, r: f64, s: f64) -> bool {
+    footprint_lines(g, r).iter().all(|o| surface_at(host, ax, add(*o, mul(g.frame.dir, s)), 0.0).is_some_and(|v| v < 0.0))
+}
+
+/// The point on the axis everything is cut from: the frame's own, or, where that is too close to
+/// the wall for the nozzle's width or its inside projection, the first one further in that has the
+/// whole footprint inside the vessel. A tangential neck touches the wall at any depth: the
+/// frame's own stays.
+fn settle_cavity(gl: &Global, host: &Station, g: &NozzleGeom) -> f64 {
+    let ax = vessel_axis(gl.orientation);
+    let r = g.pads(host.thickness).iter().map(|p| p.0).fold(g.neck_od, f64::max) / 2.0;
+    let own = g.frame.s_cavity;
+    let start = g.s_start.min(g.frame.s_inner) - 1.0;
+    if own <= start && clear_inside(host, ax, g, r, own) {
+        return own;
+    }
+    let step = host.thickness.max(r / 8.0);
+    let deepest = start - 4.0 * (host.r_from.max(host.r_to) + r);
+    let mut s = start;
+    while s > deepest && step > 0.0 {
+        s -= step;
+        if clear_inside(host, ax, g, r, s) {
+            return s;
+        }
+    }
+    own.min(start)
+}
+
+/// The range of `s` at which the lines through the footprint of radius `r` meet surface `off`; a
+/// line that is outside it from the start (beside a tangential nozzle) counts from there.
 fn crossing_range(gl: &Global, host: &Station, g: &NozzleGeom, r: f64, off: f64) -> Option<(f64, f64)> {
     let ax = vessel_axis(gl.orientation);
     let reach = 4.0 * (host.r_from.max(host.r_to) + host.thickness) + 1000.0;
     let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
     for o in footprint_lines(g, r) {
-        let s = crossing(host, ax, o, g.frame.dir, g.frame.s_cavity, g.frame.s_cavity + reach, off)?;
+        let from = g.frame.s_cavity;
+        let s = if surface_at(host, ax, add(o, mul(g.frame.dir, from)), off)? < 0.0 {
+            crossing(host, ax, o, g.frame.dir, from, from + reach, off)?
+        } else {
+            from
+        };
         lo = lo.min(s);
         hi = hi.max(s);
     }
@@ -991,15 +1157,6 @@ pub fn body_name(id: &str, part: &str) -> String {
     format!("Vessel {id} {part}")
 }
 
-/// How a neck or pad rod gets its inner end inside the wall.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Start {
-    /// A square end at this `s` (within the wall, or the inside projection's end).
-    Plane(f64),
-    /// From inside the vessel, trimmed by the host's mid-wall surface (cylinder or crown sphere).
-    Trimmed,
-}
-
 fn rod(name: &str, body: Option<&str>, g: &NozzleGeom, radius: f64, from: f64, to: f64, operation: &str, targets: &[&str]) -> CommandCall {
     let mut p = json!({"radius": radius, "height": to - from, "base": g.frame.at(from), "axis": g.frame.dir, "operation": operation, "name": name});
     if let Some(b) = body {
@@ -1011,56 +1168,73 @@ fn rod(name: &str, body: Option<&str>, g: &NozzleGeom, radius: f64, from: f64, t
     CommandCall { id: "solid.cylinder".into(), params: p }
 }
 
-/// The cut that trims a rod body to the host's mid-wall surface: a cylinder about the vessel
-/// axis over the whole vessel, or the crown's sphere. `None` where the beta has no such cut
-/// (an ellipsoidal dish, a torispherical knuckle).
-fn mid_wall_cut(gl: &Global, r: &Resolved, host: &Station, g: &NozzleGeom, target: &str, name: &str) -> Option<CommandCall> {
+/// The commands (numbered from `first`) that cut from body `target`, or keep of it (`operation`
+/// `cut` or `intersect`), everything on the vessel's inside of the host's wall surface `off` out
+/// from its inside: a cylinder about the vessel axis over the whole vessel, the crown's sphere
+/// where nozzle `g` stands on the crown alone, else the head's or cone's own profile revolved.
+/// An eccentric cone's is lofted, as the cone is.
+#[allow(clippy::too_many_arguments)]
+fn within(
+    gl: &Global,
+    r: &Resolved,
+    host: &Station,
+    g: &NozzleGeom,
+    off: f64,
+    target: &str,
+    operation: &str,
+    name: &str,
+    first: usize,
+) -> Result<Vec<CommandCall>> {
     let ax = vessel_axis(gl.orientation);
-    let mid = host.thickness / 2.0;
     match (host.kind, host.profile) {
         ("cylinder", _) => {
             let (z0, z1) = (r.z_min - 1000.0, r.z_max + 1000.0);
-            Some(CommandCall {
+            return Ok(vec![CommandCall {
                 id: "solid.cylinder".into(),
-                params: json!({"radius": host.r_from + mid, "height": z1 - z0, "base": add(host.axis_offset, mul(ax, z0)), "axis": ax, "operation": "cut", "targets": [target], "name": name}),
-            })
+                params: json!({"radius": host.r_from + off, "height": z1 - z0, "base": add(host.axis_offset, mul(ax, z0)), "axis": ax, "operation": operation, "targets": [target], "name": name}),
+            }]);
         }
         ("head", Profile::Head { shape: HeadShape::Torispherical { crown_r: l, knuckle_r: kr }, .. }) => {
-            let (tl, out, rs) = head_tl(host)?;
+            let (tl, out, rs) = head_tl(host).ok_or_else(|| VesselError::Invalid(format!("nozzle `{}`: the head is not resolved", g.id)))?;
             let c = ((l - kr).det_powi(2) - (rs - kr).det_powi(2)).max(0.0).sqrt();
             // Only when the whole footprint meets the crown: radially within the knuckle line.
-            let ok = footprint_lines(g, g.footprint_r()).iter().all(|o| {
+            let crown = footprint_lines(g, g.footprint_r()).iter().all(|o| {
                 let s = crossing(host, ax, *o, g.frame.dir, g.frame.s_cavity, g.frame.s_cavity + 4.0 * (rs + l), 0.0);
                 s.is_some_and(|s| {
-                    let p = add(*o, mul(g.frame.dir, s));
+                    let p = sub(add(*o, mul(g.frame.dir, s)), host.axis_offset);
                     let z = dot(p, ax);
                     let rho = norm(sub(p, mul(ax, z)));
                     rho * c < ((z - tl) * out + c) * (rs - kr)
                 })
             });
-            ok.then(|| CommandCall {
-                id: "solid.sphere".into(),
-                params: json!({"radius": l + mid, "center": add(host.axis_offset, mul(ax, tl - out * c)), "operation": "cut", "targets": [target], "name": name}),
-            })
+            if crown {
+                return Ok(vec![CommandCall {
+                    id: "solid.sphere".into(),
+                    params: json!({"radius": l + off, "center": add(host.axis_offset, mul(ax, tl - out * c)), "operation": operation, "targets": [target], "name": name}),
+                }]);
+            }
         }
-        _ => None,
+        _ => {}
     }
+    let how = json!({"operation": operation, "targets": [target]});
+    if host.eccentric.is_some() {
+        return Ok(emit::eccentric_within(host, gl.orientation, off, first, name, how));
+    }
+    let beyond = 2.0 * host.r_from.max(host.r_to) + 1000.0;
+    let segs = emit::within_profile(host, off, beyond)?
+        .ok_or_else(|| VesselError::NotSupportedYet(format!("nozzle `{}`: trimming to a {} (`{}`)", g.id, host.kind, host.id)))?;
+    Ok(emit::revolved(host, gl.orientation, &segs, first, name, how))
 }
 
-/// The commands that build nozzle `g` into its host body: the pad (cylinder hosts), the neck
-/// joined, the bore cut from inside the vessel to the face. `g` may be adjusted: where the
-/// neck cannot be trimmed flush (an ellipsoidal dish too curved under a wide neck), it starts
-/// square at the deepest point of the inside surface and projects inside (with a warning).
-pub fn plan(gl: &Global, r: &Resolved, host: &Station, g: &mut NozzleGeom) -> Result<Vec<CommandCall>> {
+/// The commands that build nozzle `g` into its host body: the pads, the neck joined, the bore
+/// cut from inside the vessel to the face. The neck ends flush with the inside
+/// surface all round; with an inside projection it is cut square that far beyond where its axis
+/// meets the surface, and never ends short of the surface where the host curves away from it.
+pub fn plan(gl: &Global, r: &Resolved, host: &Station, g: &NozzleGeom) -> Result<Vec<CommandCall>> {
     let id = g.id.clone();
     let host_body = format!("Vessel {}", host.id);
     let hb = host_body.as_str();
     let mut out = Vec::new();
-    if g.pad.is_some() && host.kind != "cylinder" {
-        g.warnings.push(format!("nozzle `{id}`: the pad is not built on a {} (not supported yet; drawn on the sheet)", host.kind));
-        g.pad = None;
-        g.extra_pads.clear();
-    }
     let ax = vessel_axis(gl.orientation);
     let off = host.axis_offset;
     for (k, (od, _, top_off)) in g.pads(host.thickness).into_iter().enumerate() {
@@ -1070,17 +1244,35 @@ pub fn plan(gl: &Global, r: &Resolved, host: &Station, g: &mut NozzleGeom) -> Re
         let trim_body = body_name(&id, &format!("{label} trim"));
         let (_, top) = crossing_range(gl, host, g, rp, top_off)
             .ok_or_else(|| VesselError::Invalid(format!("nozzle `{id}`: the {label} does not fit its host")))?;
+        let end = if host.cover.is_some() { top } else { top + 1.0 };
         let s0 = match plane_in_wall(gl, host, g, rp) {
             Some(s0) => {
-                out.push(rod(&pad_body, Some(&pad_body), g, rp, s0, top + 1.0, "new", &[]));
+                out.push(rod(&pad_body, Some(&pad_body), g, rp, s0, end, "new", &[]));
                 s0
             }
             None => {
-                out.push(rod(&pad_body, Some(&pad_body), g, rp, g.frame.s_cavity, top + 1.0, "new", &[]));
-                out.extend(mid_wall_cut(gl, r, host, g, &pad_body, &body_name(&id, &format!("{label} inner trim"))));
+                out.push(rod(&pad_body, Some(&pad_body), g, rp, g.frame.s_cavity, end, "new", &[]));
+                let trim = body_name(&id, &format!("{label} inner trim"));
+                out.extend(within(gl, r, host, g, host.thickness / 2.0, &pad_body, "cut", &trim, out.len())?);
                 g.frame.s_cavity
             }
         };
+        let join = CommandCall {
+            id: "solid.combine".into(),
+            params: json!({"target": hb, "tools": [pad_body], "operation": "join", "name": body_name(&id, &format!("{label} join"))}),
+        };
+        if host.cover.is_some() {
+            // (square to the cover: its rod is the pad)
+            out.push(join);
+            continue;
+        }
+        if host.kind != "cylinder" {
+            // Its outside follows the head or cone: what lies within the pad's top surface stays.
+            let shape = body_name(&id, &format!("{label} shape"));
+            out.extend(within(gl, r, host, g, top_off, &pad_body, "intersect", &shape, out.len())?);
+            out.push(join);
+            continue;
+        }
         // The outside of the pad: everything beyond the host's inside + this pad's top goes. The
         // trim tube only spans the pad rod (with 10 mm to spare): a tube as long as the course
         // made the kernel's cut fail, slowly, on a 3 m course (vessel A, 18 Oct).
@@ -1105,43 +1297,38 @@ pub fn plan(gl: &Global, r: &Resolved, host: &Station, g: &mut NozzleGeom) -> Re
             id: "solid.combine".into(),
             params: json!({"target": pad_body, "tools": [trim_body], "operation": "cut", "name": body_name(&id, &format!("{label} shape"))}),
         });
-        out.push(CommandCall {
-            id: "solid.combine".into(),
-            params: json!({"target": hb, "tools": [pad_body], "operation": "join", "name": body_name(&id, &format!("{label} join"))}),
-        });
+        out.push(join);
     }
     let r_od = g.neck_od / 2.0;
-    let start = if g.inside_projection > 0.0 {
-        Start::Plane(g.s_start)
+    let projects = g.inside_projection > 0.0;
+    let square = if projects {
+        let (deepest, _) =
+            crossing_range(gl, host, g, r_od, 0.0).ok_or_else(|| VesselError::Invalid(format!("nozzle `{id}`: the neck misses its host")))?;
+        (g.s_start <= deepest + 1e-6).then_some(g.s_start)
     } else {
-        match plane_in_wall(gl, host, g, r_od) {
-            Some(s) => Start::Plane(s),
-            None if mid_wall_cut(gl, r, host, g, "", "").is_some() => Start::Trimmed,
-            None => {
-                let (deepest, highest) =
-                    crossing_range(gl, host, g, r_od, 0.0).ok_or_else(|| VesselError::Invalid(format!("nozzle `{id}`: the neck misses its host")))?;
-                g.warnings.push(format!(
-                    "nozzle `{id}`: the neck cannot be trimmed flush on this {} in the beta; it projects up to {:.1} mm inside",
-                    host.kind,
-                    highest - deepest
-                ));
-                g.inside_projection = g.frame.s_inner - deepest;
-                g.s_start = deepest;
-                Start::Plane(deepest)
-            }
-        }
+        plane_in_wall(gl, host, g, r_od)
     };
     let neck = body_name(&id, "neck");
-    match start {
-        Start::Plane(s0) => out.push(neck_rod(&neck, None, g, s0, g.s_neck_end, "join", &[hb])),
-        Start::Trimmed => {
-            out.push(neck_rod(&neck, Some(&neck), g, g.frame.s_cavity, g.s_neck_end, "new", &[]));
-            out.extend(mid_wall_cut(gl, r, host, g, &neck, &body_name(&id, "neck trim")));
-            out.push(CommandCall {
-                id: "solid.combine".into(),
-                params: json!({"target": hb, "tools": [neck], "operation": "join", "name": body_name(&id, "neck join")}),
-            });
+    if let Some(from) = square {
+        out.push(neck_rod(&neck, None, g, from, g.s_neck_end, "join", &[hb]));
+    } else {
+        // No square cut ends where the neck should: it is cut to the wall's own shape, or, with an
+        // inside projection, only as far as the square cut leaves it short of the wall.
+        let mid = host.thickness / 2.0;
+        out.push(neck_rod(&neck, Some(&neck), g, g.frame.s_cavity, g.s_neck_end, "new", &[]));
+        let trim = body_name(&id, "neck trim");
+        if projects {
+            let tool = body_name(&id, "neck end");
+            out.push(rod(&tool, Some(&tool), g, r_od + 10.0, g.frame.s_cavity - 1.0, g.s_start, "new", &[]));
+            out.extend(within(gl, r, host, g, mid, &tool, "intersect", &body_name(&id, "neck end trim"), out.len())?);
+            out.push(CommandCall { id: "solid.combine".into(), params: json!({"target": neck, "tools": [tool], "operation": "cut", "name": trim}) });
+        } else {
+            out.extend(within(gl, r, host, g, mid, &neck, "cut", &trim, out.len())?);
         }
+        out.push(CommandCall {
+            id: "solid.combine".into(),
+            params: json!({"target": hb, "tools": [neck], "operation": "join", "name": body_name(&id, "neck join")}),
+        });
     }
     out.extend(ends(g, hb, None, g.frame.s_cavity));
     Ok(out)

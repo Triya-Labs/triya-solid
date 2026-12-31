@@ -16,15 +16,7 @@ use crate::welds::{Joint, of_nozzle, of_shell};
 
 /// Every nozzle as the build would leave it.
 fn nozzles(doc: &VesselDoc, r: &Resolved, tables: &TableSet) -> Vec<NozzleGeom> {
-    doc.attachments
-        .iter()
-        .filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. }))
-        .map(|a| {
-            let mut g = nozzle::resolve(doc, r, a, tables).unwrap();
-            nozzle::plan(&doc.global, r, r.station(&g.host).unwrap(), &mut g).unwrap();
-            g
-        })
-        .collect()
+    doc.attachments.iter().filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. })).map(|a| nozzle::resolve(doc, r, a, tables).unwrap()).collect()
 }
 
 /// The bead goes all the way round the nozzle's axis: no gap over 15° between its sections.

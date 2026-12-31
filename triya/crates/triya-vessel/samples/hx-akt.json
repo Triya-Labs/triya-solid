@@ -25,7 +25,7 @@
       "nps": "3",
       "projection": {
         "from": "od",
-        "mm": 222.0
+        "mm": 200.0
       },
       "schedule": "STD",
       "service": "Tube side inlet"
@@ -55,7 +55,7 @@
       "nps": "3",
       "projection": {
         "from": "od",
-        "mm": 222.0
+        "mm": 200.0
       },
       "schedule": "STD",
       "service": "Tube side outlet"
@@ -85,7 +85,7 @@
       "nps": "3",
       "projection": {
         "from": "od",
-        "mm": 222.0
+        "mm": 200.0
       },
       "schedule": "STD",
       "service": "Shell side liquid inlet"
@@ -115,7 +115,7 @@
       "nps": "3",
       "projection": {
         "from": "od",
-        "mm": 222.0
+        "mm": 200.0
       },
       "schedule": "STD",
       "service": "Shell side vapour outlet"
@@ -145,7 +145,7 @@
       "nps": "2",
       "projection": {
         "from": "od",
-        "mm": 222.0
+        "mm": 200.0
       },
       "schedule": "STD",
       "service": "Shell side liquid outlet"

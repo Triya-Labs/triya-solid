@@ -155,14 +155,19 @@ fn write_samples() {
         doc.title = Some(title.to_string());
         doc.notes.insert(0, description.to_string());
         let mut value = doc.to_value().unwrap();
+        // The references keep the projections their tests and drawings were checked with; a
+        // sample shows the ones a new nozzle gets.
+        for a in value["attachments"].as_array_mut().unwrap().iter_mut().filter(|a| a["kind"] == "nozzle") {
+            let mm = triya_vessel::nozzle::default_projection_mm(a["nps"].as_str().unwrap());
+            let from = if a["projection"]["from"] == "insulation" { "insulation" } else { "od" };
+            a["projection"] = json!({"from": from, "mm": mm});
+        }
         if id == "vessel-b" {
-            // Reference B's manway leaves its Klöpper head on the axis with a projection from
-            // the vessel's centre line, which the nozzle planner reads as missing its host; the
-            // sample measures it from the head's outside, as a datasheet would.
+            // Reference B's manway leaves its Klöpper head along the head's normal; the sample's
+            // is parallel to the axis, as a datasheet would have it.
             for a in value["attachments"].as_array_mut().unwrap() {
                 if a["id"] == "N4" {
                     a["frame"] = json!({"type": "parallel_to_axis", "radius_mm": 0.0});
-                    a["projection"] = json!({"from": "od", "mm": 300.0});
                 }
             }
         }

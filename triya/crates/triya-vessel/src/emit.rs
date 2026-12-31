@@ -251,66 +251,132 @@ fn closed(pts: &[P2]) -> Vec<Seg> {
     (0..v.len()).filter_map(|i| Some(Seg::Line(*v.get(i)?, *v.get((i + 1) % v.len())?))).collect()
 }
 
-fn cone(st: &Station, knuckle_from: f64, knuckle_to: f64) -> Result<Vec<Seg>> {
-    let t = st.thickness;
+/// A cone's side, `off` out from its inside, from the large end to the small one, in (radius, `u`
+/// from the large end); and the two ends' points.
+fn cone_side(st: &Station, knuckle_from: f64, knuckle_to: f64, off: f64) -> Result<(Vec<Seg>, P2, P2)> {
     let len = st.length();
-    let large_first = st.r_from >= st.r_to;
     let (r_l, r_s, k_l, k_s) =
-        if large_first { (st.r_from, st.r_to, knuckle_from, knuckle_to) } else { (st.r_to, st.r_from, knuckle_to, knuckle_from) };
+        if st.r_from >= st.r_to { (st.r_from, st.r_to, knuckle_from, knuckle_to) } else { (st.r_to, st.r_from, knuckle_to, knuckle_from) };
     let alpha = st.half_apex_deg.map(f64::to_radians).ok_or_else(|| VesselError::Invalid(format!("element `{}`: unresolved cone", st.id)))?;
     let (sa, ca) = alpha.det_sin_cos();
-    // In (x, u), u from the large end. The inside line: x cos α + u sin α = c.
-    let c_in = (r_l - k_l) * ca + k_l;
-    let c_out = c_in + t;
-    let mut inner = Vec::new();
-    let mut outer = Vec::new();
-    let (i0, o0, i1, o1);
-    if k_l > 0.0 {
+    // The line: x cos α + u sin α = c.
+    let c = (r_l - k_l) * ca + k_l + off;
+    let mut side = Vec::new();
+    let start = if k_l > 0.0 {
         let kc = [r_l - k_l, 0.0];
-        i0 = [r_l, 0.0];
-        o0 = [r_l + t, 0.0];
-        let pi = [kc[0] + k_l * ca, k_l * sa];
-        let po = [kc[0] + (k_l + t) * ca, (k_l + t) * sa];
-        inner.push(Seg::Arc { c: kc, a: i0, b: pi });
-        outer.push(Seg::Arc { c: kc, a: o0, b: po });
-        inner.push(Seg::Line(pi, [0.0; 2]));
-        outer.push(Seg::Line(po, [0.0; 2]));
+        let start = [r_l + off, 0.0];
+        let p = [kc[0] + (k_l + off) * ca, (k_l + off) * sa];
+        side.push(Seg::Arc { c: kc, a: start, b: p });
+        side.push(Seg::Line(p, [0.0; 2]));
+        start
     } else {
-        i0 = [r_l, 0.0];
-        o0 = [c_out / ca, 0.0];
-        inner.push(Seg::Line(i0, [0.0; 2]));
-        outer.push(Seg::Line(o0, [0.0; 2]));
-    }
-    if k_s > 0.0 {
+        let start = [if off == 0.0 { r_l } else { c / ca }, 0.0];
+        side.push(Seg::Line(start, [0.0; 2]));
+        start
+    };
+    let end = if k_s > 0.0 {
         let kc = [r_s + k_s, len];
-        i1 = [r_s, len];
-        o1 = [r_s + t, len];
-        let pi = [kc[0] - k_s * ca, len - k_s * sa];
-        let po = [kc[0] - (k_s - t) * ca, len - (k_s - t) * sa];
-        set_line_end(&mut inner, pi);
-        set_line_end(&mut outer, po);
-        inner.push(Seg::Arc { c: kc, a: pi, b: i1 });
-        outer.push(Seg::Arc { c: kc, a: po, b: o1 });
+        let end = [r_s + off, len];
+        let p = [kc[0] - (k_s - off) * ca, len - (k_s - off) * sa];
+        set_line_end(&mut side, p);
+        side.push(Seg::Arc { c: kc, a: p, b: end });
+        end
     } else {
-        i1 = [r_s, len];
-        o1 = [(c_out - len * sa) / ca, len];
-        set_line_end(&mut inner, i1);
-        set_line_end(&mut outer, o1);
-    }
-    let mut segs = vec![Seg::Line(o0, i0)];
-    segs.extend(inner);
-    segs.push(Seg::Line(i1, o1));
-    segs.extend(outer);
-    // u → z.
+        let end = [if off == 0.0 { r_s } else { (c - len * sa) / ca }, len];
+        set_line_end(&mut side, end);
+        end
+    };
+    Ok((side, start, end))
+}
+
+/// `u` from a cone's large end → `z`.
+fn cone_to_z(st: &Station, segs: Vec<Seg>) -> Vec<Seg> {
+    let large_first = st.r_from >= st.r_to;
     let z = |p: P2| if large_first { [p[0], st.z_from + p[1]] } else { [p[0], st.z_to - p[1]] };
-    Ok(segs
-        .into_iter()
+    segs.into_iter()
         .map(|s| match s {
             Seg::Line(a, b) => Seg::Line(z(a), z(b)),
             Seg::Arc { c, a, b } => Seg::Arc { c: z(c), a: z(a), b: z(b) },
             Seg::QuarterEllipse { a, b, apex } => Seg::QuarterEllipse { a: z(a), b: z(b), apex: z(apex) },
         })
-        .collect())
+        .collect()
+}
+
+fn cone(st: &Station, knuckle_from: f64, knuckle_to: f64) -> Result<Vec<Seg>> {
+    let (inner, i0, i1) = cone_side(st, knuckle_from, knuckle_to, 0.0)?;
+    let (outer, o0, o1) = cone_side(st, knuckle_from, knuckle_to, st.thickness)?;
+    let mut segs = vec![Seg::Line(o0, i0)];
+    segs.extend(inner);
+    segs.push(Seg::Line(i1, o1));
+    segs.extend(outer);
+    Ok(cone_to_z(st, segs))
+}
+
+/// The closed half-profile of everything on the vessel's inside of a head's or cone's wall
+/// surface `off` out from its inside, carried on `beyond` past the ends that open into the
+/// vessel: revolved, what trims a nozzle's neck or pad to that surface. `None` for the other
+/// kinds and for an eccentric cone (not a revolution).
+pub(crate) fn within_profile(st: &Station, off: f64, beyond: f64) -> Result<Option<Vec<Seg>>> {
+    let segs = match (st.kind, st.profile) {
+        ("head", Profile::Head { side, sf, dish: depth, shape }) => {
+            let (dir, tl, rs) = match side {
+                HeadSide::CrownAtStart => (-1.0, st.z_to - sf, st.r_to),
+                HeadSide::CrownAtEnd => (1.0, st.z_from + sf, st.r_from),
+            };
+            let (ro, base) = (rs + off, tl - dir * beyond);
+            let mut segs = vec![Seg::Line([0.0, base], [ro, base]), Seg::Line([ro, base], [ro, tl])];
+            segs.extend(dish(shape, rs, depth, tl, dir, off)?);
+            segs.push(Seg::Line([0.0, tl + dir * (depth + off)], [0.0, base]));
+            segs
+        }
+        ("cone", Profile::Conical { knuckle_from, knuckle_to }) if st.eccentric.is_none() => {
+            let (mut side, a, mut b) = cone_side(st, knuckle_from, knuckle_to, off)?;
+            let mut segs = vec![Seg::Line([0.0, -beyond], [a[0], -beyond]), Seg::Line([a[0], -beyond], a)];
+            if st.closes() {
+                // Its sides meet on the axis.
+                let alpha = st.half_apex_deg.unwrap_or(45.0).to_radians();
+                b = [0.0, b[1] + b[0] / alpha.det_tan()];
+                set_line_end(&mut side, b);
+                segs.extend(side);
+            } else {
+                segs.extend(side);
+                let top = b[1] + beyond;
+                segs.push(Seg::Line(b, [b[0], top]));
+                segs.push(Seg::Line([b[0], top], [0.0, top]));
+                b = [0.0, top];
+            }
+            segs.push(Seg::Line(b, [0.0, -beyond]));
+            cone_to_z(st, segs)
+        }
+        _ => return Ok(None),
+    };
+    if !finite(&segs) {
+        return Err(VesselError::Invalid(format!("element `{}`: the profile has non-finite points", st.id)));
+    }
+    Ok(Some(segs))
+}
+
+/// The commands that revolve a closed half-profile about the station's axis; `first` numbers
+/// them (for `$ref`s), `how` holds the revolve's `operation`, `targets` or `body_name`.
+pub(crate) fn revolved(st: &Station, orientation: Orientation, segs: &[Seg], first: usize, name: &str, how: Value) -> Vec<CommandCall> {
+    let mut out =
+        vec![CommandCall { id: "sketch.create".into(), params: json!({"name": format!("{name} profile"), "plane": half_plane(st, orientation)}) }];
+    out.extend(segs.iter().map(draw));
+    out.push(CommandCall { id: "sketch.finish".into(), params: json!({}) });
+    let mut p = json!({"sketch": format!("{REF}{first}.sketch"), "axis": station_axis(st, orientation), "angle": "360 deg", "name": name});
+    if let (Some(p), Value::Object(how)) = (p.as_object_mut(), how) {
+        p.extend(how);
+    }
+    out.push(CommandCall { id: "solid.revolve".into(), params: p });
+    out
+}
+
+/// The plane a station's half-profile is drawn on: x its radius, y the position along the axis.
+fn half_plane(st: &Station, orientation: Orientation) -> Value {
+    match orientation {
+        Orientation::Vertical => json!({"origin": st.axis_offset, "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 0.0, 1.0]}),
+        Orientation::Horizontal => json!({"origin": st.axis_offset, "x_dir": [0.0, 0.0, 1.0], "y_dir": [1.0, 0.0, 0.0]}),
+    }
 }
 
 /// Close the open straight segment of a cone side at `end`.
@@ -333,10 +399,6 @@ fn station_axis(st: &Station, orientation: Orientation) -> Value {
 /// shifted axis) lofted (an oblique frustum, whose volume is a right one's: Cavalieri).
 fn eccentric_cone(st: &Station, r: &Resolved, side: [f64; 3], shift: f64, first: usize) -> Vec<CommandCall> {
     let ax = crate::nozzle::vessel_axis(r.orientation);
-    let (x_dir, y_dir) = match r.orientation {
-        Orientation::Vertical => ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
-        Orientation::Horizontal => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
-    };
     let t = st.thickness;
     let mut out = Vec::new();
     let mut sketches = Vec::new();
@@ -349,7 +411,7 @@ fn eccentric_cone(st: &Station, r: &Resolved, side: [f64; 3], shift: f64, first:
         sketches.push(json!({"sketch": format!("{REF}{}.sketch", first + out.len())}));
         out.push(CommandCall {
             id: "sketch.create".into(),
-            params: json!({"name": format!("Vessel {} end {}", st.id, k + 1), "plane": {"origin": origin, "x_dir": x_dir, "y_dir": y_dir}}),
+            params: json!({"name": format!("Vessel {} end {}", st.id, k + 1), "plane": across_plane(origin, r.orientation)}),
         });
         for radius in [rr + t, rr] {
             out.push(CommandCall { id: "sketch.circle.center".into(), params: json!({"center": [0.0, 0.0], "radius": radius}) });
@@ -363,6 +425,43 @@ fn eccentric_cone(st: &Station, r: &Resolved, side: [f64; 3], shift: f64, first:
     out
 }
 
+/// [`within_profile`] for an eccentric cone: its two circles, `off` out from the inside, carried on
+/// along its sides past both ends and lofted.
+pub(crate) fn eccentric_within(st: &Station, orientation: Orientation, off: f64, first: usize, name: &str, how: Value) -> Vec<CommandCall> {
+    use crate::nozzle::{add, mul};
+    let Some((side, shift)) = st.eccentric else { return Vec::new() };
+    let ax = crate::nozzle::vessel_axis(orientation);
+    let (dr, len) = (st.r_to - st.r_from, st.length());
+    let (k0, k1) = st.eccentric_span(off);
+    let mut out = Vec::new();
+    let mut sections = Vec::new();
+    for (i, k) in [k0, k1].into_iter().enumerate() {
+        let centre = add(st.axis_offset, add(mul(side, shift * k), mul(ax, st.z_from + len * k)));
+        sections.push(json!({"sketch": format!("{REF}{}.sketch", first + out.len())}));
+        out.push(CommandCall {
+            id: "sketch.create".into(),
+            params: json!({"name": format!("{name} end {}", i + 1), "plane": across_plane(centre, orientation)}),
+        });
+        out.push(CommandCall { id: "sketch.circle.center".into(), params: json!({"center": [0.0, 0.0], "radius": st.r_from + dr * k + off}) });
+        out.push(CommandCall { id: "sketch.finish".into(), params: json!({}) });
+    }
+    let mut p = json!({"sections": sections, "name": name});
+    if let (Some(p), Value::Object(how)) = (p.as_object_mut(), how) {
+        p.extend(how);
+    }
+    out.push(CommandCall { id: "solid.loft".into(), params: p });
+    out
+}
+
+/// The plane across the axis at `origin`.
+fn across_plane(origin: [f64; 3], orientation: Orientation) -> Value {
+    let (x_dir, y_dir) = match orientation {
+        Orientation::Vertical => ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        Orientation::Horizontal => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+    };
+    json!({"origin": origin, "x_dir": x_dir, "y_dir": y_dir})
+}
+
 /// The commands for one station, numbered from `first` (for `$ref`s).
 pub fn plan_station(st: &Station, r: &Resolved, first: usize) -> Result<Vec<CommandCall>> {
     if let Some((side, shift)) = st.eccentric {
@@ -370,11 +469,7 @@ pub fn plan_station(st: &Station, r: &Resolved, first: usize) -> Result<Vec<Comm
     }
     let segs = profile(st)?;
     let sketch_ref = format!("{REF}{first}.sketch");
-    let o = st.axis_offset;
-    let plane = match r.orientation {
-        Orientation::Vertical => json!({"origin": o, "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 0.0, 1.0]}),
-        Orientation::Horizontal => json!({"origin": o, "x_dir": [0.0, 0.0, 1.0], "y_dir": [1.0, 0.0, 0.0]}),
-    };
+    let plane = half_plane(st, r.orientation);
     let axis = station_axis(st, r.orientation);
     let mut out = vec![CommandCall { id: "sketch.create".into(), params: json!({"name": sketch_name(st), "plane": plane}) }];
     // A plain rectangle stays one command (the skeleton's plan; upstream constrains it as one).

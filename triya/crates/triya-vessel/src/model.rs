@@ -647,6 +647,13 @@ pub enum Frame {
     HeadRadialAtR { radius_mm: f64 },
 }
 
+impl Frame {
+    /// A head's frame: placed by its distance from the vessel axis, its elevation not used.
+    pub fn on_head(&self) -> bool {
+        matches!(self, Frame::ParallelToAxis { .. } | Frame::HeadRadialAtR { .. })
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Flags {
     /// The nozzle's cut/join failed in the kernel; it is kept as a separate body.

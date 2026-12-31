@@ -21,7 +21,7 @@ use solidcraft_engine::kernel::api::Vec3;
 use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
 use solidcraft_ui_egui::viewport::Proj;
-use triya_vessel::eval::Resolved;
+use triya_vessel::eval::{Resolved, Seat, Station};
 use triya_vessel::model::{Attachment, AttachmentKind, Frame, VesselDoc};
 use triya_vessel::nozzle::{self, NozzleGeom, V3};
 
@@ -56,6 +56,8 @@ impl PlaceTool {
 pub struct Spot {
     pub host: String,
     pub host_kind: &'static str,
+    /// A nozzle here goes on a head (or an end cover): by its azimuth and distance from the axis.
+    pub on_head: bool,
     pub axial_mm: f64,
     pub angle_deg: f64,
     pub radius_mm: f64,
@@ -226,6 +228,7 @@ fn spot_at(doc: &VesselDoc, r: &Resolved, ray: (V3, V3), coarse: bool, units: su
     let angle_step = if coarse { 22.5 } else { 5.0 };
     let angle = edits::snap(hit.angle_deg.unwrap_or(0.0), angle_step);
     Some(Spot {
+        on_head: r.station(&hit.host).and_then(|s| s.takes()) == Some(Seat::Head),
         host: hit.host,
         host_kind: hit.kind,
         axial_mm: snap_to(hit.axial_mm, units.snap_mm(coarse)),
@@ -237,17 +240,32 @@ fn spot_at(doc: &VesselDoc, r: &Resolved, ray: (V3, V3), coarse: bool, units: su
 
 /// The new attachment's fields for the place tool (the size picked for nozzles).
 pub fn place_fields(p: &VesselPanel, kind: &str) -> serde_json::Value {
-    match kind {
+    let mut fields = match kind {
         "nozzle" => json!({
             "nps": p.place_nps, "schedule": "STD",
-            "flange": {"standard": "B16.5", "class": p.place_class, "type": "wn", "facing": "rf"},
+            "flange": if p.place_weld_end { serde_json::Value::Null } else { super::edits::default_flange(&p.place_nps, p.place_class) },
         }),
         "manway" => json!({
             "nps": "20", "schedule": "STD", "manway": {"davit": true},
             "flange": {"standard": "B16.5", "class": p.place_class, "type": "wn", "facing": "rf"},
-            "projection": {"from": "od", "mm": 250.0},
         }),
         _ => json!({}),
+    };
+    if p.place_pad && matches!(kind, "nozzle" | "manway") {
+        fields["pad"] = super::edits::default_pad();
+    }
+    fields
+}
+
+/// The frame a nozzle is placed with: along the vessel's axis on heads and radial on shells, or,
+/// when picked in the toolbar, square to the head's or cone's surface.
+fn place_frame(p: &VesselPanel, host: Option<&Station>, s: &Spot, radius_mm: f64) -> serde_json::Value {
+    let tilt = host.map_or(0.0, Station::wall_tilt_deg);
+    match (s.on_head, p.place_normal) {
+        (true, true) => json!({"type": "head_radial_at_r", "radius_mm": radius_mm}),
+        (true, false) => json!({"type": "parallel_to_axis", "radius_mm": radius_mm}),
+        (false, true) if tilt != 0.0 => json!({"type": "tilted", "tilt_deg": (tilt * 100.0).round() / 100.0}),
+        (false, _) => json!({"type": "radial"}),
     }
 }
 
@@ -264,15 +282,18 @@ pub fn place_action(p: &VesselPanel, tool: &PlaceTool, s: &Spot) -> Action {
             params["mark"] = json!(m);
         }
     }
-    if s.host_kind == "head" && kind == "nozzle" {
+    if s.on_head && kind == "nozzle" {
         // On a head, snapped like the shell: the azimuth and the distance from the axis.
         params["at"] = json!({"host": s.host, "angle_deg": s.angle_deg});
         params["attachment"]["axial"] = json!({"ref": "host_from", "mm": 0.0});
-        params["attachment"]["frame"] = json!({"type": "parallel_to_axis", "radius_mm": s.radius_mm});
+        params["attachment"]["frame"] = place_frame(p, None, s, s.radius_mm);
     } else if s.host_kind == "head" {
         params["ray"] = json!({"origin": s.ray.0, "dir": s.ray.1});
     } else {
         params["at"] = json!({"host": s.host, "axial_mm": s.axial_mm, "angle_deg": s.angle_deg});
+        if kind == "nozzle" {
+            params["attachment"]["frame"] = place_frame(p, p.resolved().and_then(|r| r.station(&s.host)), s, 0.0);
+        }
     }
     Action { id: "vessel.place", params }
 }
@@ -289,17 +310,25 @@ fn ghost(p: &VesselPanel, doc: &VesselDoc, r: &Resolved, tool: &PlaceTool, s: &S
     v["kind"] = json!("nozzle");
     v["host"] = json!(s.host);
     v["angle_deg"] = json!(s.angle_deg);
-    if s.host_kind == "head" {
+    if s.on_head {
         v["axial"] = json!({"ref": "host_from", "mm": 0.0});
-        v["frame"] = json!({"type": "parallel_to_axis", "radius_mm": (s.radius_mm * 10.0).floor() / 10.0});
+        v["frame"] = place_frame(p, None, s, (s.radius_mm * 10.0).floor() / 10.0);
     } else {
         v["axial"] = json!({"ref": "host_from", "mm": s.axial_mm - host.z_from});
-        v["frame"] = json!({"type": "radial"});
+        v["frame"] = place_frame(p, Some(host), s, 0.0);
     }
-    if v.get("projection").is_none() {
-        v["projection"] = json!({"from": "od", "mm": 200.0});
+    let start = v.get("projection").is_none();
+    if start {
+        v["projection"] = json!({"from": "od", "mm": 0.0});
     }
-    let a: Attachment = serde_json::from_value(v).ok()?;
+    let mut a: Attachment = serde_json::from_value(v).ok()?;
+    if start {
+        // What `vessel.place` gives it.
+        let fit = nozzle::start_projection(doc, r, &a, tables);
+        if let AttachmentKind::Nozzle { projection, .. } = &mut a.kind {
+            *projection = fit;
+        }
+    }
     nozzle::resolve(doc, r, &a, tables).ok()
 }
 
@@ -395,7 +424,7 @@ fn place_tool(
             }
         }
         if let Some(q) = pos {
-            let text = if s.host_kind == "head" {
+            let text = if s.on_head {
                 format!("{} · R {}", s.host, p.units.show_with(s.radius_mm))
             } else {
                 format!("{} · {} · {}°", s.host, p.units.show_with(s.axial_mm), fmt_num(s.angle_deg))
@@ -434,10 +463,25 @@ pub fn place_options(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui)
         publish("place:nps", r.response.rect);
     }
     if matches!(tool.kind, "nozzle" | "manway") {
+        let weld_end = tool.kind == "nozzle" && p.place_weld_end;
         for c in [150u32, 300, 600] {
-            if super::workspace::toggle(ui, p.place_class == c, &format!("Cl {c}"), "Flange class (B16.5 WN RF)", &format!("place:class:{c}")) {
+            if super::workspace::toggle(ui, !weld_end && p.place_class == c, &format!("Cl {c}"), "Flange class (WN RF)", &format!("place:class:{c}"))
+            {
                 p.place_class = c;
+                p.place_weld_end = false;
             }
+        }
+        if tool.kind == "nozzle"
+            && super::workspace::toggle(ui, weld_end, "Weld end", "No flange: the pipe ends plain, to weld the piping to", "place:weld_end")
+        {
+            p.place_weld_end = !p.place_weld_end;
+        }
+        if super::workspace::toggle(ui, p.place_pad, "Pad", "With a reinforcing pad (its size can be changed afterwards)", "place:pad") {
+            p.place_pad = !p.place_pad;
+        }
+        let tip = "On heads and cones: square to the surface, instead of along the vessel's axis (heads) or level (cones)";
+        if super::workspace::toggle(ui, p.place_normal, "Square to surface", tip, "place:normal") {
+            p.place_normal = !p.place_normal;
         }
     }
     ui.label(RichText::new("Click the vessel · Shift: 22.5° / 50 mm steps · Esc stops").color(t.text_dim).size(11.0));
