@@ -12,7 +12,7 @@ use solidcraft_theme::Tokens;
 use triya_stdlib::{FlangeKind, TableSet};
 use triya_vessel::eval::Resolved;
 use triya_vessel::model::{
-    AttachmentKind, Fitting, FlangeStandard, Frame, HolePosition, MAX_PADS, Manway, NeckType, NozzleAttach, NozzleFlange, Pad, VesselDoc,
+    AttachmentKind, Fitting, FlangeStandard, Frame, HolePosition, Lean, MAX_PADS, Manway, NeckType, NozzleAttach, NozzleFlange, Pad, VesselDoc,
 };
 use triya_vessel::nozzle::{self, NozzleGeom, TELL_TALE_MM};
 
@@ -154,7 +154,16 @@ pub(super) fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
         dim(ui, "The vessel does not resolve: see its checks.");
         return;
     };
-    let geom = nozzle::resolve(ed.doc, &r, ed.a, &tables).ok();
+    let geom = match nozzle::resolve(ed.doc, &r, ed.a, &tables) {
+        Ok(g) => Some(g),
+        Err(e) => {
+            // (which nozzle is plain here)
+            let text = e.to_string();
+            let own = text.split_once(&format!("`{}`: ", ed.a.id)).map_or(text.as_str(), |x| x.1);
+            ui.label(RichText::new(own).color(Tokens::get().error));
+            None
+        }
+    };
     let cx = Ctx { r, tables, geom };
     row(ui, "Type", "", |ui| {
         let current = edits::type_of(ed.a);
@@ -777,6 +786,39 @@ fn level_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, cx: &Ctx)
                 }
             }
         });
+    });
+}
+
+/// How a nozzle leans from its frame's direction: along the vessel (on a head, away from its
+/// axis) and sideways, each as the view square to it shows it.
+pub(super) fn lean_row(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
+    let now = ed.a.lean();
+    let (first, tip) = if ed.a.frame.on_head() {
+        ("outward", "Degrees from its frame's direction, about where it leaves the head. Outward: away from the vessel's axis. Sideways: round it")
+    } else {
+        ("along", "Degrees from its frame's direction, about where it leaves the shell. Along: toward the vessel's end. Sideways: round the shell")
+    };
+    row(ui, "Tilt", tip, |ui| {
+        for (name, field, value) in [(first, "tilt_deg", now.tilt_deg), ("sideways", "side_deg", now.side_deg)] {
+            let key = format!("{}/lean/{field}", ed.a.id);
+            whole(ui, &key, |ui| {
+                ui.label(name);
+                if let Some(v) = p.num_field(ui, &key, Some(value), "0", 44.0) {
+                    let v = v.unwrap_or(0.0);
+                    let to = if field == "tilt_deg" { Lean { tilt_deg: v, ..now } } else { Lean { side_deg: v, ..now } };
+                    ed.actions.push(edits::set_lean(ed.doc, &ed.a.id, to));
+                }
+                ui.label("°");
+            });
+        }
+        // What the two come to, where that is not plain from one of them.
+        let square = p.resolved().zip(p.tables.as_deref()).and_then(|(r, tb)| {
+            let g = nozzle::resolve(ed.doc, r, ed.a, tb).ok()?;
+            nozzle::from_square_deg(&ed.doc.global, r.station(&ed.a.host)?, &g)
+        });
+        if let Some(d) = square.filter(|_| now != Lean::default()) {
+            dim(ui, format!("{}° from square to the wall", fmt_num(round1(d))));
+        }
     });
 }
 

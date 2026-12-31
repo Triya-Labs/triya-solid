@@ -11,7 +11,7 @@ use triya_drawing::model::P2;
 use triya_drawing::shaped::elbow_walls;
 use triya_vessel::bend::Bend;
 use triya_vessel::model::AttachmentKind;
-use triya_vessel::nozzle::{NozzleGeom, V3, add, cross, dot, flange_section, mul};
+use triya_vessel::nozzle::{NozzleGeom, V3, add, cross, dot, flange_section, mul, wall_beside};
 
 use crate::compose::{BODY_PREFIX, Run};
 use crate::details::{Notes, cell, fit_scale, host_wall, joined_section, sheet_texts, title};
@@ -81,8 +81,12 @@ pub(crate) fn detail(
     // Notes go to the side the elbow turns away from.
     let n = toward.mul(-1.0);
     let at = |s_: f64, k: f64| frame.paper(f.at(s_)).add(n.mul(k * frame.scale));
-    host_wall(&mut notes, run, g, &at, across, along, n);
-    joined_section(&mut notes, g, &at);
+    // Where the wall is beside the nozzle: it slants across one that leans.
+    let host = run.m.r.station(&g.host);
+    let host_t = host.map_or(f.s_outer - f.s_inner, |st| st.thickness);
+    let wall = |k: f64, off: f64| host.and_then(|st| wall_beside(&run.m.doc.global, st, g, mul(side, -k), off));
+    host_wall(&mut notes, g, host_t, &at, &wall, (across, g.s_start.min(f.s_inner) - MARGIN), along, n);
+    joined_section(&mut notes, g, host_t, &at, &wall);
     let label = |notes: &mut Notes, to: P2, by: P2, text: &str| notes.leader(to.add(by), to, text);
     let neck = at((f.s_outer + g.s_neck_end) / 2.0, g.neck_od / 2.0);
     match (&g.bend, g.oval) {

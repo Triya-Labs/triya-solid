@@ -515,22 +515,19 @@ pub fn plan(m: &VesselModel, view: &mut View) {
         if !has {
             continue;
         }
-        let p_axis = basis.p(g.frame.origin);
+        // (one that leans sideways has its offset where it leaves the shell)
+        let sideways = a.lean().side_deg != 0.0;
+        let at = if sideways { g.frame.at(g.frame.s_outer) } else { g.frame.origin };
+        let p_axis = basis.p(at);
         // The radial through the vessel axis parallel to the nozzle.
         let u = azimuth(gl, a.angle_deg);
-        let foot = basis.p(mul(u, dot(g.frame.origin, u)));
+        let foot = basis.p(mul(u, dot(at, u)));
         let Some(dir) = p_axis.sub(foot).unit() else { continue };
         let face = basis.p(add(g.frame.origin, mul(g.frame.dir, g.s_face)));
         let along = basis.d(g.frame.dir).unit().unwrap_or(P2::new(1.0, 0.0));
         let line_at = face.add(along.mul(sheet_mm(16.0, scale)));
-        view.dimensions.push(Dimension::linear(
-            foot.add(along.mul(face.sub(p_axis).len())),
-            face,
-            line_at,
-            dir,
-            mm(p_axis.dist(foot)),
-            source(&doc, &offset_field),
-        ));
+        let (from, to) = if sideways { (foot, p_axis) } else { (foot.add(along.mul(face.sub(p_axis).len())), face) };
+        view.dimensions.push(Dimension::linear(from, to, line_at, dir, mm(p_axis.dist(foot)), source(&doc, &offset_field)));
     }
 }
 

@@ -24,6 +24,7 @@ use solidcraft_engine_app as _; // installs the command families when the binary
 pub mod ahead;
 pub mod bend;
 pub mod bom;
+pub mod clear;
 pub mod commands;
 pub mod datasheet;
 pub mod detail;

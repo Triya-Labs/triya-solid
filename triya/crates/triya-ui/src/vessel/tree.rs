@@ -65,11 +65,13 @@ pub fn mark(a: &Attachment) -> &str {
 pub fn attachment_line(a: &Attachment) -> String {
     let angle = format!("{}°", fmt_num(a.angle_deg));
     match &a.kind {
-        AttachmentKind::Nozzle { nps, flange, manway, service, .. } => {
+        AttachmentKind::Nozzle { nps, flange, manway, service, oval, .. } => {
             let rating = flange.as_ref().map(|f| format!(" {}", f.rating().replace("Cl ", "Cl"))).unwrap_or_default();
             let what = if manway.is_some() { " manway" } else { "" };
             let svc = service.as_deref().map(|s| format!(" · {s}")).unwrap_or_default();
-            format!("{nps}″{rating}{what} · {angle}{svc}")
+            // (an elliptical one is known by its opening)
+            let size = oval.as_ref().map_or_else(|| format!("{nps}″"), |o| format!("{} × {}", fmt_num(o.long_mm), fmt_num(o.short_mm)));
+            format!("{size}{rating}{what} · {angle}{svc}")
         }
         AttachmentKind::Leg { count, .. } => format!("Legs ×{count}"),
         AttachmentKind::Bracket { count, .. } => format!("Brackets ×{count}"),

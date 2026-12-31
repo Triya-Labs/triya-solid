@@ -346,11 +346,10 @@ pub fn place_fields(p: &VesselPanel, kind: &str) -> serde_json::Value {
 /// The frame a nozzle is placed with: along the vessel's axis on heads and radial on shells, or,
 /// when picked in the toolbar, square to the head's or cone's surface.
 fn place_frame(p: &VesselPanel, host: Option<&Station>, s: &Spot, radius_mm: f64) -> serde_json::Value {
-    let tilt = host.map_or(0.0, Station::wall_tilt_deg);
     match (s.on_head, p.place_normal) {
         (true, true) => json!({"type": "head_radial_at_r", "radius_mm": radius_mm}),
         (true, false) => json!({"type": "parallel_to_axis", "radius_mm": radius_mm}),
-        (false, true) if tilt != 0.0 => json!({"type": "tilted", "tilt_deg": (tilt * 100.0).round() / 100.0}),
+        (false, true) if host.is_some_and(|st| st.kind == "cone") => json!({"type": "square_to_wall"}),
         (false, _) => json!({"type": "radial"}),
     }
 }

@@ -139,7 +139,8 @@ Common fields:
 | type | extra fields | meaning |
 |---|---|---|
 | `radial` | — | axis through the vessel axis, perpendicular to it |
-| `hillside` | `offset_mm` | axis parallel to a radial, offset laterally |
+| `square_to_wall` | — | square to the outside surface at the elevation: on a cone, to its slant (on a cylinder: radial) |
+| `hillside` | `offset_mm` (negative: the other side) | axis parallel to a radial, offset laterally |
 | `tangential` | `offset_mm` (default = R − neck_r) | axis offset so the neck OD is flush with the shell |
 | `tilted` | `tilt_deg` | radial rotated about the circumferential tangent |
 | `parallel_to_axis` | `radius_mm` | on heads: axis parallel to the vessel axis at radius `radius_mm` |
@@ -152,6 +153,14 @@ How the frames are read (T3.3, `triya-vessel/src/nozzle.rs`):
 - `hillside`/`tangential` offsets run along the circumferential tangent `axis × radial`.
 - `tilted` turns the radial about the tangent through the point where the axis meets the shell's
   outside at the elevation; positive tilt points toward +axis.
+- `lean: { "tilt_deg": 30, "side_deg": -20 }` (on the nozzle, beside `frame`; optional, up to 80
+  each way) turns any of these about the point where the frame's axis leaves the host's outside.
+  `tilt_deg` runs along the vessel, positive toward +axis; on a head it runs away from the
+  vessel's axis, down the dish. `side_deg` runs round the vessel, positive to the side of a
+  positive `offset_mm`. Each is the angle the view square to it shows, so both can be read off a
+  drawing. A `tilted` frame's own tilt adds to `tilt_deg`. `projection.from = cl` then starts where
+  the axis comes nearest the vessel's (on a head: where its frame says).
+- A nozzle whose neck would run into the wall beside its opening is refused, with the reason.
 - Head frames ignore `axial`. `head_radial_at_r` is normal to the head's outside surface at
   `radius_mm` from the axis.
 - `projection.from = cl` is measured along the nozzle axis from the vessel centreline (cylinder
@@ -456,7 +465,7 @@ analytic shell profiles (`triya-shapes`, no kernel).
 | `vessel.renumber` | renumbers the marks of one family (nozzles `N`, manways `M`, supports `S`, details `D`) by elevation, angle or current order |
 | `vessel.template.list` / `vessel.template.new` | the templates above |
 | `vessel.sample.list` / `vessel.sample.open` | the samples above |
-| `vessel.check` | clashes between attachment envelopes, gaps under `clearance_mm` (default 0: clashes only), nozzle footprints within `seam_clearance_mm` (default 50) of a girth seam, document errors; lists what has no envelope yet (Phase D2) |
+| `vessel.check` | clashes between attachment envelopes, gaps under `clearance_mm` (default 0: clashes only), nozzle footprints within `seam_clearance_mm` (default 50) of a girth seam, nozzle ends (flange, bolts, cover, weld end) that touch a wall or body flange or come nearer than `clearance_mm`, with the projection that clears them (`ends_near`), document errors; lists what has no envelope yet (Phase D2) |
 | `vessel.storage` | moves the vessel between plugin data and the metadata fallback |
 
 ## 7. Analytic checks used by tests (inside dimensions)
