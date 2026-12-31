@@ -42,7 +42,8 @@ the browser.
   page still stands still for about 2 s when a large model first appears and for up to 0.7 s when a
   result is taken in.
 - **A drawing set is made on the page's own thread**: the browser tab stands still for the times in the
-  table.
+  table, and again while its PDF or DXF is written. The app says so on a card that stays on the screen until it is
+  done.
 - **The first visit downloads 54.2 MB** (the app, compressed; 242 MB unpacked), about 12 s on a
   50 Mbit/s line until the app shows. Later visits start from the browser's copy, also offline, in
   about 5 s.

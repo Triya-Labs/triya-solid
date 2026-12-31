@@ -18,6 +18,7 @@ use triya_drawing::plot::{Align, Plotter, plot_sheet};
 
 use super::VesselPanel;
 use super::edits::Action;
+use super::wait::Work;
 
 /// Ink colours, as the SVG writer's.
 fn ink(layer: Layer) -> Color32 {
@@ -272,11 +273,17 @@ pub struct DrawingPage {
 }
 
 impl DrawingPage {
-    /// Generate the sheet now: `vessel.ga.generate {size, sheet: true}`.
-    pub fn generate(panel: &mut VesselPanel, app: &mut SolveApp) {
+    /// What Generate does now, for its card: the design's first drawing set, or its update.
+    pub fn work(app: &SolveApp) -> Work {
+        Work::DrawingSet { update: triya_ga::compose::stored_drawing(&app.session).is_some() }
+    }
+
+    /// Generate the sheet now: `vessel.ga.generate {size, sheet: true}`. It holds the window, so
+    /// the button and the ribbon go through [`VesselPanel::hold`]. False when it failed.
+    pub fn generate(panel: &mut VesselPanel, app: &mut SolveApp) -> bool {
         let size = panel.drawing.size.unwrap_or_else(|| triya_drawing::commands::stored_options(&app.session).size);
         let a = Action { id: "vessel.ga.generate", params: json!({"size": size.name(), "sheet": true}) };
-        let Some(v) = panel.run(app, a) else { return };
+        let Some(v) = panel.run(app, a) else { return false };
         let d = &mut panel.drawing;
         d.sheet = v.get("sheet").and_then(|s| serde_json::from_value(s.clone()).ok());
         d.built_at = Some(app.session.revision);
@@ -288,6 +295,7 @@ impl DrawingPage {
             v["views"].as_array().map_or(0, Vec::len),
             v["tables"].as_array().map_or(0, Vec::len)
         );
+        true
     }
 }
 
@@ -309,7 +317,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
             .on_hover_text("vessel.ga.generate: the GA drawing from the vessel, kept up to date with your edits (edit it in the Drawing workspace)");
         super::workspace::publish("drawing:generate", make.rect);
         if make.clicked() {
-            DrawingPage::generate(p, app);
+            p.hold(app, DrawingPage::work(app));
         }
         if ui.add_enabled(p.drawing.sheet.is_some(), egui::Button::new("Open large")).clicked() {
             p.drawing.window = true;
