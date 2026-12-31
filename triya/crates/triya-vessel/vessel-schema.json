@@ -43,6 +43,10 @@
               "$ref": "#/$defs/NozzleAttach",
               "default": "set_in"
             },
+            "blind_cover": {
+              "description": "A blind flange on the nozzle's flange, with its gasket and studs (`gasket` and\n`bolting` change them). A manway has its own (`manway.cover`).",
+              "type": "boolean"
+            },
             "bolting": {
               "anyOf": [
                 {
@@ -190,6 +194,17 @@
                   "type": "null"
                 }
               ]
+            },
+            "weld_prep": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WeldPrep"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The bevel on the end of a nozzle without a flange (absent: cut square)."
             }
           },
           "required": [
@@ -2535,6 +2550,55 @@
         }
       ]
     },
+    "HolePosition": {
+      "description": "Where a nozzle flange's bolt holes are about its axis, from the plane through the nozzle and\nthe vessel's axis.",
+      "oneOf": [
+        {
+          "description": "Two holes either side of each centreline (the usual position).",
+          "properties": {
+            "at": {
+              "const": "straddle",
+              "type": "string"
+            }
+          },
+          "required": [
+            "at"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A hole on the centreline.",
+          "properties": {
+            "at": {
+              "const": "on_centreline",
+              "type": "string"
+            }
+          },
+          "required": [
+            "at"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Turned from the straddling position by `deg` (counter-clockwise, looking at the flange\nface).",
+          "properties": {
+            "at": {
+              "const": "turned",
+              "type": "string"
+            },
+            "deg": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "at",
+            "deg"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "InternalPipe": {
       "description": "The nozzle's pipe carried on inside the vessel.",
       "properties": {
@@ -2867,6 +2931,10 @@
           "$ref": "#/$defs/Facing",
           "default": "rf"
         },
+        "holes": {
+          "$ref": "#/$defs/HolePosition",
+          "description": "The bolt holes' position about the nozzle's axis (default: straddling the centrelines)."
+        },
         "standard": {
           "$ref": "#/$defs/FlangeStandard"
         },
@@ -2907,11 +2975,24 @@
     "Pad": {
       "description": "A reinforcing pad around a nozzle or under a lug.",
       "properties": {
+        "halves": {
+          "description": "A nozzle's pad in two halves, parted across the vessel's axis.",
+          "type": "boolean"
+        },
+        "tell_tale_mm": {
+          "description": "The diameter of a nozzle pad's tell-tale hole (one in each half).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "thickness_mm": {
           "format": "double",
           "type": "number"
         },
         "width_mm": {
+          "description": "Beyond the neck (or lug) all round.",
           "format": "double",
           "type": "number"
         }
@@ -3340,6 +3421,22 @@
         "width_mm",
         "angle_deg"
       ],
+      "type": "object"
+    },
+    "WeldPrep": {
+      "description": "The weld preparation on a nozzle's plain end: a V bevel at `angle_deg` from the plane of the\nend, down to a root face `land_mm` wide at the bore (ASME B16.25: 37.5°, 1.6 mm).",
+      "properties": {
+        "angle_deg": {
+          "default": 37.5,
+          "format": "double",
+          "type": "number"
+        },
+        "land_mm": {
+          "default": 1.6,
+          "format": "double",
+          "type": "number"
+        }
+      },
       "type": "object"
     }
   },
