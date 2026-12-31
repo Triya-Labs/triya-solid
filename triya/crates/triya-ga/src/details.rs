@@ -551,7 +551,7 @@ fn nozzle_detail(
             // (a slanted one no longer than a square one, so that it stays in its cell)
             let pad = g.pads(host_t).last().map_or(0.0, |p| p.0 / 2.0 + 10.0);
             if let Some(q) = pairs.first().copied() {
-                pairs.retain(|p| p.0.abs() <= pad || (p.0 - q.0).hypot(p.2 - q.2) <= edge - r0 + 1e-6);
+                pairs.retain(|p| p.0.abs() <= pad || (p.0 - q.0).det_hypot(p.2 - q.2) <= edge - r0 + 1e-6);
             }
             let (Some(first), Some(last)) = (pairs.first(), pairs.last()) else { continue };
             let straight = pairs.iter().all(|p| {
