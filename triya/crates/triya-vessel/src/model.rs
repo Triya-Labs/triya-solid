@@ -632,7 +632,9 @@ pub enum Frame {
     /// Through the vessel axis, perpendicular to it.
     #[default]
     Radial,
-    /// Parallel to a radial, offset sideways.
+    /// Square to the shell's or cone's outside surface at the elevation (on a cylinder: radial).
+    SquareToWall,
+    /// Parallel to a radial, offset sideways (a negative offset: to the other side).
     Hillside { offset_mm: f64 },
     /// Offset so the neck OD is flush with the shell (default offset R − neck r).
     Tangential {
@@ -653,6 +655,22 @@ impl Frame {
         matches!(self, Frame::ParallelToAxis { .. } | Frame::HeadRadialAtR { .. })
     }
 }
+
+/// How a nozzle leans from the direction its frame gives it, about the point where its axis
+/// leaves the host's outside: each angle is what the view square to it shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Lean {
+    /// On a shell, along the vessel, positive toward its end; on a head, away from the vessel's
+    /// axis (negative: over it).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub tilt_deg: f64,
+    /// Sideways, round the vessel, positive to the side a positive `offset_mm` is on.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub side_deg: f64,
+}
+
+/// The most a nozzle may lean either way from its frame's direction.
+pub const MAX_LEAN_DEG: f64 = 80.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Flags {
@@ -689,6 +707,9 @@ pub enum AttachmentKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         flange: Option<NozzleFlange>,
         projection: Projection,
+        /// How it leans from its `frame`'s direction (absent: not at all).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lean: Option<Lean>,
         #[serde(default)]
         inside_projection_mm: f64,
         #[serde(default)]
@@ -2173,6 +2194,18 @@ impl Element {
 }
 
 impl Attachment {
+    /// How a nozzle leans, a `tilted` frame's own tilt included (degrees along, sideways).
+    pub fn lean(&self) -> Lean {
+        let mut l = match &self.kind {
+            AttachmentKind::Nozzle { lean, .. } => lean.unwrap_or_default(),
+            _ => Lean::default(),
+        };
+        if let Frame::Tilted { tilt_deg } = self.frame {
+            l.tilt_deg += tilt_deg;
+        }
+        l
+    }
+
     pub fn validate(&self) -> Result<()> {
         ident("attachment", "id", &self.id)?;
         let at = format!("attachment `{}`", self.id);
@@ -2191,9 +2224,9 @@ impl Attachment {
         opt_text(at, "material", &self.material, 256)?;
         opt_text(at, "description", &self.description, MAX_TEXT_LEN)?;
         match self.frame {
-            Frame::Radial => {}
-            Frame::Hillside { offset_mm } => non_negative(at, "frame.offset_mm", offset_mm)?,
-            Frame::Tangential { offset_mm } => opt_non_negative(at, "frame.offset_mm", offset_mm)?,
+            Frame::Radial | Frame::SquareToWall => {}
+            Frame::Hillside { offset_mm } => within(at, "frame.offset_mm", offset_mm, -MAX_LENGTH_MM, MAX_LENGTH_MM)?,
+            Frame::Tangential { offset_mm } => within(at, "frame.offset_mm", offset_mm.unwrap_or(0.0), -MAX_LENGTH_MM, MAX_LENGTH_MM)?,
             Frame::Tilted { tilt_deg } => within(at, "frame.tilt_deg", tilt_deg, -89.0, 89.0)?,
             Frame::ParallelToAxis { radius_mm } | Frame::HeadRadialAtR { radius_mm } => non_negative(at, "frame.radius_mm", radius_mm)?,
         }
@@ -2219,8 +2252,13 @@ impl Attachment {
                 manway,
                 blind_cover,
                 weld_prep,
+                lean,
                 ..
             } => {
+                if let Some(l) = lean {
+                    within(at, "lean.tilt_deg", l.tilt_deg, -MAX_LEAN_DEG, MAX_LEAN_DEG)?;
+                    within(at, "lean.side_deg", l.side_deg, -MAX_LEAN_DEG, MAX_LEAN_DEG)?;
+                }
                 ident(at, "nps", nps)?;
                 opt_positive(at, "neck_od_mm", *neck_od_mm)?;
                 opt_positive(at, "bore_mm", *bore_mm)?;

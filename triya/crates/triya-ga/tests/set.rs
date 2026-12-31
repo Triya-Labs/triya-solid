@@ -145,7 +145,10 @@ fn joined_nozzles_have_whole_details() {
         "attachments": [
             noz("N1", 400.0, json!({"flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}, "blind_cover": true})),
             noz("N2", 1000.0, json!({"weld_prep": {}, "pad": {"width_mm": 80, "thickness_mm": 10, "halves": true, "tell_tale_mm": 11}})),
-            noz("N3", 1500.0, json!({"nps": "2", "attach": "set_on", "projection": {"from": "od", "mm": 42}, "fitting": {"type": "coupling", "class": 3000}}))]});
+            noz("N3", 1500.0, json!({"nps": "2", "attach": "set_on", "projection": {"from": "od", "mm": 42}, "fitting": {"type": "coupling", "class": 3000}})),
+            // It leans both ways: its wall slants across it.
+            noz("N4", 1000.0, json!({"angle_deg": 180, "lean": {"tilt_deg": 35, "side_deg": 20}, "pad": {"width_mm": 60, "thickness_mm": 10},
+                "projection": {"from": "od", "mm": 350}}))]});
     let mut s = Session::default();
     run(&mut s, "vessel.new", json!({ "doc": doc }));
     run(&mut s, "vessel.regenerate", json!({}));
@@ -155,9 +158,16 @@ fn joined_nozzles_have_whole_details() {
     run(&mut s, "drawing.open", json!({ "drawing": g["drawing"] }));
     let sheet = g["sheets"]["nozzles"].as_str().unwrap().to_string();
     let have = texts_on(&mut s, &sheet);
-    for want in
-        ["DETAIL N1", "BLIND COVER", "DETAIL N2", "BEVEL 37.5°, 1.6 LAND", "WELD END, NO FLANGE, PAD IN 2 HALVES, TELL-TALE HOLE DIA 11", "DETAIL N3"]
-    {
+    for want in [
+        "DETAIL N1",
+        "BLIND COVER",
+        "DETAIL N2",
+        "BEVEL 37.5°, 1.6 LAND",
+        "WELD END, NO FLANGE, PAD IN 2 HALVES, TELL-TALE HOLE DIA 11",
+        "DETAIL N3",
+        "DETAIL N4",
+        "38.3° FROM SQUARE TO THE WALL",
+    ] {
         assert!(have.iter().any(|t| t.contains(want)), "no `{want}` in {have:#?}");
     }
     // The flange's view stands so that the whole nozzle is within its cell, not only its flange.

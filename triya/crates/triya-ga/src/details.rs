@@ -418,34 +418,45 @@ fn paper_frame(run: &mut Run, s: &mut Session, key: &str, a: V3, along: V3, midd
 }
 
 /// The cut faces of a nozzle joined to its host, and of its pads, hatched: `at(s, side)` is the
-/// paper point `s` along the nozzle and `side` across it.
-fn joined_section(notes: &mut Notes, g: &NozzleGeom, at: &dyn Fn(f64, f64) -> P2) {
+/// paper point `s` along the nozzle and `side` across it, `wall(side, off)` where the host's
+/// surface `off` out from its inside (`t` thick) is there.
+fn joined_section(notes: &mut Notes, g: &NozzleGeom, t: f64, at: &dyn Fn(f64, f64) -> P2, wall: &dyn Fn(f64, f64) -> Option<f64>) {
     use triya_drawing::plot::Plotter;
-    let f = &g.frame;
+    use triya_vessel::model::NozzleAttach;
     let (ri, end) = (g.neck_id() / 2.0, g.s_neck_end);
-    // The outside of the neck from its inner end out, then back along the bore.
-    let mut wall: Vec<[f64; 2]> = vec![[g.s_start, g.neck_od / 2.0]];
-    match &g.bevel {
-        Some(b) => wall.extend(b.outline.iter().rev().map(|p| [end - p[1], p[0]])),
-        None => wall.extend([[f.s_outer, g.neck_od / 2.0], [end, g.neck_r(end)]]),
-    }
-    if let Some((d, depth)) = g.socket {
-        wall.extend([[end, d / 2.0], [end - depth, d / 2.0], [end - depth, ri]]);
-    } else {
-        wall.push([end, ri]);
-    }
-    wall.push([g.s_start, ri]);
-    let mut faces = vec![wall];
-    let mut under = f.s_outer;
-    for p in g.pad.iter().chain(g.extra_pads.iter()) {
-        let (top, r0, r1) = (under + p.thickness, g.neck_od / 2.0, p.od / 2.0);
-        faces.push(vec![[under, r0], [under, r1], [top, r1], [top, r0]]);
-        under = top;
-    }
-    for (i, face) in faces.iter().enumerate() {
-        // (neighbours are hatched across each other)
-        let angle = if i % 2 == 0 { std::f64::consts::FRAC_PI_4 } else { -std::f64::consts::FRAC_PI_4 };
-        for side in [-1.0, 1.0] {
+    for side in [-1.0, 1.0] {
+        // Its inner end follows the wall, or is cut square past it.
+        let start = |r: f64| {
+            match g.attach {
+                NozzleAttach::SetOn => wall(side * r, t),
+                NozzleAttach::SetIn => wall(side * r, 0.0).map(|s| if g.inside_projection > 0.0 { s.min(g.s_start) } else { s }),
+            }
+            .unwrap_or(g.s_start)
+        };
+        // The outside of the neck from its inner end out, then back along the bore.
+        let s0 = start(g.neck_od / 2.0);
+        let mut neck: Vec<[f64; 2]> = vec![[s0, g.neck_r(s0)]];
+        match &g.bevel {
+            Some(b) => neck.extend(b.outline.iter().rev().map(|p| [end - p[1], p[0]])),
+            None => neck.push([end, g.neck_r(end)]),
+        }
+        if let Some((d, depth)) = g.socket {
+            neck.extend([[end, d / 2.0], [end - depth, d / 2.0], [end - depth, ri]]);
+        } else {
+            neck.push([end, ri]);
+        }
+        neck.push([start(ri), ri]);
+        let mut faces = vec![neck];
+        for (od, under, top) in g.pads(t) {
+            let (r0, r1) = (g.neck_od / 2.0, od / 2.0);
+            let line = |off: f64| -> Vec<[f64; 2]> {
+                (0..=8).map(|k| r0 + (r1 - r0) * f64::from(k) / 8.0).filter_map(|r| wall(side * r, off).map(|s| [s, r])).collect()
+            };
+            faces.push(line(under).into_iter().chain(line(top).into_iter().rev()).collect());
+        }
+        for (i, face) in faces.iter().enumerate() {
+            // (neighbours are hatched across each other)
+            let angle = if i % 2 == 0 { std::f64::consts::FRAC_PI_4 } else { -std::f64::consts::FRAC_PI_4 };
             let pts: Vec<P2> = face.iter().map(|p| at(p[0], side * p[1])).collect();
             notes.p.polyline(&pts, true);
             for (a, b) in triya_drawing::hatch::lines(std::slice::from_ref(&pts), angle, 2.5).unwrap_or_default() {
@@ -507,25 +518,46 @@ fn nozzle_detail(
     };
     let n = along.perp();
     let at = |s_: f64, side: f64| frame.paper(f.at(s_)).add(n.mul(side * frame.scale));
+    let host = m.r.station(&g.host);
+    let host_t = host.map_or(f.s_outer - f.s_inner, |st| st.thickness);
+    // Where the wall is beside the nozzle: it slants across one that leans.
+    let e = add(mul(frame.x, n.x), mul(frame.y, n.y));
+    let wall = |side: f64, off: f64| host.and_then(|st| triya_vessel::nozzle::wall_beside(&m.doc.global, st, g, mul(e, side), off));
+    let outside = |side: f64, off: f64| wall(side, off).unwrap_or(f.s_outer + off - host_t);
     // The host's wall: its two faces across the nozzle, broken off past the pad or flange.
+    let mut label = at((f.s_inner + f.s_outer) / 2.0, across);
     {
         use triya_drawing::plot::Plotter;
-        let edge = across + 10.0;
+        let (r0, edge) = (g.neck_od / 2.0, across + 10.0);
+        // (as far as it stays beside the nozzle)
+        let shown = s_lo - 0.6 * across..=g.s_face;
         for side in [-1.0, 1.0] {
-            for s_ in [f.s_inner, f.s_outer] {
-                notes.p.polyline(&[at(s_, side * g.neck_od / 2.0), at(s_, side * edge)], false);
-            }
-            let (a, b) = (at(f.s_inner, side * edge), at(f.s_outer, side * edge));
+            let pairs: Vec<(f64, f64, f64)> = (0..=24)
+                .map(|k| side * (r0 + (edge - r0) * f64::from(k) / 24.0))
+                .map_while(|x| Some((x, wall(x, 0.0)?, wall(x, host_t)?)))
+                .take_while(|(_, i, o)| shown.contains(i) && shown.contains(o))
+                .collect();
+            let (Some(first), Some(last)) = (pairs.first(), pairs.last()) else { continue };
+            let straight = pairs.iter().all(|p| {
+                let k = (p.0 - first.0) / (last.0 - first.0).abs().max(1e-9) * side;
+                (first.1 + (last.1 - first.1) * k - p.1).abs() < 0.01 && (first.2 + (last.2 - first.2) * k - p.2).abs() < 0.01
+            });
+            let drawn: Vec<&(f64, f64, f64)> = if straight { vec![first, last] } else { pairs.iter().collect() };
+            notes.p.polyline(&drawn.iter().map(|p| at(p.1, p.0)).collect::<Vec<_>>(), false);
+            notes.p.polyline(&drawn.iter().map(|p| at(p.2, p.0)).collect::<Vec<_>>(), false);
+            let (a, b) = (at(last.1, last.0), at(last.2, last.0));
             let mid = a.add(b).mul(0.5);
             let w = n.mul(side * 2.0);
             notes.p.polyline(&[a, mid.sub(along.mul(1.5)).add(w), mid.add(along.mul(1.5)).sub(w), b], false);
+            if side > 0.0 {
+                let q = pairs.iter().rev().find(|p| p.0 <= across).unwrap_or(last);
+                label = at((q.1 + q.2) / 2.0, q.0);
+            }
         }
-        let host_t = m.r.station(&g.host).map_or(f.s_outer - f.s_inner, |st| st.thickness);
-        let wall = at((f.s_inner + f.s_outer) / 2.0, across);
-        notes.leader(wall.add(n.mul(14.0)).sub(along.mul(10.0)), wall, &format!("{} {} THK", g.host, num(host_t)));
+        notes.leader(label.add(n.mul(14.0)).sub(along.mul(10.0)), label, &format!("{} {} THK", g.host, num(host_t)));
     }
     if joined {
-        joined_section(&mut notes, g, &at);
+        joined_section(&mut notes, g, host_t, &at, &wall);
     }
     // Projection: the host's outside to the face, beside the flange.
     let side = across;
@@ -542,18 +574,18 @@ fn nozzle_detail(
         notes.dim(a, b, a.add(along.mul(8.0 + push)), n, text);
     }
     if let Some(pad) = g.pad {
-        let s_pad = f.s_outer + pad.thickness;
-        let a = at(s_pad, -pad.od / 2.0);
-        let b = at(s_pad, pad.od / 2.0);
+        let r = pad.od / 2.0;
+        let a = at(outside(-r, host_t + pad.thickness), -r);
+        let b = at(outside(r, host_t + pad.thickness), r);
         notes.dim(a, b, at(f.s_outer, 0.0).sub(along.mul(8.0)), n, format!("{} PAD OD", mm(pad.od)));
     }
     // Where the welds are, and the neck.
     let neck = at((f.s_outer + g.s_neck_end) / 2.0, g.neck_od / 2.0);
     notes.leader(neck.add(n.mul(30.0)).add(along.mul(4.0)), neck, &format!("NECK OD {} x {}", num(g.neck_od), num(g.neck_wall)));
-    let root = at(f.s_outer, -g.neck_od / 2.0);
+    let root = at(outside(-g.neck_od / 2.0, host_t), -g.neck_od / 2.0);
     notes.leader(root.sub(n.mul(22.0)).sub(along.mul(16.0)), root, "WELD: NECK TO HOST");
     if let Some(pad) = g.pad {
-        let edge = at(f.s_outer + pad.thickness, -pad.od / 2.0);
+        let edge = at(outside(-pad.od / 2.0, host_t + pad.thickness), -pad.od / 2.0);
         notes.leader(edge.sub(n.mul(18.0)).add(along.mul(10.0)), edge, "WELD: PAD");
     }
     if g.flange.is_some() && g.s_neck_end < g.s_face {
@@ -583,6 +615,14 @@ fn nozzle_detail(
     let mut what: Vec<String> = Vec::new();
     if let Some(p) = g.pad {
         what.push(format!("PAD {} OD x {} THK", mm(p.od), num(p.thickness)));
+    }
+    if let Some(d) = m
+        .attachment(&g.id)
+        .filter(|a| a.lean() != Default::default())
+        .and(host)
+        .and_then(|st| triya_vessel::nozzle::from_square_deg(&m.doc.global, st, g))
+    {
+        what.push(format!("{} FROM SQUARE TO THE WALL", triya_drawing::fmt::deg((d * 10.0).round() / 10.0)));
     }
     if let Some(fit) = &g.fitting {
         what.push(fit.to_ascii_uppercase());

@@ -378,6 +378,42 @@ fn move_copy_pattern_mirror_and_renumber() {
     assert_eq!(supports["marks"]["S1"], "SP10");
 }
 
+/// A mirrored nozzle is the picture of the first in the mirror, whichever way it stands: its face
+/// lands at the reflected point.
+#[test]
+fn mirrored_nozzles_are_true_reflections() {
+    let face = |doc: &Value, id: &str| {
+        let doc = VesselDoc::from_value(doc).unwrap();
+        let r = triya_vessel::eval::resolve(&doc).unwrap();
+        let a = doc.attachment(id).unwrap();
+        let g = triya_vessel::nozzle::resolve(&doc, &r, a, &triya_stdlib::TableSet::embedded().unwrap()).unwrap();
+        g.frame.at(g.s_face)
+    };
+    let nozzles = [
+        json!({"frame": {"type": "hillside", "offset_mm": 300}}),
+        json!({"frame": {"type": "tangential"}}),
+        json!({"frame": {"type": "tilted", "tilt_deg": 25}}),
+        json!({"frame": {"type": "tilted", "tilt_deg": -30}, "lean": {"side_deg": 20}}),
+        json!({"frame": {"type": "hillside", "offset_mm": -200}, "lean": {"tilt_deg": 15, "side_deg": 10}}),
+    ];
+    for n in nozzles {
+        let mut a = json!({"id": "N1", "kind": "nozzle", "host": "S1", "axial": {"ref": "host_from", "mm": 1100}, "angle_deg": 0,
+            "nps": "4", "schedule": "STD", "projection": {"from": "od", "mm": 500}});
+        a.as_object_mut().unwrap().extend(n.as_object().unwrap().clone());
+        let mut s = session_with(json!({"schema": "triya.vessel/1.0", "id": "T",
+            "global": {"angle_zero": "plus_x", "angle_sense": "counterclockwise_from_above", "datum": "bottom_seam"},
+            "elements": [{"id": "S1", "kind": "cylinder", "diameter_mm": 1600, "length_mm": 3000, "thickness_mm": 12}],
+            "attachments": [a]}));
+        // Through the plane of plant 0 and 180: y changes sign. Then level at 1500: z does.
+        let r = run(&mut s, "vessel.mirror", json!({"ids": "N1", "about": {"angle_deg": 0}}));
+        let ([x, y, z], m) = (face(&r["doc"], "N1"), face(&r["doc"], r["ids"][0].as_str().unwrap()));
+        assert!((m[0] - x).abs() + (m[1] + y).abs() + (m[2] - z).abs() < 1e-6, "{n}: {m:?} of {:?}", [x, y, z]);
+        let r = run(&mut s, "vessel.mirror", json!({"ids": "N1", "about": {"axial_mm": 1500}}));
+        let m = face(&r["doc"], r["ids"][0].as_str().unwrap());
+        assert!((m[0] - x).abs() + (m[1] - y).abs() + (m[2] - (3000.0 - z)).abs() < 1e-6, "{n}: {m:?} of {:?}", [x, y, z]);
+    }
+}
+
 #[test]
 fn check_finds_clashes_rings_and_seams() {
     let mut s = session_with(reference("a"));

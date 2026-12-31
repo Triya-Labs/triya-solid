@@ -55,7 +55,8 @@ about 15 minutes. (This is the same run as the recording on the release page and
 
 ## Check and save
 12. The **Checks** page lists clashes between attachments, nozzles too close to a girth seam
-    (50 mm by default) and anything that could not be placed; click a row to select it.
+    (50 mm by default), flanges or bolts that touch the vessel (with the projection that clears
+    them) and anything that could not be placed; click a row to select it.
 13. **Regenerate** (`R`; `Shift+R` rebuilds every part) builds the solid. *Join nozzles* cuts
     each nozzle into its shell; untick it for a quicker look with nozzles as separate bodies.
 14. Save with `Ctrl+S`. The design is an ordinary `.sc` file: the vessel model rides inside it,

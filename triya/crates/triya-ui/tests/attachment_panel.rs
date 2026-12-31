@@ -148,7 +148,10 @@ fn a_nozzles_rows_fit_the_panel() {
         {"op": "add", "path": "/attachments/0/projection", "value": {"from": "od", "mm": 40}},
         {"op": "add", "path": "/attachments/0/fitting", "value": {"type": "coupling", "class": 3000}}]);
     let barrel = json!([{"op": "add", "path": "/attachments/0/neck_type", "value": "heavy_barrel"}, {"op": "add", "path": "/attachments/0/neck_od_mm", "value": 400}]);
-    let cases: [(&str, serde_json::Value, &[&str]); 5] = [
+    let leaning = json!([{"op": "add", "path": "/attachments/0/frame", "value": {"type": "tilted", "tilt_deg": 30}},
+        {"op": "add", "path": "/attachments/0/lean", "value": {"side_deg": -20}}]);
+    let cases: [(&str, serde_json::Value, &[&str]); 6] = [
+        ("a leaning nozzle", leaning, &["Tilt", "along", "sideways", "34.3° from square to the wall"]),
         (
             "everything",
             full,
@@ -247,6 +250,38 @@ fn a_nozzle_added_from_the_panel_equals_one_added_over_mcp() {
     assert_eq!(edits::snap_step(&d, "E1"), 5.0);
     assert_eq!(edits::snap(47.4, 5.0), 45.0);
     assert_eq!(edits::snap(359.0, 22.5), 0.0);
+}
+
+/// The Tilt row's two fields lean any nozzle, and picking a direction starts from it again.
+#[test]
+fn the_tilt_row_leans_a_nozzle_on_every_host() {
+    use triya_vessel::model::{AttachmentKind, Frame, Lean};
+    let mut app = app_with(VESSEL_A);
+    let mut panel = VesselPanel::default();
+    let lean_of = |d: &triya_vessel::VesselDoc, id: &str| {
+        let a = d.attachment(id).unwrap();
+        let AttachmentKind::Nozzle { lean, .. } = &a.kind else { panic!("{id}") };
+        (a.frame, *lean, a.lean())
+    };
+    // On the shell a straight nozzle becomes a tilted one, which the 3D handle turns too.
+    let d = doc(&app.session);
+    let to = Lean { tilt_deg: 20.0, side_deg: 10.0 };
+    panel.run(&mut app, edits::set_lean(&d, "N1", to).unwrap()).unwrap();
+    let d = doc(&app.session);
+    assert_eq!(lean_of(&d, "N1"), (Frame::Tilted { tilt_deg: 20.0 }, Some(Lean { tilt_deg: 0.0, side_deg: 10.0 }), to));
+    assert!(edits::set_lean(&d, "N1", to).is_none(), "nothing to change");
+    panel.run(&mut app, edits::set_lean(&d, "N1", Lean::default()).unwrap()).unwrap();
+    assert_eq!(lean_of(&doc(&app.session), "N1"), (Frame::Radial, None, Lean::default()));
+    // On a head the frame stays and both angles are the lean's.
+    let on_head = d.attachments.iter().find(|a| a.frame.on_head()).unwrap();
+    let (id, frame) = (on_head.id.clone(), on_head.frame);
+    let to = Lean { tilt_deg: 15.0, side_deg: 0.0 };
+    panel.run(&mut app, edits::set_lean(&d, &id, to).unwrap()).unwrap();
+    let d = doc(&app.session);
+    assert_eq!(lean_of(&d, &id), (frame, Some(to), to));
+    // Another direction starts straight.
+    panel.run(&mut app, edits::set_frame(&d, &id, json!({"type": "head_radial_at_r", "radius_mm": 100})).unwrap()).unwrap();
+    assert_eq!(lean_of(&doc(&app.session), &id), (Frame::HeadRadialAtR { radius_mm: 100.0 }, None, Lean::default()));
 }
 
 #[test]

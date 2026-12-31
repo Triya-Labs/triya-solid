@@ -427,3 +427,186 @@ fn a_fitting_starts_at_its_tables_length() {
     assert!(start(json!({"type": "coupling", "class": 3000, "full": true}), "set_in") < row.full_length());
     assert!(close(start(json!({"type": "outlet"}), "set_on"), tables.outlet("1", "STD").unwrap().height, 0.051));
 }
+
+fn leaning(mut n: Value, tilt: f64, side: f64) -> Value {
+    n["lean"] = json!({"tilt_deg": tilt, "side_deg": side});
+    n
+}
+
+/// The angle `d` shows from `from` toward `to`, seen square to both.
+fn seen(d: V3, from: V3, to: V3) -> f64 {
+    dot(d, to).det_atan2(dot(d, from)).to_degrees()
+}
+
+#[test]
+fn a_nozzle_leans_by_the_angles_its_views_show_about_where_it_leaves_the_shell() {
+    let on = |frame: Value| nozzle_json("N1", "S1", frame, "3", "XS", json!({"from": "od", "mm": 400}));
+    // At 90° on a vertical vessel: out is +X, the offset's side +Y, the vessel's end up.
+    let (out, side, up) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);
+    for (frame, offset) in [
+        (json!({"type": "radial"}), 0.0),
+        (json!({"type": "square_to_wall"}), 0.0),
+        (json!({"type": "hillside", "offset_mm": 300}), 300.0),
+        (json!({"type": "hillside", "offset_mm": -300}), -300.0),
+    ] {
+        for (tilt, turn) in [(30.0, 0.0), (0.0, 25.0), (-40.0, 20.0), (35.0, -20.0)] {
+            let doc = doc_with(vec![leaning(on(frame.clone()), tilt, turn)], "vertical");
+            let g = resolved(&doc).remove(0);
+            let f = g.frame;
+            assert!(close(norm(f.dir), 1.0, 1e-12));
+            assert!(close(seen(f.dir, out, up), tilt, 1e-9) && close(seen(f.dir, out, side), turn, 1e-9), "{frame} {tilt}/{turn}: {:?}", f.dir);
+            // It turns about where the frame's own axis leaves the shell, which stays.
+            let x = (812.0f64.det_powi(2) - offset * offset).sqrt();
+            let p = f.at(f.s_outer);
+            assert!(norm(sub(p, [x, offset, 1500.0])) < 1e-6, "{frame} {tilt}/{turn}: {p:?}");
+            assert!(close(g.s_face - f.s_outer, 400.0, 1e-9));
+            // `s = 0` is where it is nearest the vessel's axis.
+            let d = |s: f64| f.at(s)[0].det_hypot(f.at(s)[1]);
+            assert!(d(0.0) <= d(1.0) && d(0.0) <= d(-1.0), "{frame} {tilt}/{turn}");
+        }
+    }
+    // Along the vessel only, it is the tilted nozzle; a tilted one's own tilt adds up.
+    let tilted = resolved(&doc_with(vec![on(json!({"type": "tilted", "tilt_deg": 30}))], "horizontal")).remove(0).frame;
+    for n in [leaning(on(json!({"type": "radial"})), 30.0, 0.0), leaning(on(json!({"type": "tilted", "tilt_deg": 10})), 20.0, 0.0)] {
+        let f = resolved(&doc_with(vec![n], "horizontal")).remove(0).frame;
+        assert!(norm(sub(f.dir, tilted.dir)) < 1e-12 && norm(sub(f.origin, tilted.origin)) < 1e-6, "{f:?} {tilted:?}");
+        assert!(close(f.s_inner, tilted.s_inner, 1e-6) && close(f.s_outer, tilted.s_outer, 1e-6));
+    }
+}
+
+#[test]
+fn a_head_nozzle_leans_away_from_the_axis_and_sideways() {
+    let on = |host: &str, kind: &str| {
+        json!({"id": "N1", "kind": "nozzle", "host": host, "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 90,
+            "frame": {"type": kind, "radius_mm": 300}, "nps": "3", "schedule": "XS", "projection": {"from": "od", "mm": 300}})
+    };
+    for (host, up) in [("H0", [0.0, 0.0, -1.0]), ("H1", [0.0, 0.0, 1.0])] {
+        for kind in ["parallel_to_axis", "head_radial_at_r"] {
+            let straight = resolved(&doc_with(vec![on(host, kind)], "vertical")).remove(0).frame;
+            let lean = |t: f64, s: f64| resolved(&doc_with(vec![leaning(on(host, kind), t, s)], "vertical")).remove(0).frame;
+            // 90° is +X: away from the axis.
+            let base = seen(straight.dir, up, [1.0, 0.0, 0.0]);
+            assert_eq!(kind == "parallel_to_axis", base.abs() < 1e-9);
+            for t in [35.0, -25.0] {
+                let f = lean(t, 0.0);
+                assert!(close(seen(f.dir, up, [1.0, 0.0, 0.0]), base + t, 1e-9) && f.dir[1].abs() < 1e-12, "{host} {kind} {t}: {:?}", f.dir);
+                assert!(norm(sub(f.at(f.s_outer), straight.at(straight.s_outer))) < 1e-6);
+            }
+            let f = lean(0.0, 30.0);
+            assert!(close(seen(f.dir, straight.dir, [0.0, 1.0, 0.0]), 30.0, 1e-9), "{:?}", f.dir);
+        }
+    }
+}
+
+#[test]
+fn square_to_the_wall_of_a_cone_follows_the_cone() {
+    let vessel = |cone: Value| {
+        VesselDoc::from_value(&json!({"schema": "triya.vessel/1.0", "id": "T", "elements": [
+            {"id": "S1", "kind": "cylinder", "diameter_mm": 1600, "length_mm": 1500, "thickness_mm": 12}, cone,
+            {"id": "S2", "kind": "cylinder", "length_mm": 400, "thickness_mm": 12}],
+            "attachments": [{"id": "N1", "kind": "nozzle", "host": "CO", "axial": {"ref": "host_from", "mm": 450}, "angle_deg": 60,
+                "frame": {"type": "square_to_wall"}, "nps": "4", "schedule": "STD", "projection": {"from": "od", "mm": 200}}]}))
+        .unwrap()
+    };
+    let cone = |more: Value| {
+        let mut c = json!({"id": "CO", "kind": "cone", "length_mm": 900, "diameter_large_mm": 1600, "diameter_small_mm": 900, "thickness_mm": 12});
+        c.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        c
+    };
+    for (what, more) in [("concentric", json!({})), ("eccentric", json!({"eccentric": {"flat_side_deg": 180}}))] {
+        let doc = vessel(cone(more));
+        let g = resolved(&doc).remove(0);
+        let r = eval::resolve(&doc).unwrap();
+        let host = r.station("CO").unwrap();
+        let off = nozzle::from_square_deg(&doc.global, host, &g).unwrap();
+        assert!(off < 0.01, "{what}: {off}° from square");
+        if what == "concentric" {
+            let up = seen(g.frame.dir, azimuth(&doc.global, 60.0), [0.0, 0.0, 1.0]);
+            assert!(close(up, host.wall_tilt_deg(), 1e-4) && close(up, (350.0f64 / 900.0).det_atan().to_degrees(), 1e-4), "{up}");
+        }
+    }
+}
+
+#[test]
+fn a_nozzle_that_leans_out_of_its_wall_is_refused_in_words() {
+    let why = |n: Value| {
+        let doc = doc_with(vec![n], "vertical");
+        let r = eval::resolve(&doc).unwrap();
+        nozzle::resolve(&doc, &r, &doc.attachments[0], &TableSet::embedded().unwrap()).unwrap_err().to_string()
+    };
+    let on = |frame: Value, nps: &str| nozzle_json("N1", "S1", frame, nps, "STD", json!({"from": "od", "mm": 900}));
+    // Off to the side, and leaning back over the way it came: past the wall's own slope.
+    let e = why(leaning(on(json!({"type": "hillside", "offset_mm": 700}), "3"), 0.0, -75.0));
+    assert!(e.contains("lean it less"), "{e}");
+    let e = why(leaning(on(json!({"type": "tilted", "tilt_deg": 60}), "3"), 40.0, 0.0));
+    assert!(e.contains("the most is 89"), "{e}");
+    let v = json!({"schema": "triya.vessel/1.0", "id": "T", "elements": [], "attachments": [leaning(on(json!({"type": "radial"}), "3"), 0.0, 81.0)]});
+    assert!(VesselDoc::from_value(&v).unwrap_err().to_string().contains("lean.side_deg"));
+    // A nozzle that leans no way says nothing of it.
+    let doc = doc_with(vec![on(json!({"type": "radial"}), "3")], "vertical");
+    assert!(!doc.to_value().unwrap().to_string().contains("lean"));
+}
+
+/// The check of a nozzle's end against the shell, beside the distance between the two solids.
+#[test]
+fn a_flange_or_its_bolts_at_the_shell_are_found_with_the_projection_that_clears_them() {
+    let tables = TableSet::embedded().unwrap();
+    let look_at = |flange: &str, frame: Value, mm: f64, clearance: f64| {
+        let mut n = nozzle_json("N1", "S1", frame, "4", "STD", json!({"from": "od", "mm": mm}));
+        n["flange"] = json!({"standard": "B16.5", "class": 150, "type": flange, "facing": "rf"});
+        let doc = doc_with(vec![n], "vertical");
+        let r = eval::resolve(&doc).unwrap();
+        let g = nozzle::resolve(&doc, &r, &doc.attachments[0], &tables).unwrap();
+        let shell = Solid::Cylinder { a: [0.0, 0.0, 0.0], b: [0.0, 0.0, 3000.0], r: 812.0 };
+        let f = g.flange.unwrap();
+        let (_, back) = f.ring(g.s_face);
+        let ring = distance(&shell, &Solid::Cylinder { a: g.frame.at(back), b: g.frame.at(g.s_face), r: f.od / 2.0 });
+        (crate::clear::touches(&doc, &r, &doc.attachments[0], &g, clearance), ring, g)
+    };
+    let look = |frame: Value, mm: f64, clearance: f64| look_at("wn", frame, mm, clearance);
+    let tangential = || json!({"type": "tangential"});
+    // Short: the flange's rim is in the shell, though its centre is well outside.
+    let (t, ring, g) = look(tangential(), 160.0, 0.0);
+    let t = t.expect("it touches");
+    assert!(ring < 1e-6 && t.distance_mm == 0.0 && t.element == "S1", "{t:?}");
+    assert!(g.warnings.iter().any(|w| w.contains("clears it")), "{:?}", g.warnings);
+    let clears = t.projection_mm.unwrap();
+    assert!(clears % 5.0 == 0.0 && clears > 160.0);
+    assert!(look(tangential(), clears, 0.0).0.is_none(), "{clears} does not clear it");
+    assert!(look(tangential(), clears - 6.0, 0.0).0.is_some(), "{clears} is more than it needs");
+    // A slip-on close in: its ring is clear and the nuts behind it are not.
+    let (t, ring, _) = look_at("so", json!({"type": "radial"}), 40.0, 0.0);
+    assert!(ring > 3.0 && t.as_ref().is_some_and(|t| t.part == crate::clear::End::Bolts), "{ring}: {t:?}");
+    assert!(t.unwrap().text("S1").starts_with("its flange bolts touch S1; a projection of"));
+    // The gap itself, where the ring is what is nearest (its bolts are behind it: nearer).
+    let (t, ring, _) = look(json!({"type": "radial"}), 200.0, 500.0);
+    let t = t.unwrap();
+    assert!(t.distance_mm > 0.0 && t.distance_mm < ring && ring - t.distance_mm < 90.0, "{t:?} {ring}");
+    assert!(look(json!({"type": "radial"}), 200.0, 25.0).0.is_none());
+}
+
+/// A flange can be clear of its own shell and stand against the body flange beside it.
+#[test]
+fn the_check_looks_at_every_element_and_says_when_no_length_helps() {
+    let tables = TableSet::embedded().unwrap();
+    let look = |frame: Value, host: &str, mm: f64, z: f64| {
+        let doc = VesselDoc::from_value(&json!({"schema": "triya.vessel/1.0", "id": "T", "elements": [
+            {"id": "H0", "kind": "head", "preset": "ellipsoidal_2_1", "diameter_mm": 600, "thickness_mm": 10, "straight_flange_mm": 40},
+            {"id": "S1", "kind": "cylinder", "length_mm": 600, "thickness_mm": 10},
+            {"id": "F1", "kind": "body_flange", "thickness_mm": 10, "explicit": {"od_mm": 900, "thickness_mm": 60, "bolt_circle_mm": 850, "bolt_count": 24, "bolt_hole_mm": 26,
+                "hub_od_mm": 660, "hub_len_mm": 20}},
+            {"id": "S2", "kind": "cylinder", "length_mm": 1000, "thickness_mm": 10}],
+            "attachments": [{"id": "N1", "kind": "nozzle", "host": host, "axial": {"ref": "host_from", "mm": z}, "angle_deg": 0, "frame": frame,
+                "nps": "4", "schedule": "STD", "projection": {"from": "od", "mm": mm},
+                "flange": {"standard": "B16.5", "class": 150, "type": "wn", "facing": "rf"}}]}));
+        let doc = doc.unwrap();
+        let r = eval::resolve(&doc).unwrap();
+        let g = nozzle::resolve(&doc, &r, &doc.attachments[0], &tables).unwrap();
+        crate::clear::touches(&doc, &r, &doc.attachments[0], &g, 0.0)
+    };
+    // 100 below the ring's hub, the flange (OD 230) is level with the ring (OD 900): it must clear its rim.
+    let t = look(json!({"type": "radial"}), "S1", 120.0, 520.0).expect("it touches the ring");
+    assert_eq!(t.element, "F1");
+    assert!(look(json!({"type": "radial"}), "S1", t.projection_mm.unwrap(), 520.0).is_none(), "{t:?}");
+    assert!(look(json!({"type": "radial"}), "S1", 120.0, 300.0).is_none());
+}
