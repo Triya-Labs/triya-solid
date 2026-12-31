@@ -180,35 +180,46 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
         let what = match (&g.fitting, g.hub) {
             _ if studding.is_some() => format!("studding outlet {} OD {} bore {:.1}", g.id, g.neck_od, g.neck_id()),
             (None, Some(_)) => {
-                format!("nozzle {} hub neck {} × {}, pipe {} × {:.2}", g.id, g.neck_od, g.neck_wall, g.pipe_od, (g.pipe_od - g.neck_id()) / 2.0)
+                format!(
+                    "nozzle {} hub neck {} × {}, pipe {} × {:.2}",
+                    g.id,
+                    bom::round2(g.neck_od),
+                    g.neck_wall,
+                    g.pipe_od,
+                    (g.pipe_od - g.neck_id()) / 2.0
+                )
             }
             _ => format!("nozzle {} neck {} × {}", g.id, g.neck_od, g.neck_wall),
         };
         let mut rule = "pipe table: π/4·(OD²−ID²)·length";
         // A joined share sits at the middle of the neck outside the shell.
         let share_at = g.frame.at((g.frame.s_outer + g.s_neck_end) / 2.0);
-        // The pads' shares, innermost first: (volume, closed form, thickness, outside, inside).
-        let mut pads: Vec<(Option<f64>, f64, PadGeom, f64)> = Vec::new();
+        let apart = measured.contains_key(&separate);
+        // The neck's share of a joined host, then what each pad adds to it, innermost first:
+        // (volume, closed form, plate). A nozzle kept apart is drawn without its pads; they weigh
+        // the same.
+        let mut bare = NozzleGeom { pad: None, extra_pads: Vec::new(), ..g.clone() };
+        let of = |g: &NozzleGeom| r.station(&g.host).and_then(|host| nozzle::expected_change(&doc.global, host, g, 64));
+        let plates: Vec<PadGeom> = g.pad.iter().chain(&g.extra_pads).copied().collect();
+        let built = apart || measured.contains_key(&host_body);
+        let share = if built && !(apart && plates.is_empty()) { of(&bare) } else { None };
+        let mut below = share;
+        let mut pads: Vec<(Option<f64>, f64, PadGeom)> = Vec::new();
+        for (k, p) in plates.iter().enumerate() {
+            if k == 0 {
+                bare.pad = Some(*p);
+            } else {
+                bare.extra_pads.push(*p);
+            }
+            let with = if built { of(&bare) } else { None };
+            let flat = PI / 4.0 * (p.od.det_powi(2) - g.neck_od.det_powi(2)).max(0.0) * p.thickness;
+            pads.push((with.zip(below).map(|(w, b)| w - b), flat, *p));
+            below = with;
+        }
         let (mut body, mut basis, mut volume, mut handbook, mut cog) = if let Some((v, c)) = measured.get(&separate) {
             used.insert(separate.clone());
             (Some(separate), "measured", Some(*v), Some(g.neck_volume(nozzle::separate_from(&g))), *c)
-        } else if measured.contains_key(&host_body) {
-            let host = r.station(&g.host);
-            let of = |g: &NozzleGeom| host.and_then(|host| nozzle::expected_change(&doc.global, host, g, 64));
-            // The neck alone, then what each pad adds to it.
-            let mut bare = NozzleGeom { pad: None, extra_pads: Vec::new(), ..g.clone() };
-            let share = of(&bare);
-            let mut below = share;
-            for (k, p) in g.pad.iter().chain(&g.extra_pads).enumerate() {
-                if k == 0 {
-                    bare.pad = Some(*p)
-                } else {
-                    bare.extra_pads.push(*p)
-                }
-                let with = of(&bare);
-                pads.push((with.zip(below).map(|(w, b)| w - b), 0.0, *p, g.neck_od));
-                below = with;
-            }
+        } else if built {
             if let Some(v) = below {
                 joined.entry(g.host.clone()).or_default().push((v, Some(share_at)));
             }
@@ -217,12 +228,6 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
         } else {
             (None, "not built", None, Some(g.neck_volume(g.frame.s_outer)), None)
         };
-        if pads.is_empty() {
-            pads = g.pad.iter().chain(&g.extra_pads).map(|p| (None, 0.0, *p, g.neck_od)).collect();
-        }
-        for p in &mut pads {
-            p.1 = PI / 4.0 * (p.2.od.det_powi(2) - p.3.det_powi(2)).max(0.0) * p.2.thickness;
-        }
         // A studding outlet is one piece: its body and its tapped ring.
         let ring = studding.map(|f| (bom::flange_volume(&f, g.neck_id()), nozzle::body_name(&g.id, "flange")));
         if let Some((hb, name)) = &ring {
@@ -267,16 +272,17 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
             stock,
         });
         let (material, density) = part(NozzlePart::Pad);
-        for (v, closed, p, inside) in pads {
+        for (v, closed, p) in pads {
             nozzle_items.push(Item {
                 id: g.id.clone(),
-                body: v.and(body.clone()),
-                description: format!("pad {} OD {} ID {} x {} thk", g.id, bom::round2(p.od), bom::round2(inside), p.thickness),
+                body: v.and(body.clone()).filter(|_| !apart),
+                description: format!("nozzle {} pad OD {} × {}", g.id, bom::round2(p.od), p.thickness),
                 material: material.clone(),
                 qty: 1,
                 basis: if v.is_some() { "computed" } else { "not built" },
                 volume_mm3: v,
-                handbook_mm3: Some(closed),
+                // (a pad joined to a round host is more than its flat ring)
+                handbook_mm3: if v.is_some() { None } else { Some(closed) },
                 handbook_rule: Some("flat ring: π/4·(OD²−ID²)·t".into()),
                 density,
                 cog: v.map(|_| g.frame.at(g.frame.s_outer)),

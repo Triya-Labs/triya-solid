@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
 use triya_vessel::edit::ATTACHMENT_KINDS;
-use triya_vessel::model::{Attachment, AttachmentKind, AxialRef, Frame, VesselDoc};
+use triya_vessel::model::{Attachment, AttachmentKind, AxialRef, Frame, NeckType, VesselDoc};
 
 use super::VesselPanel;
 use super::edits::{self, Action, fmt_num};
@@ -399,18 +399,35 @@ pub(super) fn pipe_sizes(app: &SolveApp) -> Vec<(String, Vec<String>)> {
 
 fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     let AttachmentKind::Nozzle {
-        nps, schedule, neck_thk_mm, flange, projection, inside_projection_mm, attach, pad, manway, service, fitting, ..
+        nps,
+        schedule,
+        neck_thk_mm,
+        flange,
+        projection,
+        inside_projection_mm,
+        attach,
+        pad,
+        manway,
+        service,
+        fitting,
+        neck_type,
+        ..
     } = &ed.a.kind
     else {
         return;
     };
-    ui.label("Pipe");
+    // A rolled neck has its own diameter and wall, under "Neck": this is what its flange goes by.
+    let rolled = *neck_type == NeckType::Rolled;
+    ui.label(if rolled { "Nominal size" } else { "Pipe" });
     ui.horizontal(|ui| {
         ui.spacing_mut().combo_width = NARROW;
         let sizes: Vec<(String, String)> = p.pipe_sizes.iter().map(|(n, _)| (n.clone(), format!("NPS {n}"))).collect();
         let opts: Vec<(&str, &str)> = sizes.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
         if let Some(n) = pick(ui, "triya_nozzle_nps", nps, &opts) {
             ed.actions.push(edits::nozzle_size(ed.doc, &ed.a.id, &n));
+        }
+        if rolled {
+            return;
         }
         let schedules: Vec<String> = p.pipe_sizes.iter().find(|(n, _)| n == nps).map(|(_, s)| s.clone()).unwrap_or_default();
         let sched_opts: Vec<(&str, &str)> = schedules.iter().map(|s| (s.as_str(), s.as_str())).collect();
@@ -437,16 +454,18 @@ fn nozzle(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
                 if let Some(s) = pick(ui, "triya_flange_std", &std, &nozzle_parts::STANDARDS) {
                     ed.actions.push(nozzle_parts::set_standard(ed.doc, p.resolved(), p.tables.as_deref(), ed.a, &s));
                 }
-                if let Some(c) = pick(ui, "triya_flange_class", &f.class.to_string(), nozzle_parts::ratings(f.standard))
+                let ratings = nozzle_parts::ratings(f.standard);
+                if !ratings.is_empty()
+                    && let Some(c) = pick(ui, "triya_flange_class", &f.class.to_string(), ratings)
                     && let Ok(c) = c.parse::<u32>()
                 {
                     ed.set(&["flange", "class"], Some(json!(c)));
                 }
+            });
+            ui.horizontal(|ui| {
                 if let Some(k) = pick(ui, "triya_flange_type", f.kind.code(), nozzle_parts::kinds(f.standard)) {
                     ed.actions.push(nozzle_parts::set_kind(ed.doc, p.resolved(), p.tables.as_deref(), ed.a, &k));
                 }
-            });
-            ui.horizontal(|ui| {
                 let facing = serde_json::to_value(f.facing).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
                 if let Some(x) = pick(ui, "triya_flange_facing", &facing, &[("rf", "RF"), ("ff", "FF"), ("rtj", "RTJ")]) {
                     ed.set(&["flange", "facing"], Some(json!(x)));

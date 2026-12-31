@@ -221,9 +221,19 @@ pub fn parse_support_table(text: &str, strict: bool) -> Result<Table<SupportRow>
 }
 
 impl TableSet {
-    /// The tables compiled into the crate (ASME B16.5, B16.47 Series A and B, EN 1092-1, B36.10M, B36.19M, head
-    /// presets, support presets).
+    /// The tables compiled into the crate (ASME B16.5, B16.47 Series A and B, EN 1092-1,
+    /// B36.10M, B36.19M, head and support presets).
     pub fn embedded() -> Result<TableSet> {
+        // Read and checked once: every vessel command asks for them.
+        static SET: std::sync::OnceLock<TableSet> = std::sync::OnceLock::new();
+        if let Some(set) = SET.get() {
+            return Ok(set.clone());
+        }
+        let set = TableSet::read_embedded()?;
+        Ok(SET.get_or_init(|| set).clone())
+    }
+
+    fn read_embedded() -> Result<TableSet> {
         Ok(TableSet {
             flanges: vec![
                 parse_flange_table(B16_5_JSON, true)?,

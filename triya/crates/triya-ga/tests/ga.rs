@@ -124,6 +124,8 @@ fn number_in(text: &str) -> Option<(&str, f64, &str)> {
 /// (`tests/parity/`, its texts). What may differ, and why:
 /// - weights (the numbers with decimals or in kg): the bodies are measured on solidcore since v0.53.0, so a
 ///   BOM row may move by up to 3 % (the 2:1 heads most) or 0.05 kg; whole millimetres must match;
+/// - a nozzle's pad is a line of its own since 2026-12-31 (it can have its own material): the
+///   golden of vessel A says so;
 /// - the BOM title: the goldens were made without a regenerate, so they say the weights are
 ///   handbook values; a GA is made from the regenerated vessel;
 /// - the sheet count: the nozzle orientation is its own sheet now (`1 OF 2`);

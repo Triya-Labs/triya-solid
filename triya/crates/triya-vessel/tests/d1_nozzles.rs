@@ -159,9 +159,7 @@ fn check_built(s: &mut Session, r: &Value, built: &str) -> Value {
     let bom = s.execute("vessel.bom", &json!({})).unwrap();
     for i in bom["items"].as_array().unwrap().iter().filter(|i| i["delta_pct"].is_number() && i["id"].as_str().is_some_and(|x| x.starts_with('N'))) {
         eprintln!("{} {} [{}]: {} kg ({} %)", i["id"], i["description"], i["material"], i["weight_kg"], i["delta_pct"]);
-        // (a pad on a shell is a little more than its flat ring)
-        let limit = if i["description"].as_str().unwrap_or("").starts_with("pad ") { 5.0 } else { 1.0 };
-        assert!(i["delta_pct"].as_f64().unwrap().abs() < limit, "{i:#}");
+        assert!(i["delta_pct"].as_f64().unwrap().abs() < 1.0, "{i:#}");
     }
     bom
 }
@@ -178,18 +176,30 @@ fn rolled_hub_studding_threaded_metric_and_custom_nozzles_build() {
         hit.unwrap_or_else(|| panic!("no `{what}` line for {id}: {:#}", bom["items"])).clone()
     };
     assert_eq!(line("N1", "neck")["material"], "SA-516 70");
-    assert_eq!(line("N1", "PN 10")["material"], "SA-105");
-    assert_eq!(line("N1", "pad")["material"], "SA-36");
+    assert_eq!(line("N1", "flange wn")["material"], "SA-105");
+    let pad = line("N1", "pad");
+    assert_eq!(pad["material"], "SA-36");
+    // On the round shell the pad is a little more than its flat ring.
+    let flat = std::f64::consts::PI / 4.0 * (810.0 * 810.0 - 610.0 * 610.0) * 12.0 * 7.85e-6;
+    let kg = pad["weight_kg"].as_f64().unwrap();
+    assert!(kg > flat && kg < 1.08 * flat, "{kg} kg, flat {flat:.2}");
     assert_eq!(line("N1", "manway cover")["material"], "SA-240 304");
-    assert!(line("N5", "PN 16")["description"].as_str().unwrap().contains("DN 100"));
     let takeoff = s.execute("vessel.mto", &json!({})).unwrap();
     for m in ["SA-516 70", "SA-105", "SA-36", "SA-240 304"] {
         assert!(takeoff["lines"].as_array().unwrap().iter().any(|l| l["material"] == m), "{m}: {:#}", takeoff["lines"]);
     }
+    for what in ["DN 600 PN 10 WN RF EN 1092-1", "DN 100 PN 16 SO RF EN 1092-1", "NPS 4 Cl 150 STUDDING OUTLET", "OD 420 x 30"] {
+        let there = takeoff["lines"].as_array().unwrap().iter().any(|l| l["description"].as_str().unwrap_or("").contains(what));
+        assert!(there, "{what}: {:#}", takeoff["lines"]);
+    }
 
     // The same nozzles as separate bodies (the browser's quick build).
     let r = s.execute("vessel.regenerate", &json!({"join_nozzles": false, "full": true})).unwrap_or_else(|e| panic!("{e}"));
-    check_built(&mut s, &r, "separate");
+    let apart = check_built(&mut s, &r, "separate");
+    // The pad is not drawn then, but it weighs what it did.
+    let again =
+        apart["items"].as_array().unwrap().iter().find(|i| i["id"] == "N1" && i["description"].as_str().unwrap_or("").contains("pad")).unwrap();
+    assert_eq!(again["weight_kg"], pad["weight_kg"], "{again:#}");
 }
 
 /// What cannot be built is refused with its reason, before any geometry.
@@ -218,7 +228,7 @@ fn nozzle_parts_that_do_not_fit_are_refused() {
         let mut s = Session::default();
         let new = s.execute("vessel.new", &json!({"doc": doc}));
         let said = match new.and_then(|_| s.execute("vessel.regenerate", &json!({}))) {
-            Ok(r) => r["warnings"].to_string() + &r["nozzles"].to_string(),
+            Ok(r) => format!("{} {}", r["warnings"], r["nozzles"]),
             Err(e) => e.to_string(),
         };
         assert!(said.contains(why), "{extra}: wanted `{why}` in: {said}");

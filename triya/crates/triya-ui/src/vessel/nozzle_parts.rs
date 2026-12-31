@@ -59,10 +59,6 @@ fn path(doc: &VesselDoc, a: &Attachment, field: &[&str]) -> Option<String> {
     Some(edits::pointer(&[&["attachments", j.as_str()], field].concat()))
 }
 
-fn word<T: serde::Serialize>(x: &T) -> String {
-    serde_json::to_value(x).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
-}
-
 /// The nozzle's geometry as it is now, if it resolves.
 fn geom(doc: &VesselDoc, r: Option<&Resolved>, tables: Option<&TableSet>, a: &Attachment) -> Option<NozzleGeom> {
     nozzle::resolve(doc, r?, a, tables?).ok()
@@ -78,23 +74,20 @@ pub fn set_standard(doc: &VesselDoc, r: Option<&Resolved>, tables: Option<&Table
     next.dims = None;
     if next.standard == FlangeStandard::Custom {
         // (a studding outlet's own dimensions are its mating flange's)
-        let now = geom(doc, r, tables, a).and_then(|g| g.flange);
-        let hub = now.filter(|g| !g.integral && g.length_through_hub > g.thickness);
-        next.dims = Some(match now {
-            Some(g) => triya_vessel::model::NozzleFlangeDims {
-                od_mm: g.od,
-                bolt_circle_mm: g.bolt_circle,
-                bolt_count: g.bolt_count,
-                bolt_hole_mm: g.mating_hole,
-                thickness_mm: g.mating_thk,
-                hub_od_mm: hub.map(|g| g.hub_od),
-                hub_len_mm: hub.map(|g| ((g.length_through_hub - g.thickness) * 100.0).round() / 100.0),
-                rf_d_mm: (g.rf_d > 0.0).then_some(g.rf_d),
-                rf_h_mm: (g.rf_d > 0.0).then_some(g.rf_h),
-                bore_mm: matches!(g.kind, FlangeKind::So | FlangeKind::Lj | FlangeKind::Sw).then_some(g.bore),
-                bolt_dia_mm: Some(g.bolt_d),
-            },
-            None => return None,
+        let g = geom(doc, r, tables, a).and_then(|g| g.flange)?;
+        let hub = Some(g).filter(|g| !g.integral && g.length_through_hub > g.thickness);
+        next.dims = Some(triya_vessel::model::NozzleFlangeDims {
+            od_mm: g.od,
+            bolt_circle_mm: g.bolt_circle,
+            bolt_count: g.bolt_count,
+            bolt_hole_mm: g.mating_hole,
+            thickness_mm: g.mating_thk,
+            hub_od_mm: hub.map(|g| g.hub_od),
+            hub_len_mm: hub.map(|g| ((g.length_through_hub - g.thickness) * 100.0).round() / 100.0),
+            rf_d_mm: (g.rf_d > 0.0).then_some(g.rf_d),
+            rf_h_mm: (g.rf_d > 0.0).then_some(g.rf_h),
+            bore_mm: matches!(g.kind, FlangeKind::So | FlangeKind::Lj | FlangeKind::Sw).then_some(g.bore),
+            bolt_dia_mm: Some(g.bolt_d),
         });
         next.class = 0;
     } else {
@@ -184,7 +177,12 @@ pub fn rows(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, a: &Attachm
         ui.label("Neck").on_hover_text("Pipe; plate rolled to any diameter; or pipe with a thicker hub at the shell that tapers to the pipe");
         ui.vertical(|ui| {
             let how = [("pipe", "Pipe"), ("rolled", "Rolled plate"), ("hub", "Pipe with a hub")];
-            if let Some(x) = pick(ui, "triya_neck_made", &word(neck_type), &how) {
+            let now = match neck_type {
+                NeckType::Rolled => "rolled",
+                NeckType::Hub => "hub",
+                _ => "pipe",
+            };
+            if let Some(x) = pick(ui, "triya_neck_made", now, &how) {
                 let tables = p.tables.clone();
                 actions.push(set_neck(doc, p.resolved(), tables.as_deref(), a, &x));
             }
