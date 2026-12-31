@@ -232,9 +232,13 @@ pub struct Global {
     pub angle_zero: AngleZero,
     #[serde(default)]
     pub angle_sense: AngleSense,
-    /// BOM default.
+    /// The plate the vessel is made of: shells, heads, pads and every part with no better answer.
     #[serde(default = "default_material")]
     pub default_material: String,
+    /// What the parts that are not plate are made of; one left out is what usually goes with the
+    /// plate (`triya-stdlib/data/materials.json`: SA-106 Gr.B pipe beside SA-516 Gr.70).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub materials: FormMaterials,
     /// Drawing note only in the beta.
     #[serde(default)]
     pub corrosion_allowance_mm: f64,
@@ -262,12 +266,38 @@ impl Default for Global {
             angle_zero: AngleZero::default(),
             angle_sense: AngleSense::default(),
             default_material: default_material(),
+            materials: FormMaterials::default(),
             corrosion_allowance_mm: 0.0,
             insulation_thickness_mm: 0.0,
             insulation_density_kg_m3: None,
             show_welds: true,
         }
     }
+}
+
+/// The vessel's materials by product form.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FormMaterials {
+    /// Nozzle necks, pipe legs, internal pipes, coils.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pipe: Option<String>,
+    /// Flanges, forged necks, couplings, body flanges, blind covers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forging: Option<String>,
+    /// Elbows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fitting: Option<String>,
+    /// Studs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bolting: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nut: Option<String>,
+    /// Heat exchanger tubes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tube: Option<String>,
+    /// Saddles, legs, brackets, platforms, ladders, clips.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structural: Option<String>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1240,8 +1270,8 @@ pub enum NeckType {
     Hub,
 }
 
-/// A nozzle's materials part by part; a part without one has the attachment's `material`, else
-/// `global.default_material`.
+/// A nozzle's materials part by part; a part without one has the attachment's `material` (or what
+/// goes with it in the part's form), else the vessel's material of that form.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NozzleMaterials {
     /// The neck, or the coupling or outlet in its place.
@@ -2257,6 +2287,9 @@ impl Global {
             within(at, "insulation_density_kg_m3", d, 0.0, 25_000.0)?;
         }
         text(at, "default_material", &self.default_material, 256)?;
+        for form in triya_stdlib::material::Form::OTHERS {
+            opt_text(at, &format!("materials.{}", form.code()), self.materials.get(form), 256)?;
+        }
         let horizontal_datum = self.datum == Datum::LeftTl;
         if horizontal_datum != (self.orientation == Orientation::Horizontal) {
             return Err(invalid(at, "datum `left_tl` is for horizontal vessels, and a horizontal vessel's datum is `left_tl`"));
@@ -2478,9 +2511,9 @@ impl Attachment {
         l
     }
 
-    /// The material of a nozzle's part, where the document names one. A neck forged with its
-    /// flange has the flange's.
-    pub fn part_material(&self, part: NozzlePart) -> Option<&str> {
+    /// The material written on a nozzle's part itself (`materials`); a neck forged with its flange
+    /// has the flange's. What a part is made of in the end: [`crate::material::of_nozzle`].
+    pub fn own_part_material(&self, part: NozzlePart) -> Option<&str> {
         let own = match &self.kind {
             AttachmentKind::Nozzle { materials: m, flange, neck_type, .. } => {
                 let forged = matches!(neck_type, NeckType::Lwn | NeckType::HeavyBarrel)
@@ -2496,7 +2529,7 @@ impl Attachment {
             }
             _ => None,
         };
-        own.or(self.material.as_ref()).map(String::as_str)
+        own.map(String::as_str)
     }
 
     pub fn validate(&self) -> Result<()> {

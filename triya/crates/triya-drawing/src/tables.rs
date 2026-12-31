@@ -7,8 +7,8 @@
 use serde_json::Value;
 use triya_stdlib::FlangeKind;
 use triya_vessel::model::{
-    AngleSense, AngleZero, Attachment, AttachmentKind, BendTurn, Facing, FlangeStandard, Frame, LongAxis, NeckType, Orientation, OutsideElbow,
-    ProjectionFrom, Rating,
+    AngleSense, AngleZero, Attachment, AttachmentKind, BendTurn, ElementKind, Facing, FlangeStandard, Frame, LongAxis, NeckType, Orientation,
+    OutsideElbow, ProjectionFrom, Rating,
 };
 use triya_vessel::nozzle::{NozzleGeom, standard_name};
 
@@ -61,6 +61,18 @@ fn opt_s(x: &Option<String>) -> String {
     x.clone().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "-".into())
 }
 
+/// What the cylinders are made of (the vessel's plate where they name nothing), each once.
+fn shell_material(m: &VesselModel) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for e in m.doc.elements.iter().filter(|e| matches!(e.kind, ElementKind::Cylinder { .. })) {
+        let mat = triya_vessel::material::of_element(&m.doc.global, e);
+        if !out.contains(&mat) {
+            out.push(mat);
+        }
+    }
+    if out.is_empty() { m.doc.global.default_material.clone() } else { out.join(" / ") }
+}
+
 /// The design-data block; weights from the document or, when it has none, the BOM's totals.
 pub fn design_data(m: &VesselModel, bom: Option<&Value>) -> Table {
     let d = &m.doc.design_data;
@@ -94,7 +106,7 @@ pub fn design_data(m: &VesselModel, bom: Option<&Value>) -> Table {
     row("PWHT", d.pwht.map_or("-".into(), |p| if p { "YES".into() } else { "NO".into() }));
     row("WIND / SEISMIC", format!("{} / {}", opt_s(&d.wind_code), opt_s(&d.seismic_code)));
     row("CAPACITY", opt(d.capacity_m3.or_else(|| total("water_m3")), " m³"));
-    row("MATERIAL (SHELL)", m.doc.global.default_material.clone());
+    row("MATERIAL (SHELL)", shell_material(m));
     if m.doc.global.insulation_thickness_mm > 0.0 {
         row("INSULATION", format!("{} mm", num(m.doc.global.insulation_thickness_mm)));
     }

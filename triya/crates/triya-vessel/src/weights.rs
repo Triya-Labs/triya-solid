@@ -40,7 +40,7 @@ use crate::eval::{Resolved, Station};
 use crate::ext::BomExtra;
 use crate::model::{Attachment, AttachmentKind, ElementKind, NeckType, NozzlePart, Orientation, Side, VesselDoc};
 use crate::nozzle::{self, NozzleGeom, PadGeom, V3, vessel_axis};
-use crate::{presets, support};
+use crate::{material, presets, support};
 
 /// Mineral wool with its cladding, a typical figure (kg/m³).
 pub const INSULATION_DENSITY: f64 = 130.0;
@@ -163,7 +163,6 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
         warnings.push("nothing is built: regenerate the vessel first (weights are handbook values only)".to_string());
     }
     let mut used: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    let material_of = |m: &Option<String>| m.clone().unwrap_or_else(|| doc.global.default_material.clone());
     let mut items: Vec<Item> = Vec::new();
     // Nozzles first: a joined one's share comes off its host's measured volume (and its moment
     // off the host's).
@@ -176,7 +175,7 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
     for a in in_turn {
         let AttachmentKind::Nozzle { nps, schedule, neck_type, flange: fl, .. } = &a.kind else { continue };
         let part = |p: NozzlePart| {
-            let material = a.part_material(p).map_or_else(|| doc.global.default_material.clone(), str::to_string);
+            let material = material::of_nozzle(&doc.global, a, p);
             let density = bom::density(&material);
             (material, density)
         };
@@ -273,7 +272,7 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
         let stock = match fl {
             Some(fl) if studding.is_some() => Stock::Flange { spec: flange_spec(nps, fl) },
             // Cut and rolled from plate; a hub neck is a forging, weighed as itself.
-            _ if *neck_type == NeckType::Rolled => Stock::Plate { thk: g.neck_wall },
+            _ if *neck_type == NeckType::Rolled || g.oval.is_some() => Stock::Plate { thk: g.neck_wall },
             _ if g.hub.is_some() => Stock::Other,
             _ => Stock::Pipe { od: g.neck_od, wall: g.neck_wall, length: (g.s_neck_end - g.s_start).max(0.0), size: Some(size) },
         };
@@ -324,7 +323,12 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
             if m.is_some() {
                 used.insert(p.name.clone());
             }
-            let (material, density) = part(NozzlePart::Neck);
+            let material = if matches!(p.stock, Stock::Other) {
+                material::of_elbow(&doc.global, a)
+            } else {
+                material::of_nozzle(&doc.global, a, NozzlePart::Neck)
+            };
+            let density = bom::density(&material);
             nozzle_items.push(Item {
                 id: g.id.clone(),
                 body: m.map(|_| p.name.clone()),
@@ -380,7 +384,7 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
     nozzles.sort_by_key(|g| place(&g.id));
     for e in &doc.elements {
         let Some(st) = r.station(&e.id) else { continue };
-        let material = material_of(&e.material);
+        let material = material::of_element(&doc.global, e);
         let density = bom::density(&material);
         let name = format!("Vessel {}", e.id);
         let shares = joined.get(&name).cloned().unwrap_or_default();
@@ -420,8 +424,6 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
     }
     items.extend(nozzle_items);
     for a in doc.attachments.iter().filter(|a| !matches!(a.kind, AttachmentKind::Nozzle { .. })) {
-        let material = material_of(&a.material);
-        let density = bom::density(&material);
         let g = match support::resolve(&doc, &r, a, &tables) {
             Ok(g) => g,
             Err(e) => {
@@ -435,10 +437,8 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
                 used.insert(p.name.clone());
             }
             // Fire-proofing is concrete and a demister pad wire mesh, whatever the vessel is.
-            let (material, density) = match bom::part_material(&p.what) {
-                Some(mat) => (mat.to_string(), bom::density(mat)),
-                None => (material.clone(), density),
-            };
+            let material = bom::part_material(&p.what).map_or_else(|| material::of_support(&doc.global, a, p), str::to_string);
+            let density = bom::density(&material);
             items.push(Item {
                 id: g.id.clone(),
                 body: m.map(|_| p.name.clone()),
@@ -464,27 +464,16 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
         Ok((details, _)) => {
             for g in details.iter().filter(|g| !replaced(&g.id)) {
                 let owner = g.id.trim_end_matches("#detail");
-                let (material, kind) = doc
-                    .attachments
-                    .iter()
-                    .find(|a| a.id == owner)
-                    .map(|a| (material_of(&a.material), a.kind.name()))
-                    .or_else(|| doc.elements.iter().find(|e| e.id == owner).map(|e| (material_of(&e.material), e.kind.name())))
-                    .unwrap_or_else(|| (doc.global.default_material.clone(), "body"));
+                let nozzle = doc.attachments.iter().find(|a| a.id == owner);
+                let element = doc.elements.iter().find(|e| e.id == owner);
+                let kind = nozzle.map(|a| a.kind.name()).or_else(|| element.map(|e| e.kind.name())).unwrap_or("body");
                 for p in &g.parts {
                     let names: Vec<String> = std::iter::once(p.name.clone()).chain((1..p.copies).map(|i| format!("{} {i}", p.name))).collect();
                     let found: Vec<(f64, Option<V3>)> = names.iter().filter_map(|n| measured.get(n).copied()).collect();
                     for n in &names {
                         used.insert(n.clone());
                     }
-                    // Studs and nuts are carbon or alloy steel bolting whatever the vessel is.
-                    let bolting = matches!(p.stock, Stock::Stud { .. } | Stock::Nut { .. }) || p.name.contains(" stud") || p.name.contains(" nut");
-                    let cover = p.name.ends_with(" cover").then(|| doc.attachments.iter().find(|a| a.id == owner)).flatten();
-                    let material = match cover.and_then(|a| a.part_material(NozzlePart::Cover)) {
-                        _ if bolting => "bolting steel".to_string(),
-                        Some(m) => m.to_string(),
-                        None => material.clone(),
-                    };
+                    let material = material::of_detail(&doc.global, nozzle, p);
                     let density = bom::density(&material);
                     let all = found.len() == names.len();
                     let stock = if p.name.ends_with(" gasket") { Stock::Gasket } else { p.stock.clone() };

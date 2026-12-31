@@ -7,6 +7,7 @@
 use serde_json::json;
 use triya_stdlib::{FlangeKind, TableSet};
 use triya_vessel::eval::Resolved;
+use triya_vessel::material;
 use triya_vessel::model::{AttachmentKind, FlangeStandard, NeckType, NozzleFlange, NozzleFlangeDims, NozzlePart, VesselDoc};
 use triya_vessel::nozzle;
 
@@ -172,7 +173,7 @@ pub(super) fn flange_size_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut 
 }
 
 /// A material for each part the nozzle has; an empty one follows the nozzle's own material, else
-/// the vessel's.
+/// the vessel's, and shows what that is.
 pub(super) fn material_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>) {
     let AttachmentKind::Nozzle { materials, flange, pad, manway, blind_cover, .. } = &ed.a.kind else { return };
     let studding = flange.as_ref().is_some_and(|f| f.kind == FlangeKind::Studding);
@@ -185,11 +186,11 @@ pub(super) fn material_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<
     ];
     let own = parts.iter().filter(|x| x.2.is_some()).count();
     let summary = match own {
-        0 => "all as the nozzle".to_string(),
+        0 => "automatic".to_string(),
         n => format!("{n} of its own"),
     };
     let id = ed.a.id.clone();
-    fold(ui, &id, "Materials", &summary, own > 0, |ui| {
+    fold(ui, &id, "Materials", &summary, true, |ui| {
         for (field, label, now, part, there) in parts {
             if !there {
                 continue;
@@ -204,13 +205,10 @@ pub(super) fn material_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<
                     NozzlePart::Cover => materials.cover = None,
                 }
             }
-            let hint = plain.part_material(part).unwrap_or(&ed.doc.global.default_material).to_string();
-            row(ui, label, "Empty: the nozzle's own material, or the vessel's", |ui| {
-                let Some(v) = p.text_field(ui, &format!("{id}/materials/{field}"), now.as_deref().unwrap_or(""), &hint, 140.0) else { return };
-                let v = v.trim();
-                if v.is_empty() && now.is_none() {
-                    return;
-                }
+            let hint = material::of_nozzle(&ed.doc.global, &plain, part);
+            row(ui, label, "Empty: the nozzle's own material, or the vessel's, in this part's form", |ui| {
+                let form = material::nozzle_form(&plain, part);
+                let Some(v) = p.material_field(ui, &format!("{id}/materials/{field}"), now.as_deref().unwrap_or(""), &hint, form) else { return };
                 let mut next = serde_json::to_value(materials).unwrap_or_else(|_| json!({}));
                 if let Some(o) = next.as_object_mut() {
                     if v.is_empty() {

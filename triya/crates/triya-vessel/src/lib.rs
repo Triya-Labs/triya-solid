@@ -33,6 +33,7 @@ pub mod emit;
 pub mod eval;
 pub mod ext;
 pub mod internals;
+pub mod material;
 pub mod model;
 pub mod mto;
 pub mod nozzle;

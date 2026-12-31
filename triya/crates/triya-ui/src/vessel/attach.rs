@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
 use triya_vessel::edit::ATTACHMENT_KINDS;
+use triya_vessel::material::{self, Form};
 use triya_vessel::model::{Attachment, AttachmentKind, AxialRef, Frame, VesselDoc};
 
 use super::VesselPanel;
@@ -363,7 +364,14 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
         } else {
             preset(p, app, ui, &mut ed);
         }
-        row(ui, "Material", "", |ui| text(p, ui, &mut ed, &["material"], a.material.as_deref(), 140.0));
+        let nozzle = matches!(a.kind, AttachmentKind::Nozzle { .. });
+        let tip = if nozzle { "For the whole nozzle: each part takes it in its own form (pipe, forging, plate)" } else { "Empty: the vessel's" };
+        row(ui, "Material", tip, |ui| {
+            let (form, usual) = if nozzle { (Form::Pipe, "as the vessel".to_string()) } else { material::usual_of_support(&doc.global, a) };
+            if let Some(m) = p.material_field(ui, &format!("{}/material", a.id), a.material.as_deref().unwrap_or(""), &usual, form) {
+                ed.set(&["material"], (!m.is_empty()).then(|| json!(m)));
+            }
+        });
         row(ui, "Description", "", |ui| text(p, ui, &mut ed, &["description"], a.description.as_deref(), 180.0));
     });
     // Everything else (a saddle's plates, a coil's pitch, …) as the attachment's own JSON.

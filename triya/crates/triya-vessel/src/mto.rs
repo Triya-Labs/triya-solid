@@ -150,8 +150,7 @@ fn shell_plates(doc: &crate::model::VesselDoc, r: &crate::eval::Resolved) -> Vec
                 .elements
                 .iter()
                 .find(|e| e.id == p.element)
-                .and_then(|e| e.material.clone())
-                .unwrap_or_else(|| doc.global.default_material.clone());
+                .map_or_else(|| doc.global.default_material.clone(), |e| crate::material::of_element(&doc.global, e));
             let mean_d = p.r_from + p.r_to - t;
             json!({"element": p.element, "ring": p.ring, "plates": p.plates, "thickness_mm": t, "material": material,
                 "width_mm": bom::round2(p.z_to - p.z_from), "length_mm": bom::round2(std::f64::consts::PI * mean_d / f64::from(p.plates.max(1)))})
@@ -320,7 +319,7 @@ mod tests {
             item(Stock::Plate { thk: 10.0 }, 1, 1e9, "SA-516"),
             item(Stock::Plate { thk: 10.0 }, 1, 1e9, "SA-516"),
             item(Stock::Plate { thk: 8.0 }, 1, 8e8, "SA-516"),
-            item(Stock::Stud { dia: 16.0, length: 90.0 }, 8, 1e5, "bolting steel"),
+            item(Stock::Stud { dia: 16.0, length: 90.0 }, 8, 1e5, "SA-193 Gr.B7"),
             item(Stock::Pipe { od: 168.3, wall: 7.11, length: 500.0, size: Some("NPS 6 sch STD".into()) }, 1, 1e6, "SA-106"),
             item(Stock::Other, 1, 1e6, "concrete"),
         ];

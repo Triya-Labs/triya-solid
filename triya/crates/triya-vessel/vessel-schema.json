@@ -2343,6 +2343,60 @@
         }
       ]
     },
+    "FormMaterials": {
+      "description": "The vessel's materials by product form.",
+      "properties": {
+        "bolting": {
+          "description": "Studs.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fitting": {
+          "description": "Elbows.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "forging": {
+          "description": "Flanges, forged necks, couplings, body flanges, blind covers.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nut": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pipe": {
+          "description": "Nozzle necks, pipe legs, internal pipes, coils.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "structural": {
+          "description": "Saddles, legs, brackets, platforms, ladders, clips.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tube": {
+          "description": "Heat exchanger tubes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Frame": {
       "description": "How an attachment's axis sits relative to the vessel (`vessel-schema.md` §4.1).",
       "oneOf": [
@@ -2539,7 +2593,7 @@
         },
         "default_material": {
           "default": "SA-516 Gr.70",
-          "description": "BOM default.",
+          "description": "The plate the vessel is made of: shells, heads, pads and every part with no better answer.",
           "type": "string"
         },
         "diameter_basis": {
@@ -2560,6 +2614,10 @@
           "description": "Nozzle projection reference when `projection.from = insulation`; also weighed in the\noperating weight (`vessel.weights`).",
           "format": "double",
           "type": "number"
+        },
+        "materials": {
+          "$ref": "#/$defs/FormMaterials",
+          "description": "What the parts that are not plate are made of; one left out is what usually goes with the\nplate (`triya-stdlib/data/materials.json`: SA-106 Gr.B pipe beside SA-516 Gr.70)."
         },
         "orientation": {
           "$ref": "#/$defs/Orientation",
@@ -3231,7 +3289,7 @@
       "type": "object"
     },
     "NozzleMaterials": {
-      "description": "A nozzle's materials part by part; a part without one has the attachment's `material`, else\n`global.default_material`.",
+      "description": "A nozzle's materials part by part; a part without one has the attachment's `material` (or what\ngoes with it in the part's form), else the vessel's material of that form.",
       "properties": {
         "cover": {
           "type": [

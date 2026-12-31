@@ -65,7 +65,8 @@ vessels and only of them.
 | `diameter_basis` | enum | `inside` (default) · `outside` | how `diameter_mm` on elements is read |
 | `angle_zero` | enum | `plant_north` (default) · `plus_x` · `plus_y` | what 0° means on the plan view |
 | `angle_sense` | enum | `clockwise_from_above` (default) · `counterclockwise_from_above` | configurable (PV Elite-style setting); shown in the UI header |
-| `default_material` | string | `"SA-516 Gr.70"` | BOM default |
+| `default_material` | string | `"SA-516 Gr.70"` | the vessel's plate: shells, heads, skirt, pads and every part with no better answer |
+| `materials` | object | `{}` | the other forms, each optional: `{pipe, forging, fitting, bolting, nut, tube, structural}`; one left out is what usually goes with the plate (`triya-stdlib/data/materials.json` `companions`: SA-106 Gr.B, SA-105, SA-234 WPB, SA-193 Gr.B7, SA-194 Gr.2H, SA-179 and SA-36 beside SA-516 Gr.70). A plate the library does not know stands for every form but bolting |
 | `corrosion_allowance_mm` | number | 0 | drawing note only in the beta |
 | `insulation_thickness_mm` | number | 0 | nozzle projection reference when `projection.from = insulation`; weighed in the operating weight (Plan-2 G.1) |
 | `insulation_density_kg_m3` | number? | 130 | the insulation's density for the operating weight (mineral wool with cladding) |
@@ -205,7 +206,10 @@ How the frames are read (T3.3, `triya-vessel/src/nozzle.rs`):
   (`vessel.attachment.add` picks it). No flange, fitting, elbow or internals. The outline of the neck, the pad and the
   cover is an ellipse whose half axes differ by the same amount as the opening's.
 - `materials {neck, flange, pad, cover}` name a part's material where it is not the attachment's
-  `material` (else `global.default_material`). A neck forged with its flange has the flange's.
+  `material`. That one is for the whole nozzle, each part in its own form (`SA-312 TP316L` gives an SA-182 F316L
+  flange and an SA-240 316L pad); without it a part has the vessel's material of its form: pipe necks `pipe`, forged
+  and hub necks, couplings, flanges and blinds `forging`, elbows `fitting`, rolled and elliptical necks and pads the
+  plate. A neck forged with its flange has the flange's.
 
 - Flanges (T3.4) are their own body (`Vessel <id> flange`), the B16.5/B16.47 row's section
   revolved about the nozzle axis with its bolt holes (straddling the centrelines). `projection`

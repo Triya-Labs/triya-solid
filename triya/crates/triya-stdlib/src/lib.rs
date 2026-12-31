@@ -17,6 +17,7 @@
 pub mod fittings;
 pub mod flange;
 pub mod head;
+pub mod material;
 pub mod pipe;
 pub mod support;
 pub mod tables;

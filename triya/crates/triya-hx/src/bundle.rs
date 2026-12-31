@@ -39,6 +39,7 @@ use triya_shapes::tubesheet::{self as ts, Arrangement, Edit, HalfPlane, HoleKind
 use triya_vessel::bom::Stock;
 use triya_vessel::emit::{CommandCall, Seg};
 use triya_vessel::eval::Resolved;
+use triya_vessel::material::{self, Form};
 use triya_vessel::model::{AttachmentKind, Side, VesselDoc};
 use triya_vessel::support::{Part, SupportGeom, body_name, rect};
 
@@ -1328,7 +1329,9 @@ fn kg(v: f64, material: &str) -> f64 {
 /// their holes), sealing strips, impingement plates, dummy tubes.
 pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
     let mat = doc.global.default_material.clone();
-    let tube_mat = hx.tubes.material.clone().unwrap_or_else(|| mat.clone());
+    let form = |f: Form| material::of_form(&doc.global, f);
+    let tube_mat = hx.tubes.material.clone().filter(|m| !m.trim().is_empty()).unwrap_or_else(|| form(Form::Tube));
+    let rod_mat = form(Form::Structural);
     let (z0, z1) = b.z_tubes;
     let ro = b.od / 2.0;
     let ri = (ro - b.wall).max(0.0);
@@ -1412,8 +1415,8 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
             qty: c.tie_rods,
             length_mm: Some(len),
             volume_mm3: v,
-            weight_kg: kg(v, &mat),
-            material: mat.clone(),
+            weight_kg: kg(v, &rod_mat),
+            material: rod_mat.clone(),
             cog: {
                 let (u, w) = hole_mean(b, |h| h.kind == HoleKind::TieRod);
                 world(b.run.0 + len / 2.0, u, w)
@@ -1441,8 +1444,8 @@ pub fn bom(b: &Bundle, hx: &Hx, doc: &VesselDoc) -> Vec<BomLine> {
                 qty: pieces * c.tie_rods,
                 length_mm: Some(total / f64::from(pieces)),
                 volume_mm3: v,
-                weight_kg: kg(v, &mat),
-                material: mat.clone(),
+                weight_kg: kg(v, &tube_mat),
+                material: tube_mat.clone(),
                 cog: {
                     let (u, w) = hole_mean(b, |h| h.kind == HoleKind::TieRod);
                     world((b.run.0 + from) / 2.0, u, w)
