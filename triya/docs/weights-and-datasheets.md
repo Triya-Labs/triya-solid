@@ -23,8 +23,9 @@ BOM's `handbook_kg` column, where it has one), `delta_pct`, `cog_mm` (model coor
 the axis: x, y on a vertical vessel; y, z on a horizontal one) and `unplaced_kg` (weight without a
 centre: parts not built).
 
-- **Joined nozzles**: a joined nozzle's share (`vessel.bom`'s computed volume) is centred at the
-  middle of its neck outside the shell; its host's centre is the host body's less that share.
+- **Joined nozzles**: a joined nozzle's neck weighs its own metal, as when it is kept apart, and
+  its pads what they add; both are centred at the middle of the neck outside the shell. Its host
+  is the measured body less that: the hole in the shell is the shell's.
 - **Contents** (`design_data.contents`): `[{name?, density_kg_m3, level_mm?, side?}]`, from the
   bottom up, each filling from the one below to its own level. A vertical vessel's level is from
   the datum; a horizontal vessel's is above the inside bottom of its largest shell (the liquid is

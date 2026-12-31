@@ -162,6 +162,10 @@ fn write_samples() {
             let from = if a["projection"]["from"] == "insulation" { "insulation" } else { "od" };
             a["projection"] = json!({"from": from, "mm": mm});
         }
+        if value["global"]["orientation"] == "horizontal" {
+            // The references put 0° on the side; a horizontal vessel's nozzles stand on top.
+            value["global"]["angle_zero"] = json!("plant_north");
+        }
         if id == "vessel-b" {
             // Reference B's manway leaves its Klöpper head along the head's normal; the sample's
             // is parallel to the axis, as a datasheet would have it.

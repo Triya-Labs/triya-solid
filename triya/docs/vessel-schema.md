@@ -349,9 +349,11 @@ drawn dashed on the GA.
   lay given fields over defaults (the neighbour's thickness and the inherited diameter; a 4 in
   Sch 40 nozzle with a B16.5 Cl 150 WN RF flange, 200 from the OD; supports from the `OD<mm>`
   presets of the host, keeping that `size_key`; saddles in pairs at 20 % of the TL–TL from each
-  TL). `vessel.datum` changes the datum and rewrites `axial.mm` of every datum-referenced
+  TL). A nozzle added without `axial`, `angle_deg` or `frame` takes the first place on its host
+  clear of the other nozzles (round the shell, then along it; along the top of a horizontal vessel). `vessel.datum` changes the datum and rewrites `axial.mm` of every datum-referenced
   attachment so it stays put (`keep_positions: false` keeps the numbers instead).
-  `vessel.bom.export {format: csv|json, path?}` writes the BOM. Without `index`/`before`/`after`,
+  `vessel.bom.export {format: csv|json, path?}` writes the BOM. The ribbon's buttons for commands
+  that need a file or a choice are `<command>.start`: the app window asks for it. Without `index`/`before`/`after`,
   `vessel.element.add` puts a head or flat cover at the open end (the top, then the bottom) and
   anything else before a closing head; an element that becomes the bottom one gets its
   neighbour's diameter, as nothing below it is left to inherit from (the Vessel panel's move and

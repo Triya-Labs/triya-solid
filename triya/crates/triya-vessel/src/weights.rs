@@ -5,7 +5,8 @@
 //!
 //! Every BOM line ([`collect`]) carries its weight (the measured body × the material's density)
 //! and its centre of gravity (the body's centre of mass as `inspect.measure` reports it; a joined
-//! nozzle's share at the middle of its neck outside the shell, and its host's less that share;
+//! nozzle's neck by its own metal, at the middle of its neck outside the shell, and its host by
+//! what the body has besides: the hole is the host's loss;
 //! an exchanger's bundle parts from their layout). The cases ([`cases`]) add them up:
 //! - **empty**: every part built;
 //! - **operating**: empty + the insulation (`global.insulation_thickness_mm` over the outside of
@@ -195,15 +196,13 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
         // A joined share sits at the middle of the neck outside the shell.
         let share_at = g.frame.at((g.frame.s_outer + g.s_neck_end) / 2.0);
         let apart = measured.contains_key(&separate);
-        // The neck's share of a joined host, then what each pad adds to it, innermost first:
-        // (volume, closed form, plate). A nozzle kept apart is drawn without its pads; they weigh
-        // the same.
+        // What each pad adds to the host, innermost first: (volume, closed form, plate). A nozzle
+        // kept apart is drawn without its pads; they weigh the same.
         let mut bare = NozzleGeom { pad: None, extra_pads: Vec::new(), ..g.clone() };
         let of = |g: &NozzleGeom| r.station(&g.host).and_then(|host| nozzle::expected_change(&doc.global, host, g, 64));
         let plates: Vec<PadGeom> = g.pad.iter().chain(&g.extra_pads).copied().collect();
         let built = apart || measured.contains_key(&host_body);
-        let share = if built && !(apart && plates.is_empty()) { of(&bare) } else { None };
-        let mut below = share;
+        let mut below = if built && !plates.is_empty() { of(&bare) } else { None };
         let mut pads: Vec<(Option<f64>, f64, PadGeom)> = Vec::new();
         for (k, p) in plates.iter().enumerate() {
             if k == 0 {
@@ -220,11 +219,11 @@ pub fn collect(s: &mut Session) -> solidcraft_engine::Result<Collected> {
             used.insert(separate.clone());
             (Some(separate), "measured", Some(*v), Some(g.neck_volume(nozzle::separate_from(&g))), *c)
         } else if built {
-            if let Some(v) = below {
-                joined.entry(g.host.clone()).or_default().push((v, Some(share_at)));
-            }
-            rule = "pipe table, joined: neck − bore through the wall";
-            (Some(host_body), "computed", share, None, Some(share_at))
+            // The neck's own metal, as when it stands apart: the hole it needs is the host's loss.
+            let neck = g.neck_volume(nozzle::separate_from(&g));
+            let v = neck + pads.iter().filter_map(|p| p.0).sum::<f64>();
+            joined.entry(g.host.clone()).or_default().push((v, Some(share_at)));
+            (Some(host_body), "computed", Some(neck), None, Some(share_at))
         } else {
             (None, "not built", None, Some(g.neck_volume(g.frame.s_outer)), None)
         };

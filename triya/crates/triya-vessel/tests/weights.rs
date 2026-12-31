@@ -54,6 +54,31 @@ fn cylinder(horizontal: bool) -> Value {
     doc
 }
 
+/// A joined nozzle weighs what it weighs apart, however wide and thin its neck (a manhole's was
+/// below zero, the hole in the shell taken off it), and the total is the body's.
+#[test]
+fn a_joined_neck_weighs_its_own_metal() {
+    let doc: Value = serde_json::from_str(include_str!("../samples/air-receiver.json")).unwrap();
+    let necks = |join: bool| {
+        let mut s = session(doc.clone(), join);
+        let b = s.execute("vessel.bom", &json!({})).unwrap();
+        let items = b["items"].as_array().unwrap().clone();
+        let total: f64 = items.iter().filter_map(|i| i["weight_kg"].as_f64()).sum();
+        let necks: Vec<(String, f64)> = items
+            .iter()
+            .filter(|i| i["description"].as_str().is_some_and(|d| d.contains(" neck ")))
+            .map(|i| (i["id"].as_str().unwrap().to_string(), num(&i["weight_kg"])))
+            .collect();
+        (necks, total)
+    };
+    let ((joined, together), (apart, separate)) = (necks(true), necks(false));
+    assert!(joined.iter().any(|(id, _)| id == "M1") && joined.len() == apart.len(), "{joined:?} {apart:?}");
+    for ((id, a), (_, b)) in joined.iter().zip(&apart) {
+        assert!(*a > 0.0 && (a - b).abs() <= 0.05 * b, "{id}: {a} kg joined, {b} kg apart");
+    }
+    assert!((together - separate).abs() <= 0.01 * separate, "{together} kg, {separate} kg");
+}
+
 #[test]
 fn weight_cases_are_within_two_percent_of_the_handbook() {
     for v in ["a", "b", "c", "column", "drum"] {

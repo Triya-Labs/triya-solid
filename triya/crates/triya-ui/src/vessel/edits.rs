@@ -36,6 +36,7 @@ pub fn changes_model(id: &str) -> bool {
             | "vessel.template.new"
             | "vessel.sample.open"
             | "hx.new"
+            | "hx.set"
             | "vessel.element.add"
             | "vessel.attachment.add"
             | "vessel.support.add"
@@ -58,13 +59,33 @@ pub fn show_welds(on: bool) -> Action {
 }
 
 const SHOW_WELDS: &str = "/global/show_welds";
+const UNITS: &str = "/units";
 
-/// The change is only to what the 3D view draws beside the solid ([`show_welds`]): no
-/// regeneration is owed.
+/// The change is only to what the 3D view draws beside the solid ([`show_welds`]) or to the unit
+/// lengths are shown in: no regeneration is owed.
 pub fn display_only(a: &Action) -> bool {
     a.id == "vessel.set"
         && a.params.as_object().is_some_and(|o| o.len() == 1)
-        && a.params["patch"].as_array().is_some_and(|ops| !ops.is_empty() && ops.iter().all(|op| op["path"] == SHOW_WELDS))
+        && a.params["patch"].as_array().is_some_and(|ops| !ops.is_empty() && ops.iter().all(|op| op["path"] == SHOW_WELDS || op["path"] == UNITS))
+}
+
+/// Why `a` would leave a nozzle that can't be placed (a size or class no table has, an elevation off
+/// its host). `vessel.set` stores such a document, and no regeneration then builds any of it, so
+/// the workspace refuses the edit instead. A nozzle that was already like that is not held against
+/// it: the edit may be on its way to mend it.
+pub fn refusal(doc: &VesselDoc, tables: &TableSet, a: &Action) -> Option<String> {
+    let patch = a.params.get("patch").filter(|_| a.id == "vessel.set")?;
+    // (What does not apply or read is the command's own error.)
+    let after = VesselDoc::from_value(&triya_vessel::patch::apply(&doc.to_value().ok()?, patch).ok()?).ok()?;
+    let r = triya_vessel::eval::resolve(&after).ok()?;
+    let before = triya_vessel::eval::resolve(doc).ok();
+    let is_nozzle = |x: &&Attachment| matches!(x.kind, AttachmentKind::Nozzle { .. });
+    after.attachments.iter().filter(is_nozzle).find_map(|x| {
+        let why = nozzle::resolve(&after, &r, x, tables).err()?;
+        let old = doc.attachments.iter().find(|o| o.id == x.id);
+        let was_bad = old.zip(before.as_ref()).is_some_and(|(o, r)| nozzle::resolve(doc, r, o, tables).is_err());
+        (!was_bad).then(|| format!("Not changed: {} could not be built. {why}", x.mark.as_deref().unwrap_or(&x.id)))
+    })
 }
 
 /// A JSON pointer from plain segments.
@@ -81,8 +102,14 @@ fn attachment_index(doc: &VesselDoc, id: &str) -> Option<usize> {
 }
 
 /// Set (or, with `None`, clear) a field of an element: `field` may be nested (`["base_ring",
-/// "od_mm"]`).
+/// "od_mm"]`). In an exchanger a size the whole exchanger is made from (the shell's diameter, the
+/// tubes' length, a tubesheet's thickness) is set on the exchanger, and every part follows.
 pub fn element_field(doc: &VesselDoc, id: &str, field: &[&str], value: Option<Value>) -> Option<Action> {
+    if let ([name], Some(mm)) = (field, value.as_ref().and_then(Value::as_f64))
+        && let Some(fields) = triya_hx::commands::size_fields(doc, id, name, mm)
+    {
+        return Some(Action { id: "hx.set", params: json!({ "fields": fields }) });
+    }
     let i = element_index(doc, id)?.to_string();
     let mut segs = vec!["elements", i.as_str()];
     segs.extend_from_slice(field);

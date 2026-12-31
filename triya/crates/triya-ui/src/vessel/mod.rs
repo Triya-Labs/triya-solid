@@ -200,8 +200,12 @@ pub struct VesselPanel {
     only_looked_at: bool,
     /// The vessel's overall length and diameter when the view last framed it.
     framed: Option<(f64, f64)>,
-    /// The part of the viewport the docks leave free (last frame).
-    view_rect: Option<egui::Rect>,
+    /// Frames left in which the view is brought to frame the vessel ([`view3d::FRAMING`]).
+    framing: u8,
+    /// The design revision last seen: a message about another one is out of date.
+    seen_revision: u64,
+    /// Delete was pressed on the selected part ([`Self::raw_input_hook`]).
+    delete_asked: bool,
 }
 
 impl Default for VesselPanel {
@@ -264,7 +268,9 @@ impl Default for VesselPanel {
             fit_pending: false,
             only_looked_at: false,
             framed: None,
-            view_rect: None,
+            framing: 0,
+            seen_revision: 0,
+            delete_asked: false,
         }
     }
 }
@@ -286,6 +292,13 @@ impl VesselPanel {
             return;
         }
         self.synced_revision = Some(app.session.revision);
+        self.regen.design_changed(app);
+        if self.seen_revision != app.session.revision {
+            // The design moved on (an undo, another command): what was refused before is history.
+            self.seen_revision = app.session.revision;
+            self.error = None;
+            self.regen.failed = false;
+        }
         let has = app.session.doc.metadata.get(triya_vessel::commands::METADATA_KEY).is_some();
         let loaded = if has { triya_vessel::storage::load(&app.session).ok() } else { None };
         self.storage = loaded.as_ref().map(|l| (l.store.name().to_string(), l.legacy, l.migrated_from));
@@ -396,10 +409,16 @@ impl VesselPanel {
                 Some(v)
             }
             Err(e) => {
-                self.error = Some(e);
+                self.fail(app, e);
                 None
             }
         }
+    }
+
+    /// Say why something did not happen, until the design changes.
+    fn fail(&mut self, app: &SolveApp, why: String) {
+        self.seen_revision = app.session.revision;
+        self.error = Some(why);
     }
 
     /// The commands the widgets queued this frame (for tests); running them is [`Self::flush`].
@@ -411,6 +430,10 @@ impl VesselPanel {
     pub fn flush(&mut self, app: &mut SolveApp) {
         for a in self.take_queued() {
             let id = a.id;
+            if let Some(why) = self.doc.as_ref().and_then(|d| edits::refusal(d, self.tables.as_deref()?, &a)) {
+                self.fail(app, why);
+                break;
+            }
             let Some(v) = self.run(app, a) else { break };
             self.after(id, &v);
             if id == "vessel.inspect" {
@@ -687,14 +710,14 @@ impl VesselPanel {
 
     /// Frame the vessel after it was started, or when its size changed by more than a fifth
     /// since the view last framed it (a stack edit grew it out of the view).
-    fn frame_if_grown(&mut self, app: &mut SolveApp) {
+    fn frame_if_grown(&mut self) {
         let Some(r) = self.resolved() else { return };
         let size = (r.z_max - r.z_min, r.stations.iter().map(|s| 2.0 * (s.r_from.max(s.r_to) + s.thickness)).fold(0.0, f64::max));
         let changed = |a: f64, b: f64| (a - b).abs() > 0.2 * b.max(1.0);
         let grown = self.framed.is_none_or(|(l, d)| changed(size.0, l) || changed(size.1, d));
         if std::mem::take(&mut self.fit_pending) || grown {
             self.framed = Some(size);
-            view3d::frame(self, app);
+            self.framing = view3d::FRAMING;
         }
     }
 
@@ -731,22 +754,103 @@ impl VesselPanel {
                     );
                     app.set_status(msg.clone(), false);
                     self.note = Some(msg);
-                    self.frame_if_grown(app);
+                    self.frame_if_grown();
                     self.error = None;
                 }
-                regen::Finished::Failed(e) => self.error = Some(e),
+                regen::Finished::Failed(e) => self.fail(app, e),
                 regen::Finished::Stopped => self.note = Some("The design changed, so the regeneration was stopped.".into()),
             }
         }
     }
 
-    /// Call from the shell's `raw_input_hook`, before the app's: while the Schedule page is open and
-    /// no text field has the keyboard, a paste (Ctrl+V) is the nozzle table for the paste box.
+    /// The part Delete takes away: the vessel part picked in the 3D view, else the one selected in
+    /// the workspace. Nothing while something else is picked in the view (a sketch, another body).
+    fn to_delete(&self, app: &SolveApp) -> Option<String> {
+        let doc = self.doc.as_ref()?;
+        let has = |id: &str| doc.element(id).is_some() || doc.attachments.iter().any(|a| a.id == id);
+        if !app.session.selection.is_empty() {
+            return attach::selected_body(app).and_then(|b| owner_of(&b).map(str::to_string)).filter(|id| has(id));
+        }
+        match self.focus {
+            Focus::Attachment => self.selected_attachment.clone(),
+            Focus::Element => self.selected_element.clone(),
+            Focus::Vessel => None,
+        }
+        .filter(|id| has(id))
+    }
+
+    fn take_delete(&mut self, app: &mut SolveApp) {
+        if !std::mem::take(&mut self.delete_asked) || self.place.is_some() {
+            return;
+        }
+        let (Some(id), Some(doc)) = (self.to_delete(app), self.doc.clone()) else { return };
+        let action = if doc.element(&id).is_some() {
+            if doc.elements.len() < 2 {
+                self.fail(app, format!("{id} is the vessel's only element"));
+                return;
+            }
+            edits::delete_element(&doc, self.resolved(), &id)
+        } else {
+            edits::delete_attachment_by_id(Some(&doc), &id)
+        };
+        if action.is_some() {
+            app.session.selection.clear();
+            app.set_status(format!("{id} deleted (Undo brings it back)"), false);
+        }
+        self.queue(action);
+    }
+
+    /// Do what a ribbon button left to this window ([`triya_vessel::commands::window::Ask`]).
+    fn take_asked(&mut self, app: &mut SolveApp) {
+        use triya_vessel::commands::window::{self, Ask};
+        while let Some(ask) = window::take_ask() {
+            if self.doc.is_none() {
+                continue;
+            }
+            match ask {
+                Ask::ExportBom => self.export_bom(app),
+                Ask::ExportMto => self.export_mto(app, "xlsx"),
+                Ask::ExportDatasheet => self.export_datasheet(app, "xlsx"),
+                Ask::ExportStep => self.export_step(app),
+                Ask::ExportDrawing => drawing::export_as(self, app, "pdf"),
+                Ask::Place => self.place = Some(view3d::PlaceTool::new("nozzle")),
+                Ask::Weights => self.open_page(Page::Weights),
+                Ask::Datum => {
+                    self.select_vessel();
+                    self.open_page(Page::Inspector);
+                    self.note = Some("Pick the datum below: every elevation is measured from it.".into());
+                }
+                Ask::AddAttachment => {
+                    // (a skirt or a tubesheet takes no nozzle: the command picks a shell then)
+                    let takes = |id: &String| self.resolved().and_then(|r| r.station(id)).is_some_and(|st| st.takes().is_some());
+                    let host = self.selected_element.clone().filter(takes);
+                    self.queue(Some(edits::add_attachment("nozzle", host.as_deref())));
+                }
+            }
+        }
+    }
+
+    fn open_page(&mut self, page: Page) {
+        self.page = page;
+        self.hide_inspector = false;
+    }
+
+    /// Call from the shell's `raw_input_hook`, before the app's: Delete on a part selected here
+    /// deletes that part (upstream's Delete Face would cut into the generated solid, which the next
+    /// regeneration puts back); and while the Schedule page is open and no text field has the
+    /// keyboard, a paste (Ctrl+V) is the nozzle table for the paste box.
     /// Since v0.55 upstream's clipboard shortcuts take every such paste for the design's own
     /// clipboard (`edit_clipboard::handle`), so the panel takes it out of the input first.
     pub fn raw_input_hook(&mut self, app: &SolveApp, ctx: &egui::Context, raw: &mut egui::RawInput) {
-        let active = app.ui.tab == triya_vessel::commands::TAB && !app.home.open && self.page == Page::Schedule && self.doc.is_some();
+        let active = app.ui.tab == triya_vessel::commands::TAB && !app.home.open && self.doc.is_some();
         if !active || ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        if self.to_delete(app).is_some() && raw.events.iter().any(is_delete) {
+            raw.events.retain(|e| !is_delete(e));
+            self.delete_asked = true;
+        }
+        if self.page != Page::Schedule {
             return;
         }
         let Some(text) = raw.events.iter().find_map(|e| if let egui::Event::Paste(s) = e { Some(s.clone()) } else { None }) else {
@@ -778,6 +882,8 @@ impl VesselPanel {
         }
         self.was_active = true;
         self.sync(app);
+        self.take_delete(app);
+        self.take_asked(app);
         workspace::show(self, app, ctx);
         let started = !self.queued.is_empty();
         self.flush(app);
@@ -889,6 +995,10 @@ impl VesselPanel {
             ui.label(RichText::new(crate::about_text()).color(Tokens::get().text_dim).size(11.0));
         }
     }
+}
+
+fn is_delete(e: &egui::Event) -> bool {
+    matches!(e, egui::Event::Key { key: egui::Key::Delete, pressed: true, modifiers, .. } if modifiers.is_none())
 }
 
 /// Upstream's note that the design holds the data of a plugin that is not installed, for the

@@ -1543,6 +1543,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                 Section::Recovery => "home.recovery_hint",
                 Section::Export => "home.export_hint",
             })
+            .replace("SolidCraft", crate::toolbar::app_name().0) // Modified by Triya Solid: product name from the shell
             .into(),
         error: app.status.as_ref().filter(|(_, _, error)| *error).map(|(message, _, _)| {
             if let Some(text) = crate::prefs::import_limit_notice(app) {

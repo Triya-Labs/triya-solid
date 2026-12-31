@@ -27,15 +27,26 @@ fn find<'a>(doc: &'a Value, list: &str, id: &str) -> &'a Value {
 
 #[test]
 fn every_vessel_command_is_on_a_vessel_panel() {
-    // (`vessel.regenerate` builds before it returns, for scripts: the ribbon's button is
-    // `vessel.regenerate.start`, which leaves it to the window.)
-    for spec in triya_vessel::COMMANDS.iter().filter(|c| c.id != "vessel.regenerate") {
+    // (A command with a `.start` beside it is a script's: it builds before it returns, or needs
+    // to be told a file or a choice. The ribbon's button is the `.start`, left to the window.)
+    let script = |id: &str| triya_vessel::COMMANDS.iter().any(|c| c.id.strip_suffix(".start") == Some(id));
+    for spec in triya_vessel::COMMANDS.iter().filter(|c| script(c.id)) {
+        assert!(spec.tab.is_empty(), "{} and its .start would both be on the ribbon", spec.id);
+    }
+    for spec in triya_vessel::COMMANDS.iter().filter(|c| !script(c.id)) {
         assert_eq!(spec.tab, TAB, "{}", spec.id);
         assert!(PANELS.contains(&spec.panel), "{} is on panel {}", spec.id, spec.panel);
     }
     // The ribbon's six groups of the plan: new vessel, elements, attachments, supports,
     // regenerate, export BOM — each a command.
-    for id in ["vessel.new", "vessel.element.add", "vessel.attachment.add", "vessel.support.add", "vessel.regenerate.start", "vessel.bom.export"] {
+    for id in [
+        "vessel.new",
+        "vessel.element.add",
+        "vessel.attachment.add.start",
+        "vessel.support.add",
+        "vessel.regenerate.start",
+        "vessel.bom.export.start",
+    ] {
         assert!(triya_vessel::COMMANDS.iter().any(|c| c.id == id), "{id}");
     }
 }
@@ -92,15 +103,53 @@ fn add_nozzle_from_the_ribbon_is_a_plain_attachment() {
             "projection": {"from": "od", "mm": 200.0}, "inside_projection_mm": 0.0, "attach": "set_in",
         })
     );
-    // On a head: axial, from the centreline.
+    // On a head: parallel to the axis, here round the nozzle in its centre.
     let r = run(&mut s, "vessel.attachment.add", json!({"attachment": {"host": "E3", "nps": "2"}}));
     let n = find(&r["doc"], "attachments", r["id"].as_str().unwrap());
-    assert_eq!(n["frame"], json!({"type": "parallel_to_axis", "radius_mm": 0.0}));
+    assert_eq!(n["frame"], json!({"type": "parallel_to_axis", "radius_mm": 225.0}));
     assert_eq!(n["projection"], json!({"from": "od", "mm": 200.0}));
     // The stored nozzle places: inspect resolves it.
     let i = run(&mut s, "vessel.inspect", json!({}));
     let placed = i["nozzles"].as_array().unwrap().iter().find(|n| n["id"] == "N4").unwrap();
     assert!(placed.get("error").is_none() || placed["error"].is_null(), "{placed}");
+}
+
+/// Nozzles added one after another without a place each get one of their own, on a shell, along a
+/// horizontal vessel's top and on a head.
+#[test]
+fn nozzles_added_without_a_place_do_not_run_into_each_other() {
+    for (text, host) in [
+        (include_str!("reference/vessel-c.json"), "E2"),
+        (include_str!("reference/vessel-b.json"), "E2"),
+        (include_str!("reference/vessel-c.json"), "E3"),
+    ] {
+        let mut s = session_with(text);
+        let mut places = Vec::new();
+        for _ in 0..3 {
+            let r = run(&mut s, "vessel.attachment.add", json!({"attachment": {"kind": "nozzle", "host": host}}));
+            let n = find(&r["doc"], "attachments", r["id"].as_str().unwrap()).clone();
+            places.push(json!([n["axial"]["mm"], n["angle_deg"], n["frame"]]).to_string());
+        }
+        let mut unique = places.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), 3, "{host}: {places:?}");
+        // One that is given a place keeps it.
+        let r = run(&mut s, "vessel.attachment.add", json!({"attachment": {"kind": "nozzle", "host": host, "angle_deg": 0.0}}));
+        assert_eq!(find(&r["doc"], "attachments", r["id"].as_str().unwrap())["angle_deg"], 0.0);
+    }
+}
+
+/// Vessel A's stiffening ring runs round the middle of E3, where a nozzle nobody placed would start.
+#[test]
+fn a_nozzle_added_without_a_place_stands_clear_of_a_stiffening_ring() {
+    let mut s = session_with(include_str!("reference/vessel-a.json"));
+    let r = run(&mut s, "vessel.attachment.add", json!({"attachment": {"kind": "nozzle", "host": "E3"}}));
+    let mm = |id: &str| find(&r["doc"], "attachments", id)["axial"]["mm"].as_f64().unwrap();
+    let ring = find(&r["doc"], "attachments", "R1");
+    assert_eq!((ring["host"].as_str(), ring["axial"]["ref"].as_str()), (Some("E3"), Some("host_from")));
+    let (nozzle, ring) = (mm(r["id"].as_str().unwrap()), mm("R1"));
+    assert!((nozzle - ring).abs() > 150.0, "nozzle at {nozzle}, ring at {ring}");
 }
 
 #[test]

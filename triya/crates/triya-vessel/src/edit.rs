@@ -17,8 +17,8 @@ use solidcraft_engine::{EngineError, Session};
 
 use crate::commands::{load, store};
 use crate::eval::{Resolved, Seat, Station};
-use crate::model::{Attachment, AttachmentKind, Element, ElementKind, Orientation, VesselDoc};
-use crate::{eval, presets};
+use crate::model::{Attachment, AttachmentKind, Element, ElementKind, Frame, Orientation, VesselDoc};
+use crate::{eval, nozzle, presets};
 
 /// At most this many fields in a given `element` / `attachment` object.
 const MAX_FIELDS: usize = 64;
@@ -507,13 +507,78 @@ pub(crate) fn resolved(doc: &VesselDoc) -> solidcraft_engine::Result<Resolved> {
     Ok(eval::resolve(doc)?)
 }
 
-fn attachment_add(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+/// Clear distance a new nozzle keeps from the pads and flanges of the others.
+const ROOM: f64 = 50.0;
+
+/// Move the new nozzle `a` to the first place on its host clear of the vessel's other nozzles and
+/// of the host's stiffening rings,
+/// starting where it is: round the shell at mid-length (a horizontal vessel: along its top), then
+/// at other lengths; on a head the centre, then round it, from half the radius. It stays where it is
+/// when nothing is free.
+fn free_place(doc: &VesselDoc, r: &Resolved, tables: &triya_stdlib::TableSet, a: &mut Attachment, own_projection: bool) {
+    let Some(st) = r.station(&a.host) else { return };
+    let reach = |g: &nozzle::NozzleGeom| g.footprint_r().max(g.flange.as_ref().map_or(0.0, |f| f.od / 2.0));
+    let others: Vec<_> = doc
+        .attachments
+        .iter()
+        .filter(|x| matches!(x.kind, AttachmentKind::Nozzle { .. }))
+        .filter_map(|x| nozzle::resolve(doc, r, x, tables).ok())
+        .map(|g| (g.frame.at(g.frame.s_outer), reach(&g)))
+        .collect();
+    let rings: Vec<f64> = doc
+        .attachments
+        .iter()
+        .filter(|x| x.host == a.host && matches!(x.kind, AttachmentKind::StiffeningRing { .. }))
+        .map(|x| crate::support::axial_z(x, st))
+        .collect();
+    let mut places: Vec<Attachment> = vec![a.clone()];
+    let at = |mm: f64, deg: f64, frame: Frame| {
+        let mut b = a.clone();
+        (b.axial.mm, b.angle_deg, b.frame) = (mm, deg, frame);
+        b
+    };
+    let round = (0..8).map(|k| 45.0 * f64::from(k));
+    if st.takes() == Some(Seat::Head) {
+        let radius = st.r_from.max(st.r_to);
+        let rings = [0.5, 0.65, 0.35].map(|k| (radius * k).round());
+        places.extend(rings.iter().flat_map(|r| round.clone().map(|deg| at(a.axial.mm, deg, Frame::ParallelToAxis { radius_mm: *r }))));
+    } else {
+        let length = st.z_to - st.z_from;
+        let along = [0.5, 0.35, 0.65, 0.2, 0.8].map(|k| (length * k).round());
+        if doc.global.orientation == Orientation::Horizontal {
+            places.extend(along.iter().map(|mm| at(*mm, 0.0, a.frame)));
+        }
+        places.extend(along.iter().flat_map(|mm| round.clone().map(|deg| at(*mm, deg, a.frame))));
+    }
+    let clear = places.into_iter().find_map(|mut b| {
+        if !own_projection {
+            let fit = nozzle::start_projection(doc, r, &b, tables);
+            if let AttachmentKind::Nozzle { projection, .. } = &mut b.kind {
+                *projection = fit;
+            }
+        }
+        let g = nozzle::resolve(doc, r, &b, tables).ok()?;
+        let root = g.frame.at(g.frame.s_outer);
+        let clear_of_rings = b.frame.on_head() || rings.iter().all(|z| (crate::support::axial_z(&b, st) - z).abs() >= reach(&g) + ROOM);
+        (clear_of_rings && others.iter().all(|(o, near)| nozzle::norm(nozzle::sub(root, *o)) >= near + reach(&g) + ROOM)).then_some(b)
+    });
+    if let Some(b) = clear {
+        *a = b;
+    }
+}
+
+pub(crate) fn attachment_add(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     let cmd = "vessel.attachment.add";
     let (mut doc, generated) = load(s)?;
     let given = p.get("attachment");
     let kind = given.and_then(|g| g.get("kind")).and_then(Value::as_str).or_else(|| str_(p, "kind")).unwrap_or("nozzle").to_string();
     let r = resolved(&doc)?;
-    let a = make_attachment(cmd, s, &doc, &r, &kind, given)?;
+    let mut a = make_attachment(cmd, s, &doc, &r, &kind, given)?;
+    // A nozzle nobody placed goes where there is room, not into the one already in the middle.
+    if kind == "nozzle" && !["axial", "angle_deg", "frame"].iter().any(|k| given.is_some_and(|g| g.get(k).is_some())) {
+        let own_projection = given.is_some_and(|g| g.get("projection").is_some());
+        free_place(&doc, &r, &presets::tables(s)?, &mut a, own_projection);
+    }
     let id = a.id.clone();
     doc.attachments.push(a);
     store(s, &doc, &generated)?;
@@ -583,7 +648,7 @@ fn support_add(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     Ok(json!({"doc": doc.to_value()?, "id": ids.first(), "ids": ids}))
 }
 
-fn datum(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+pub(crate) fn datum(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     let cmd = "vessel.datum";
     let (mut doc, generated) = load(s)?;
     let before = resolved(&doc)?;
@@ -654,7 +719,7 @@ pub fn bom_csv(bom: &Value) -> String {
     out
 }
 
-fn bom_export(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+pub(crate) fn bom_export(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     let cmd = "vessel.bom.export";
     let format = str_(p, "format").unwrap_or("csv");
     let bom = crate::commands::bom_cmd(s, &json!({}))?;
@@ -699,8 +764,7 @@ pub(crate) mod specs {
              flange) → doc, ids: [first flange, second flange, new cylinder], pair_mm, moved: [attachment ids now on the new cylinder], \
              warnings",
         );
-    pub const ATTACHMENT_ADD: CommandSpec = CommandSpec::new("vessel.attachment.add", "Add Nozzle or Attachment", attachment_add)
-        .at(TAB, "INSERT")
+    pub const ATTACHMENT_ADD: CommandSpec = CommandSpec::new("vessel.attachment.add", "Add Nozzle or Attachment by Data", attachment_add)
         .icon("vessel_attachment_add")
         .enabled(has_vessel)
         .doc_only()
@@ -721,17 +785,13 @@ pub(crate) mod specs {
              attachment.axial is given; default true) → doc, id, ids",
         );
     pub const DATUM: CommandSpec =
-        CommandSpec::new("vessel.datum", "Change Datum", datum).at(TAB, "MODIFY").icon("vessel_datum").enabled(has_vessel).doc_only().params(
+        CommandSpec::new("vessel.datum", "Change Datum by Data", datum).icon("vessel_datum").enabled(has_vessel).doc_only().params(
             "datum?: bottom_tl|bottom_seam|skirt_base|plant_elevation|left_tl; plant_elevation_mm?: number; keep_positions?: bool (default \
              true: attachments measured from the datum get their `axial.mm` rewritten so they stay where they are) → doc, shift_mm (how far \
              every elevation moved), moved: [ids]",
         );
-    pub const BOM_EXPORT: CommandSpec = CommandSpec::new("vessel.bom.export", "Export BOM", bom_export)
-        .at(TAB, "INSPECT")
-        .icon("vessel_bom_export")
-        .noundo()
-        .enabled(has_vessel)
-        .params(
+    pub const BOM_EXPORT: CommandSpec =
+        CommandSpec::new("vessel.bom.export", "Export BOM to a File", bom_export).icon("vessel_bom_export").noundo().enabled(has_vessel).params(
             "format?: csv|json (default csv); path?: where to write it (desktop path; in the browser `/downloads/<name>` becomes a download) \
              → path, filename, bytes | text, filename; warnings (as vessel.bom: regenerate first for measured weights)",
         );

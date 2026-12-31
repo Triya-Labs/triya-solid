@@ -166,7 +166,7 @@
   ],
   "global": {
     "angle_sense": "clockwise_from_above",
-    "angle_zero": "plus_y",
+    "angle_zero": "plant_north",
     "corrosion_allowance_mm": 0.0,
     "datum": "left_tl",
     "default_material": "SA-516 Gr.70",
