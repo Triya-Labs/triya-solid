@@ -1732,3 +1732,106 @@ def wedge():
     slope = [f(-14, -9, 22), f(14, -9, 22), f(14, 17, 0), f(-14, 17, 0)]
     side = [f(14, -16, 0), f(14, -16, 22), f(14, -9, 22), f(14, 17, 0)]
     return [poly(q, True, None, r) for q, r in ((top, 'a1'), (slope, 'a2'), (side, 'a3'))] + [poly(q, True, 'line') for q in (top, slope, side)]
+
+# ---- added for SolidCraft v0.78 ------------------------------------------------------------------
+
+def drag_active():
+    """Only the component being edited moves, its neighbours stay."""
+    return _drag_flat((1,))
+
+
+def drag_scope_active():
+    return _drag_model((1,))
+
+
+def _rounded_block(tangent):
+    """A block with one rounded upright edge; `tangent(x)` draws the line where the round meets a flat."""
+    r = [(14 * math.cos(math.radians(a)), 14 * math.sin(math.radians(a))) for a in range(0, 91, 10)]
+    top = [iso(-14, -14, 14), iso(14, -14, 14)] + [iso(x, y, 14) for x, y in r] + [iso(-14, 14, 14)]
+    foot = [iso(-14, 14, -14)] + [iso(x, y, -14) for x, y in reversed(r)] + [iso(14, -14, -14)]
+    out = [poly([top[0], top[1]] + foot[::-1] + [top[-1]], True, 'line', None, W), poly(top[1:], stroke='line', width=3.2)]
+    for x, y in ((14, 0), (0, 14)):
+        (sx, y0), (_, y1) = iso(x, y, 14), iso(x, y, -14)
+        out += tangent(sx, y0, y1)
+    return out
+
+
+def style_visible_tangents():
+    """Lines where a round meets the flats, as strong as the other edges."""
+    return _rounded_block(lambda x, y0, y1: [line(x, y0, x, y1, 'line', 3.2)])
+
+
+def style_faint_tangents():
+    return _rounded_block(lambda x, y0, y1: dashed(x, y0 + 4, x, y1 - 2, 2.6, 4, 'line', 1.9))
+
+
+def style_sharp_edges():
+    return _rounded_block(lambda x, y0, y1: [])
+
+
+def tspline_split_lengthwise():
+    """One square of the sheet cut in two along its length."""
+    return _quilt() + [poly([(32, 9.3), (54.7, 9.3), (54.7, 32), (32, 32)], True, None, 'a1'), line(32, 7, 32, 57, 'line', 3.4), line(7, 32, 57, 32, 'line', 3.4),
+                       line(44.5, 7, 44.5, 32, 'a3', 4.4)]
+
+
+def tspline_split_crosswise():
+    """One square of the sheet cut in two across."""
+    return _quilt() + [poly([(32, 9.3), (54.7, 9.3), (54.7, 32), (32, 32)], True, None, 'a1'), line(32, 7, 32, 57, 'line', 3.4), line(7, 32, 57, 32, 'line', 3.4),
+                       line(32, 19.5, 57, 19.5, 'a3', 4.4)]
+
+
+# The corners of each side of a cube, z up, its front to the lower left as the view cube shows it.
+_SIDES = {
+    'top': ((-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)), 'bottom': ((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1)),
+    'front': ((-1, 1, -1), (1, 1, -1), (1, 1, 1), (-1, 1, 1)), 'back': ((-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)),
+    'right': ((1, -1, -1), (1, 1, -1), (1, 1, 1), (1, -1, 1)), 'left': ((-1, -1, -1), (-1, 1, -1), (-1, 1, 1), (-1, -1, 1)),
+}
+
+
+def _view_cube(side):
+    """A cube with the side the camera looks at in the accent; one that faces away is seen through the cube."""
+    s = 15.0
+    quad = [iso(x * s, y * s, z * s) for x, y, z in _SIDES[side]]
+    if side in ('top', 'front', 'right'):
+        paint = {'top': 'p1', 'front': 'p2', 'right': 'p3'}
+        paint[side] = 'a2'
+        return block(-s, -s, -s, s, s, s, 1, 32, 32, paint['top'], paint['front'], paint['right'], 'line', 3.4) + [poly(quad, True, 'a3', None, 4)]
+    a, b, g, f, e, d = (iso(x * s, y * s, z * s) for x, y, z in ((-1, -1, 1), (1, -1, 1), (1, -1, -1), (1, 1, -1), (-1, 1, -1), (-1, 1, 1)))
+    c = iso(s, s, s)
+    return [poly([a, b, g, f, e, d], True, None, 'p1'), poly(quad, True, 'a3', 'a2', 4), poly([a, b, g, f, e, d], True, 'line', None, 3.4),
+            poly([d, c, b], stroke='line', width=2.4), poly([c, f], stroke='line', width=2.4)]
+
+
+def view_top():
+    return _view_cube('top')
+
+
+def view_bottom():
+    return _view_cube('bottom')
+
+
+def view_front():
+    return _view_cube('front')
+
+
+def view_back():
+    return _view_cube('back')
+
+
+def view_left():
+    return _view_cube('left')
+
+
+def view_right():
+    return _view_cube('right')
+
+
+def view_iso():
+    """The cube seen on its corner, that corner marked."""
+    return block(-15, -15, -15, 15, 15, 15, 1, 32, 32, 'a1', 'a2', 'p2', 'line', 3.4) + [dot(32, 17 + 15, 5, 'a3')]
+
+
+def weld_check():
+    """The weld's section with a magnifier that ticks it off."""
+    return weld() + badge('zoom-check', 'br', 'a3', 34.0)

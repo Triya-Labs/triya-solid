@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
+// Copied from SolidCraft v0.78.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors).
 //! A compute worker of its own for history commands evaluated ahead of the page: undo and redo,
 //! the history marker, features suppressed, reordered or deleted, parameters changed
 //! (`deferred.rs` in the UI crate, [`solidcraft_engine::browser_ahead`]). The desktop computes

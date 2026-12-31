@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>View back</title>
+  <path d="M32 2L57.98 17L57.98 47L32 62L6.02 47L6.02 17Z" fill="#e2e8ef"/>
+  <path d="M32 32L57.98 47L57.98 17L32 2Z" fill="#328bd3" stroke="#236ead" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 2L57.98 17L57.98 47L32 62L6.02 47L6.02 17Z" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6.02 17L32 32L57.98 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 32L32 62" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -89,7 +89,7 @@ fn page_links_the_manifest_icons_and_triya_binary() {
 #[test]
 fn egui_images_come_from_the_same_drawing() {
     let img = triya_ui::icons::mark_image(48).unwrap();
-    assert_eq!(img.size, [48, 48]);
+    assert_eq!(img.resolution(), [48, 48]);
     assert!(triya_ui::icons::window_icon(0).is_none());
     assert_eq!(triya_ui::icons::window_icon(64).unwrap().rgba.len(), 64 * 64 * 4);
 }

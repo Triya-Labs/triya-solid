@@ -92,3 +92,11 @@ an upstream release fixes a crash or data loss we can reproduce.
 New in what an upgrade must check: upstream's new workflow files are left out of the repository
 (`patches/PATCHES.md` "Left out"), because a workflow on main runs, and the nightly ones bill the
 owner's Blacksmith account.
+
+## Amendment 6, 2026-12-31 — v0.78.0 (base of 0.4.0-beta)
+The owner (Shubham, 2026-12-31), with 0.3.0-beta live and tagged, asked for the next release on
+upstream's current version: v0.78.0 (`318a441`, 23,341 commits after v0.69.1). Same procedure as
+amendment 5, with v0.69.1 as the merge base. The base for the seam whitelist, the patches and the
+round-trip job is now v0.78.0. Designs saved from now on are `solidcraft/108` and open in SolidCraft
+v0.78.0 and later; designs saved by 0.3.0-beta open unchanged (`plugin_data.rs`, a design saved by the
+live version). Two seams went (rows 36 and 47: upstream now does what they did), one came (row 52).

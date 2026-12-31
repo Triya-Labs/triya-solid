@@ -8,7 +8,10 @@
 //! cut into dashes here; hatching is left out (upstream's section views hatch themselves).
 
 use cad_geom::det::DetMath as _;
+use cad_geom::prelude::*;
 use serde_json::{Value, json};
+use solidcraft_engine::kernel::api::Vec2;
+use solidcraft_engine::sketch::{CurveKind, Sketch, SketchError};
 use solidcraft_engine::{EngineError, Session};
 use triya_drawing::model::{Layer, LineStyle, P2};
 use triya_drawing::plot::{Align, Plotter};
@@ -25,6 +28,9 @@ pub struct Text {
 /// A sans face's capital height as a share of its size: what turns `triya-drawing`'s text
 /// heights (font sizes) into upstream's cap heights.
 pub const CAP: f64 = 0.72;
+
+/// Ends closer than this are one point, as in `sketch.line`.
+const CONNECT_TOL: f64 = 1e-6;
 
 /// What a plot drew.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -248,7 +254,7 @@ impl Strokes {
         if !(self.polylines.is_empty() && self.arcs.is_empty() && self.circles.is_empty()) {
             let r = crate::call(s, "drawing.sketch.create", json!({"owner": owner, "name": name}))?;
             let id = crate::text(&r, "sketch").ok_or_else(|| EngineError::Other("drawing.sketch.create gave no sketch".into()))?;
-            let drawn = self.draw_curves(s);
+            let drawn = self.draw_curves(s, &id);
             let finished = crate::call(s, "sketch.finish", json!({}));
             drawn?;
             finished?;
@@ -294,26 +300,69 @@ impl Strokes {
         Ok(made)
     }
 
-    fn draw_curves(&self, s: &mut Session) -> solidcraft_engine::Result<()> {
+    /// The curves, added to sheet sketch `id` as one change of the drawing: the curves and ids that
+    /// `sketch.line`, `sketch.circle.center` and `sketch.arc.center_point` give one by one with
+    /// `connect` off, checked and solved by the same code. One by one, each curve checks and solves
+    /// the whole sketch again (an exchanger's 2,600 curves took 26 s).
+    fn draw_curves(&self, s: &mut Session, id: &str) -> solidcraft_engine::Result<()> {
+        let cmd = "vessel.ga.update";
+        let wrong = |why: String| EngineError::Other(format!("{cmd}: {why}"));
+        let id = solidcraft_engine::doc::ids::decode(id).ok_or_else(|| wrong(format!("no sheet sketch {id}")))?;
+        let design = s.doc.clone();
+        let record = s.drawing(cmd)?.sheet_sketch(id).cloned().ok_or_else(|| wrong(format!("the drawing has no sketch {id}")))?;
+        let mut sketch = record.sketch.clone();
+        self.add_to(&mut sketch).map_err(|e| wrong(e.to_string()))?;
+        s.edit_drawing(cmd, |d| {
+            d.edit_sheet_sketch(&design, id, |sk| {
+                *sk = sketch;
+                Ok(())
+            })?;
+            Ok(())
+        })
+    }
+
+    fn add_to(&self, sketch: &mut Sketch) -> Result<(), SketchError> {
+        let at = |p: P2| Vec2::new(round(p.x), round(p.y));
         for l in &self.polylines {
             let closed = l.len() > 3 && l.first().zip(l.last()).is_some_and(|(a, b)| a.dist(*b) <= 1e-6);
-            let pts: Vec<Value> = if closed { l[..l.len() - 1].iter().map(|p| xy(*p)).collect() } else { l.iter().map(|p| xy(*p)).collect() };
-            crate::call(s, "sketch.line", json!({"points": pts, "closed": closed, "infer": false, "connect": false}))?;
+            let pts: Vec<Vec2> = l.iter().take(l.len() - usize::from(closed)).map(|p| at(*p)).collect();
+            // The sketch's own index of each point drawn so far: the next line starts on it.
+            let mut drawn: Vec<Option<usize>> = vec![None; pts.len()];
+            for (i, p) in pts.iter().enumerate().take(if closed { pts.len() } else { pts.len().saturating_sub(1) }) {
+                let j = (i + 1) % pts.len();
+                let (Some(q), Some(a), Some(b)) = (pts.get(j), drawn.get(i).copied(), drawn.get(j).copied()) else { continue };
+                if p.dist(*q) < CONNECT_TOL {
+                    return Err(SketchError::Invalid("zero-length line".into()));
+                }
+                let c = sketch.add_line(*p, *q, a, b, None)?;
+                if let Some(CurveKind::Line { a, b }) = sketch.curves.get(c).map(|c| c.kind.clone()) {
+                    for (k, point) in [(i, a), (j, b)] {
+                        if let Some(slot) = drawn.get_mut(k) {
+                            *slot = Some(point);
+                        }
+                    }
+                }
+            }
         }
         for (c, r, a, b) in &self.arcs {
-            let p = |t: f64| P2::new(c.x + r * t.det_cos(), c.y + r * t.det_sin());
             let mut sweep = (b - a).to_degrees();
             while sweep <= 0.0 {
                 sweep += 360.0;
             }
+            let centre = at(*c);
             if sweep >= 359.999 {
-                crate::call(s, "sketch.circle.center", json!({"center": xy(*c), "radius": round(*r), "connect": false}))?;
+                sketch.add_circle(centre, round(*r), None, None)?;
             } else {
-                crate::call(s, "sketch.arc.center_point", json!({"center": xy(*c), "start": xy(p(*a)), "sweep": round(sweep), "connect": false}))?;
+                let start = at(P2::new(c.x + r * a.det_cos(), c.y + r * a.det_sin()));
+                let end = centre + Vec2::from_angle((start - centre).angle() + round(sweep).to_radians()) * start.dist(centre);
+                let id = sketch.fresh("a")?;
+                let first = sketch.add_point(start, Some(&format!("{id}.start")))?;
+                let last = sketch.add_point(end, Some(&format!("{id}.end")))?;
+                sketch.add_arc(centre, start, end, [None, Some(first), Some(last)], Some(&id))?;
             }
         }
         for (c, r) in &self.circles {
-            crate::call(s, "sketch.circle.center", json!({"center": xy(*c), "radius": round(*r), "connect": false}))?;
+            sketch.add_circle(at(*c), round(*r), None, None)?;
         }
         Ok(())
     }
@@ -342,5 +391,48 @@ mod tests {
         p.set_layer(Layer::Frame);
         p.polyline(&[P2::new(0.0, 0.0), P2::new(1.0, 0.0), P2::new(1.0, 1.0)], true);
         assert_eq!(p.out.polylines.last().map(Vec::len), Some(4));
+    }
+
+    /// Curves drawn as one change are the ones the sketch commands draw one by one.
+    #[test]
+    fn curves_drawn_together_are_those_the_sketch_commands_draw() {
+        use solidcraft_engine_app as _; // installs the command families
+        let p = |x: f64, y: f64| P2::new(x, y);
+        let strokes = Strokes {
+            polylines: vec![
+                vec![p(10.0, 10.0), p(40.0, 10.0)],
+                vec![p(10.0, 20.0), p(40.0, 20.00049), p(40.0, 50.0), p(10.0, 20.0)],
+                vec![p(0.0, 0.0), p(5.0, 5.0), p(9.0, 1.0)],
+            ],
+            arcs: vec![(p(100.0, 80.0), 12.5, 0.3, 2.0), (p(100.0, 80.0), 9.0, 5.0, 1.0), (p(60.0, 60.0), 4.0, 0.0, std::f64::consts::TAU)],
+            circles: vec![(p(150.0, 90.0), 19.05), (p(0.0, 0.0), 3.0)],
+            texts: Vec::new(),
+        };
+        let run = |s: &mut Session, cmd: &str, params: Value| s.execute(cmd, &params).unwrap();
+        let mut s = Session::default();
+        run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10}));
+        let sheet = run(&mut s, "drawing.create", json!({}))["sheets"][0]["id"].as_str().unwrap().to_string();
+        let made = strokes.draw(&mut s, &sheet, "together", &sheet).unwrap();
+        let other = run(&mut s, "drawing.sketch.create", json!({"owner": sheet, "name": "one by one"}))["sketch"].as_str().unwrap().to_string();
+        let line = |s: &mut Session, pts: Value, closed: bool| {
+            run(s, "sketch.line", json!({"points": pts, "closed": closed, "infer": false, "connect": false}))
+        };
+        line(&mut s, json!([[10, 10], [40, 10]]), false);
+        line(&mut s, json!([[10, 20], [40, 20], [40, 50]]), true);
+        line(&mut s, json!([[0, 0], [5, 5], [9, 1]]), false);
+        for (c, r, a, b) in &strokes.arcs[..2] {
+            let start = xy(p(c.x + r * a.det_cos(), c.y + r * a.det_sin()));
+            let sweep = round((b - a).to_degrees().rem_euclid(360.0));
+            run(&mut s, "sketch.arc.center_point", json!({"center": xy(*c), "start": start, "sweep": sweep, "connect": false}));
+        }
+        for (c, r) in [([60.0, 60.0], 4.0), ([150.0, 90.0], 19.05), ([0.0, 0.0], 3.0)] {
+            run(&mut s, "sketch.circle.center", json!({"center": c, "radius": r, "connect": false}));
+        }
+        run(&mut s, "sketch.finish", json!({}));
+        let d = s.drawing("test").unwrap();
+        let sketch = |id: &str| d.sheet_sketch(solidcraft_engine::doc::ids::decode(id).unwrap()).unwrap().sketch.clone();
+        let (together, one_by_one) = (sketch(&made[0].1), sketch(&other));
+        assert_eq!(together.curves.len(), 1 + 3 + 2 + 2 + 3);
+        assert_eq!(together, one_by_one);
     }
 }

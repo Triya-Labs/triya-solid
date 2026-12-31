@@ -26,12 +26,13 @@ solidcore = ["solidcraft-engine/solidcore", "solidcraft-engine-app/solidcore", "
 # The profiler (diagnostics.profile); it records nothing until asked.
 profile = ["solidcraft-engine/profile"]
 # Convert Mesh's Standard method and its Repair option.
-mesh-convert = ["solidcraft-engine/mesh-convert"]
+mesh-convert = ["solidcraft-engine/mesh-convert", "solidcraft-ui-egui/mesh-convert"]
 # FreeCAD, Rhino, OpenUSD and IGES bodies as exact shapes.
-cadir = ["solidcraft-engine/cadir"]
+cadir = ["solidcraft-engine/cadir", "solidcraft-ui-egui/cadir"]
 
 [dependencies]
-solidcraft-engine = { workspace = true }
+# plugins: the app loads plugins (the workspace dependency leaves them off since v0.78).
+solidcraft-engine = { workspace = true, features = ["plugins"] }
 # The command families upstream keeps in crates of their own (`install`, before the first lookup).
 solidcraft-engine-app = { workspace = true }
 solidcraft-ui-egui = { workspace = true }
@@ -48,3 +49,7 @@ serde_json = { workspace = true }
 log = { workspace = true }
 rfd = { workspace = true }
 getrandom = "0.3"
+
+[build-dependencies]
+# The model cache's key (apps/solidcraft-cli/evaluation_source.rs).
+sha2 = { workspace = true }

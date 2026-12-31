@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Triya Solid contributors
-// Copied from SolidCraft v0.69.1 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Modified by Triya Solid: the app's files are triya-web*, its library is triya_web; it runs vessel regenerations too.
+// Copied from SolidCraft v0.78.0 apps/solidcraft-web (MIT OR Apache-2.0, © SolidCraft contributors). Modified by Triya Solid: the app's files are triya-web*, its library is triya_web; it runs vessel regenerations too.
 //! The Forms compute worker: the app's own wasm, run in a dedicated worker.
 //!
 //! `compute-worker.js` loads the page's wasm-bindgen script and instantiates the page's compiled
@@ -11,6 +11,7 @@
 use solidcraft_engine::forms_prototype::BrowserTransform;
 use solidcraft_engine::forms_prototype::validation::BrowserCheck;
 use solidcraft_ui_egui::forms_prototype::BrowserPreview;
+use solidcraft_ui_egui::preview::BrowserGearPreview;
 use std::cell::Cell;
 use triya_web::{Kind, MAX_REFUSAL, cut, frame, frame_bytes, read, stage};
 use wasm_bindgen::{JsCast, closure::Closure};
@@ -66,6 +67,7 @@ pub(crate) fn start() -> bool {
                 Kind::Check => (Kind::Checked, BrowserCheck::run(input).map_err(|error| error.to_string())?),
                 Kind::Preview => (Kind::Previewed, BrowserPreview::run(input)?),
                 Kind::Transform => (Kind::Transformed, BrowserTransform::run(input).map_err(|error| error.to_string())?),
+                Kind::Gear => (Kind::GearPreviewed, BrowserGearPreview::run(input)?),
                 Kind::Ahead => (Kind::Aheaded, mirror.answer(input).map_err(|error| error.to_string())?),
                 Kind::Vessel => vessel(&mut vessels, id, input),
                 _ => return Err("unexpected Form CAD worker request".into()),

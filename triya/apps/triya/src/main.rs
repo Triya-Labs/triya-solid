@@ -19,6 +19,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
+#[allow(dead_code)] // `Wake::set` is for upstream's own window runner; this shell runs on eframe
 #[path = "../../../../apps/solidcraft/src/control_server.rs"]
 mod control_server;
 
@@ -74,11 +75,17 @@ impl eframe::App for App {
     }
 }
 
+/// The patterns a file dialog lists `ext` by, with a Creo file's versions (`plate.prt.3`). The macOS
+/// dialog takes extensions, not patterns, and goes by a name's last one.
+fn dialog_patterns(ext: &str) -> Vec<String> {
+    if cfg!(target_os = "macos") { io::dialog_last_extensions(ext) } else { io::dialog_patterns(ext) }
+}
+
 /// Each extension in lower and upper case (Linux dialogs match case), as upstream's shell does.
 fn case_variants(exts: &[&str]) -> Vec<String> {
     let mut all: Vec<String> = Vec::new();
     for e in exts {
-        for v in [e.to_ascii_lowercase(), e.to_ascii_uppercase()] {
+        for v in dialog_patterns(e).iter().flat_map(|p| [p.to_ascii_lowercase(), p.to_ascii_uppercase()]) {
             if !all.contains(&v) {
                 all.push(v);
             }
@@ -195,11 +202,12 @@ fn main() -> eframe::Result {
     if let Err(e) = triya_ui::register() {
         let _ = writeln!(std::io::stderr(), "{}: {e}", triya_brand::APP_NAME);
     }
-    // Upstream's start sequence (apps/solidcraft, v0.69): the build stamp, the kernel's fix set, each design's own
-    // "Certify geometry" setting, the STEP import store, the plugin compile cache, the message
-    // catalogs, the look's tables (icons, glyphs, built-in themes, before preferences are read),
+    // Upstream's start sequence (apps/solidcraft, v0.78): the build stamp, the model
+    // cache's key, the kernel's fix set, each design's own "Certify geometry" setting, the STEP
+    // import store, the plugin compile cache, the message catalogs, the look's tables (icons, glyphs, built-in themes, before preferences are read),
     // the workspace tabs and the navigation slots.
     solidcraft_engine::io::set_source_commit(env!("SOLIDCRAFT_COMMIT"));
+    solidcraft_engine::io::set_evaluation_source(env!("SOLIDCRAFT_EVALUATION_SOURCE"));
     solidcraft_ui_egui::help::set_build(env!("SOLIDCRAFT_SHORT_COMMIT"), env!("SOLIDCRAFT_BUILD_DATE"));
     solidcraft_engine::kernel::start();
     solidcraft_engine::kernel::rigor::follow_designs();
@@ -219,24 +227,12 @@ fn main() -> eframe::Result {
             solidcraft_engine::crash::install(dir, build)
         })
         .unwrap_or_default();
-    let wake_hook = control_server::Wake::default();
     let options = eframe::NativeOptions {
         viewport: viewport(),
         depth_buffer: DEPTH_BITS,
         stencil_buffer: STENCIL_BITS,
         multisampling: MSAA,
         persistence_path: settings_dir().map(|d| d.join("app.ron")),
-        // As upstream (#743): the control channel gets the event loop's proxy, so a request runs a
-        // logic pass at once instead of waiting for a frame.
-        event_loop_ready: Some(Box::new({
-            let wake_hook = wake_hook.clone();
-            move |proxy| {
-                let proxy = proxy.clone();
-                wake_hook.set(move || {
-                    let _ = proxy.send_event(eframe::UserEvent::RunLogicNow { viewport_id: egui::ViewportId::ROOT });
-                });
-            }
-        })),
         ..Default::default()
     };
     let result = eframe::run_native(
@@ -252,14 +248,18 @@ fn main() -> eframe::Result {
             app.custom_titlebar = false;
             // A new install starts on Triya's light theme; saved preferences load unchanged.
             triya_ui::load_prefs_or_defaults(&mut app, cc.storage.and_then(|s| solidcraft_ui_egui::prefs::stored(|k| s.get_string(k))));
+            app.msaa_at_setup = Some(app.preferences.msaa);
             if let Some(rs) = &cc.wgpu_render_state {
+                solidcraft_ui_egui::gpu::expect_look(&app.preferences);
                 app.set_wgpu(rs, DEPTH_BITS, STENCIL_BITS, u32::from(MSAA));
                 solidcraft_ui_egui::gpu::install_picture_renderer(rs);
             }
             // `--control`/the environment name a port for this run; otherwise upstream's preference
             // opens its port, and turning it off or on later takes effect at once
             // (docs/control-protocol.md).
-            let wake = wake_hook;
+            // No waker of its own: a request asks for a repaint, and eframe runs the logic pass by
+            // itself when a covered window gets no frame (250 ms).
+            let wake = control_server::Wake::default();
             let ctx = cc.egui_ctx.clone();
             let control_wake = wake.clone();
             solidcraft_ui_egui::control_switch::launch(
