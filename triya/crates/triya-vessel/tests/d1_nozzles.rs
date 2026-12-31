@@ -123,6 +123,8 @@ fn d1_4_d1_5_every_nozzle_type_and_detail_builds() {
 /// has its own material in the parts list and the take-off.
 fn parts_vessel() -> Value {
     let en = |class: u32, kind: &str| json!({"standard": "EN1092-1", "class": class, "type": kind, "facing": "rf"});
+    let mut on_lines = flange(150, "studding", "rf");
+    on_lines["holes"] = json!({"at": "on_centreline"});
     json!({"schema": "triya.vessel/0.1", "id": "PT",
         "elements": [
             {"id": "S1", "kind": "cylinder", "diameter_mm": 1600, "length_mm": 3000, "thickness_mm": 12},
@@ -132,14 +134,14 @@ fn parts_vessel() -> Value {
                 "pad": {"width_mm": 100, "thickness_mm": 12},
                 "materials": {"neck": "SA-516 70", "flange": "SA-105", "pad": "SA-36", "cover": "SA-240 304"}, "manway": {"davit": true}, "bolting": {}})),
             radial("N2", 90.0, 700.0, "6", json!({"schedule": "40", "neck_type": "hub", "hub": {"thk_mm": 30, "height_mm": 40}, "flange": flange(300, "wn", "rf")})),
-            radial("N3", 180.0, 700.0, "4", json!({"schedule": "80", "flange": flange(150, "studding", "rf"), "gasket": {"kind": "spiral_wound"}, "bolting": {},
+            radial("N3", 180.0, 700.0, "4", json!({"schedule": "80", "flange": on_lines, "blind_cover": true,
                 "projection": {"from": "od", "mm": 60}})),
             radial("N4", 270.0, 700.0, "2", json!({"schedule": "80", "flange": flange(150, "th", "rf")})),
             radial("N5", 60.0, 1900.0, "4", json!({"schedule": "40", "flange": en(16, "so"), "bolting": {}})),
             radial("N6", 180.0, 1900.0, "10", json!({"neck_type": "rolled", "bore_mm": 250, "neck_thk_mm": 10, "flange": {"standard": "custom", "type": "so", "facing": "rf",
                 "dims": {"od_mm": 420, "bolt_circle_mm": 365, "bolt_count": 12, "bolt_hole_mm": 26, "thickness_mm": 30, "rf_d_mm": 320, "rf_h_mm": 3}}})),
             {"id": "N7", "kind": "nozzle", "host": "H1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 0, "frame": {"type": "head_radial_at_r", "radius_mm": 400},
-             "nps": "3", "schedule": "80", "neck_type": "hub", "hub": {"thk_mm": 20, "height_mm": 30, "bevel_deg": 45}, "flange": flange(150, "wn", "rf"),
+             "nps": "3", "schedule": "80", "neck_type": "hub", "hub": {"thk_mm": 20, "height_mm": 30, "bevel_deg": 45}, "flange": null, "weld_prep": {},
              "projection": {"from": "od", "mm": 200}},
             {"id": "N8", "kind": "nozzle", "host": "H1", "axial": {"ref": "host_from", "mm": 0}, "angle_deg": 180, "frame": {"type": "head_radial_at_r", "radius_mm": 300},
              "nps": "2", "schedule": "80", "attach": "set_on", "flange": en(40, "studding"), "projection": {"from": "od", "mm": 60}}]})
@@ -185,12 +187,13 @@ fn rolled_hub_studding_threaded_metric_and_custom_nozzles_build() {
     assert!(kg > flat && kg < 1.08 * flat, "{kg} kg, flat {flat:.2}");
     assert_eq!(line("N1", "manway cover")["material"], "SA-240 304");
     let takeoff = s.execute("vessel.mto", &json!({})).unwrap();
+    let lines: Vec<&Value> = takeoff["groups"].as_array().unwrap().iter().flat_map(|g| g["lines"].as_array().unwrap()).collect();
     for m in ["SA-516 70", "SA-105", "SA-36", "SA-240 304"] {
-        assert!(takeoff["lines"].as_array().unwrap().iter().any(|l| l["material"] == m), "{m}: {:#}", takeoff["lines"]);
+        assert!(lines.iter().any(|l| l["material"] == m), "{m}: {:#}", takeoff["groups"]);
     }
     for what in ["DN 600 PN 10 WN RF EN 1092-1", "DN 100 PN 16 SO RF EN 1092-1", "NPS 4 Cl 150 STUDDING OUTLET", "OD 420 x 30"] {
-        let there = takeoff["lines"].as_array().unwrap().iter().any(|l| l["description"].as_str().unwrap_or("").contains(what));
-        assert!(there, "{what}: {:#}", takeoff["lines"]);
+        let there = lines.iter().any(|l| l["description"].as_str().unwrap_or("").contains(what));
+        assert!(there, "{what}: {:#}", takeoff["groups"]);
     }
 
     // The same nozzles as separate bodies (the browser's quick build).

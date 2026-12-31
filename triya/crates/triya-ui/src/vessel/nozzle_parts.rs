@@ -213,7 +213,11 @@ pub(super) fn material_rows(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<
                 }
                 let mut next = serde_json::to_value(materials).unwrap_or_else(|_| json!({}));
                 if let Some(o) = next.as_object_mut() {
-                    if v.is_empty() { o.remove(field) } else { o.insert(field.into(), json!(v)) };
+                    if v.is_empty() {
+                        o.remove(field)
+                    } else {
+                        o.insert(field.into(), json!(v))
+                    };
                 }
                 let next = Some(next).filter(|v| v.as_object().is_some_and(|o| !o.is_empty()));
                 ed.set(&["materials"], next);

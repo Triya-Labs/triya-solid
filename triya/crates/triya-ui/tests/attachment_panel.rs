@@ -159,15 +159,31 @@ fn a_nozzles_rows_fit_the_panel() {
             "bolt_hole_mm": 22.2, "thickness_mm": 25.4, "hub_od_mm": 192.1, "hub_len_mm": 63.5, "rf_d_mm": 215.9, "rf_h_mm": 1.6, "bolt_dia_mm": 19.05}})),
     ]);
     let hub = json!([
-        set("neck_type", json!("hub")), set("hub", json!({"thk_mm": 25.4, "height_mm": 60, "bevel_deg": 32.5})),
-        set("flange", json!({"standard": "EN1092-1", "class": 100, "type": "wn", "facing": "rf"}))]);
-    let studding = json!([set("flange", json!({"standard": "B16.5", "class": 1500, "type": "studding", "facing": "rtj"})),
-        set("projection", json!({"from": "od", "mm": 150}))]);
+        set("neck_type", json!("hub")),
+        set("hub", json!({"thk_mm": 25.4, "height_mm": 60, "bevel_deg": 32.5})),
+        set("flange", json!({"standard": "EN1092-1", "class": 100, "type": "wn", "facing": "rf"}))
+    ]);
+    let studding = json!([
+        set("flange", json!({"standard": "B16.5", "class": 1500, "type": "studding", "facing": "rtj"})),
+        set("projection", json!({"from": "od", "mm": 150}))
+    ]);
     let cases: [(&str, serde_json::Value, &[&str]); 8] = [
         (
             "rolled plate, a flange of its own size and materials",
             rolled,
-            &["Rolled plate neck", "Nominal size", "wall", "Own size", "Flange ring", "Bolting", "Flange hub", "Raised face", "Materials: 3 of its own", "Pad", "Cover"],
+            &[
+                "Rolled plate neck",
+                "Nominal size",
+                "wall",
+                "Own size",
+                "Flange ring",
+                "Bolting",
+                "Flange hub",
+                "Raised face",
+                "Materials: 3 of its own",
+                "Pad",
+                "Cover",
+            ],
         ),
         ("a hub", hub, &["Pipe with a hub", "Hub", "height", "taper", "EN 1092-1", "PN 100"]),
         ("a studding outlet", studding, &["Studding outlet", "Cl 1500", "RTJ"]),

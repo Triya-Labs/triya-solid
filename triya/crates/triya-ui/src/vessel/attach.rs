@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use solidcraft_theme::Tokens;
 use solidcraft_ui_egui::SolveApp;
 use triya_vessel::edit::ATTACHMENT_KINDS;
-use triya_vessel::model::{Attachment, AttachmentKind, AxialRef, Frame, NeckType, VesselDoc};
+use triya_vessel::model::{Attachment, AttachmentKind, AxialRef, Frame, VesselDoc};
 
 use super::VesselPanel;
 use super::edits::{self, Action, fmt_num};

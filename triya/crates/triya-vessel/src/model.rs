@@ -1844,6 +1844,11 @@ fn count(at: &str, name: &str, n: u32) -> Result<()> {
     if (1..=MAX_COUNT).contains(&n) { Ok(()) } else { Err(invalid(at, format!("`{name}` must be 1 … {MAX_COUNT} (got {n})"))) }
 }
 
+/// A flange's class or PN, up to class 2500.
+fn rating(at: &str, class: u32) -> Result<()> {
+    if (1..=2500).contains(&class) { Ok(()) } else { Err(invalid(at, format!("`flange.class` must be 1 … 2500 (got {class})"))) }
+}
+
 fn ident(at: &str, name: &str, s: &str) -> Result<()> {
     if s.is_empty() || s.len() > MAX_ID_LEN || s.chars().any(char::is_control) {
         return Err(invalid(at, format!("`{name}` must be 1 … {MAX_ID_LEN} characters without control characters")));
@@ -2296,10 +2301,10 @@ fn nozzle_flange(at: &str, f: &NozzleFlange) -> Result<()> {
         if f.dims.is_some() {
             return Err(invalid(at, "`flange.dims` are for `flange.standard: custom`"));
         }
-        return count(at, "flange.class", f.class);
+        return rating(at, f.class);
     }
     if f.class != 0 {
-        count(at, "flange.class", f.class)?;
+        rating(at, f.class)?;
     }
     let d = f.dims.as_ref().ok_or_else(|| invalid(at, "a `custom` flange needs its `flange.dims`"))?;
     positive(at, "flange.dims.od_mm", d.od_mm)?;

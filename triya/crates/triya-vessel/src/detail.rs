@@ -348,7 +348,11 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
     if *blind_cover && !open {
         out.warnings.push(format!("nozzle `{id}`: its flange is a blind already; no second cover"));
     }
-    let ring = || fl.as_ref().is_some_and(|f| f.facing == Facing::Rtj && f.standard != FlangeStandard::En1092_1 && tables.ring_groove(nps, &f.class.to_string()).is_some());
+    let ring = || {
+        fl.as_ref().is_some_and(|f| {
+            f.facing == Facing::Rtj && f.standard != FlangeStandard::En1092_1 && tables.ring_groove(nps, &f.class.to_string()).is_some()
+        })
+    };
     let spec = gasket.or_else(|| {
         let kind = if ring() { GasketKind::RingJoint } else { GasketKind::SpiralWound };
         covered.then(|| GasketSpec { kind, ..GasketSpec::default() })
@@ -416,7 +420,9 @@ fn nozzle_details(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom,
         let across = cross(g.frame.dir, x);
         match f.tapped {
             // Screwed into the tapped holes, a nut on the far side only.
-            Some(deep) => tapped_bolting(id, g.frame.origin, g.frame.dir, x, across, circle, n, f.first_hole_deg, d, face - deep, far, b.nuts, &mut out.parts),
+            Some(deep) => {
+                tapped_bolting(id, g.frame.origin, g.frame.dir, x, across, circle, n, f.first_hole_deg, d, face - deep, far, b.nuts, &mut out.parts)
+            }
             None => bolting(id, g.frame.origin, g.frame.dir, x, across, circle, n, f.first_hole_deg, d, back, far, b.nuts, &mut out.parts),
         }
     }
