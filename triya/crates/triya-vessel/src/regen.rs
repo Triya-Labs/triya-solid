@@ -4,8 +4,8 @@
 //!
 //! A vessel is built as parts: each shell element (its own body), each nozzle (cut into its
 //! host's body, or a separate body), each support or detail (bodies of their own). Every part
-//! gets a fingerprint of everything it is built from: an element, the commands that draw and
-//! revolve it; a nozzle, its resolved geometry, whether nozzles are joined and its host's
+//! gets a fingerprint of everything it is built from: an element, the commands that draw, revolve
+//! and drill it; a nozzle, its resolved geometry, whether nozzles are joined and its host's
 //! fingerprint; a support, its resolved parts. `vessel.regenerate` keeps a part whose
 //! fingerprint is unchanged and whose features are all still in the timeline, and rebuilds the
 //! rest, with two rules from the joins: a nozzle cut into its host that is rebuilt or removed
@@ -39,14 +39,23 @@ pub fn fingerprint(pieces: &[&str]) -> u64 {
     h
 }
 
+/// What builds a shell element.
+pub struct ElementPlan {
+    pub calls: Vec<CommandCall>,
+    /// Then what the element hooks add ([`crate::ext`]).
+    pub extra: Vec<CommandCall>,
+    pub fp: u64,
+}
+
 /// What builds the shell element `st`, and its fingerprint.
-pub fn element(doc: &VesselDoc, r: &Resolved, st: &Station) -> crate::Result<(Vec<CommandCall>, u64)> {
+pub fn element(doc: &VesselDoc, r: &Resolved, st: &Station) -> crate::Result<ElementPlan> {
     let mut calls = emit::plan_station(st, r, 0)?;
     // A skirt's openings are cut in its own plan (Plan-2 D2.1).
     calls.extend(crate::outfit::skirt_cuts(doc, st));
-    let text = serde_json::to_string(&calls.iter().map(|c| json!([c.id, c.params])).collect::<Vec<_>>())?;
+    let extra = crate::ext::element(doc, r, st)?;
+    let text = serde_json::to_string(&calls.iter().chain(&extra).map(|c| json!([c.id, c.params])).collect::<Vec<_>>())?;
     let fp = fingerprint(&["element", &st.id, &text]);
-    Ok((calls, fp))
+    Ok(ElementPlan { calls, extra, fp })
 }
 
 /// The fingerprint of nozzle `g` as resolved, joined into a host with the fingerprint `host_fp` or

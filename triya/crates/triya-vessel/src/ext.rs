@@ -7,6 +7,9 @@
 //!   closed-form volumes (an exchanger's tubesheets, bundle and floating head). They join the
 //!   supports and details everywhere those go (`vessel.regenerate` builds and measures them,
 //!   `vessel.bom` and `vessel.inspect` list them), with the same incremental fingerprints.
+//! - An **element hook** returns commands run right after a shell element is built (an exchanger's
+//!   tubesheets are drilled). They belong to the element: they run again only when they or the
+//!   element change. Tried on a copy, so a failure is a warning and the element stays as it was.
 //! - A **post hook** returns commands run after everything else in `vessel.regenerate` (an
 //!   exchanger's stacked units copy the built bodies). What they make is deleted at the start of
 //!   the next regeneration and made again; a failure is a warning, never an error.
@@ -24,13 +27,16 @@ use triya_stdlib::TableSet;
 
 use crate::Result;
 use crate::emit::CommandCall;
-use crate::eval::Resolved;
+use crate::eval::{Resolved, Station};
 use crate::model::VesselDoc;
 use crate::support::SupportGeom;
 
 /// More parts for `doc` (none when it is not the hook's kind of document) and warnings for
 /// parts not built yet.
 pub type PartsHook = fn(&VesselDoc, &Resolved, &TableSet) -> Result<(Vec<SupportGeom>, Vec<String>)>;
+
+/// Commands to run once the shell element at a station is built (none for most).
+pub type ElementHook = fn(&VesselDoc, &Resolved, &Station) -> Result<Vec<CommandCall>>;
 
 /// Commands to run once everything is built (`s` as it then is).
 pub type PostHook = fn(&Session, &VesselDoc, &Resolved) -> Result<Vec<CommandCall>>;
@@ -54,6 +60,7 @@ pub type BomHook = fn(&VesselDoc, &Resolved) -> Option<BomExtra>;
 
 static PARTS: RwLock<Vec<(&'static str, PartsHook)>> = RwLock::new(Vec::new());
 static BOM: RwLock<Vec<(&'static str, BomHook)>> = RwLock::new(Vec::new());
+static ELEMENT: RwLock<Vec<(&'static str, ElementHook)>> = RwLock::new(Vec::new());
 static POST: RwLock<Vec<(&'static str, PostHook)>> = RwLock::new(Vec::new());
 
 fn put<T: Copy>(list: &RwLock<Vec<(&'static str, T)>>, name: &'static str, hook: T) {
@@ -77,6 +84,11 @@ fn all<T: Copy>(list: &RwLock<Vec<(&'static str, T)>>) -> Vec<T> {
 /// Register (or replace) the parts hook `name`.
 pub fn register_parts(name: &'static str, hook: PartsHook) {
     put(&PARTS, name, hook);
+}
+
+/// Register (or replace) the element hook `name`.
+pub fn register_element(name: &'static str, hook: ElementHook) {
+    put(&ELEMENT, name, hook);
 }
 
 /// Register (or replace) the post hook `name`.
@@ -103,6 +115,15 @@ pub(crate) fn parts(doc: &VesselDoc, r: &Resolved, tables: &TableSet) -> Result<
         pending.extend(p);
     }
     Ok((out, pending))
+}
+
+/// Every registered element hook's commands for the element at `st`.
+pub(crate) fn element(doc: &VesselDoc, r: &Resolved, st: &Station) -> Result<Vec<CommandCall>> {
+    let mut out = Vec::new();
+    for hook in all(&ELEMENT) {
+        out.extend(hook(doc, r, st)?);
+    }
+    Ok(out)
 }
 
 /// Every registered post hook's commands, each hook's list on its own (a failing hook costs

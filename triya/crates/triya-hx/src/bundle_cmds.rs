@@ -386,7 +386,7 @@ pub struct BundleParams {
     /// Pairs.
     #[serde(default)]
     pub sealing_strips: Option<Value>,
-    /// Drill the baffles and support plates at full detail (default: up to 800 holes).
+    /// Drill the baffles and support plates at full detail (default: up to 3,000 holes).
     #[serde(default)]
     pub drill_plates: Option<Value>,
     /// Holes to change; a hole set back to what the layout gives it loses its edit.
