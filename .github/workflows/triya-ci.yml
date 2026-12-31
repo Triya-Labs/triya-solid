@@ -3,11 +3,12 @@
 # this one runs the overlay rules, Triya's crates and the upstream gates our seams can break.
 # The web app is built, tested and deployed by `Triya Cloudflare` (triya-cloudflare.yml).
 #
-# Runners (owner's decision, 2026-12-22): the Rust jobs run on Blacksmith's 8 vCPU / 32 GB runner,
-# billed per minute (the repository variable TRIYA_HEAVY_RUNNER, if set, picks another runner label
-# for all of them: blacksmith-16vcpu-ubuntu-2404 is the 64 GB one); the light jobs (`changes`,
-# `seams`, `gate`) on GitHub's standard runners, free for this public repository. Each Rust job
-# ends with a notice of its peak memory and disk (triya/ci/runner-usage.sh).
+# Runners (owner's decision, 2026-12-31): the Rust jobs run on Boat's `boat-xlarge` (16 vCPU,
+# 32 GB, 251 GB disk; https://docs.boat.dev/ci), billed per second (the repository variable
+# TRIYA_HEAVY_RUNNER, if set, picks another runner label for all of them, e.g.
+# blacksmith-8vcpu-ubuntu-2404 while Boat is down); the light jobs (`changes`, `seams`, `gate`) on
+# GitHub's standard runners, free for this public repository. Each Rust job ends with a notice of
+# its peak memory and disk (triya/ci/runner-usage.sh).
 #
 # Two tiers (triya/AGENTS.md §9):
 # - Fast gate, every push to a pull request that is ready for review: `seams` and `triya-crates`
@@ -45,6 +46,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
+  # As on GitHub's runners; Boat's machines default to en_US.UTF-8, which sorts differently.
+  LC_ALL: C.UTF-8
 
 jobs:
   changes:
@@ -133,10 +136,9 @@ jobs:
     name: Triya crates (clippy + tests)
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
-    # The fast gate. Dependencies from crates.io come from rust-cache (Blacksmith serves the
-    # actions cache from its own store, unchanged actions), saved by main only so pull requests
-    # never evict main's copy.
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'boat-xlarge' }}
+    # The fast gate. Dependencies from crates.io come from rust-cache (GitHub's cache store, 10 GB
+    # for the repository), saved by main only so pull requests never evict main's copy.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -216,7 +218,7 @@ jobs:
     name: Phase exits (3, B, 4, E1, H.2 samples, E2)
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'boat-xlarge' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -259,7 +261,7 @@ jobs:
     name: Opens in unmodified upstream v0.78.0 (ADR-0006)
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'boat-xlarge' }}
     # Two debug builds: Triya's CLI and upstream's at the tag.
     timeout-minutes: 60
     steps:
@@ -284,14 +286,14 @@ jobs:
         run: bash triya/ci/runner-usage.sh report
 
   upstream-gates:
-    # Upstream's own CI is disabled in this repository (it would bill dozens of Blacksmith jobs per
+    # Upstream's own CI is disabled in this repository (it would bill dozens of paid jobs per
     # push). This job runs the upstream gates our seams can break: the repository checks, workspace
     # clippy, and the tests of the crates the seams touch (ribbon, product name, command registry,
     # layers, web offline template).
     name: Upstream gates (repository checks, clippy, seam crates' tests)
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
+    runs-on: ${{ vars.TRIYA_HEAVY_RUNNER || 'boat-xlarge' }}
     timeout-minutes: 75
     env:
       SOLIDCRAFT_GPU: software
