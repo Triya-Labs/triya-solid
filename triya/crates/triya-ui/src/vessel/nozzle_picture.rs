@@ -21,7 +21,7 @@ use super::workspace::{publish, toggle};
 
 /// Room beside the drawing for the sizes, above it for the flange's and under it for a caption.
 const LEFT: f32 = 82.0;
-const RIGHT: f32 = 70.0;
+const RIGHT: f32 = 74.0;
 const TOP: f32 = 20.0;
 const BOTTOM: f32 = 16.0;
 /// A size and the word under it.
@@ -329,12 +329,12 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
     let AttachmentKind::Nozzle { projection, .. } = &d.a.kind else { return };
     let show = |mm: f64| units.show((mm * 1e4).round() / 1e4);
     let end = g.s_face;
-    let (from, words): (f64, &str) = match projection.from {
-        ProjectionFrom::Od => (f.s_outer, "outside"),
-        ProjectionFrom::Insulation => (f.s_outer + d.insulation, "from insulation"),
-        ProjectionFrom::Cl if matches!(d.a.frame, Frame::ParallelToAxis { .. }) => (0.0, "from tangent line"),
-        ProjectionFrom::Cl if d.a.frame.on_head() => (0.0, "from the surface"),
-        ProjectionFrom::Cl => (0.0, "from vessel CL"),
+    let (from, words): (f64, &[&str]) = match projection.from {
+        ProjectionFrom::Od => (f.s_outer, &["outside"]),
+        ProjectionFrom::Insulation => (f.s_outer + d.insulation, &["from", "insulation"]),
+        ProjectionFrom::Cl if matches!(d.a.frame, Frame::ParallelToAxis { .. }) => (0.0, &["from tangent", "line"]),
+        ProjectionFrom::Cl if d.a.frame.on_head() => (0.0, &["from surface"]),
+        ProjectionFrom::Cl => (0.0, &["from vessel", "centreline"]),
     };
     let line_x = inner.right() + 9.0;
     let foot = rect.bottom() - BOTTOM;
@@ -364,9 +364,10 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
             painter.line_segment([pos2(line_x - 4.0, bottom - 7.0), pos2(line_x + 4.0, bottom - 11.0)], Stroke::new(1.0, c));
             painter.line_segment([pos2(line_x - 4.0, bottom - 3.0), pos2(line_x + 4.0, bottom - 7.0)], Stroke::new(1.0, c));
         }
-        let mut lines = vec![words.to_string()];
+        let mut lines: Vec<String> = words.iter().map(|w| (*w).to_string()).collect();
         if from != f.s_outer {
-            lines.push(format!("({} outside)", show(end - f.s_outer)));
+            // (a head's or a cone's is not a round number)
+            lines.extend([format!("({}", units.show(((end - f.s_outer) * 10.0).round() / 10.0)), "outside)".into()]);
         }
         right.push(Size { y: 0.5 * (v.y(f.s_outer) + y1), value: show(end - from), words: lines, on, to: None });
     }

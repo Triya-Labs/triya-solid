@@ -397,14 +397,17 @@ pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleG
     let (ri, t) = (g.neck_id() / 2.0, host.thickness);
     // The neck's inner end at `x`: on the outside, or in line with the inside, or square further
     // in, but never short of the wall.
-    // (the wide foot of an outlet on a tangential one hangs over the shell's side)
+    // (the wide foot of an outlet on a tangential one hangs over the shell's side; an outlet, which
+    // widens all the way down, ends its own width under the outside at most)
+    let least = if g.neck_top_od.is_some() { f.s_outer - g.neck_od } else { f64::NEG_INFINITY };
     let foot = |x: f64| {
         let wall = |off: f64| level(x, off).or_else(|| touches(host, ax, add(f.origin, mul(e, x)), f, off, g.neck_od));
-        match g.attach {
+        let s = match g.attach {
             NozzleAttach::SetOn => wall(t),
             NozzleAttach::SetIn if g.inside_projection > 0.0 => wall(0.0).map(|s| s.min(g.s_start)),
             NozzleAttach::SetIn => wall(0.0),
-        }
+        };
+        s.map(|s| s.max(least))
     };
 
     let mut areas: Vec<Area> = Vec::new();
@@ -509,8 +512,10 @@ pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleG
             }
             if let Some(thk) = joint.cover {
                 let s0 = g.s_face + joint.gap;
-                for part in without(&rect(0.0, fl.od / 2.0, s0, s0 + thk), rb - fl.mating_hole / 2.0, rb + fl.mating_hole / 2.0) {
-                    put(Piece::Cover, part);
+                let (hole, whole) = (fl.mating_hole / 2.0, fl.od / 2.0);
+                put(Piece::Cover, rect(rb + hole, whole, s0, s0 + thk));
+                if side > 0.0 {
+                    put(Piece::Cover, rect(hole - rb, rb - hole, s0, s0 + thk));
                 }
             }
             if let Some(st) = joint.studs {
