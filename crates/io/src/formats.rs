@@ -630,7 +630,7 @@ pub fn exportable() -> impl Iterator<Item = &'static FormatSpec> {
 /// build without them. Modified by Triya Solid: Triya's web app leaves the codecs out of its
 /// download, so no picker or menu offers those formats there.
 pub fn in_build(id: &str) -> bool {
-    solidcraft_cadmpeg::CODECS || !matches!(id, "fcstd" | "3dm" | "usd")
+    solidcraft_cadmpeg::CODECS || !matches!(id, "fcstd" | "3dm" | "usd" | "creo")
 }
 
 /// [`in_build`] for the format of the extension `ext` (lower case, no dot).
