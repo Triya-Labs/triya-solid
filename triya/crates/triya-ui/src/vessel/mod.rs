@@ -26,6 +26,7 @@ pub mod edits;
 pub mod gallery;
 pub mod inspector;
 pub mod keys;
+mod labels;
 pub mod link;
 mod nozzle_panel;
 pub mod nozzle_parts;

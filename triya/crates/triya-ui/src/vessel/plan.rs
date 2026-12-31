@@ -16,6 +16,7 @@ use triya_vessel::nozzle::azimuth;
 
 use super::VesselPanel;
 use super::edits::{self, fmt_num};
+use super::labels::{self, Label};
 
 /// Where world direction `d` (perpendicular to the vessel axis) points on the screen: +X right
 /// and +Y up looking down a vertical vessel; −Y right and +Z up looking along +X from the left
@@ -128,11 +129,13 @@ pub fn show(p: &mut VesselPanel, ui: &mut egui::Ui) {
         painter.arrow(*a, *b - *a, Stroke::new(1.0, dim));
     }
     painter.add(egui::Shape::line(arc, Stroke::new(1.0, dim)));
-    // Attachments at their angles.
-    for a in &doc.attachments {
+    // Attachments at their angles (a nozzle on a nozzle turns about that nozzle instead).
+    let mut marks = Vec::new();
+    for a in doc.attachments.iter().filter(|a| doc.parent_nozzle(a).is_none()) {
         let selected = p.selected_attachment.as_deref() == Some(a.id.as_str());
         let col = if selected { t.accent } else { t.text };
         let d = screen_dir(&g, azimuth(&g, a.angle_deg));
+        let mark = |at: Pos2, out: Vec2, size: f32| Label { id: a.id.clone(), text: a.id.clone(), at, out, size, color: col };
         match &a.kind {
             AttachmentKind::Nozzle { projection, .. } => {
                 let on_head = matches!(a.frame, Frame::ParallelToAxis { .. } | Frame::HeadRadialAtR { .. });
@@ -143,7 +146,7 @@ pub fn show(p: &mut VesselPanel, ui: &mut egui::Ui) {
                     };
                     let pos = at(d, (radius as f32 * scale).min(ring));
                     painter.circle_stroke(pos, 5.0, Stroke::new(1.5, col));
-                    painter.text(pos + vec2(7.0, -7.0), egui::Align2::LEFT_BOTTOM, &a.id, egui::FontId::proportional(10.0), col);
+                    marks.push(mark(pos + vec2(14.0, -13.0), vec2(1.0, 0.0), 10.0));
                 } else {
                     let out = match projection.from {
                         triya_vessel::model::ProjectionFrom::Cl => projection.mm as f32 * scale,
@@ -152,7 +155,7 @@ pub fn show(p: &mut VesselPanel, ui: &mut egui::Ui) {
                     .clamp(ring + 18.0, size * 0.44);
                     painter.line_segment([at(d, ring), at(d, out)], Stroke::new(if selected { 3.0 } else { 2.0 }, col));
                     painter.line_segment([at(d, out) + d.rot90() * 5.0, at(d, out) - d.rot90() * 5.0], Stroke::new(2.0, col));
-                    painter.text(at(d, out + 11.0), egui::Align2::CENTER_CENTER, &a.id, egui::FontId::proportional(10.0), col);
+                    marks.push(mark(at(d, out + 11.0), d, 10.0));
                 }
             }
             AttachmentKind::StiffeningRing { .. } | AttachmentKind::InsulationRing { .. } | AttachmentKind::LimpetCoil { .. } => {}
@@ -174,12 +177,13 @@ pub fn show(p: &mut VesselPanel, ui: &mut egui::Ui) {
                         if selected { t.accent } else { Color32::from_gray(140) },
                     );
                     if k == 0 {
-                        painter.text(at(d, ring + 14.0), egui::Align2::CENTER_CENTER, &a.id, egui::FontId::proportional(9.0), col);
+                        marks.push(mark(at(d, ring + 14.0), d, 9.0));
                     }
                 }
             }
         }
     }
+    let picked = labels::show(ui, &marks, rect, "plan:mark");
     // A click on the ring turns the selected attachment to that angle.
     if resp.clicked()
         && let (Some(pos), Some(id)) = (resp.interact_pointer_pos(), p.selected_attachment.clone())
@@ -188,6 +192,9 @@ pub fn show(p: &mut VesselPanel, ui: &mut egui::Ui) {
         let step = if p.no_snap { 0.0 } else { edits::snap_step(&doc, &a.host) };
         let angle = edits::snap(angle_at(&g, pos - c), step);
         p.queue(edits::attachment_field(&doc, &id, &["angle_deg"], Some(json!(angle))));
+    }
+    if let Some(id) = picked {
+        p.select_attachment(&id);
     }
     let hint = match &p.selected_attachment {
         Some(id) => format!("Click the ring to turn {id} to that angle."),
