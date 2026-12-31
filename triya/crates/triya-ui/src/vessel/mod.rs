@@ -36,6 +36,7 @@ pub mod strip;
 pub mod tree;
 pub mod units;
 pub mod view3d;
+pub mod wait;
 pub mod weights;
 pub mod wheel;
 pub mod workspace;
@@ -131,6 +132,8 @@ pub struct VesselPanel {
     /// A file dialog in flight: the command to run, its other parameters, and the parameter the
     /// picked path goes in (`path`, or `dir` for a folder).
     save_pick: Option<(SavePick, &'static str, Value, &'static str)>,
+    /// Work about to hold the window, while its card is put on the screen ([`wait`]).
+    pub waiting: Option<wait::Wait>,
     /// The Weights page's last `vessel.weights` (Plan-2 G.1), until the model changes.
     pub weights: Option<(u64, Value)>,
     /// The Drawing page.
@@ -223,6 +226,7 @@ impl Default for VesselPanel {
             join_nozzles: None,
             no_auto_regen: false,
             save_pick: None,
+            waiting: None,
             weights: None,
             drawing: drawing::DrawingPage::default(),
             bundle: crate::bundle::BundleEditor::default(),
@@ -618,6 +622,10 @@ impl VesselPanel {
                 let Some((_, id, mut params, key)) = self.save_pick.take() else { return };
                 if let Some(path) = path {
                     params[key] = json!(path);
+                    if id == "vessel.ga.export" {
+                        self.hold(app, wait::Work::ExportDrawing(params));
+                        return;
+                    }
                     if let Some(v) = self.run(app, Action { id, params }) {
                         self.note = Some(match id {
                             "vessel.datasheet.import" => format!("Read {path}: {} changed, {} added", count(&v, "changed"), count(&v, "added")),
@@ -625,6 +633,52 @@ impl VesselPanel {
                             _ => format!("Written to {path}"),
                         });
                     }
+                }
+            }
+        }
+    }
+
+    /// Say what is about to hold the window, then do it ([`wait`]). Asked again meanwhile, it is
+    /// done once.
+    pub fn hold(&mut self, app: &SolveApp, work: wait::Work) {
+        if self.waiting.is_none() {
+            self.waiting = Some(wait::Wait::new(work, app.session.uid));
+        }
+    }
+
+    /// Call once a frame: the card of the work asked for, then the work.
+    fn take_waiting(&mut self, app: &mut SolveApp, ctx: &egui::Context) {
+        // The ribbon's Generate GA Drawing leaves it to this window.
+        triya_ga::commands::window::attach();
+        if triya_ga::commands::window::take() {
+            self.hold(app, drawing::DrawingPage::work(app));
+        }
+        if !self.waiting.as_mut().is_some_and(|w| w.show(ctx)) {
+            return;
+        }
+        let Some(wait::Wait { work, session, .. }) = self.waiting.take() else { return };
+        if session != app.session.uid {
+            return;
+        }
+        let started = solidcraft_ui_egui::now_ms();
+        let done = match work {
+            wait::Work::DrawingSet { .. } => {
+                drawing::DrawingPage::generate(self, app).then(|| "Drawing set ready: the Drawing workspace shows every sheet".to_string())
+            }
+            wait::Work::ExportDrawing(params) => {
+                let path = params["path"].as_str().unwrap_or_default().to_string();
+                self.run(app, Action { id: "vessel.ga.export", params }).map(|_| format!("Written to {path}"))
+            }
+        };
+        match done {
+            Some(text) => {
+                let text = format!("{text} ({:.1} s)", (solidcraft_ui_egui::now_ms() - started) / 1000.0);
+                app.set_status(text.clone(), false);
+                self.note = Some(text);
+            }
+            None => {
+                if let Some(e) = &self.error {
+                    app.set_status(e.clone(), true);
                 }
             }
         }
@@ -711,6 +765,7 @@ impl VesselPanel {
         self.watch_status(app);
         self.take_regen(app, ctx);
         self.poll_save(app, ctx);
+        self.take_waiting(app, ctx);
         let active = app.ui.tab == triya_vessel::commands::TAB && !app.home.open;
         if !active {
             if self.was_active {

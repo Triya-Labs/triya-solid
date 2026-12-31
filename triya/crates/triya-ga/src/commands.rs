@@ -29,7 +29,11 @@ macro_rules! params {
 }
 
 pub static COMMANDS: &[CommandSpec] = &[
-    CommandSpec::new("vessel.ga.generate", "Generate GA Drawing", generate).at(TAB, "INSPECT").icon("vessel_ga").enabled(has_vessel).params(concat!(
+    CommandSpec::new("vessel.ga.generate.start", "Generate GA Drawing", generate_start).at(TAB, "INSPECT").icon("vessel_ga").enabled(has_vessel).params(
+        "In the app window, without parameters: the window says that it is making the drawing set, then makes it as the Vessel panel's \
+         Generate button does → started: true. With parameters, or without a window (a script, MCP): vessel.ga.generate, with its reply",
+    ),
+    CommandSpec::new("vessel.ga.generate", "Generate GA Drawing and Wait", generate).icon("vessel_ga").enabled(has_vessel).params(concat!(
         "The vessel's general arrangement as a drawing set of the design (Drawing workspace): views of the regenerated bodies \
          (elevation, plan, section A-A), dimensions that read the model, nozzle marks, notes, the nozzle schedule, design data, \
          parts list, drawing list, TEMA data (an exchanger) and revision tables, the OET title block; then the set's other sheets, \
@@ -145,6 +149,39 @@ fn sheet_roles(cmd: &str, v: &Value) -> solidcraft_engine::Result<Vec<String>> {
 
 fn generate(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     compose_cmd(s, p, "vessel.ga.generate", false)
+}
+
+/// The app window's part in `vessel.ga.generate.start`: making the set holds the window, so a window
+/// that first says so ([`window::attach`]) takes the request the ribbon's button leaves
+/// ([`window::take`]).
+pub mod window {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static ATTACHED: AtomicBool = AtomicBool::new(false);
+    static ASKED: AtomicBool = AtomicBool::new(false);
+
+    pub fn attach() {
+        ATTACHED.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether the drawing set was asked for since the last call.
+    pub fn take() -> bool {
+        ASKED.swap(false, Ordering::Relaxed)
+    }
+
+    /// Leave it to the window; false when there is none.
+    pub(super) fn ask() -> bool {
+        let attached = ATTACHED.load(Ordering::Relaxed);
+        if attached {
+            ASKED.store(true, Ordering::Relaxed);
+        }
+        attached
+    }
+}
+
+fn generate_start(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
+    let plain = p.is_null() || p.as_object().is_some_and(serde_json::Map::is_empty);
+    if plain && window::ask() { Ok(json!({"started": true})) } else { compose_cmd(s, p, "vessel.ga.generate.start", false) }
 }
 
 fn update(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
@@ -276,7 +313,7 @@ mod tests {
     #[test]
     fn commands_are_named_and_on_the_vessel_tab() {
         let ids: Vec<&str> = COMMANDS.iter().map(|c| c.id).collect();
-        assert_eq!(ids, ["vessel.ga.generate", "vessel.ga.update", "vessel.ga.export", "vessel.ga.preview"]);
+        assert_eq!(ids, ["vessel.ga.generate.start", "vessel.ga.generate", "vessel.ga.update", "vessel.ga.export", "vessel.ga.preview"]);
         assert!(triya_drawing::commands::SHEET_KEY.starts_with("in.openengtools.triya."));
     }
 }
