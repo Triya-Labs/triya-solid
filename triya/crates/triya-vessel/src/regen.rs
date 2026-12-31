@@ -11,7 +11,7 @@
 //! rest, with two rules from the joins: a nozzle cut into its host that is rebuilt or removed
 //! takes the host with it (the old hole is in the host's body), and a rebuilt host takes every
 //! nozzle on it. So moving one nozzle rebuilds that nozzle's host and the nozzles on it, and
-//! nothing else.
+//! nothing else. A nozzle on a nozzle is cut into that one's neck, so to it the other is the host.
 //!
 //! The fingerprint is FNV-1a (64-bit) over a stable text of the inputs (`Debug` of the resolved
 //! geometry, JSON of the planned commands): the same inputs give the same fingerprint in every
@@ -51,7 +51,7 @@ pub struct ElementPlan {
 pub fn element(doc: &VesselDoc, r: &Resolved, st: &Station) -> crate::Result<ElementPlan> {
     let mut calls = emit::plan_station(st, r, 0)?;
     // A skirt's openings are cut in its own plan (Plan-2 D2.1).
-    calls.extend(crate::outfit::skirt_cuts(doc, st));
+    calls.extend(crate::outfit::skirt_cuts(doc, r, st));
     let extra = crate::ext::element(doc, r, st)?;
     let text = serde_json::to_string(&calls.iter().chain(&extra).map(|c| json!([c.id, c.params])).collect::<Vec<_>>())?;
     let fp = fingerprint(&["element", &st.id, &text]);
@@ -69,7 +69,7 @@ pub fn nozzle(g: &NozzleGeom, join: bool, host_fp: u64) -> u64 {
 pub struct PartPlan {
     pub id: String,
     pub fp: u64,
-    /// For a nozzle: the element it sits on.
+    /// For a nozzle: the element (or the nozzle) it sits on.
     pub host: Option<String>,
 }
 

@@ -143,7 +143,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         "→ doc, storage: {store: plugin_data|metadata, legacy, migrated_from, schema}, parts: {id: {fp, features}}, stations: [{id, kind, z_from, z_to, r_from, r_to, thickness, diameter_mm, envelope, tl, half_apex_deg, profile, detail}], \
          extent: {z_min, z_max, tl_bottom, tl_top, tl_to_tl}, warnings (parameter drift included), flags: [{id, boolean_failed, unverified_table}], parameters: \
          [{name, value, unit}], plan: [{command, params}] | plan_error, nozzles: [{id, host, origin, dir, s_inner, s_outer, s_start, s_face, \
-         neck_od, neck_wall, pad, error?}], generated: [feature ids], group",
+         neck_od, neck_wall, pad, bend?, oval?, error?}], generated: [feature ids], group",
     ),
 ];
 
@@ -262,8 +262,18 @@ fn set(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Value> {
     if let Some(id) = p.get("remove") {
         let id = id.as_str().ok_or_else(|| bad(cmd, "`remove` must be an element or attachment id"))?;
         let n = doc.elements.len() + doc.attachments.len();
+        let nozzle_ids: Vec<String> =
+            doc.attachments.iter().filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. })).map(|a| a.id.clone()).collect();
         doc.elements.retain(|e| e.id != id);
-        doc.attachments.retain(|a| a.id != id);
+        // With what sits on it, or follows it.
+        doc.attachments.retain(|a| {
+            let on_it = a.host == id
+                && matches!(a.kind, AttachmentKind::Nozzle { .. })
+                && !doc.elements.iter().any(|e| e.id == a.host)
+                && nozzle_ids.iter().any(|n| n == id);
+            let follows = matches!(&a.kind, AttachmentKind::SkirtOpening { nozzle: Some(n), .. } if n == id);
+            a.id != id && !on_it && !follows
+        });
         if doc.elements.len() + doc.attachments.len() == n {
             return Err(bad(cmd, format!("no element or attachment `{id}`")));
         }
@@ -471,11 +481,14 @@ fn inspect(s: &mut Session, _p: &Value) -> solidcraft_engine::Result<Value> {
                 .filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. }))
                 .map(|a| match nozzle::resolve(&doc, &r, a, &tables) {
                     Ok(g) => json!({
+                        "bend": g.bend.as_ref().map(|b| json!({"angle_deg": b.angle_deg, "radius": b.radius, "corner": g.frame.at(b.s_corner),
+                            "s_corner": b.s_corner, "dir": b.tip.frame.dir, "run_start": b.tip.frame.s_outer, "run_face": b.tip.s_face})),
+                        "oval": g.oval.map(|o| json!({"long": g.neck_id(), "short": g.neck_id() - 2.0 * o.less, "long_dir": o.long})),
                         "id": g.id, "host": g.host, "origin": g.frame.origin, "dir": g.frame.dir, "s_inner": g.frame.s_inner,
                         "s_outer": g.frame.s_outer, "s_start": g.s_start, "s_face": g.s_face, "neck_od": g.neck_od, "neck_wall": g.neck_wall,
                         "pad": g.pad.as_ref().map(pad_json),
                         "bevel": g.bevel.as_ref().map(|b| json!({"angle_deg": b.angle_deg, "land_mm": b.land, "depth_mm": b.depth()})), "manway": g.manway, "davit": g.davit,
-                        "s_neck_end": g.s_neck_end, "flange": g.flange.map(|f| json!({"kind": f.kind.code(), "od": f.od, "bolt_circle": f.bolt_circle,
+                        "s_neck_end": g.s_neck_end, "flange": g.tip().flange.map(|f| json!({"kind": f.kind.code(), "od": f.od, "bolt_circle": f.bolt_circle,
                             "bolt_count": f.bolt_count, "bolt_hole": f.bolt_hole, "thickness": f.thickness, "hub_od": f.hub_od, "rf_d": f.rf_d, "rf_h": f.rf_h,
                             "integral": f.integral, "lap": f.lap, "bolt_d": f.bolt_d, "tapped": f.tapped, "first_hole_deg": f.first_hole_deg,
                             "groove": f.groove.map(|(p, d, w)| json!({"pitch_d": p, "depth": d, "width": w}))})),
@@ -769,6 +782,8 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
             nozzles.push(nozzle::resolve(&doc, &resolved, a, &tables)?);
         }
     }
+    // A nozzle on a nozzle is cut into that one: after it.
+    nozzles.sort_by_key(|g| doc.element(&g.host).is_none());
     // Likewise every support and detail; a kind not built yet is reported.
     let mut supports = Vec::new();
     let mut pending = Vec::new();
@@ -932,13 +947,19 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
                 stage += 1;
                 progress::set(stage, stages, &format!("nozzle {}", g.id));
                 let mut f = Vec::new();
-                let report = build_nozzle(s, &doc, &resolved, host, &mut g, join_nozzles, &mut f, &mut steps);
+                let apart = |name: &str| {
+                    parts.iter().any(|(id, p)| {
+                        name == nozzle::body_name(id, "neck (separate)") && p.report.get("built").and_then(Value::as_str) == Some("separate")
+                    })
+                };
+                let into = nozzle::body_of_host(&doc, &resolved, &g.host, &apart);
+                let report = build_nozzle(s, &doc, &resolved, host, &into, &mut g, join_nozzles, &mut f, &mut steps);
                 let joined_to = (report.get("built").and_then(Value::as_str) == Some("joined")).then(|| g.host.clone());
                 features.extend(f.iter().copied());
                 parts.insert(g.id.clone(), crate::storage::PartRecord { fp: fp_now(&g.id), features: f, joined_to, report: report.clone() });
                 rebuilt.push(g.id.clone());
                 if let Some(a) = doc.attachments.iter_mut().find(|a| a.id == g.id) {
-                    let flange_ok = report.get("flange").is_none_or(|f| f == "built");
+                    let flange_ok = report.get("flange").is_none_or(|f| f == "built") && report.get("run").is_none_or(|f| f == "built");
                     let built = report.get("built").and_then(Value::as_str);
                     // Not joined on request is not a failure.
                     a.flags.boolean_failed = !(built == Some("joined") || (!join_nozzles && built == Some("separate"))) || !flange_ok;
@@ -951,7 +972,7 @@ fn regenerate_inner(s: &mut Session, p: &Value) -> solidcraft_engine::Result<Val
         if let Some(a) = doc.attachments.iter().find(|a| a.id == g.id) {
             extra_params.extend(nozzle::parameters(&doc.id, &doc.global, a, &g));
         }
-        for key in ["warning", "flange_warning"] {
+        for key in ["warning", "run_warning", "flange_warning"] {
             if let Some(w) = report.get(key).and_then(Value::as_str) {
                 warnings.push(w.to_string());
             }
@@ -1104,23 +1125,23 @@ fn build_nozzle(
     doc: &VesselDoc,
     r: &eval::Resolved,
     host: &eval::Station,
+    host_body: &str,
     g: &mut nozzle::NozzleGeom,
     join: bool,
     features: &mut Vec<u64>,
     steps: &mut Vec<Value>,
 ) -> Value {
-    let host_body = format!("Vessel {}", host.id);
     let joined = (|| -> std::result::Result<(Vec<u64>, Vec<Value>, Session, f64, f64), String> {
         if !join {
             return Err(String::new());
         }
-        let calls = nozzle::plan(&doc.global, r, host, g).map_err(|e| e.to_string())?;
+        let calls = nozzle::plan_into(&doc.global, r, host, g, host_body).map_err(|e| e.to_string())?;
         let expected = nozzle::expected_change(&doc.global, host, g, 96).ok_or("no reference volume")?;
-        let before = volume(s, &host_body).map_err(|e| e.to_string())?;
+        let before = volume(s, host_body).map_err(|e| e.to_string())?;
         let mut trial = s.scratch();
         let (mut f, mut st) = (Vec::new(), Vec::new());
         run_calls(&mut trial, &calls, &mut f, &mut st).map_err(|e| e.to_string())?;
-        let after = volume(&mut trial, &host_body).map_err(|e| e.to_string())?;
+        let after = volume(&mut trial, host_body).map_err(|e| e.to_string())?;
         let change = after - before;
         if (change - expected).abs() > nozzle::tolerance(expected, before) {
             return Err(format!("the host's volume changed by {change:.0} mm³, {expected:.0} mm³ expected"));
@@ -1157,9 +1178,34 @@ fn build_nozzle(
             }
         }
     };
+    // The elbow outside and the run past it, bodies of their own.
+    let bent = crate::bend::parts(&doc.global, g);
+    if !bent.is_empty() {
+        let mut trial = s.scratch();
+        let (mut f, mut st) = (Vec::new(), Vec::new());
+        let tried = bent.iter().try_for_each(|p| {
+            run_calls(&mut trial, &p.calls, &mut f, &mut st)?;
+            let v = volume(&mut trial, &p.name)?;
+            if (v - p.volume).abs() > support::tolerance(p.volume) {
+                return Err(EngineError::Other(format!("{} measures {v:.0} mm³, {:.0} mm³ expected", p.name, p.volume)));
+            }
+            Ok(())
+        });
+        match tried.and_then(|()| s.accept_computed(trial)) {
+            Ok(()) => {
+                features.extend(f.into_iter().filter(|id| !features.contains(id)).collect::<Vec<_>>());
+                steps.extend(st);
+                out["run"] = json!("built");
+            }
+            Err(e) => {
+                out["run"] = json!("none");
+                out["run_warning"] = json!(format!("nozzle `{}`: its elbow and run are not built ({e})", g.id));
+            }
+        }
+    }
     // The flange is its own body, built after the neck so a kernel failure on it never costs
     // the neck: its holes patterned, else cut one by one, else the plain ring, else none.
-    if let Some(fl) = g.flange {
+    if let Some(fl) = g.tip().flange {
         let mut why = Vec::new();
         for holes in [nozzle::BoltHoles::Pattern, nozzle::BoltHoles::Each, nozzle::BoltHoles::None] {
             let mut trial = s.scratch();

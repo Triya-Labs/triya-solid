@@ -146,6 +146,19 @@ pub struct Station {
     pub eccentric: Option<([f64; 3], f64)>,
     /// A flat cover that closes one end of the stack: which (its other face is the vessel's inside).
     pub cover: Option<HeadSide>,
+    /// The neck of a nozzle that carries others ([`Resolved::necks`]).
+    pub neck: Option<NeckHost>,
+}
+
+/// A nozzle's neck as the host of another nozzle: a cylinder about its own axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NeckHost {
+    /// Along the neck, outward. The station's `z` runs along it.
+    pub axis: [f64; 3],
+    /// Where 0° is on it.
+    pub zero: [f64; 3],
+    /// It is the run past the nozzle's elbow, a body of its own.
+    pub run: bool,
 }
 
 /// Bolt holes through a plate on the axis (a bolted cover).
@@ -341,6 +354,11 @@ impl Station {
 pub struct Resolved {
     /// In document order (a leading skirt first).
     pub stations: Vec<Station>,
+    /// The necks of the nozzles that carry others, by the nozzle's id: straight cylinders about
+    /// their own axes, `z` measured along them.
+    pub necks: Vec<Station>,
+    /// Where the runs of nozzles with an elbow cross the skirt.
+    pub crossings: Vec<crate::bend::Crossing>,
     /// Axial extent of everything, skirt included.
     pub z_min: f64,
     pub z_max: f64,
@@ -353,8 +371,21 @@ pub struct Resolved {
 }
 
 impl Resolved {
+    /// The station with this id: an element, or the neck of a nozzle that carries others.
     pub fn station(&self, id: &str) -> Option<&Station> {
-        self.stations.iter().find(|s| s.id == id)
+        self.stations.iter().chain(&self.necks).find(|s| s.id == id)
+    }
+
+    /// Make the neck of nozzle `id` a station others can sit on ([`Resolved::necks`] starts with
+    /// those that carry one already).
+    pub fn add_neck(&mut self, doc: &VesselDoc, tables: &TableSet, id: &str) {
+        if self.station(id).is_none()
+            && let Some(a) = doc.attachment(id)
+            && let Ok(g) = crate::nozzle::resolve(doc, self, a, tables)
+            && let Some(neck) = crate::nozzle::neck_station(&doc.global, self, &g)
+        {
+            self.necks.push(neck);
+        }
     }
 
     /// Inside radius of the pressure envelope at `z` (the later station at a joint).
@@ -525,6 +556,7 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
                 ElementKind::FlatCover { .. } if k == last && last > 0 => Some(HeadSide::CrownAtEnd),
                 _ => None,
             },
+            neck: None,
         };
         let len = match &e.kind {
             ElementKind::Cone { length_mm, diameter_small_mm: ds, diameter_large_mm: dl, knuckle_large_mm, knuckle_small_mm, eccentric } => {
@@ -758,6 +790,7 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
                 axis_offset: [0.0; 3],
                 eccentric: None,
                 cover: None,
+                neck: None,
             },
         );
     }
@@ -779,13 +812,29 @@ pub fn resolve_with(doc: &VesselDoc, tables: &TableSet) -> Result<Resolved> {
     }
     let z_min = stations.iter().map(|s| s.z_from).fold(f64::INFINITY, f64::min);
     let z_max = stations.iter().map(|s| s.z_to).fold(f64::NEG_INFINITY, f64::max);
-    Ok(Resolved {
+    let mut out = Resolved {
         stations,
+        necks: Vec::new(),
+        crossings: Vec::new(),
         z_min,
         z_max,
         tl_bottom: tl_bottom.map(|z| z - zero),
         tl_top: tl_top.map(|z| z - zero),
         orientation: doc.global.orientation,
         warnings,
-    })
+    };
+    // Nozzles that carry others, each once. One that cannot be placed says so itself.
+    for a in &doc.attachments {
+        if let Some(p) = doc.parent_nozzle(a) {
+            out.add_neck(doc, tables, &p.id);
+        }
+    }
+    for a in &doc.attachments {
+        if matches!(a.kind, crate::model::AttachmentKind::Nozzle { outside_elbow: Some(_), .. })
+            && let Ok(g) = crate::nozzle::resolve(doc, &out, a, tables)
+        {
+            out.crossings.extend(crate::bend::crossing(doc, &out, &g));
+        }
+    }
+    Ok(out)
 }

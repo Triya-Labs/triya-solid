@@ -86,11 +86,13 @@ pub fn mark(a: &Attachment) -> &str {
 pub fn attachment_line(a: &Attachment) -> String {
     let angle = format!("{}°", fmt_num(a.angle_deg));
     match &a.kind {
-        AttachmentKind::Nozzle { nps, flange, manway, service, .. } => {
+        AttachmentKind::Nozzle { nps, flange, manway, service, oval, .. } => {
             let rating = flange.as_ref().map(|f| format!(" {}", f.rating().replace("Cl ", "Cl"))).unwrap_or_default();
             let what = if manway.is_some() { " manway" } else { "" };
             let svc = service.as_deref().map(|s| format!(" · {s}")).unwrap_or_default();
-            format!("{nps}″{rating}{what} · {angle}{svc}")
+            // (an elliptical one is known by its opening)
+            let size = oval.as_ref().map_or_else(|| format!("{nps}″"), |o| format!("{} × {}", fmt_num(o.long_mm), fmt_num(o.short_mm)));
+            format!("{size}{rating}{what} · {angle}{svc}")
         }
         AttachmentKind::Leg { count, .. } => format!("Legs ×{count}"),
         AttachmentKind::Bracket { count, .. } => format!("Brackets ×{count}"),
@@ -176,15 +178,19 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui) {
                 }
             });
             for a in doc.attachments.iter().filter(|a| a.host == e.id) {
-                attachment_row(p, ui, a, &mut actions);
+                attachment_row(p, ui, a, 16.0, &mut actions);
+                // The nozzles on this one, under it.
+                for b in doc.attachments.iter().filter(|b| b.host == a.id) {
+                    attachment_row(p, ui, b, 32.0, &mut actions);
+                }
             }
         }
         // Attachments whose host is gone (a hand-edited document): still listed, to fix or delete.
-        let orphans: Vec<&Attachment> = doc.attachments.iter().filter(|a| doc.element(&a.host).is_none()).collect();
+        let orphans: Vec<&Attachment> = doc.attachments.iter().filter(|a| doc.element(&a.host).is_none() && doc.parent_nozzle(a).is_none()).collect();
         if !orphans.is_empty() {
             ui.label(RichText::new("Not on any element").color(t.warning).size(11.0));
             for a in orphans {
-                attachment_row(p, ui, a, &mut actions);
+                attachment_row(p, ui, a, 16.0, &mut actions);
             }
         }
     });
@@ -211,12 +217,13 @@ fn row(ui: &mut egui::Ui, selected: bool, text: RichText, reserve: f32) -> egui:
     .inner
 }
 
-fn attachment_row(p: &mut VesselPanel, ui: &mut egui::Ui, a: &Attachment, actions: &mut Vec<Option<Action>>) {
+/// An attachment's row, `indent` in from its element's.
+fn attachment_row(p: &mut VesselPanel, ui: &mut egui::Ui, a: &Attachment, indent: f32, actions: &mut Vec<Option<Action>>) {
     let t = Tokens::get();
     let selected = p.focus == Focus::Attachment && p.selected_attachment.as_deref() == Some(a.id.as_str());
     let r = ui
         .horizontal(|ui| {
-            ui.add_space(16.0);
+            ui.add_space(indent);
             let tags = [a.flags.boolean_failed, a.flags.unverified_table].iter().filter(|on| **on).count();
             let r = row(ui, selected, RichText::new(format!("{}  {}", mark(a), attachment_line(a))), TAG_WIDTH * tags as f32);
             if a.flags.boolean_failed {

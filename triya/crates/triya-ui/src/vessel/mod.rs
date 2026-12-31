@@ -30,6 +30,7 @@ pub mod link;
 mod nozzle_panel;
 pub mod nozzle_parts;
 pub mod nozzle_picture;
+pub mod nozzle_shapes;
 pub mod plan;
 pub mod regen;
 pub mod schedule;

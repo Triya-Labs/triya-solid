@@ -253,7 +253,10 @@ pub fn elevation(m: &VesselModel, view: &mut View) {
         if !positioned || matches!(a.kind, AttachmentKind::Saddle { .. }) && !m.vertical() {
             continue;
         }
-        if let Some(host) = m.r.station(&a.host)
+        if let Some(c) = m.crossing(a) {
+            // (an opening that follows a nozzle is where that one leaves)
+            add_mark(c.z, &a.id);
+        } else if let Some(host) = m.r.station(&a.host)
             && host.kind != "head"
             && !a.frame.on_head()
         {
@@ -264,7 +267,11 @@ pub fn elevation(m: &VesselModel, view: &mut View) {
     let mut row2 = Vec::new();
     let (mut prev_z, mut prev_ids): (f64, Vec<String>) = (0.0, Vec::new());
     for (z, ids) in &marks {
-        let mut c: Vec<String> = prev_ids.iter().chain(ids.iter()).map(|i| format!("{i}.axial.mm")).collect();
+        let field = |i: &String| match m.attachment(i).and_then(|a| m.crossing(a)) {
+            Some(c) => format!("{}.projection.mm", c.nozzle),
+            None => format!("{i}.axial.mm"),
+        };
+        let mut c: Vec<String> = prev_ids.iter().chain(ids.iter()).map(field).collect();
         c.dedup();
         row2.push(AxialDim { z0: prev_z, z1: *z, text: mm(z - prev_z), source: source(&doc, &c) });
         let at = rows.point(rows.lat(1) + side * sheet_mm(4.0, scale), *z);
@@ -377,7 +384,8 @@ fn nozzle_projections(m: &VesselModel, view: &mut View, doc: &Value) {
         if dot(g.frame.dir, basis.toward).abs() > 0.1 {
             continue;
         }
-        let Some(a) = m.attachment(&g.id) else { continue };
+        // (a nozzle on another nozzle has its projection in the schedule and its detail)
+        let Some(a) = m.attachment(&g.id).filter(|a| !on_nozzle(m, a)) else { continue };
         let AttachmentKind::Nozzle { projection, .. } = &a.kind else { continue };
         let s_ref = match projection.from {
             ProjectionFrom::Cl => 0.0,
@@ -395,7 +403,8 @@ fn nozzle_projections(m: &VesselModel, view: &mut View, doc: &Value) {
             ProjectionFrom::Insulation => "INSUL.",
         };
         let p0 = basis.p(g.frame.at(s_ref));
-        let p1 = basis.p(g.frame.at(g.s_face));
+        // (of a nozzle with an elbow: to the corner of its centre lines)
+        let p1 = basis.p(g.frame.at(g.bend.as_ref().map_or(g.s_face, |b| b.s_corner)));
         let Some(u) = p1.sub(p0).unit() else { continue };
         // Offset to the side of +axis (above a horizontal nozzle on a vertical vessel).
         let mut n = u.perp();
@@ -404,6 +413,7 @@ fn nozzle_projections(m: &VesselModel, view: &mut View, doc: &Value) {
         }
         let r = g.flange.map_or(g.neck_od, |f| f.od) / 2.0;
         let mut line_at = p1.add(n.mul(r + sheet_mm(8.0, scale)));
+        let mut shown = true;
         if m.doc.exchanger.is_some() {
             // Beside a girth joint its flanges and bolts would run through the number: it goes to
             // the nozzle's other side, and where a joint is there too, to the nozzle schedule.
@@ -418,9 +428,7 @@ fn nozzle_projections(m: &VesselModel, view: &mut View, doc: &Value) {
             };
             let side = dot2(n, ax).signum();
             if !free(side) {
-                if !free(-side) {
-                    continue;
-                }
+                shown = free(-side);
                 line_at = p1.add(n.mul(-(r + sheet_mm(8.0, scale))));
             }
         }
@@ -430,7 +438,26 @@ fn nozzle_projections(m: &VesselModel, view: &mut View, doc: &Value) {
             // schedule says what the projection is measured from.
             text = mm(projection.mm);
         }
-        view.dimensions.push(Dimension::linear(p0, p1, line_at, u, text, source(doc, &[format!("{}.projection.mm", g.id)])));
+        if shown {
+            view.dimensions.push(Dimension::linear(p0, p1, line_at, u, text, source(doc, &[format!("{}.projection.mm", g.id)])));
+        }
+        // From the corner along the run to its end, on the side away from the vessel.
+        let Some(b) = g.bend.as_ref().filter(|b| dot(b.tip.frame.dir, basis.toward).abs() <= 0.1) else { continue };
+        let p2 = basis.p(b.tip.frame.at(b.tip.s_face));
+        let Some(along) = p2.sub(p1).unit() else { continue };
+        let mut n = along.perp();
+        if dot2(n, u) < 0.0 {
+            n = n.mul(-1.0);
+        }
+        let r = b.tip.flange.map_or(b.tip.neck_od, |f| f.od) / 2.0;
+        view.dimensions.push(Dimension::linear(
+            p1,
+            p2,
+            p2.add(n.mul(r + sheet_mm(8.0, scale))),
+            along,
+            mm(b.tip.s_face),
+            source(doc, &[format!("{}.outside_elbow.run_mm", g.id)]),
+        ));
     }
 }
 
@@ -538,7 +565,8 @@ pub fn plan(m: &VesselModel, view: &mut View) {
     let r_shell = if r_shell.is_finite() { r_shell } else { m.max_radius() };
     let mut angles: Vec<(f64, Vec<String>)> = Vec::new();
     for g in &m.nozzles {
-        let Some(a) = m.attachment(&g.id) else { continue };
+        // (a nozzle on another nozzle is turned about that one)
+        let Some(a) = m.attachment(&g.id).filter(|a| !on_nozzle(m, a)) else { continue };
         let ang = a.angle_deg.rem_euclid(360.0);
         if ang.abs() < 1e-6 {
             continue;
@@ -567,7 +595,7 @@ pub fn plan(m: &VesselModel, view: &mut View) {
     }
     let basis = m.plan_basis();
     for g in &m.nozzles {
-        let Some(a) = m.attachment(&g.id) else { continue };
+        let Some(a) = m.attachment(&g.id).filter(|a| !on_nozzle(m, a)) else { continue };
         let (offset_field, has) = match a.frame {
             Frame::Hillside { .. } => (vec![format!("{}.frame.offset_mm", a.id)], true),
             Frame::Tangential { offset_mm: Some(_) } => (vec![format!("{}.frame.offset_mm", a.id)], true),
@@ -591,6 +619,11 @@ pub fn plan(m: &VesselModel, view: &mut View) {
         let (from, to) = if sideways { (foot, p_axis) } else { (foot.add(along.mul(face.sub(p_axis).len())), face) };
         view.dimensions.push(Dimension::linear(from, to, line_at, dir, mm(p_axis.dist(foot)), source(&doc, &offset_field)));
     }
+}
+
+/// Whether `a` is on another nozzle's neck.
+pub(crate) fn on_nozzle(m: &VesselModel, a: &triya_vessel::model::Attachment) -> bool {
+    m.r.station(&a.host).is_some_and(|st| st.neck.is_some())
 }
 
 /// The datum elevation of nozzle `g` for the schedule (`None` for head frames).

@@ -26,13 +26,14 @@ use triya_stdlib::TableSet;
 use triya_vessel::emit::{Seg, profile};
 use triya_vessel::eval::{Resolved, Station};
 use triya_vessel::model::{AngleZero, Attachment, AttachmentKind, Datum, Orientation, VesselDoc};
-use triya_vessel::nozzle::{NozzleGeom, V3, add, azimuth, dot, mul, sub, vessel_axis};
+use triya_vessel::nozzle::{NozzleGeom, V3, add, azimuth, cross, dot, mul, sub, vessel_axis};
 use triya_vessel::support::{SupportGeom, outside_radius};
 
 use crate::model::{Edge, HatchRegion, Label, LabelStyle, Layer, LineStyle, P2, StyledEdge, View, ViewKind, angle_pt};
 use crate::parts;
 use crate::plot::text_width;
 use crate::proj::{Basis, NoOcclusion, Occluder, Wire, dedupe};
+use crate::shaped;
 use crate::{DrawingError, Result};
 
 /// The vessel with everything a drawing reads: presets applied, stations resolved, every
@@ -150,16 +151,40 @@ impl VesselModel {
         }
     }
 
+    /// Where the run that the skirt opening `a` follows leaves the skirt.
+    pub fn crossing(&self, a: &Attachment) -> Option<&triya_vessel::bend::Crossing> {
+        let AttachmentKind::SkirtOpening { nozzle: Some(n), .. } = &a.kind else { return None };
+        self.r.crossings.iter().find(|c| c.nozzle == *n && c.skirt == a.host)
+    }
+
     /// Where a nozzle's elevation is read: the attachment's axial position from the datum on a
     /// shell element, `None` for head frames.
     pub fn nozzle_z(&self, g: &NozzleGeom) -> Option<f64> {
         let a = self.attachment(&g.id)?;
         let host = self.r.station(&g.host)?;
-        if a.frame.on_head() {
+        // (a nozzle on another nozzle is placed along that one)
+        if a.frame.on_head() || host.neck.is_some() {
             return None;
         }
         Some(triya_vessel::support::axial_z(a, host))
     }
+}
+
+/// Whether the nozzle `g` stands on another nozzle and is out of sight behind or under the
+/// vessel: no mark, which would point at nothing.
+fn unseen_branch(m: &VesselModel, basis: &Basis, g: &NozzleGeom, plan: bool) -> bool {
+    if !m.attachment(&g.id).is_some_and(|a| crate::dims::on_nozzle(m, a)) {
+        return false;
+    }
+    let p = g.frame.at(g.s_face);
+    if plan {
+        let z = dot(p, m.axis());
+        let rv = sub(p, mul(m.axis(), z));
+        // (seen from above, or from the left end)
+        let near = if m.vertical() { m.r.z_max - z } else { z - m.r.z_min };
+        return dot(rv, rv).sqrt() < m.max_radius() && near > 0.0;
+    }
+    ShellOccluder { m, basis: *basis }.hidden(p)
 }
 
 /// The shell (and skirt) as the occluder of a side view.
@@ -321,8 +346,20 @@ fn shell_outline(m: &VesselModel, view: &mut View, scale: f64, warnings: &mut Ve
     view.line(m.side_pt(0.0, m.r.z_min - ext * 2.0, 1.0), m.side_pt(0.0, m.r.z_max + ext * 2.0, 1.0), Layer::Center);
 }
 
-/// A nozzle's solids as frusta: neck, pad, flange hub, ring and raised face.
+/// A nozzle's solids as frusta: neck, pad, flange hub, ring and raised face; past an elbow, the
+/// elbow and the run with its own.
 fn draw_nozzle(wire: &mut Wire, g: &NozzleGeom) {
+    if g.oval.is_some() {
+        shaped::draw_oval(wire, g, g.s_start, g.s_neck_end, g.neck_od / 2.0);
+        if let Some(p) = g.pad {
+            shaped::draw_oval(wire, g, g.frame.s_outer, g.frame.s_outer + p.thickness, p.od / 2.0);
+        }
+        return;
+    }
+    if let Some(b) = &g.bend {
+        shaped::draw_elbow(wire, g, b);
+        draw_nozzle(wire, &b.tip);
+    }
     let (o, d) = (g.frame.origin, g.frame.dir);
     let at = |s: f64| add(o, mul(d, s));
     for (s0, s1, r0, r1) in g.neck_frusta(g.s_start) {
@@ -346,12 +383,18 @@ fn draw_nozzle(wire: &mut Wire, g: &NozzleGeom) {
 
 /// The nozzle's centre line and mark (a boxed id with a leader to the flange face).
 fn nozzle_mark(view: &mut View, basis: &Basis, g: &NozzleGeom, scale: f64) {
-    let (o, d) = (g.frame.origin, g.frame.dir);
-    let face = basis.p(add(o, mul(d, g.s_face)));
-    let d2 = basis.d(d);
+    let mut from = basis.p(g.frame.at(g.frame.s_outer));
+    if let Some(b) = &g.bend {
+        // To the corner, and on along the run.
+        let corner = basis.p(g.frame.at(b.s_corner));
+        view.line(from, corner, Layer::Center);
+        from = corner;
+    }
+    let g = g.tip();
+    let face = basis.p(g.frame.at(g.s_face));
+    let d2 = basis.d(g.frame.dir);
     match d2.unit() {
         Some(u) if d2.len() > 0.2 => {
-            let from = basis.p(add(o, mul(d, g.frame.s_outer)));
             view.line(from, face.add(u.mul(sheet_mm(4.0, scale))), Layer::Center);
             let at = face.add(u.mul(sheet_mm(9.0, scale)));
             view.labels.push(Label { at, text: g.id.clone(), leader: None, style: LabelStyle::Mark, height: 3.5, angle: 0.0 });
@@ -451,7 +494,7 @@ pub fn elevation(m: &VesselModel, scale: f64) -> Result<View> {
             coil_band(m, &mut view, g, scale);
         }
     }
-    for g in &m.nozzles {
+    for g in m.nozzles.iter().filter(|g| !unseen_branch(m, &basis, g, false)) {
         nozzle_mark(&mut view, &basis, g, scale);
     }
     support_marks(m, &mut view, &basis, scale, false);
@@ -485,6 +528,10 @@ fn join_marks(view: &mut View) {
 fn support_marks(m: &VesselModel, view: &mut View, basis: &Basis, scale: f64, plan: bool) {
     for g in &m.supports {
         if plan && plan_skips(g.kind) || g.kind == "limpet_coil" {
+            continue;
+        }
+        // (seen from above, an opening that follows a nozzle is under that nozzle's own mark)
+        if plan && m.attachment(&g.id).is_some_and(|a| m.crossing(a).is_some()) {
             continue;
         }
         let Some(first) = g.parts.first() else { continue };
@@ -537,6 +584,7 @@ pub fn plan(m: &VesselModel, scale: f64) -> Result<View> {
         .nozzles
         .iter()
         .map(|g| {
+            let g = g.tip();
             let f = basis.p(g.frame.at(g.s_face));
             f.len() + g.flange.map_or(g.neck_od, |f| f.od) / 2.0
         })
@@ -557,7 +605,7 @@ pub fn plan(m: &VesselModel, scale: f64) -> Result<View> {
         }
     }
     wire.into_view(&mut view);
-    for g in &m.nozzles {
+    for g in m.nozzles.iter().filter(|g| !unseen_branch(m, &basis, g, true)) {
         nozzle_mark(&mut view, &basis, g, scale);
     }
     support_marks(m, &mut view, &basis, scale, true);
@@ -606,8 +654,13 @@ pub fn plan(m: &VesselModel, scale: f64) -> Result<View> {
 /// smallest angle), and how many.
 pub fn section_azimuth(m: &VesselModel) -> (f64, usize) {
     let mut best = (0.0, 0usize);
-    let mut cands: Vec<f64> =
-        m.doc.attachments.iter().filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. })).map(|a| a.angle_deg.rem_euclid(180.0)).collect();
+    let mut cands: Vec<f64> = m
+        .doc
+        .attachments
+        .iter()
+        .filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. }) && m.r.station(&a.host).is_none_or(|st| st.neck.is_none()))
+        .map(|a| a.angle_deg.rem_euclid(180.0))
+        .collect();
     cands.sort_by(f64::total_cmp);
     cands.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
     for c in cands {
@@ -680,9 +733,18 @@ pub fn section(m: &VesselModel, scale: f64) -> Result<View> {
         }
         view.hatches.push(HatchRegion { loops, angle: std::f64::consts::FRAC_PI_4, spacing: 2.5 });
     }
-    for g in &in_plane_nozzles {
-        let (ro, ri) = (g.neck_od / 2.0, g.neck_id() / 2.0);
+    // (past an elbow in the plane, the run is cut as a nozzle of its own)
+    let runs = in_plane_nozzles.iter().filter_map(|g| g.bend.as_ref()).filter(|b| dot(b.toward, basis.toward).abs() < 0.02);
+    let cut: Vec<&NozzleGeom> = in_plane_nozzles.iter().copied().chain(runs.map(|b| &b.tip)).collect();
+    for g in &cut {
+        // What an elliptical neck shows of its curves in this plane.
+        let across = cross(g.frame.dir, basis.toward);
+        let shown = |r: f64| g.reach(r, across);
+        let (ro, ri) = (shown(g.neck_od / 2.0), shown(g.neck_id() / 2.0));
         let mut rects: Vec<Vec<P2>> = Vec::new();
+        if let Some(b) = g.bend.as_ref().filter(|b| dot(b.toward, basis.toward).abs() < 0.02) {
+            rects.extend(shaped::elbow_walls(g, b).iter().map(|w| w.iter().map(|p| basis.p(*p)).collect()));
+        }
         for side in [1.0, -1.0] {
             match g.hub {
                 Some(_) => rects.extend(neck_section(&basis, g, ri, side)),
@@ -700,13 +762,15 @@ pub fn section(m: &VesselModel, scale: f64) -> Result<View> {
                 }
             }
             if let Some(p) = g.pad {
-                rects.extend(strip(&basis, g, g.frame.s_outer, g.frame.s_outer + p.thickness, ro, p.od / 2.0, side));
+                rects.extend(strip(&basis, g, g.frame.s_outer, g.frame.s_outer + p.thickness, ro, shown(p.od / 2.0), side));
             }
         }
         for r in rects {
             view.edges.push(StyledEdge::new(Edge::Polyline { points: r.clone(), closed: true }, Layer::Visible));
             view.hatches.push(HatchRegion { loops: vec![r], angle: -std::f64::consts::FRAC_PI_4, spacing: 2.0 });
         }
+    }
+    for g in &in_plane_nozzles {
         nozzle_mark(&mut view, &basis, g, scale);
     }
     view.line(m.side_pt(0.0, m.r.z_min - sheet_mm(16.0, scale), 1.0), m.side_pt(0.0, m.r.z_max + sheet_mm(16.0, scale), 1.0), Layer::Center);

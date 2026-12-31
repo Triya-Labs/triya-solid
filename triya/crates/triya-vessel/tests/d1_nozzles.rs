@@ -205,6 +205,64 @@ fn rolled_hub_studding_threaded_metric_and_custom_nozzles_build() {
     assert_eq!(again["weight_kg"], pad["weight_kg"], "{again:#}");
 }
 
+/// Nozzles that turn outside the vessel (one through the skirt), nozzles on nozzles and elliptical
+/// manways, on a vessel that stands on a skirt.
+fn shapes_vessel() -> Value {
+    serde_json::from_str(include_str!("reference/nozzle-shapes.json")).unwrap()
+}
+
+#[test]
+fn elbows_nozzles_on_nozzles_and_elliptical_manways_build() {
+    solidcraft_engine::cmd::triya_extra::register(triya_vessel::COMMANDS).unwrap();
+    let mut s = Session::default();
+    s.execute("vessel.new", &json!({"doc": shapes_vessel()})).unwrap();
+    let r = s.execute("vessel.regenerate", &json!({"join_nozzles": true})).unwrap_or_else(|e| panic!("{e}"));
+    let bom = check_built(&mut s, &r, "joined");
+    assert!(sp_has(&r, "M1#detail", &["Vessel M1 cover", "Vessel M1 gasket", "Vessel M1 yoke", "Vessel M1 cover stud"]));
+    // The outlet turns east and leaves the skirt 450 under the head's outside.
+    let c = coms(&mut s);
+    let (elbow, run, face) = (c["Vessel N1 elbow outside"], c["Vessel N1 run"], c["Vessel N1 flange"]);
+    let corner = -(400.0 + 12.0 + 450.0);
+    assert!((run[2] - corner).abs() < 3.0 && run[1].abs() < 1.0 && face[0] > 1000.0 && face[0] < 1100.0, "run {run:?} flange {face:?}");
+    assert!(elbow[0] > 0.0 && elbow[2] > corner, "elbow {elbow:?}");
+    // Its opening is where it leaves.
+    let sleeve = c["Vessel SO1 sleeve"];
+    assert!((sleeve[2] - corner).abs() < 1.0 && sleeve[0] > 700.0 && sleeve[1].abs() < 1.0, "sleeve {sleeve:?}");
+    // The weld end points down; the vent stands on the manway's neck.
+    assert!(c["Vessel N2 run"][2] < 900.0 - 300.0);
+    let lines = bom["items"].as_array().unwrap();
+    let line = |id: &str, what: &str| {
+        let hit = lines.iter().find(|i| i["id"] == id && i["description"].as_str().unwrap_or("").contains(what));
+        hit.unwrap_or_else(|| panic!("no `{what}` line for {id}: {:#}", bom["items"])).clone()
+    };
+    for (id, what) in
+        [("N1", "90° elbow"), ("N1", "run OD"), ("N3", "short radius"), ("M1", "elliptical"), ("M1", "yoke"), ("N1A", "flange wn"), ("N4A", "neck")]
+    {
+        line(id, what);
+    }
+
+    // Moving a nozzle takes what is on it along, and rebuilds it alone.
+    s.execute("vessel.set", &json!({"patch": [{"op": "replace", "path": "/attachments/5/projection/mm", "value": 500}]})).unwrap();
+    let r = s.execute("vessel.regenerate", &json!({"join_nozzles": true})).unwrap();
+    check_built(&mut s, &r, "joined");
+
+    // As separate bodies (the browser's quick build).
+    let r = s.execute("vessel.regenerate", &json!({"join_nozzles": false, "full": true})).unwrap_or_else(|e| panic!("{e}"));
+    check_built(&mut s, &r, "separate");
+
+    // Deleting a nozzle deletes what is on it.
+    for id in ["N1", "N4"] {
+        s.execute("vessel.set", &json!({"remove": id})).unwrap();
+    }
+    let left = s.execute("vessel.inspect", &json!({})).unwrap()["doc"]["attachments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["id"].as_str().unwrap().to_string())
+        .collect::<Vec<_>>();
+    assert_eq!(left, ["N2", "N3", "M1", "M2", "M3"]);
+}
+
 /// What cannot be built is refused with its reason, before any geometry.
 #[test]
 fn nozzle_parts_that_do_not_fit_are_refused() {
@@ -225,6 +283,13 @@ fn nozzle_parts_that_do_not_fit_are_refused() {
         ),
         (json!({"schedule": "40", "flange": {"standard": "EN1092-1", "class": 150, "type": "wn", "facing": "rf"}}), "PN150"),
         (json!({"neck_type": "rolled", "neck_od_mm": 300, "neck_thk_mm": 10, "flange": wn}), "does not fit"),
+        (json!({"schedule": "40", "outside_elbow": {"turn": "down", "run_mm": 400}, "projection": {"from": "od", "mm": 100}}), "at least"),
+        (json!({"schedule": "40", "outside_elbow": {"turn": "down", "run_mm": 100}, "projection": {"from": "od", "mm": 400}}), "run"),
+        (json!({"schedule": "40", "outside_elbow": {"turn": "azimuth", "run_mm": 400}, "projection": {"from": "od", "mm": 400}}), "along the nozzle"),
+        (json!({"neck_type": "lwn", "schedule": "40", "flange": wn, "outside_elbow": {"run_mm": 400}}), "pipe neck"),
+        (json!({"neck_type": "rolled", "neck_thk_mm": 10, "oval": {"long_mm": 300, "short_mm": 400}}), "less than"),
+        (json!({"neck_type": "rolled", "neck_thk_mm": 10, "oval": {"long_mm": 400, "short_mm": 300}, "flange": wn}), "no flange"),
+        (json!({"schedule": "40", "host": "N1"}), "sits on"),
     ] {
         let doc = json!({"schema": "triya.vessel/0.1", "id": "R", "elements": [{"id": "S1", "kind": "cylinder", "diameter_mm": 1600, "length_mm": 1500, "thickness_mm": 12}],
             "attachments": [radial("N1", 0.0, 700.0, "4", extra.clone())]});

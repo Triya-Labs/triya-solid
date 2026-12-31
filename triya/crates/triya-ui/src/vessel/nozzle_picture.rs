@@ -83,6 +83,8 @@ pub fn as_typed(a: &Attachment, editing: &HashMap<String, String>, units: Units,
 
 /// What the picture shows.
 struct Shown {
+    /// The nozzle this one is on.
+    on_nozzle: bool,
     g: NozzleGeom,
     s: NozzleSection,
     a: Attachment,
@@ -96,9 +98,9 @@ fn shown(p: &VesselPanel, a: &Attachment, cut: Option<Cut>) -> Result<Shown, Str
     };
     let g = nozzle::resolve(doc, r, a, tables).map_err(|e| e.to_string())?;
     let host = r.station(&g.host).ok_or("The nozzle's host is gone.")?;
-    let cut = cut.unwrap_or_else(|| section::best_cut(nozzle::vessel_axis(doc.global.orientation), host, &g));
+    let cut = cut.unwrap_or_else(|| section::best_cut(nozzle::host_axis(&doc.global, host), host, &g));
     let s = section::nozzle_section(doc, r, a, &g, tables, cut).map_err(|e| e.to_string())?;
-    Ok(Shown { g, s, a: a.clone(), insulation: doc.global.insulation_thickness_mm, host_wall: host.thickness })
+    Ok(Shown { on_nozzle: host.neck.is_some(), g, s, a: a.clone(), insulation: doc.global.insulation_thickness_mm, host_wall: host.thickness })
 }
 
 /// The selected nozzle, when the inspector shows one.
@@ -144,7 +146,12 @@ pub(super) fn show(p: &mut VesselPanel, ui: &mut egui::Ui, h: f32) {
         {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 for (c, label, name) in [(Cut::Along, "along", "section:along"), (Cut::Across, "across", "section:across")] {
-                    let tip = if c == Cut::Along { "Cut along the vessel's axis" } else { "Cut across the vessel's axis" };
+                    let tip = match (c, s.on_nozzle) {
+                        (Cut::Along, false) => "Cut along the vessel's axis",
+                        (Cut::Across, false) => "Cut across the vessel's axis",
+                        (Cut::Along, true) => "Cut along the pipe it is on",
+                        (Cut::Across, true) => "Cut across the pipe it is on",
+                    };
                     if toggle(ui, s.s.cut == c, label, tip, name) {
                         pick = Some(c);
                     }
@@ -297,7 +304,9 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
     let t = Tokens::get();
     let ink = |c: Color32| t.panel.lerp_to_gamma(c, strength);
     let (text, dim, accent) = (ink(t.text), ink(t.text_dim), ink(t.accent));
-    let (g, s) = (&d.g, &d.s);
+    // (drawn as wide as it is in the plane, its sizes read as they are)
+    let (real, g, s) = (&d.g, &d.s.seen, &d.s);
+    let bend = real.bend.as_deref();
     let f = &g.frame;
     let inner = Rect::from_min_max(rect.min + vec2(LEFT, TOP), rect.max - vec2(RIGHT, BOTTOM));
     let v = View::fit(inner, s);
@@ -332,14 +341,20 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
         painter.extend(Shape::dashed_line(&pts, Stroke::new(1.0, dim), 5.0, 3.0));
     }
     // The nozzle's axis.
-    let axis = [pos2(v.x(0.0), v.y(s.hi[1]) - 5.0), pos2(v.x(0.0), v.y(s.lo[1]) + 5.0)];
+    let foot_of_axis = pos2(v.x(0.0), v.y(s.lo[1]) + 5.0);
+    let mut axis: Vec<Pos2> = s.run.iter().rev().map(|p| v.at(*p)).collect();
+    if axis.is_empty() {
+        axis.push(pos2(v.x(0.0), v.y(s.hi[1]) - 5.0));
+    }
+    axis.push(foot_of_axis);
     painter.extend(Shape::dashed_line_with_offset(&axis, Stroke::new(0.8, dim), &[9.0, 2.0], &[3.0, 3.0], 0.0));
 
     // The right column: what is measured along the axis, and from where.
     let AttachmentKind::Nozzle { projection, .. } = &d.a.kind else { return };
     // (a longer size would run out of its column)
     let show = |mm: f64| units.show(if units.0 == LengthUnit::Mm { (mm * 100.0).round() / 100.0 } else { mm });
-    let end = g.s_face;
+    // (with an elbow, to where the two centrelines meet)
+    let end = bend.map_or(g.s_face, |b| b.s_corner);
     let (from, words): (f64, &[&str]) = match projection.from {
         ProjectionFrom::Od => (f.s_outer, &["outside"]),
         ProjectionFrom::Insulation => (f.s_outer + d.insulation, &["from", "insulation"]),
@@ -360,7 +375,7 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
         let on = typed(&["projection/"]);
         let c = if on { accent } else { text };
         let (y0, y1) = (v.y(from), v.y(end));
-        let widest = g.flange.map_or(g.neck_r(end), |f| f.od / 2.0).max(g.lap.map_or(0.0, |l| l.0 / 2.0));
+        let widest = if bend.is_some() { 0.0 } else { g.flange.map_or(g.neck_r(end), |f| f.od / 2.0).max(g.lap.map_or(0.0, |l| l.0 / 2.0)) };
         level(v.x(widest), y1, dim);
         // (the centreline of a large vessel is far under the picture: the line runs off it)
         let away = y0 > foot;
@@ -376,6 +391,9 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
             painter.line_segment([pos2(line_x - 4.0, bottom - 3.0), pos2(line_x + 4.0, bottom - 7.0)], Stroke::new(1.0, c));
         }
         let mut lines: Vec<String> = words.iter().map(|w| (*w).to_string()).collect();
+        if bend.is_some() {
+            lines.push("to the corner".into());
+        }
         if from != f.s_outer {
             // (a head's or a cone's is not a round number)
             lines.extend([format!("({}", units.show(((end - f.s_outer) * 10.0).round() / 10.0)), "outside)".into()]);
@@ -415,16 +433,28 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
         (.., true) => "hub".into(),
         _ => "neck".into(),
     };
-    let neck_fields = ["neck_", "bore_mm", "hub/"];
-    left.push(Size {
-        y: neck.y,
-        value: format!("{} × {}", show(g.neck_od), show(g.neck_wall)),
-        words: vec![name],
-        on: typed(&neck_fields),
-        to: Some(neck),
-    });
+    let neck_fields = ["neck_", "bore_mm", "hub/", "oval/"];
+    let (value, words) = match real.oval {
+        Some(o) => (
+            format!("{} × {}", show(real.neck_id()), show(real.neck_id() - 2.0 * o.less)),
+            vec!["opening,".into(), format!("{} wall", show(real.neck_wall))],
+        ),
+        None => (format!("{} × {}", show(g.neck_od), show(g.neck_wall)), vec![name]),
+    };
+    left.push(Size { y: neck.y, value, words, on: typed(&neck_fields), to: Some(neck) });
+    if let Some(b) = bend {
+        let to = match s.run[..] {
+            [a, z] => [0.75 * a[0] + 0.25 * z[0], 0.75 * a[1] + 0.25 * z[1]],
+            // (out of the picture: where it leaves)
+            _ => [0.0, g.s_neck_end],
+        };
+        let to = v.at(to);
+        let words = vec![format!("run, {}°", edits::fmt_num(b.angle_deg)), "elbow".into()];
+        left.push(Size { y: to.y, value: show(b.tip.s_face), words, on: typed(&["outside_elbow/"]), to: Some(to) });
+    }
     let mut under = 0.0;
-    for (i, pad) in g.pad.iter().chain(g.extra_pads.iter()).enumerate() {
+    let real_pads = real.pad.iter().chain(real.extra_pads.iter());
+    for (i, (pad, whole)) in g.pad.iter().chain(g.extra_pads.iter()).zip(real_pads).enumerate() {
         // The pad's outer edge, wherever the wall is there.
         let edge = s.areas.iter().filter(|a| a.piece == Piece::Pad).flat_map(|a| &a.outline).filter(|p| (p[0] + pad.od / 2.0).abs() < 1e-3);
         let (n, sum) = edge.fold((0, 0.0), |(n, sum), p| (n + 1, sum + p[1]));
@@ -432,7 +462,7 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
         under += pad.thickness;
         let (word, on) =
             if i == 0 { ("pad".to_string(), typed(&["pad/"])) } else { (format!("pad {}", i + 1), typed(&[&format!("extra_pads/{}/", i - 1)])) };
-        left.push(Size { y: to.y, value: format!("{} × {}", show(pad.od), show(pad.thickness)), words: vec![word], on, to: Some(to) });
+        left.push(Size { y: to.y, value: format!("{} × {}", show(whole.od), show(pad.thickness)), words: vec![word], on, to: Some(to) });
     }
     // The wall at its left end.
     let shell = s.breaks.iter().filter(|b| b[0][0] < 0.0 && b[1][0] < 0.0).map(|[a, b]| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]).next_back();
@@ -466,20 +496,29 @@ fn paint(painter: &Painter, rect: Rect, d: &Shown, units: Units, typing: Option<
 
     // Over it, the flange or the end; under it, which side is which.
     let y = rect.top() + 6.0;
-    let what = match (&g.flange, &g.bevel) {
+    let tip = real.tip();
+    let covered = s.areas.iter().any(|a| a.piece == Piece::Cover);
+    let what = match (&tip.flange, &tip.bevel) {
+        _ if real.oval.is_some() => if covered { "elliptical, cover inside" } else { "elliptical, weld end" }.into(),
         (Some(fl), _) => format!("flange OD {}", show(fl.od)),
         (None, Some(b)) => format!("weld end, {}° bevel", edits::fmt_num(b.angle_deg)),
-        (None, None) if g.fitting.is_none() => "weld end, square".into(),
-        _ => g.fitting.clone().unwrap_or_default(),
+        (None, None) if tip.fitting.is_none() => "weld end, square".into(),
+        _ => tip.fitting.clone().unwrap_or_default(),
     };
     painter.text(
-        pos2(v.x(0.0), y),
+        pos2(if s.run.is_empty() { v.x(0.0) } else { inner.center().x }, y),
         Align2::CENTER_CENTER,
         what,
         FontId::proportional(WORD + 0.5),
         if typed(&["flange/", "weld_prep/"]) { accent } else { dim },
     );
-    painter.text(pos2(v.x(0.0), rect.bottom() - 7.0), Align2::CENTER_CENTER, "inside the vessel", FontId::proportional(WORD), dim);
+    painter.text(
+        pos2(v.x(0.0), rect.bottom() - 7.0),
+        Align2::CENTER_CENTER,
+        if d.on_nozzle { format!("inside {}", real.host) } else { "inside the vessel".into() },
+        FontId::proportional(WORD),
+        dim,
+    );
 }
 
 #[cfg(test)]
@@ -578,6 +617,10 @@ mod tests {
             json!([{"op": "remove", "path": "/attachments/0/flange"}, {"op": "remove", "path": "/attachments/0/schedule"},
                 {"op": "add", "path": "/attachments/0/nps", "value": "2"}, {"op": "add", "path": "/attachments/0/projection", "value": {"from": "od", "mm": 40}},
                 {"op": "add", "path": "/attachments/0/fitting", "value": {"type": "coupling", "class": 3000}}]),
+            json!([{"op": "add", "path": "/attachments/0/projection", "value": {"from": "od", "mm": 500}},
+                {"op": "add", "path": "/attachments/0/outside_elbow", "value": {"turn": "down", "run_mm": 1100}}]),
+            json!([{"op": "add", "path": "/attachments/0/projection", "value": {"from": "od", "mm": 500}},
+                {"op": "add", "path": "/attachments/0/outside_elbow", "value": {"turn": "clockwise", "angle_deg": 45, "run_mm": 400}}]),
         ];
         for patch in cases {
             let mut p = panel(patch.clone());

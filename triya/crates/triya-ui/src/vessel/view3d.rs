@@ -214,6 +214,35 @@ fn mul(a: V3, k: f64) -> V3 {
     [a[0] * k, a[1] * k, a[2] * k]
 }
 
+/// A nozzle's outline: the neck from the shell to the face and the flange; past an elbow, the
+/// elbow and the run.
+fn draw_nozzle(painter: &egui::Painter, proj: &Proj, g: &NozzleGeom, stroke: Stroke) {
+    let line = |pts: Vec<V3>| {
+        painter.add(egui::Shape::line(pts.into_iter().filter_map(|p| proj.to_screen(v3(p))).collect(), stroke));
+    };
+    let f = &g.frame;
+    let r = g.neck_od / 2.0;
+    let rim = |s: f64, r: f64| (0..=48).map(|i| add(f.at(s), g.rim(r, f64::from(i) / 48.0 * std::f64::consts::TAU))).collect::<Vec<V3>>();
+    for s in [f.s_outer, g.s_neck_end] {
+        line(rim(s, r));
+    }
+    for k in 0..4 {
+        let off = g.rim(r, f64::from(k) * std::f64::consts::FRAC_PI_2);
+        line(vec![add(f.at(f.s_outer), off), add(f.at(g.s_neck_end), off)]);
+    }
+    if let Some(fl) = &g.flange {
+        for s in [g.s_face, g.s_face - fl.thickness] {
+            line(rim(s, fl.od / 2.0));
+        }
+    }
+    if let Some(b) = &g.bend {
+        for wall in triya_drawing::shaped::elbow_walls(g, b) {
+            line(wall);
+        }
+        draw_nozzle(painter, proj, &b.tip, stroke);
+    }
+}
+
 /// A circle of radius `r` about `c` square to the unit `n`, on the screen.
 fn circle(proj: &Proj, c: V3, n: V3, r: f64) -> Vec<Pos2> {
     let (u, v) = nozzle::perpendiculars(n);
@@ -223,28 +252,6 @@ fn circle(proj: &Proj, c: V3, n: V3, r: f64) -> Vec<Pos2> {
             proj.to_screen(v3(add(c, add(mul(u, r * a.det_cos()), mul(v, r * a.det_sin())))))
         })
         .collect()
-}
-
-/// A nozzle's outline: the neck from the shell to the face and the flange.
-fn draw_nozzle(painter: &egui::Painter, proj: &Proj, g: &NozzleGeom, stroke: Stroke) {
-    let f = &g.frame;
-    let r = g.neck_od / 2.0;
-    let (u, v) = nozzle::perpendiculars(f.dir);
-    for (s, rr) in [(f.s_outer, r), (g.s_neck_end, r)] {
-        painter.add(egui::Shape::line(circle(proj, f.at(s), f.dir, rr), stroke));
-    }
-    for k in 0..4 {
-        let a = k as f64 * std::f64::consts::FRAC_PI_2;
-        let off = add(mul(u, r * a.det_cos()), mul(v, r * a.det_sin()));
-        if let (Some(p0), Some(p1)) = (proj.to_screen(v3(add(f.at(f.s_outer), off))), proj.to_screen(v3(add(f.at(g.s_neck_end), off)))) {
-            painter.line_segment([p0, p1], stroke);
-        }
-    }
-    if let Some(fl) = &g.flange {
-        let ro = fl.od / 2.0;
-        painter.add(egui::Shape::line(circle(proj, f.at(g.s_face), f.dir, ro), stroke));
-        painter.add(egui::Shape::line(circle(proj, f.at(g.s_face - fl.thickness), f.dir, ro), stroke));
-    }
 }
 
 /// Is `pos` over the bare 3D view (no panel, card or window on it)?
@@ -269,7 +276,7 @@ fn spot_at(doc: &VesselDoc, r: &Resolved, ray: (V3, V3), coarse: bool, units: su
 }
 
 /// What the place tool can set, with its label and tip.
-pub const PLACE_TYPES: [(&str, &str, &str); 8] = [
+pub const PLACE_TYPES: [(&str, &str, &str); 9] = [
     ("wn", "Weld neck", "A pipe neck with a weld neck flange"),
     ("so", "Slip-on", "A pipe neck with a slip-on flange"),
     ("th", "Threaded flange", "A pipe neck screwed into its flange"),
@@ -278,6 +285,7 @@ pub const PLACE_TYPES: [(&str, &str, &str); 8] = [
     ("coupling", "Coupling", "A socket-weld half coupling (ASME B16.11)"),
     ("weldolet", "Weldolet", "A weld-on branch outlet (MSS SP-97)"),
     ("weld_end", "Weld end", "No flange: the pipe ends bevelled, to weld the piping to"),
+    ("oval", "Elliptical manway", "An elliptical opening with its cover inside"),
 ];
 
 /// The flange kind of a place type that has a flange.
@@ -333,6 +341,11 @@ pub fn settle_place(p: &mut VesselPanel, tables: &TableSet) {
 /// The new attachment's fields for the place tool (the type, size and class picked for nozzles).
 pub fn place_fields(p: &VesselPanel, kind: &str) -> serde_json::Value {
     let mut fields = match kind {
+        "nozzle" if p.place_type == "oval" => {
+            let (long, short, wall) = edits::OVAL_START;
+            json!({"nps": "16", "schedule": null, "neck_type": "rolled", "neck_thk_mm": wall, "oval": {"long_mm": long, "short_mm": short},
+                "manway": {}, "flange": null})
+        }
         "nozzle" => match (place_fitting(p), place_flange(p.place_type)) {
             (Some(f), _) => json!({"nps": p.place_nps, "fitting": f, "attach": "set_on", "flange": null}),
             (_, Some(k)) => {
@@ -468,7 +481,7 @@ pub fn show(p: &mut VesselPanel, app: &mut SolveApp, ctx: &egui::Context, view: 
     if !p.no_labels {
         for a in &doc.attachments {
             let at = match geoms.iter().find(|g| g.id == a.id) {
-                Some(g) => g.frame.at(g.s_face + 40.0),
+                Some(g) => g.tip().frame.at(g.tip().s_face + 40.0),
                 None => match support_point(&doc, &r, a) {
                     Some(p) => p,
                     None => continue,
@@ -589,7 +602,10 @@ pub fn place_options(p: &mut VesselPanel, app: &mut SolveApp, ui: &mut egui::Ui)
         }
         let sizes: Vec<(String, String, &str)> =
             p.pipe_sizes.iter().filter(|(n, _)| place_has(p, &tables, n)).map(|(n, _)| (n.clone(), format!("NPS {n}"), "")).collect();
-        if let Some(n) = dropdown(ui, "nps", &format!("NPS {}", p.place_nps), 80.0, &p.place_nps, &sizes) {
+        // (an elliptical manway starts at its own size)
+        if p.place_type != "oval"
+            && let Some(n) = dropdown(ui, "nps", &format!("NPS {}", p.place_nps), 80.0, &p.place_nps, &sizes)
+        {
             p.place_nps = n;
         }
     }
@@ -693,7 +709,12 @@ fn handles(
     let astep = if coarse { 22.5 } else { 5.0 };
     let pointer = ctx.pointer_interact_pos();
     // Elevation arrow: along the vessel axis, beside the nozzle's root.
-    if !on_head && let Some((ppmm, dir)) = screen_axis(proj, base, axis) {
+    // (a nozzle on another nozzle is placed along and about that one: by its fields)
+    let child = doc.parent_nozzle(a).is_some();
+    if !on_head
+        && !child
+        && let Some((ppmm, dir)) = screen_axis(proj, base, axis)
+    {
         let side = proj.to_screen(v3(add(base, mul(g.frame.dir, g.neck_od))));
         if let Some(at) = side.filter(|s| view.contains(*s)) {
             painter.arrow(at, dir * 36.0, Stroke::new(2.0, t.accent));
@@ -705,7 +726,7 @@ fn handles(
         }
     }
     // Azimuth knob: on a ring round the shell at the nozzle's elevation.
-    if let Some(st) = r.station(&a.host) {
+    if let Some(st) = r.station(&a.host).filter(|_| !child) {
         let rr = st.r_from.max(st.r_to) + st.thickness + g.neck_od;
         let z = nozzle::dot(base, axis);
         let ring_c = mul(axis, z);
@@ -736,9 +757,10 @@ fn handles(
     }
     // Projection arrow: along the nozzle at its face.
     if let AttachmentKind::Nozzle { projection, .. } = &a.kind
-        && let Some((ppmm, dir)) = screen_axis(proj, g.frame.at(g.s_face), g.frame.dir)
+        && let end = g.bend.as_ref().map_or(g.s_face, |b| b.s_corner)
+        && let Some((ppmm, dir)) = screen_axis(proj, g.frame.at(end), g.frame.dir)
         && ppmm > 0.35 * full_scale(proj, base)
-        && let Some(at) = proj.to_screen(v3(g.frame.at(g.s_face + 30.0))).filter(|s| view.contains(*s))
+        && let Some(at) = proj.to_screen(v3(g.frame.at(end + 30.0))).filter(|s| view.contains(*s))
     {
         painter.arrow(at, dir * 30.0, Stroke::new(2.0, t.warning));
         // (at the arrow's tip, clear of the azimuth knob near a short nozzle's face)
@@ -750,6 +772,7 @@ fn handles(
     // Tilt knob: beside the face, along the vessel axis; dragging along the axis tilts the nozzle
     // about the circumferential tangent (radial and tilted shell nozzles).
     let tilt = match a.frame {
+        _ if child => None,
         Frame::Radial => Some(0.0),
         Frame::Tilted { tilt_deg } => Some(tilt_deg),
         _ => None,
@@ -956,7 +979,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(placed, 120);
+        assert_eq!(placed, 135);
         // The command a click runs carries the picked type.
         (p.place_type, p.place_nps) = ("lwn", "4".into());
         settle_place(&mut p, &tables);

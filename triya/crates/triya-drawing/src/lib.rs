@@ -21,6 +21,7 @@ pub mod model;
 pub mod parts;
 pub mod plot;
 pub mod proj;
+pub mod shaped;
 pub mod tables;
 pub mod template;
 pub mod vessel_views;

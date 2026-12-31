@@ -11,16 +11,23 @@
 //! outward, over the seam into the next element where it comes to one, so a curved or slanted
 //! wall shows as it is. By convention a bolt hole is drawn in the plane wherever the holes are.
 //!
+//! A nozzle that turns outside is cut in the plane it turns in, a long run shortened between two
+//! breaks; cut the other way its neck ends in a break. One on another nozzle is drawn on that
+//! one's pipe, "the vessel's axis" being the pipe's. An elliptical neck is as wide as it is in the
+//! plane.
+//!
 //! Not drawn: a manway's davit or hinge, a vortex breaker, and an internal pipe past its first
 //! straight run.
 
+use cad_geom::det::DetMath as _;
 use triya_stdlib::TableSet;
 
-use crate::detail::{self, nut_size, stud_protrusion};
+use crate::bend::Bend;
+use crate::detail::{self, Joint, nut_size, stud_protrusion};
 use crate::eval::{Resolved, Station};
 use crate::model::{Attachment, AttachmentKind, NozzleAttach, VesselDoc};
 use crate::nozzle::{
-    self, NozzleFrame, NozzleGeom, PadGeom, V3, add, cross, dot, flange_x, mul, perpendiculars, sub, surface_at, tell_tales, unit, vessel_axis,
+    self, NozzleFrame, NozzleGeom, PadGeom, V3, add, cross, dot, flange_x, host_axis, mul, perpendiculars, sub, surface_at, tell_tales, unit,
     wall_beside,
 };
 use crate::{Result, VesselError};
@@ -66,6 +73,10 @@ pub struct NozzleSection {
     pub areas: Vec<Area>,
     /// Where the picture stops and the metal does not: the ends of the wall and of a long pipe.
     pub breaks: Vec<[P2; 2]>,
+    /// The nozzle as wide as it is in the plane (an elliptical one's sizes are by its long side).
+    pub seen: NozzleGeom,
+    /// The run's axis past the elbow, from the corner to its end, when it is in the plane.
+    pub run: Vec<P2>,
     /// The outside of the insulation, when the projection is measured from it.
     pub insulation: Vec<Vec<P2>>,
     /// The box of all of it.
@@ -77,6 +88,10 @@ pub struct NozzleSection {
 /// nozzle's offset shows), along it where the nozzle leans or the wall does.
 pub fn best_cut(ax: V3, host: &Station, g: &NozzleGeom) -> Cut {
     let d = g.frame.dir;
+    // An elbow: the one it turns in.
+    if let (Some(b), Some(x)) = (&g.bend, unit(sub(ax, mul(d, dot(ax, d))))) {
+        return if dot(x, b.toward).abs() > 0.7 { Cut::Along } else { Cut::Across };
+    }
     let leans = dot(d, ax).abs() > 1e-6;
     // How far the nozzle's axis passes the vessel's.
     let past = unit(cross(ax, d)).map_or(0.0, |n| dot(sub(g.frame.origin, host.axis_offset), n).abs());
@@ -97,6 +112,25 @@ fn across(ax: V3, host: &Station, g: &NozzleGeom, cut: Cut) -> (V3, bool) {
             let o = sub(g.frame.origin, host.axis_offset);
             (unit(sub(o, mul(ax, dot(o, ax)))).unwrap_or_else(|| perpendiculars(d).0), false)
         }
+    }
+}
+
+/// `g` as wide as it is along `e`, round.
+fn seen(g: &NozzleGeom, e: V3) -> NozzleGeom {
+    if g.oval.is_none() {
+        return g.clone();
+    }
+    let wide = |d: f64| 2.0 * g.reach(d / 2.0, e);
+    let pad = |p: &PadGeom| PadGeom { od: wide(p.od), ..*p };
+    let neck_od = wide(g.neck_od);
+    NozzleGeom {
+        oval: None,
+        neck_od,
+        pipe_od: neck_od,
+        neck_wall: (neck_od - wide(g.neck_id())) / 2.0,
+        pad: g.pad.as_ref().map(pad),
+        extra_pads: g.extra_pads.iter().map(pad).collect(),
+        ..g.clone()
     }
 }
 
@@ -381,14 +415,148 @@ fn flange(g: &NozzleGeom) -> Vec<Vec<P2>> {
     }
 }
 
+/// One half of a neck and its flange: `foot`, its inner end from the bore out, up at `s` outside.
+fn half_neck(g: &NozzleGeom, foot: Vec<P2>, s: f64) -> Vec<Area> {
+    let mut half = foot;
+    half.extend(g.neck_frusta(s).iter().flat_map(|(a, b, r0, r1)| [[*r0, *a], [*r1, *b]]));
+    let (ri, end) = (g.neck_id() / 2.0, g.s_neck_end);
+    let mut areas: Vec<Area> = flange(g).into_iter().map(|outline| Area { piece: Piece::Flange, outline }).collect();
+    let integral = g.flange.is_some_and(|f| f.integral);
+    if integral {
+        half.push([ri, end]);
+    } else if let Some((d, th)) = g.lap {
+        half.extend([[d / 2.0, g.s_face - th], [d / 2.0, g.s_face], [ri, g.s_face]]);
+    } else if let Some((d, depth)) = g.socket {
+        half.extend([[d / 2.0, end], [d / 2.0, end - depth], [ri, end - depth]]);
+    } else {
+        half.push([ri, end]);
+    }
+    half.dedup_by(|a, b| (a[0] - b[0]).abs() + (a[1] - b[1]).abs() < 1e-6);
+    areas.insert(if integral { areas.len() } else { 0 }, Area { piece: Piece::Neck, outline: half });
+    areas
+}
+
+/// What is bolted to the flange, on one side (a cover's middle with the right one).
+fn bolted(g: &NozzleGeom, joint: &Joint, side: f64) -> Vec<Area> {
+    let mut areas = Vec::new();
+    let Some(fl) = g.flange else { return areas };
+    let rb = fl.bolt_circle / 2.0;
+    let mut put = |piece: Piece, outline: Vec<P2>| areas.push(Area { piece, outline });
+    if let Some(k) = &joint.gasket {
+        put(Piece::Gasket, detail::gasket_outline(k, g.s_face));
+    }
+    if let Some(thk) = joint.cover {
+        let s0 = g.s_face + joint.gap;
+        let (hole, whole) = (fl.mating_hole / 2.0, fl.od / 2.0);
+        put(Piece::Cover, rect(rb + hole, whole, s0, s0 + thk));
+        if side > 0.0 {
+            put(Piece::Cover, rect(hole - rb, rb - hole, s0, s0 + thk));
+        }
+    }
+    if let Some(st) = joint.studs {
+        let ((af, h), out) = (nut_size(st.d), stud_protrusion(st.d));
+        let nut = if st.nuts { h } else { 0.0 };
+        let from = if fl.tapped.is_some() { st.back } else { st.back - nut - out };
+        put(Piece::Bolting, rect(rb - st.d / 2.0, rb + st.d / 2.0, from, st.far + nut + out));
+        let nuts = [(fl.tapped.is_none(), st.back - h), (true, st.far)];
+        for (_, s) in nuts.into_iter().filter(|(there, _)| *there && st.nuts) {
+            for (x0, x1) in [(rb - af / 2.0, rb - st.d / 2.0), (rb + st.d / 2.0, rb + af / 2.0)] {
+                put(Piece::Bolting, rect(x0, x1, s, s + h));
+            }
+        }
+    }
+    areas
+}
+
+/// The elbow and the run past it with all that is on its end, in the plane it turns in (toward the
+/// negative side): what is cut, the breaks of a run drawn shorter than it is, and its axis.
+fn turned(b: &Bend, joint: &Joint) -> (Vec<Area>, Vec<[P2; 2]>, Vec<P2>) {
+    let (tip, theta) = (&b.tip, b.angle_deg.to_radians());
+    let (ri, ro) = (tip.neck_id() / 2.0, tip.pipe_od / 2.0);
+    let (from, to) = (tip.frame.s_outer, tip.s_neck_end);
+    // A long run says little: a piece at either end of it is enough.
+    let (keep, gap) = (0.75 * tip.pipe_od, 0.15 * tip.pipe_od);
+    let short = (to - from > 3.0 * keep + gap).then_some(to - from - 2.0 * keep - gap);
+    let (sin, cos) = theta.det_sin_cos();
+    let at = |[x, s]: P2| {
+        let s = if s > from + keep + 0.5 * gap { s - short.unwrap_or(0.0) } else { s };
+        [x * cos - s * sin, b.s_corner + s * cos + x * sin]
+    };
+    let mut areas = Vec::new();
+    let mut breaks = Vec::new();
+    for side in [-1.0, 1.0] {
+        // The elbow, about its centre.
+        let arc = |r: f64| {
+            (0..=24).map(move |k| {
+                let (s, c) = (theta * f64::from(k) / 24.0).det_sin_cos();
+                [(b.radius + side * r) * c - b.radius, b.s_corner - b.tangent + (b.radius + side * r) * s]
+            })
+        };
+        let mut outline: Vec<P2> = arc(ri).collect();
+        let outside: Vec<P2> = arc(ro).collect();
+        outline.extend(outside.into_iter().rev());
+        areas.push(Area { piece: Piece::Neck, outline });
+        let start = if short.is_some() {
+            areas.push(Area { piece: Piece::Neck, outline: mirrored(&rect(ri, ro, from, from + keep), side).into_iter().map(at).collect() });
+            breaks.extend([from + keep, to - keep].map(|s| [at([side * ri, s]), at([side * ro, s])]));
+            to - keep
+        } else {
+            from
+        };
+        // (a flange may be welded straight to the elbow)
+        let mut ends = half_neck(tip, vec![[ri, start]], start);
+        ends.retain(|a| a.piece != Piece::Neck || tip.s_end() - start > 0.5);
+        ends.extend(bolted(tip, joint, side));
+        areas.extend(ends.into_iter().map(|a| Area { piece: a.piece, outline: mirrored(&a.outline, side).into_iter().map(at).collect() }));
+    }
+    (areas, breaks, vec![[0.0, b.s_corner], at([0.0, tip.s_face])])
+}
+
+/// The inside cover of an elliptical manway, where one is built: its plate and gasket, and along
+/// the long side its yokes, studs and nuts.
+fn inside_cover(doc: &VesselDoc, host: &Station, a: &Attachment, g: &NozzleGeom, seen: &NozzleGeom, e: V3) -> Vec<Area> {
+    let (Some(o), AttachmentKind::Nozzle { manway: Some(m), gasket, .. }) = (g.oval, &a.kind) else { return Vec::new() };
+    if !m.cover || !crate::oval::seated(&doc.global, host, g) {
+        return Vec::new();
+    }
+    let c = crate::oval::cover_sizes(g, gasket.and_then(|k| k.thickness_mm));
+    let (ri, ro) = (seen.neck_id() / 2.0, seen.neck_od / 2.0);
+    let mut areas = vec![Area { piece: Piece::Cover, outline: rect(-ro, ro, c.seat - o.cover_thk, c.seat) }];
+    for side in [-1.0, 1.0] {
+        let mut put = |piece: Piece, x0: f64, x1: f64, s0: f64, s1: f64| areas.push(Area { piece, outline: mirrored(&rect(x0, x1, s0, s1), side) });
+        put(Piece::Gasket, ri, ro, c.seat, g.s_start);
+        if dot(e, o.long).abs() < 0.9 {
+            continue;
+        }
+        let ([w, h], (af, nut)) = (c.yoke, nut_size(c.stud));
+        let top = g.s_face + h;
+        put(Piece::Cover, c.at - w / 2.0, c.at + w / 2.0, g.s_face, top);
+        put(Piece::Bolting, c.at - af / 2.0, c.at + af / 2.0, top, top + nut);
+        put(Piece::Bolting, c.at - c.stud / 2.0, c.at + c.stud / 2.0, c.seat, top + nut + stud_protrusion(c.stud));
+    }
+    areas
+}
+
 /// The section of nozzle `a`, resolved as `g`, in the plane of `cut` ([`best_cut`]).
 pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleGeom, tables: &TableSet, cut: Cut) -> Result<NozzleSection> {
     let lost = |what: &str| VesselError::Invalid(format!("nozzle `{}`: {what} cannot be drawn in section", g.id));
     let host = r.station(&g.host).ok_or_else(|| lost("its host"))?;
-    let ax = vessel_axis(doc.global.orientation);
-    let (e, both) = across(ax, host, g, cut);
+    let ax = host_axis(&doc.global, host);
+    let (mut e, both) = across(ax, host, g, cut);
+    // The plane an elbow turns in, where this is nearly it or there is no other to tell.
+    let bend = g.bend.as_deref().filter(|b| !both || dot(e, b.toward).abs() > 0.7);
+    if let Some(b) = bend {
+        e = mul(b.toward, -1.0);
+    } else if let (Some(o), false) = (g.oval, both) {
+        e = o.long;
+    }
+    let whole = g;
+    let seen = seen(whole, e);
+    let g = &seen;
     let f = &g.frame;
-    let plane = Plane { ax, o: f.origin, d: f.dir, e, stations: &r.stations };
+    // (a pipe's wall has nothing beyond its ends)
+    let stations = if host.neck.is_some() { std::slice::from_ref(host) } else { &r.stations };
+    let plane = Plane { ax, o: f.origin, d: f.dir, e, stations };
     // Where the line `x` from the nozzle's axis leaves the surface `off`.
     let level = |x: f64, off: f64| {
         let beside = mul(e, x);
@@ -412,23 +580,22 @@ pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleG
 
     let mut areas: Vec<Area> = Vec::new();
     let mut breaks = Vec::new();
-    let joint = detail::joint(a, g, tables, &mut Vec::new())?;
+    let joint = detail::joint(a, whole.tip(), tables, &mut Vec::new())?;
     // The top of everything, and how far it reaches from the axis.
     let mut top = g.s_face;
     let mut reach = g.neck_od.max(g.pipe_od) / 2.0;
     for od in g.pad.iter().chain(g.extra_pads.iter()).map(|p| p.od).chain(g.flange.map(|f| f.od)).chain(g.lap.map(|l| l.0)) {
         reach = reach.max(od / 2.0);
     }
-    if let Some(cover) = joint.cover {
+    if let Some(cover) = joint.cover.filter(|_| whole.bend.is_none()) {
         top += joint.gap + cover;
     }
-    if let Some(s) = joint.studs {
+    if let Some(s) = joint.studs.filter(|_| whole.bend.is_none()) {
         top = top.max(s.far + stud_protrusion(s.d) + if s.nuts { nut_size(s.d).1 } else { 0.0 });
     }
 
     // The neck (with a forged one's ring, or a stub end's lap, in one piece), each side to its
     // own depth where the wall slants.
-    let ring = flange(g);
     let integral = g.flange.is_some_and(|f| f.integral);
     let mut deepest = f64::INFINITY;
     for side in [-1.0, 1.0] {
@@ -444,24 +611,23 @@ pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleG
             half.push([x, foot(side * x).ok_or_else(|| lost("its neck"))?]);
         }
         deepest = half.iter().map(|p| p[1]).fold(deepest, f64::min);
-        half.extend(g.neck_frusta(s).iter().flat_map(|(a, b, r0, r1)| [[*r0, *a], [*r1, *b]]));
-        let end = g.s_neck_end;
-        if integral {
-            half.push([ri, end]);
-            areas.extend(ring.iter().map(|o| Area { piece: Piece::Flange, outline: mirrored(o, side) }));
-        } else if let Some((d, th)) = g.lap {
-            half.extend([[d / 2.0, g.s_face - th], [d / 2.0, g.s_face], [ri, g.s_face]]);
-        } else if let Some((d, depth)) = g.socket {
-            half.extend([[d / 2.0, end], [d / 2.0, end - depth], [ri, end - depth]]);
-        } else {
-            half.push([ri, end]);
-        }
-        half.dedup_by(|a, b| (a[0] - b[0]).abs() + (a[1] - b[1]).abs() < 1e-6);
-        areas.push(Area { piece: Piece::Neck, outline: mirrored(&half, side) });
-        if !integral {
-            areas.extend(ring.iter().map(|o| Area { piece: Piece::Flange, outline: mirrored(o, side) }));
-        }
+        areas.extend(half_neck(g, half, s).into_iter().map(|a| Area { outline: mirrored(&a.outline, side), ..a }));
     }
+
+    // The elbow and the run, or where the neck turns out of the plane.
+    let mut run = Vec::new();
+    if let Some(b) = bend {
+        let (more, ends, axis) = turned(b, &joint);
+        areas.extend(more);
+        breaks.extend(ends);
+        run = axis;
+    } else if whole.bend.is_some() {
+        breaks.extend([-1.0, 1.0].map(|side| [[side * ri, g.s_neck_end], [side * g.pipe_od / 2.0, g.s_neck_end]]));
+    }
+    let cover = inside_cover(doc, host, a, whole, g, e);
+    deepest = cover.iter().flat_map(|a| &a.outline).map(|p| p[1]).fold(deepest, f64::min);
+    areas.extend(cover);
+    top = areas.iter().flat_map(|a| &a.outline).map(|p| p[1]).fold(top, f64::max);
 
     // The pads, each on what is under it.
     let pads: Vec<&PadGeom> = g.pad.iter().chain(g.extra_pads.iter()).collect();
@@ -471,7 +637,7 @@ pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleG
         for side in [-1.0, 1.0] {
             let from = g.neck_r(f.s_outer);
             let mut runs = vec![(from, od / 2.0)];
-            if let Some((d, rr, n)) = tell_tales(g, &pads, k)
+            if let Some((d, rr, n)) = tell_tales(g, &pads, k, e)
                 && toward.abs() > 0.999
                 && (side * toward < 0.0 || n == 2)
             {
@@ -503,39 +669,16 @@ pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleG
     }
 
     // What is bolted to the flange.
-    if let (Some(fl), true) = (g.flange, joint != detail::Joint::default()) {
-        let rb = fl.bolt_circle / 2.0;
+    if whole.bend.is_none() {
         for side in [-1.0, 1.0] {
-            let mut put = |piece: Piece, outline: Vec<P2>| areas.push(Area { piece, outline: mirrored(&outline, side) });
-            if let Some(k) = &joint.gasket {
-                put(Piece::Gasket, detail::gasket_outline(k, g.s_face));
-            }
-            if let Some(thk) = joint.cover {
-                let s0 = g.s_face + joint.gap;
-                let (hole, whole) = (fl.mating_hole / 2.0, fl.od / 2.0);
-                put(Piece::Cover, rect(rb + hole, whole, s0, s0 + thk));
-                if side > 0.0 {
-                    put(Piece::Cover, rect(hole - rb, rb - hole, s0, s0 + thk));
-                }
-            }
-            if let Some(st) = joint.studs {
-                let ((af, h), out) = (nut_size(st.d), stud_protrusion(st.d));
-                let nut = if st.nuts { h } else { 0.0 };
-                let from = if fl.tapped.is_some() { st.back } else { st.back - nut - out };
-                put(Piece::Bolting, rect(rb - st.d / 2.0, rb + st.d / 2.0, from, st.far + nut + out));
-                let nuts = [(fl.tapped.is_none(), st.back - h), (true, st.far)];
-                for (_, s) in nuts.into_iter().filter(|(there, _)| *there && st.nuts) {
-                    for (x0, x1) in [(rb - af / 2.0, rb - st.d / 2.0), (rb + st.d / 2.0, rb + af / 2.0)] {
-                        put(Piece::Bolting, rect(x0, x1, s, s + h));
-                    }
-                }
-            }
+            areas.extend(bolted(g, &joint, side).into_iter().map(|a| Area { outline: mirrored(&a.outline, side), ..a }));
         }
     }
 
     // A pipe carried on inside: its first straight run, as far as the picture is worth.
     if let AttachmentKind::Nozzle { internal: Some(ip), .. } = &a.kind
         && g.fitting.is_none()
+        && whole.oval.is_none()
         && !integral
     {
         let room = (0.6 * (top - f.s_inner)).max(g.pipe_od / 2.0);
@@ -573,7 +716,7 @@ pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleG
         let ins = doc.global.insulation_thickness_mm;
         let from_insulation =
             matches!(&a.kind, AttachmentKind::Nozzle { projection, .. } if projection.from == crate::model::ProjectionFrom::Insulation);
-        if from_insulation && ins > 0.0 {
+        if from_insulation && ins > 0.0 && host.neck.is_none() {
             let x0 = side * g.neck_r(f.s_outer + ins);
             if let Some(s) = level(x0, t + ins) {
                 covering.push(plane.follow(host, t + ins, [x0, s], [side, 0.0], window).0);
@@ -582,7 +725,9 @@ pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleG
     }
 
     let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
-    for p in areas.iter().flat_map(|a| &a.outline).chain(covering.iter().flatten()) {
+    // (the projection of one with an elbow is to its corner)
+    let corner = whole.bend.as_ref().map(|b| [0.0, b.s_corner]);
+    for p in areas.iter().flat_map(|a| &a.outline).chain(covering.iter().flatten()).chain(&corner) {
         if !(p[0].is_finite() && p[1].is_finite()) {
             return Err(lost("it"));
         }
@@ -591,7 +736,7 @@ pub fn nozzle_section(doc: &VesselDoc, r: &Resolved, a: &Attachment, g: &NozzleG
             hi[k] = hi[k].max(p[k]);
         }
     }
-    Ok(NozzleSection { cut, both, areas, breaks, insulation: covering, lo, hi })
+    Ok(NozzleSection { cut, both, areas, breaks, run, insulation: covering, lo, hi, seen })
 }
 
 /// The cut faces a section has of `piece`: their area in the plane (mm²).

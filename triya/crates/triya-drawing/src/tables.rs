@@ -7,7 +7,8 @@
 use serde_json::Value;
 use triya_stdlib::FlangeKind;
 use triya_vessel::model::{
-    AngleSense, AngleZero, Attachment, AttachmentKind, Facing, FlangeStandard, Frame, NeckType, Orientation, ProjectionFrom, Rating,
+    AngleSense, AngleZero, Attachment, AttachmentKind, BendTurn, Facing, FlangeStandard, Frame, LongAxis, NeckType, Orientation, OutsideElbow,
+    ProjectionFrom, Rating,
 };
 use triya_vessel::nozzle::{NozzleGeom, standard_name};
 
@@ -120,7 +121,6 @@ fn rating(r: &Rating) -> String {
     }
 }
 
-/// The nozzle schedule, in the document's order.
 /// What a nozzle has beyond its table row: its blind cover, turned bolt holes, weld bevel, and a
 /// split or drilled pad.
 pub fn nozzle_extras(a: &Attachment, g: Option<&NozzleGeom>) -> Vec<String> {
@@ -152,6 +152,20 @@ pub fn nozzle_extras(a: &Attachment, g: Option<&NozzleGeom>) -> Vec<String> {
     out
 }
 
+/// Which way an elbow outside the vessel turns.
+fn turn_name(e: &OutsideElbow) -> String {
+    match e.turn {
+        BendTurn::Down => "DOWN".into(),
+        BendTurn::Up => "UP".into(),
+        BendTurn::Clockwise => "CLOCKWISE".into(),
+        BendTurn::Counterclockwise => "COUNTERCLOCKWISE".into(),
+        BendTurn::TowardStart => "TOWARD START".into(),
+        BendTurn::TowardEnd => "TOWARD END".into(),
+        BendTurn::Azimuth => format!("TO {}", deg(e.azimuth_deg)),
+    }
+}
+
+/// The nozzle schedule, in the document's order.
 pub fn nozzle_schedule(m: &VesselModel) -> Table {
     let mut t = Table::new(
         TableKind::NozzleSchedule,
@@ -160,8 +174,23 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
         &[],
     );
     for a in &m.doc.attachments {
-        let AttachmentKind::Nozzle { nps, schedule, neck_thk_mm, neck_type, flange, projection, pad, manway, service, attach, fitting, hub, .. } =
-            &a.kind
+        let AttachmentKind::Nozzle {
+            nps,
+            schedule,
+            neck_thk_mm,
+            neck_type,
+            flange,
+            projection,
+            pad,
+            manway,
+            service,
+            attach,
+            fitting,
+            hub,
+            outside_elbow,
+            oval,
+            ..
+        } = &a.kind
         else {
             continue;
         };
@@ -187,7 +216,7 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
                 .to_string(),
                 if f.kind == FlangeKind::Studding { "STUDDING OUTLET".into() } else { f.kind.code().to_ascii_uppercase() },
             ),
-            None => ("-".into(), "-".into(), if fitting.is_some() { "-".into() } else { "WELD END".to_string() }),
+            None => ("-".into(), "-".into(), if fitting.is_some() || oval.is_some() { "-".into() } else { "WELD END".to_string() }),
         };
         let elev = g.and_then(|g| m.nozzle_z(g)).map_or_else(|| format!("ON {}", a.host), mm);
         let from = match projection.from {
@@ -196,6 +225,15 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
             ProjectionFrom::Insulation => "INS",
         };
         let mut remarks: Vec<String> = Vec::new();
+        if m.doc.parent_nozzle(a).is_some() {
+            remarks.push(format!("{} ALONG {}, ANGLE ABOUT IT", mm(a.axial.mm), a.host));
+        }
+        if let Some(e) = outside_elbow {
+            remarks.push(format!("ELBOW {} {}, RUN {}, PROJ. TO CORNER", deg(e.angle_deg), turn_name(e), mm(e.run_mm)));
+        }
+        if let Some(o) = oval {
+            remarks.push(format!("ELLIPTICAL, LONG SIDE {}", if o.long_axis == LongAxis::Along { "ALONG" } else { "AROUND" }));
+        }
         match a.frame {
             Frame::Radial => {}
             Frame::SquareToWall => remarks.push("SQUARE TO WALL".into()),
@@ -243,6 +281,7 @@ pub fn nozzle_schedule(m: &VesselModel) -> Table {
             a.id.clone(),
             "1".into(),
             match (g, flange) {
+                (Some(g), _) if g.oval.is_some() => oval.map_or(String::new(), |o| format!("{} x {}", num(o.long_mm), num(o.short_mm))),
                 // A rolled neck by its own diameter, a metric flange by its DN.
                 (Some(g), _) if *neck_type == NeckType::Rolled => format!("OD {}", num(g.neck_od)),
                 (_, Some(f)) if f.standard == FlangeStandard::En1092_1 => f.size(nps),

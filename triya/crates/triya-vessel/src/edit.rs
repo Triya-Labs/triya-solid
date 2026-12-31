@@ -470,15 +470,39 @@ pub(crate) fn make_attachment(
     given: Option<&Value>,
 ) -> solidcraft_engine::Result<Attachment> {
     let host_id = given.and_then(|g| g.get("host")).and_then(Value::as_str).map(str::to_string);
+    // On a nozzle: its neck.
+    let parent = host_id.as_deref().filter(|id| doc.element(id).is_none()).and_then(|id| doc.attachment(id));
+    if let Some(p) = parent.filter(|_| kind != "nozzle") {
+        return Err(bad(cmd, format!("only a nozzle can sit on the nozzle `{}`", p.id)));
+    }
+    let mut with_neck = r.clone();
+    if let Some(p) = parent {
+        with_neck.add_neck(doc, &crate::presets::tables(s)?, &p.id);
+    }
+    let r = &with_neck;
     let host = match &host_id {
+        Some(_) if parent.is_some() => {
+            let on = parent.map(|p| p.host.as_str()).unwrap_or_default();
+            doc.element(on).ok_or_else(|| {
+                bad(cmd, format!("`{}` sits on a nozzle itself: it carries no further nozzles", parent.map_or("", |p| p.id.as_str())))
+            })?
+        }
         Some(id) => doc.element(id).ok_or_else(|| bad(cmd, format!("no element `{}`", id.chars().take(40).collect::<String>())))?,
         None => default_host(doc, kind).ok_or_else(|| bad(cmd, "the vessel has no elements to attach to"))?,
     };
-    let st = r.station(&host.id).ok_or_else(|| bad(cmd, format!("element `{}` did not resolve", host.id)))?;
+    let at = parent.map_or(host.id.as_str(), |p| p.id.as_str());
+    let st = r.station(at).ok_or_else(|| bad(cmd, format!("`{at}` has no place for it")))?;
     if matches!(kind, "anchor_chair" | "skirt_opening" | "fireproofing") && !matches!(host.kind, ElementKind::Skirt { .. }) {
         return Err(bad(cmd, format!("{} go on a skirt (add a skirt element first)", kind_label(kind).to_lowercase())));
     }
     let mut fields = attachment_defaults(cmd, s, doc, kind, host, st)?;
+    if let Some(p) = parent {
+        // A branch about half the size of what it is on.
+        let nps = crate::nozzle::branch_nps(st.r_from, &crate::presets::tables(s)?);
+        fields.insert("host".into(), json!(p.id));
+        fields.insert("nps".into(), json!(nps));
+        fields.insert("schedule".into(), json!("80"));
+    }
     overlay(cmd, &mut fields, given, "attachment")?;
     let start = kind == "nozzle" && !fields.contains_key("projection");
     if start {
@@ -495,6 +519,15 @@ pub(crate) fn make_attachment(
         let fit = crate::nozzle::start_projection(doc, r, &a, &crate::presets::tables(s)?);
         if let AttachmentKind::Nozzle { projection, .. } = &mut a.kind {
             *projection = fit;
+        }
+    }
+    // An elliptical manway's cover seats on its neck's inner end.
+    if given.and_then(|g| g.get("inside_projection_mm")).is_none()
+        && matches!(a.kind, AttachmentKind::Nozzle { oval: Some(_), manway: Some(m), .. } if m.cover)
+    {
+        let seat = crate::oval::start_inside(doc, r, &a, &crate::presets::tables(s)?);
+        if let AttachmentKind::Nozzle { inside_projection_mm, .. } = &mut a.kind {
+            *inside_projection_mm = seat.unwrap_or(0.0);
         }
     }
     if doc.element(&a.id).is_some() || doc.attachments.iter().any(|x| x.id == a.id) {
@@ -516,7 +549,8 @@ const ROOM: f64 = 50.0;
 /// at other lengths; on a head the centre, then round it, from half the radius. It stays where it is
 /// when nothing is free.
 fn free_place(doc: &VesselDoc, r: &Resolved, tables: &triya_stdlib::TableSet, a: &mut Attachment, own_projection: bool) {
-    let Some(st) = r.station(&a.host) else { return };
+    // (one on another nozzle's neck has only that neck, whose flange and root are `others` too)
+    let Some(st) = r.station(&a.host).filter(|st| st.neck.is_none()) else { return };
     let reach = |g: &nozzle::NozzleGeom| g.footprint_r().max(g.flange.as_ref().map_or(0.0, |f| f.od / 2.0));
     let others: Vec<_> = doc
         .attachments

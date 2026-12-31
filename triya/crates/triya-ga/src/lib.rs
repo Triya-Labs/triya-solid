@@ -30,6 +30,7 @@ pub mod paper;
 pub mod refs;
 pub mod registry;
 pub mod set;
+mod shaped;
 pub mod sheets;
 pub mod title_block;
 

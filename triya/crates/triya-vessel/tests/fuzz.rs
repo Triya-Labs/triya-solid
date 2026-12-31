@@ -254,7 +254,7 @@ fn d1_fields(rng: &mut Rng, doc: &mut Value) {
         json!({"gasket": {"kind": "spiral_wound"}, "bolting": {"nuts": 2}, "gasket_gap_mm": 4.5}),
         json!({"preset": "ellipsoidal", "ratio": -1}),
     ];
-    let nozzle: [Value; 18] = [
+    let nozzle: [Value; 24] = [
         json!({"fitting": {"type": "coupling", "class": 3000}, "flange": null}),
         json!({"fitting": {"type": "outlet", "weight": "STD"}, "flange": null}),
         json!({"neck_type": "lwn"}),
@@ -274,6 +274,12 @@ fn d1_fields(rng: &mut Rng, doc: &mut Value) {
         json!({"flange": {"standard": "EN1092-1", "class": 16, "type": "th", "facing": "rf"}}),
         json!({"flange": {"standard": "custom", "type": "so", "facing": "rf",
             "dims": {"od_mm": 400, "bolt_circle_mm": 340, "bolt_count": 4_000_000_000u64, "bolt_hole_mm": 1e-9, "thickness_mm": 25}}}),
+        json!({"outside_elbow": {"turn": "down", "run_mm": 600}, "projection": {"from": "od", "mm": 700}}),
+        json!({"outside_elbow": {"turn": "azimuth", "azimuth_deg": 1e308, "angle_deg": 5, "radius_mm": 1e308, "run_mm": 1e-300}}),
+        json!({"neck_type": "rolled", "neck_thk_mm": 12, "oval": {"long_mm": 406, "short_mm": 305}, "manway": {}, "flange": null, "inside_projection_mm": 60}),
+        json!({"neck_type": "rolled", "neck_thk_mm": 1e308, "oval": {"long_mm": 1e308, "short_mm": 1e-300}, "flange": null}),
+        json!({"host": "N1", "axial": {"ref": "host_from", "mm": 100}, "frame": {"type": "radial"}, "angle_deg": 180}),
+        json!({"host": "N1", "axial": {"ref": "host_from", "mm": -1e308}, "frame": {"type": "tilted", "tilt_deg": 89.9}}),
     ];
     // Each field goes on the kind it belongs to, mostly valid: the editing commands still need
     // documents `vessel.new` accepts.

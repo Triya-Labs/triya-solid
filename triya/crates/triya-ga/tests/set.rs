@@ -180,6 +180,34 @@ fn joined_nozzles_have_whole_details() {
     }
 }
 
+/// Elbows with their runs, nozzles on nozzles and elliptical manways: each has its detail, its row
+/// in the nozzle schedule and its place on the general arrangement.
+#[test]
+fn elbows_branches_and_elliptical_manways_are_drawn() {
+    register();
+    let mut s = Session::default();
+    let doc: Value = serde_json::from_str(include_str!("../../triya-vessel/tests/reference/nozzle-shapes.json")).unwrap();
+    run(&mut s, "vessel.new", json!({ "doc": doc }));
+    run(&mut s, "vessel.regenerate", json!({}));
+    let g = run(&mut s, "vessel.ga.generate", json!({"sheets": ["ga", "orientation", "nozzles"]}));
+    let warnings = g["warnings"].to_string();
+    assert!(!warnings.contains("nozzle detail"), "{warnings}");
+    run(&mut s, "drawing.open", json!({ "drawing": g["drawing"] }));
+    if let Some(dir) = out_dir() {
+        for key in g["sheets"].as_object().unwrap().keys().filter(|k| *k != "cut") {
+            let path = dir.join(format!("shapes-{key}.png"));
+            run(&mut s, "vessel.ga.export", json!({"path": path.to_string_lossy(), "sheet": key, "dpi": 110}));
+        }
+    }
+    let mut have = BTreeSet::new();
+    for id in g["sheets"].as_object().unwrap().values() {
+        have.extend(texts_on(&mut s, id.as_str().unwrap()));
+    }
+    for want in ["DETAIL N1", "ELBOW", "RUN", "DETAIL N1A", "DETAIL N4A", "ALONG N1", "DETAIL M1", "ELLIPTICAL", "406 x 305", "DETAIL M3"] {
+        assert!(have.iter().any(|t| t.contains(want)), "no `{want}` in {have:#?}");
+    }
+}
+
 #[test]
 fn the_set_of_an_exchanger_has_its_layout_plates_bundle_and_pull_space() {
     register();

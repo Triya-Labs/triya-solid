@@ -222,13 +222,59 @@ pub fn nozzle_envelope(g: &NozzleGeom) -> Envelope {
         }
         _ => vec![cylinder(g, g.frame.s_outer, g.s_neck_end.max(g.frame.s_outer), g.neck_od / 2.0)],
     };
-    if let Some(fl) = g.flange {
-        solids.push(cylinder(g, fl.back(g.s_face), g.s_face, fl.od / 2.0));
+    solids.extend(end_flange(g));
+    if let Some(b) = &g.bend {
+        // The elbow in short straight pieces, each as long as the outside of the turn needs.
+        let start = g.frame.at(b.s_corner - b.tangent);
+        let at = |deg: f64| {
+            let (s, c) = deg.to_radians().det_sin_cos();
+            nozzle::add(start, nozzle::add(nozzle::mul(g.frame.dir, b.radius * s), nozzle::mul(b.toward, b.radius * (1.0 - c))))
+        };
+        let n = (b.angle_deg / 10.0).ceil().max(1.0);
+        for k in 0..n as u32 {
+            solids.push(Solid::Cylinder { a: at(b.angle_deg * f64::from(k) / n), b: at(b.angle_deg * f64::from(k + 1) / n), r: g.pipe_od / 2.0 });
+        }
+        if b.tip.s_neck_end > b.tangent {
+            solids.push(cylinder(&b.tip, b.tangent, b.tip.s_neck_end, b.tip.neck_od / 2.0));
+        }
     }
     if let Some(p) = g.pad {
         solids.push(cylinder(g, g.frame.s_outer, g.frame.s_outer + p.thickness, p.od / 2.0));
     }
     Envelope { id: g.id.clone(), solids }
+}
+
+/// The flange on a nozzle's end.
+fn end_flange(g: &NozzleGeom) -> Option<Solid> {
+    let g = g.tip();
+    g.flange.map(|fl| cylinder(g, fl.back(g.s_face), g.s_face, fl.od / 2.0))
+}
+
+/// The pairs that touch by design: a nozzle and the one it sits on, a run and the opening it
+/// leaves through.
+pub fn belong(doc: &VesselDoc, a: &str, b: &str) -> bool {
+    let of = |x: &str, y: &str| {
+        doc.attachment(x).is_some_and(|x| match &x.kind {
+            AttachmentKind::Nozzle { .. } => x.host == y,
+            AttachmentKind::SkirtOpening { nozzle, .. } => nozzle.as_deref() == Some(y),
+            _ => false,
+        })
+    };
+    of(a, b) || of(b, a)
+}
+
+/// The flanges of a nozzle and of the one it sits on, which must stand clear of each other
+/// although their necks meet: (its id, the other's id, the distance).
+pub fn flanges_near(nozzles: &[NozzleGeom], within: f64) -> Vec<triya_shapes::Pair> {
+    let mut out = Vec::new();
+    for g in nozzles {
+        let Some(p) = nozzles.iter().find(|p| p.id == g.host) else { continue };
+        if let (Some(a), Some(b)) = (end_flange(g), end_flange(p)) {
+            let pair = [Envelope { id: g.id.clone(), solids: vec![a] }, Envelope { id: p.id.clone(), solids: vec![b] }];
+            out.extend(triya_shapes::pairs_within(&pair, within));
+        }
+    }
+    out
 }
 
 /// The first two numbers in a size like `L75x75x8`.
@@ -267,6 +313,11 @@ pub fn part_bounds(p: &support::Part) -> Vec<Solid> {
                 pts.clear();
             }
             "sketch.line" => pts.extend(q.get("points").and_then(Value::as_array).into_iter().flatten().filter_map(p2)),
+            "sketch.ellipse" => {
+                let a = q.get("major").and_then(p2).map_or(0.0, |m| m[0].det_hypot(m[1]));
+                let b = q.get("minor_radius").and_then(Value::as_f64).unwrap_or(a);
+                pts.extend([[-a, -b], [a, b]]);
+            }
             "sketch.rectangle.two_point" => pts.extend(["p0", "p1"].iter().filter_map(|k| p2(q.get(*k)?))),
             "sketch.conic" => pts.extend(["start", "end", "apex"].iter().filter_map(|k| p2(q.get(*k)?))),
             "sketch.arc.center_point" => {

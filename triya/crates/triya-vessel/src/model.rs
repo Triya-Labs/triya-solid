@@ -759,6 +759,14 @@ pub enum AttachmentKind {
         /// The bevel on the end of a nozzle without a flange (absent: cut square).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         weld_prep: Option<WeldPrep>,
+        /// The nozzle turns outside the vessel: an elbow and a straight run to the flange or weld
+        /// end. `projection` is then to where the two centrelines meet.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        outside_elbow: Option<OutsideElbow>,
+        /// An elliptical neck (a manway), `neck_type: rolled`; its cover seats on the neck's inner
+        /// end.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        oval: Option<Oval>,
     },
     /// A horizontal vessel's saddle; the host is a cylinder.
     Saddle {
@@ -894,6 +902,10 @@ pub enum AttachmentKind {
         inside_mm: f64,
         #[serde(default = "one")]
         count: u32,
+        /// The nozzle whose elbow's run leaves through it: the opening then stands where the run
+        /// crosses the skirt (`axial` and `angle_deg` are not used).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nozzle: Option<String>,
     },
     /// Fire-proofing on a skirt (Plan-2 D2.1): concrete `thickness_mm` thick from `axial` for
     /// `height_mm`, outside and (or) inside, standing on the base ring.
@@ -1268,6 +1280,76 @@ pub struct NeckHub {
 
 fn default_hub_bevel() -> f64 {
     30.0
+}
+
+/// Which way an elbow outside the vessel turns its run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BendTurn {
+    #[default]
+    Down,
+    Up,
+    /// Around the vessel, clockwise or counter-clockwise seen from above (from the left end,
+    /// horizontal vessels).
+    Clockwise,
+    Counterclockwise,
+    /// Along the vessel's axis toward its start (the bottom or left end) or its end.
+    TowardStart,
+    TowardEnd,
+    /// Toward the azimuth `azimuth_deg`: for nozzles along the vessel's axis.
+    Azimuth,
+}
+
+/// An elbow and a straight run outside the vessel.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct OutsideElbow {
+    #[serde(default)]
+    pub turn: BendTurn,
+    /// For `turn: azimuth`, on the vessel's own angles.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub azimuth_deg: f64,
+    /// How far the elbow turns.
+    #[serde(default = "right_angle", skip_serializing_if = "is_right_angle")]
+    pub angle_deg: f64,
+    /// Short radius (1.0 D) instead of long radius (1.5 D, ASME B16.9).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub short_radius: bool,
+    /// A bend of its own centreline radius.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius_mm: Option<f64>,
+    /// From where the two centrelines meet to the flange face or weld end.
+    pub run_mm: f64,
+}
+
+fn right_angle() -> f64 {
+    90.0
+}
+
+fn is_right_angle(deg: &f64) -> bool {
+    *deg == 90.0
+}
+
+/// Which way an elliptical neck's long side lies.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LongAxis {
+    /// Around the vessel: the short side along the axis.
+    #[default]
+    Around,
+    /// Along the vessel's axis (on a head: toward the axis).
+    Along,
+}
+
+/// An elliptical neck, by its inside (clear) opening.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Oval {
+    pub long_mm: f64,
+    pub short_mm: f64,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub long_axis: LongAxis,
+    /// The inside cover's plate; default 20 mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover_thk_mm: Option<f64>,
 }
 
 /// A forged fitting on the shell in place of a pipe neck and flange.
@@ -2116,8 +2198,50 @@ impl VesselDoc {
             }
             ids.push(&a.id);
             if self.element(&a.host).is_none() {
-                return Err(VesselError::Invalid(format!("attachment `{}` sits on unknown element `{}`", a.id, a.host)));
+                self.on_nozzle(a)?;
             }
+            if let AttachmentKind::SkirtOpening { nozzle: Some(n), .. } = &a.kind {
+                match self.attachment(n).map(|x| &x.kind) {
+                    Some(AttachmentKind::Nozzle { outside_elbow: Some(_), .. }) => {}
+                    _ => return Err(invalid(&format!("attachment `{}`", a.id), format!("`nozzle: {n}` is not a nozzle with an `outside_elbow`"))),
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl VesselDoc {
+    /// The nozzle that `a` sits on, when its host is a nozzle.
+    pub fn parent_nozzle(&self, a: &Attachment) -> Option<&Attachment> {
+        if self.element(&a.host).is_some() {
+            return None;
+        }
+        self.attachment(&a.host).filter(|p| matches!(p.kind, AttachmentKind::Nozzle { .. }))
+    }
+
+    /// Whether `a`, whose host is no element, can sit on the nozzle it names.
+    pub fn on_nozzle(&self, a: &Attachment) -> Result<()> {
+        let at = format!("attachment `{}`", a.id);
+        let Some(p) = self.parent_nozzle(a) else {
+            return Err(VesselError::Invalid(format!("attachment `{}` sits on unknown element `{}`", a.id, a.host)));
+        };
+        if !matches!(a.kind, AttachmentKind::Nozzle { .. }) {
+            return Err(invalid(&at, format!("only a nozzle can sit on the nozzle `{}`", p.id)));
+        }
+        if p.id == a.id || self.element(&p.host).is_none() {
+            return Err(invalid(&at, format!("`{}` sits on a nozzle itself: a nozzle's own branches carry no further nozzles", p.id)));
+        }
+        if a.axial.reference != AxialRef::HostFrom {
+            return Err(invalid(&at, "a nozzle on a nozzle is placed from its host: `axial.ref` must be `host_from`"));
+        }
+        if a.frame.on_head() {
+            return Err(invalid(&at, "a nozzle on a nozzle is `radial`, `hillside`, `tangential` or `tilted`"));
+        }
+        if let AttachmentKind::Nozzle { fitting, flange, neck_type, oval, .. } = &p.kind
+            && (fitting.is_some() || oval.is_some() || *neck_type == NeckType::Hub || flange.as_ref().is_some_and(|f| f.kind == FlangeKind::Studding))
+        {
+            return Err(invalid(&at, format!("`{}` has no round pipe neck to sit on", p.id)));
         }
         Ok(())
     }
@@ -2423,6 +2547,8 @@ impl Attachment {
                 hub,
                 blind_cover,
                 weld_prep,
+                outside_elbow,
+                oval,
                 lean,
                 ..
             } => {
@@ -2449,7 +2575,45 @@ impl Attachment {
                 ] {
                     opt_text(at, name, m, 256)?;
                 }
-                if *neck_type == NeckType::Rolled {
+                if let Some(e) = outside_elbow {
+                    if *neck_type != NeckType::Pipe && *neck_type != NeckType::Rolled && *neck_type != NeckType::Hub {
+                        return Err(invalid(at, "an `outside_elbow` continues a pipe neck, not a forged one"));
+                    }
+                    if fitting.is_some()
+                        || manway.is_some()
+                        || flange.as_ref().is_some_and(|f| matches!(f.kind, FlangeKind::Lwn | FlangeKind::Studding))
+                    {
+                        return Err(invalid(at, "an `outside_elbow` needs a pipe neck: no `fitting`, `manway`, long weld neck or studding outlet"));
+                    }
+                    within(at, "outside_elbow.azimuth_deg", e.azimuth_deg, -3600.0, 3600.0)?;
+                    within(at, "outside_elbow.angle_deg", e.angle_deg, 5.0, 180.0)?;
+                    if e.angle_deg > 120.0 {
+                        return Err(invalid(at, "an `outside_elbow` turns 5 to 120 degrees"));
+                    }
+                    opt_positive(at, "outside_elbow.radius_mm", e.radius_mm)?;
+                    positive(at, "outside_elbow.run_mm", e.run_mm)?;
+                }
+                if let Some(o) = oval {
+                    if *neck_type != NeckType::Rolled || neck_od_mm.is_some() || bore_mm.is_some() || neck_thk_mm.is_none() {
+                        return Err(invalid(at, "an `oval` neck is `neck_type: rolled` with `neck_thk_mm`, its size given by `oval` alone"));
+                    }
+                    if flange.is_some()
+                        || fitting.is_some()
+                        || internal.is_some()
+                        || vortex_breaker.is_some()
+                        || weld_prep.is_some()
+                        || outside_elbow.is_some()
+                    {
+                        return Err(invalid(at, "an `oval` neck has no flange, fitting, elbow, weld preparation or internals"));
+                    }
+                    positive(at, "oval.long_mm", o.long_mm)?;
+                    positive(at, "oval.short_mm", o.short_mm)?;
+                    if !(o.short_mm < o.long_mm && o.short_mm >= 0.25 * o.long_mm) {
+                        return Err(invalid(at, "`oval.short_mm` must be less than `oval.long_mm`, and at least a quarter of it"));
+                    }
+                    opt_positive(at, "oval.cover_thk_mm", o.cover_thk_mm)?;
+                }
+                if *neck_type == NeckType::Rolled && oval.is_none() {
                     if neck_thk_mm.is_none() || neck_od_mm.is_some() == bore_mm.is_some() {
                         return Err(invalid(at, "a `rolled` neck needs `neck_thk_mm` and either `neck_od_mm` or `bore_mm`"));
                     }

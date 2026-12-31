@@ -32,7 +32,7 @@ use triya_drawing::plot::{self, scale_text};
 use triya_drawing::proj::Basis;
 use triya_drawing::vessel_views::{self, VesselModel};
 use triya_vessel::commands::stored_doc;
-use triya_vessel::nozzle::{V3, cross, dot, mul, norm, sub};
+use triya_vessel::nozzle::{NozzleGeom, V3, cross, dot, mul, norm, sub};
 use triya_vessel::presets;
 
 use crate::frame::{ViewFrame, model_point};
@@ -969,7 +969,10 @@ fn centre_lines(s: &mut Session, run: &mut Run, k: ViewKind, frame: &ViewFrame) 
                     Ok(crate::text(&crate::call(s, "drawing.center_line.add", p)?, "line"))
                 });
             }
-            for g in &run.m.nozzles.clone() {
+            // (past an elbow, the run has its own)
+            let nozzles: Vec<(NozzleGeom, &str)> =
+                run.m.nozzles.iter().flat_map(|g| std::iter::once((g.clone(), "")).chain(g.bend.as_ref().map(|b| (b.tip.clone(), ".run")))).collect();
+            for (g, part) in &nozzles {
                 let side_on = frame.paper_dir(g.frame.dir).len() > 0.5;
                 if !side_on {
                     continue;
@@ -988,7 +991,7 @@ fn centre_lines(s: &mut Session, run: &mut Run, k: ViewKind, frame: &ViewFrame) 
                     && along(hi.0) - along(lo.0) > 1.0
                 {
                     let p = json!({"view": frame.id, "a": {"centre": lo.2.pick()}, "b": {"centre": hi.2.pick()}, "overshoot_mm": 4.0});
-                    run.keyed(s, format!("centre.{}.{}", role(k), g.id), "centre_line", |s, _| {
+                    run.keyed(s, format!("centre.{}.{}{part}", role(k), g.id), "centre_line", |s, _| {
                         Ok(crate::text(&crate::call(s, "drawing.center_line.add", p)?, "line"))
                     });
                 }

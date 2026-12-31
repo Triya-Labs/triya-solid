@@ -96,13 +96,14 @@ fn onto(st: &Station, ax: V3, mut p: V3, off: f64) -> Option<V3> {
 /// `off`: legs `up` along the rod and `out` along the surface.
 fn round_rod(st: &Station, ax: V3, g: &NozzleGeom, r: &dyn Fn(f64) -> f64, off: f64, up: f64, out: f64) -> Option<Vec<Section>> {
     let f = &g.frame;
-    let (e1, e2) = perpendiculars(f.dir);
     let reach = g.s_face.max(f.s_outer) + 2.0 * r(f.s_outer) + 1000.0;
     let n = steps(r(f.s_outer));
     (0..n)
         .map(|i| {
             let th = std::f64::consts::TAU * i as f64 / n as f64;
-            let e = add(mul(e1, th.det_cos()), mul(e2, th.det_sin()));
+            let e = unit(g.rim(g.neck_od / 2.0, th))?;
+            // (an ellipse's radius goes by the side it is seen from)
+            let r = |s: f64| g.reach(r(s), e);
             // Where the rod's line at this angle leaves the surface (a tapered neck's radius follows
             // `s`, so found again at the radius it has there).
             let mut s = f.s_outer;
@@ -110,6 +111,7 @@ fn round_rod(st: &Station, ax: V3, g: &NozzleGeom, r: &dyn Fn(f64) -> f64, off: 
                 s = nozzle::crossing(st, ax, add(f.origin, mul(e, r(s))), f.dir, f.s_cavity, reach, off)?;
             }
             let p = add(f.at(s), mul(e, r(s)));
+            let e = g.outward(r(s), e);
             let ns = normal(st, ax, p, off)?;
             // Along the joint; both surfaces touching there, round the rod.
             let along = unit(cross(e, ns)).unwrap_or(cross(f.dir, e));
@@ -135,7 +137,7 @@ fn round_rod(st: &Station, ax: V3, g: &NozzleGeom, r: &dyn Fn(f64) -> f64, off: 
 
 /// The beads of nozzle `g` (as its build adjusted it) on its host.
 pub fn of_nozzle(gl: &Global, host: &Station, g: &NozzleGeom) -> Vec<Joint> {
-    let ax = vessel_axis(gl.orientation);
+    let ax = nozzle::host_axis(gl, host);
     let mut out = Vec::new();
     let mut put = |name: String, sections: Option<Vec<Section>>| {
         if let Some(sections) = sections {
@@ -207,7 +209,10 @@ fn runs(sections: Vec<Section>, closed: bool, nozzles: &[NozzleGeom]) -> Vec<(Ve
         nozzles.iter().any(|g| {
             let q = sub(s.root, g.frame.origin);
             let along = dot(q, g.frame.dir);
-            along > g.frame.s_cavity && norm(sub(q, mul(g.frame.dir, along))) < g.footprint_r() + 2.0
+            {
+                let across = sub(q, mul(g.frame.dir, along));
+                along > g.frame.s_cavity && norm(across) < unit(across).map_or(0.0, |v| g.reach(g.footprint_r(), v)) + 2.0
+            }
         })
     };
     let free: Vec<bool> = sections.iter().map(|s| !covered(s)).collect();
@@ -327,15 +332,26 @@ fn joints(s: &Session) -> crate::Result<Vec<(Joint, Vec<String>)>> {
     }
     let mut out = Vec::new();
     let mut joined = Vec::new();
-    for a in doc.attachments.iter().filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. })) {
+    // A nozzle on a nozzle after that one, whose build its own hangs on.
+    let mut nozzles: Vec<&crate::model::Attachment> = doc.attachments.iter().filter(|a| matches!(a.kind, AttachmentKind::Nozzle { .. })).collect();
+    nozzles.sort_by_key(|a| doc.parent_nozzle(a).is_some());
+    let mut hosts = shells.clone();
+    let mut apart = std::collections::BTreeSet::new();
+    for a in nozzles {
         let (Ok(g), Some(host)) = (nozzle::resolve(&doc, &r, a, &tables), r.station(&a.host)) else { continue };
-        let Some(host_fp) = shells.get(&g.host) else { continue };
-        let as_built = built(&g.id, regen::nozzle(&g, true, *host_fp));
-        if as_built.and_then(|p| p.report.get("built")).and_then(Value::as_str) != Some("joined") {
+        let Some(host_fp) = hosts.get(&g.host) else { continue };
+        let fp = regen::nozzle(&g, true, *host_fp);
+        let how = built(&g.id, fp).and_then(|p| p.report.get("built")).and_then(Value::as_str);
+        hosts.insert(g.id.clone(), fp);
+        if how != Some("joined") {
+            apart.insert(nozzle::body_name(&g.id, "neck (separate)"));
             continue;
         }
-        out.extend(of_nozzle(&doc.global, host, &g).into_iter().map(|j| (j, vec![format!("Vessel {}", host.id)])));
-        joined.push(g);
+        let into = nozzle::body_of_host(&doc, &r, &g.host, &|name| apart.contains(name));
+        out.extend(of_nozzle(&doc.global, host, &g).into_iter().map(|j| (j, vec![into.clone()])));
+        if host.neck.is_none() {
+            joined.push(g);
+        }
     }
     let seams = of_shell(&doc, &r, &joined).into_iter().filter(|j| j.parts.iter().all(|p| shells.contains_key(p)));
     out.extend(seams.map(|j| {

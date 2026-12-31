@@ -243,6 +243,13 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
             actions.push(edits::delete_attachment(doc, &a.id));
             p.selected_attachment = None;
         }
+        if edits::carries(doc, a) {
+            let r = ui.small_button("Add a nozzle on it").on_hover_text("A branch on this nozzle's neck: a drain, a vent, an instrument");
+            super::workspace::publish("nozzle:add_on", r.rect);
+            if r.clicked() {
+                actions.push(Some(edits::add_on_nozzle(&a.id)));
+            }
+        }
     });
     if a.flags.boolean_failed {
         ui.label(RichText::new("The last regenerate could not join this into its host: it is a separate body.").color(t.warning));
@@ -255,7 +262,13 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
         ui.spacing_mut().item_spacing.y = 4.0;
         // Host, synced with the 3D selection.
         row(ui, "Host", "", |ui| {
-            let hosts: Vec<(&str, &str)> = doc.elements.iter().map(|e| (e.id.as_str(), e.id.as_str())).collect();
+            let mut hosts: Vec<(&str, String)> = doc.elements.iter().map(|e| (e.id.as_str(), e.id.clone())).collect();
+            // A nozzle also goes on another nozzle's neck.
+            if matches!(a.kind, AttachmentKind::Nozzle { .. }) && !doc.attachments.iter().any(|b| b.host == a.id) {
+                let necks = doc.attachments.iter().filter(|b| b.id != a.id && edits::carries(doc, b));
+                hosts.extend(necks.map(|b| (b.id.as_str(), format!("nozzle {}", super::tree::mark(b)))));
+            }
+            let hosts: Vec<(&str, &str)> = hosts.iter().map(|(id, l)| (*id, l.as_str())).collect();
             if let (Some(h), Some(r)) = (choose(ui, "triya_attach_host", 80.0, &a.host, &hosts), resolved.as_ref()) {
                 ed.actions.push(edits::rehost(doc, r, &a.id, &h));
             }
@@ -268,10 +281,12 @@ pub(super) fn detail(p: &mut VesselPanel, app: &SolveApp, ui: &mut egui::Ui, doc
         });
         row(ui, "Axial", "", |ui| {
             let current = if a.axial.reference == AxialRef::Datum { "datum" } else { "host_from" };
-            if let (Some(to), Some(r)) = (
-                choose(ui, "triya_attach_ref", 130.0, current, &[("datum", "from the datum"), ("host_from", "from the host's start")]),
-                resolved.as_ref(),
-            ) {
+            // (along a nozzle it is on, only from where that one's straight pipe starts)
+            let refs: &[(&str, &str)] = match doc.parent_nozzle(a) {
+                Some(_) => &[("host_from", "from the nozzle's root")],
+                None => &[("datum", "from the datum"), ("host_from", "from the host's start")],
+            };
+            if let (Some(to), Some(r)) = (choose(ui, "triya_attach_ref", 130.0, current, refs), resolved.as_ref()) {
                 let to = if to == "datum" { AxialRef::Datum } else { AxialRef::HostFrom };
                 ed.actions.push(edits::axial_ref(doc, r, &a.id, to));
             }

@@ -9,7 +9,7 @@ use triya_stdlib::TableSet;
 
 use crate::eval;
 use crate::model::VesselDoc;
-use crate::nozzle::{self, vessel_axis};
+use crate::nozzle::{self, host_axis};
 use crate::section::{Cut, NozzleSection, P2, Piece, best_cut, cut_area, nozzle_section};
 
 /// A 1600 ID × 12 shell with an F&D head, a cone and a flat cover, and nozzle `n` on it.
@@ -40,11 +40,16 @@ fn doc(orientation: &str, n: &Value) -> VesselDoc {
 }
 
 fn sections(d: &VesselDoc) -> Result<Vec<(nozzle::NozzleGeom, NozzleSection)>, crate::VesselError> {
+    sections_of(d, &d.attachments[0].id)
+}
+
+fn sections_of(d: &VesselDoc, id: &str) -> Result<Vec<(nozzle::NozzleGeom, NozzleSection)>, crate::VesselError> {
     let tables = TableSet::embedded().unwrap();
     let r = eval::resolve(d)?;
-    let a = &d.attachments[0];
+    let a = d.attachment(id).unwrap();
     let g = nozzle::resolve(d, &r, a, &tables)?;
-    let first = best_cut(vessel_axis(d.global.orientation), r.station(&g.host).unwrap(), &g);
+    let host = r.station(&g.host).unwrap();
+    let first = best_cut(host_axis(&d.global, host), host, &g);
     let other = if first == Cut::Along { Cut::Across } else { Cut::Along };
     [first, other].into_iter().map(|c| nozzle_section(d, &r, a, &g, &tables, c).map(|s| (g.clone(), s))).collect()
 }
@@ -149,6 +154,79 @@ fn a_nozzle_near_a_seam_shows_the_next_elements_wall() {
     assert!(x1 > 150.0);
 }
 
+/// The vessel of the shapes the geometry trials build.
+fn shapes() -> VesselDoc {
+    VesselDoc::from_value(&serde_json::from_str(include_str!("../tests/reference/nozzle-shapes.json")).unwrap()).unwrap()
+}
+
+#[test]
+fn an_elbow_is_cut_in_the_plane_it_turns_in() {
+    let d = shapes();
+    // N3: 45° up and a 300 run, short enough to be drawn whole.
+    let [(g, s), (_, other)] = <[_; 2]>::try_from(sections_of(&d, "N3").unwrap()).unwrap();
+    let b = g.bend.as_ref().unwrap();
+    assert_eq!((s.cut, other.cut), (Cut::Along, Cut::Across));
+    let wide = 2.0 * g.neck_wall;
+    let tube = wide * (g.s_neck_end - g.frame.s_inner) + wide * b.radius * b.angle_deg.to_radians() + wide * (b.tip.s_neck_end - b.tangent);
+    // (a chord's worth less for the elbow's arcs)
+    assert!(close(cut_area(&s, Piece::Neck), tube, 0.002 * tube), "{} {tube}", cut_area(&s, Piece::Neck));
+    assert_eq!((of(&s, Piece::Flange).len(), s.run.len()), (4, 2));
+    let (from, to) = (s.run[0], s.run[1]);
+    assert_eq!(from, [0.0, b.s_corner]);
+    let half = 300.0 / 2.0f64.sqrt();
+    assert!(close(to[0], -half, 1e-6) && close(to[1], b.s_corner + half, 1e-6), "{to:?}");
+    // The flange's face is square to the run at its end.
+    let far = of(&s, Piece::Flange).iter().flat_map(|o| o.iter()).map(|p| (p[1] - to[1] - (p[0] - to[0])) / 2.0f64.sqrt()).fold(f64::MIN, f64::max);
+    assert!(close(far, 0.0, 1e-6), "{far}");
+    // Cut the other way the neck ends in a break, with nothing past the elbow.
+    assert!(other.hi[1] == b.s_corner, "the corner, where the projection is to, is in the picture");
+    assert!(other.run.is_empty() && of(&other, Piece::Flange).is_empty());
+    assert!(other.breaks.iter().any(|b| b[0][1] == g.s_neck_end && b[1][1] == g.s_neck_end));
+
+    // N1: 1100 out through the skirt, drawn shorter between two breaks on either side.
+    let (g, s) = &sections_of(&d, "N1").unwrap()[0];
+    let b = g.bend.as_ref().unwrap();
+    assert!(-s.run[1][0] < 0.8 * b.tip.s_face && close(s.run[1][1], b.s_corner, 1e-6), "{:?}", s.run);
+    let square = s.breaks.iter().filter(|b| close(b[0][0], b[1][0], 1e-6) && b[0][0] < -g.neck_od).count();
+    assert_eq!(square, 4, "{:?}", s.breaks);
+}
+
+#[test]
+fn a_nozzle_on_a_nozzle_stands_on_that_ones_pipe() {
+    let d = shapes();
+    for (id, od, id_mm) in [("N1A", 168.3, 154.08), ("N4A", 610.0, 590.94)] {
+        let [(g, round), (_, straight)] = <[_; 2]>::try_from(sections_of(&d, id).unwrap()).unwrap();
+        assert_eq!((round.cut, straight.cut), (Cut::Across, Cut::Along), "{id}");
+        for p in of(&round, Piece::Shell).iter().flat_map(|o| o.iter()) {
+            let r = p[0].det_hypot(p[1]);
+            assert!(r > id_mm / 2.0 - 0.05 && r < od / 2.0 + 0.05, "{id}: {p:?} {r}");
+        }
+        let (s0, s1) = span(&of(&straight, Piece::Shell), 1);
+        assert!(close(s0, id_mm / 2.0, 0.05) && close(s1, od / 2.0, 0.05), "{id}: {s0} {s1}");
+        assert!(close(g.frame.s_outer, od / 2.0, 0.05));
+    }
+}
+
+#[test]
+fn an_elliptical_manway_is_as_wide_as_it_is_in_the_plane() {
+    let d = shapes();
+    let [(g, long), (_, short)] = <[_; 2]>::try_from(sections_of(&d, "M1").unwrap()).unwrap();
+    for (s, wide, bars) in [(&long, 406.0, 2), (&short, 305.0, 0)] {
+        let bore = of(s, Piece::Neck).iter().flat_map(|o| o.iter()).map(|p| p[0].abs()).fold(f64::INFINITY, f64::min);
+        assert!(close(2.0 * bore, wide, 1e-6), "{bore} {wide}");
+        assert!(close(s.seen.neck_od, wide + 24.0, 1e-6) && close(s.seen.pad.unwrap().od, wide + 24.0 + 160.0, 1e-6));
+        // The cover inside is as large as the neck's outside, on its gasket on the neck's end.
+        let covers = of(s, Piece::Cover);
+        assert_eq!(covers.len(), 1 + bars);
+        assert!(close(span(&covers[..1], 0).1, wide / 2.0 + 12.0, 1e-6) && s.lo[1] < g.s_start);
+        assert_eq!(span(&of(s, Piece::Gasket), 1).1, g.s_start);
+        assert_eq!(of(s, Piece::Bolting).len(), 2 * bars);
+    }
+    // Its long side along the shell, set on, without a cover.
+    let (_, s) = &sections_of(&d, "M2").unwrap()[1];
+    assert!(s.cut == Cut::Along && close(s.seen.neck_id(), 500.0, 1e-6) && of(s, Piece::Cover).is_empty());
+}
+
 /// Every kind of nozzle on every kind of host, both ways up: whatever resolves can be drawn, and
 /// every outline is a face of some size.
 #[test]
@@ -188,6 +266,14 @@ fn every_nozzle_that_resolves_has_a_section() {
         json!({"flange": null, "nps": "2", "schedule": null, "attach": "set_on", "fitting": {"type": "outlet", "weight": "STD"}}),
         json!({"internal": {"length_mm": 600, "elbow": {"turn": "down", "leg_mm": 200}}}),
         json!({"nps": "24", "manway": {"davit": true}, "projection": {"from": "od", "mm": 450}}),
+        json!({"projection": {"from": "od", "mm": 700}, "outside_elbow": {"turn": "clockwise", "run_mm": 900}, "blind_cover": true}),
+        json!({"projection": {"from": "od", "mm": 700}, "outside_elbow": {"turn": "toward_end", "angle_deg": 45, "short_radius": true, "run_mm": 300},
+            "flange": null, "weld_prep": {}, "pad": {"width_mm": 80, "thickness_mm": 12}}),
+        json!({"projection": {"from": "od", "mm": 700}, "outside_elbow": {"turn": "azimuth", "azimuth_deg": 40, "run_mm": 500}}),
+        json!({"nps": "16", "schedule": null, "neck_type": "rolled", "neck_thk_mm": 12, "flange": null, "oval": {"long_mm": 406, "short_mm": 305},
+            "manway": {}, "inside_projection_mm": 150, "projection": {"from": "od", "mm": 300}, "pad": {"width_mm": 80, "thickness_mm": 12}}),
+        json!({"nps": "16", "schedule": null, "neck_type": "rolled", "neck_thk_mm": 12, "flange": null, "attach": "set_on",
+            "oval": {"long_mm": 500, "short_mm": 300, "long_axis": "along"}, "projection": {"from": "od", "mm": 300}}),
     ];
     let mut drawn = 0;
     let mut refused = Vec::new();
@@ -216,7 +302,8 @@ fn every_nozzle_that_resolves_has_a_section() {
                     }
                     // The wall is there on both sides, past the pipe.
                     let wall = span(&of(&s, Piece::Shell), 0);
-                    assert!(wall.0 < -g.neck_od / 2.0 && wall.1 > g.neck_od / 2.0, "{what}: {wall:?}");
+                    let half = s.seen.neck_od / 2.0;
+                    assert!(wall.0 < -half && wall.1 > half, "{what}: {wall:?}");
                     assert!(s.hi[1] >= g.s_face - 1e-6 && s.lo[1] < g.frame.s_inner + 1e-6, "{what}");
                 }
             }
