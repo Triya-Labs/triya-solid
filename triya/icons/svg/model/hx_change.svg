@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Change exchanger</title>
+  <path d="M24 17L24 11" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M19 11L29 11" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M29 39L29 45" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34 45L24 45" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 17L54 17A5 11 0 0 1 54 39L8 39A5 11 0 0 1 8 17Z" fill="#e2e8ef" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16 13.5L16 42.5" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21 23.2L53 23.2" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21 28L53 28" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21 32.8L53 32.8" fill="none" stroke="#236ead" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M55.3 30L61 35.7L42.95 53.75L34.4 56.6L37.25 48.05Z" fill="#ffffff" stroke="#ffffff" stroke-width="12.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.55 34.75L56.25 40.45" fill="none" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M55.3 30L61 35.7L42.95 53.75L34.4 56.6L37.25 48.05Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50.55 34.75L56.25 40.45" fill="none" stroke="#236ead" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -142,6 +142,24 @@ fn every_icon_id_draws_in_both_themes() {
     }
 }
 
+/// Every command on the Vessel tab has its own drawing: a master that no other command there uses
+/// and that is one of Triya's own (`triya/icons/tools/vessel_icons.py`), never the placeholder.
+#[test]
+fn every_vessel_tab_command_has_its_own_icon() {
+    let mut used = std::collections::BTreeMap::new();
+    let commands = triya_vessel::COMMANDS.iter().chain(triya_hx::COMMANDS).chain(triya_ga::COMMANDS);
+    for spec in commands.filter(|c| c.tab == triya_vessel::commands::TAB) {
+        let id = spec.icon;
+        assert!(id.starts_with("vessel_") || id.starts_with("hx_"), "{}: icon `{id}` is not a Vessel tab icon", spec.id);
+        assert!(triya_icons().join("model").join(format!("{id}.svg")).is_file(), "{}: no master `{id}`", spec.id);
+        assert!(!solidcraft_ui_egui::icon_svg::resolve(id).placeholder, "{}: `{id}` is the placeholder", spec.id);
+        if let Some(other) = used.insert(id, spec.id) {
+            panic!("{} and {other} both draw `{id}`", spec.id);
+        }
+    }
+    assert!(used.len() > 35, "the Vessel tab's commands are registered: {}", used.len());
+}
+
 /// The CLI's `icon` command and every other `app_icon` caller draw the Triya mark: upstream's
 /// brand-licensed drawing is not compiled into a Triya build.
 #[test]

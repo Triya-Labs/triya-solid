@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Add nozzle or attachment</title>
+  <path d="M6 4A62 62 0 0 1 6 60L18 60A74 74 0 0 0 18 4Z" fill="#b8c3cf" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 24L42 24L42 40L22 40Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42 14L50 14L50 50L42 50Z" fill="#328bd3" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.5 53L59.5 53" fill="none" stroke="#ffffff" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M52 45.5L52 60.5" fill="none" stroke="#ffffff" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M44.5 53L59.5 53" fill="none" stroke="#236ead" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M52 45.5L52 60.5" fill="none" stroke="#236ead" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

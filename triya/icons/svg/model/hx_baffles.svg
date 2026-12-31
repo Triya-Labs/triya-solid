@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Baffles</title>
+  <path d="M7.04 39.6A20 20 0 1 1 40.96 39.6Z" fill="#b8c3cf" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21.19 24.87A21 21 0 1 0 56.81 24.87Z" fill="#ffffff" stroke="#ffffff" stroke-width="12.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M21.19 24.87A21 21 0 1 0 56.81 24.87Z" fill="#b9ddf8" stroke="#236ead" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="29" cy="36" r="2.7" fill="#ffffff" stroke="#236ead" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="39" cy="36" r="2.7" fill="#ffffff" stroke="#236ead" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="49" cy="36" r="2.7" fill="#ffffff" stroke="#236ead" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="34" cy="45" r="2.7" fill="#ffffff" stroke="#236ead" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="44" cy="45" r="2.7" fill="#ffffff" stroke="#236ead" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

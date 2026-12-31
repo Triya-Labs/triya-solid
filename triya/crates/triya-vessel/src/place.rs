@@ -759,7 +759,7 @@ pub(crate) mod specs {
 
     pub const PLACE_SPEC: CommandSpec = CommandSpec::new("vessel.place", "Place", solidcraft_engine::checked!("vessel.place", place))
         .at(TAB, "INSERT")
-        .icon("hole")
+        .icon("vessel_place")
         .enabled(has_vessel)
         .doc_only()
         .contract(&PLACE)
@@ -773,7 +773,7 @@ pub(crate) mod specs {
         );
     pub const MOVE_SPEC: CommandSpec = CommandSpec::new("vessel.move", "Move", solidcraft_engine::checked!("vessel.move", move_))
         .at(TAB, "MODIFY")
-        .icon("move")
+        .icon("vessel_move")
         .enabled(has_vessel)
         .doc_only()
         .contract(&MOVE)
@@ -784,7 +784,7 @@ pub(crate) mod specs {
         );
     pub const COPY_SPEC: CommandSpec = CommandSpec::new("vessel.copy", "Copy", solidcraft_engine::checked!("vessel.copy", copy))
         .at(TAB, "MODIFY")
-        .icon("copy")
+        .icon("vessel_copy")
         .enabled(has_vessel)
         .doc_only()
         .contract(&COPY)
@@ -792,7 +792,7 @@ pub(crate) mod specs {
         .params("ids: id | [ids]; count?: copies of each (default 1, ≤ 360); by?: {axial_mm?, angle_deg?} between consecutive copies → doc, ids (new; no marks)");
     pub const PATTERN_SPEC: CommandSpec = CommandSpec::new("vessel.pattern", "Pattern", solidcraft_engine::checked!("vessel.pattern", pattern))
         .at(TAB, "MODIFY")
-        .icon("pattern")
+        .icon("vessel_pattern")
         .enabled(has_vessel)
         .doc_only()
         .contract(&PATTERN)
@@ -800,7 +800,7 @@ pub(crate) mod specs {
         .params("id; count: instances with the original (2 … 360); angle_step_deg? (default 360/count); axial_step_mm? (default 0) → doc, ids (new)");
     pub const MIRROR_SPEC: CommandSpec = CommandSpec::new("vessel.mirror", "Mirror", solidcraft_engine::checked!("vessel.mirror", mirror))
         .at(TAB, "MODIFY")
-        .icon("mirror")
+        .icon("vessel_mirror")
         .enabled(has_vessel)
         .doc_only()
         .contract(&MIRROR)
@@ -811,7 +811,7 @@ pub(crate) mod specs {
         );
     pub const RENUMBER_SPEC: CommandSpec = CommandSpec::new("vessel.renumber", "Renumber", solidcraft_engine::checked!("vessel.renumber", renumber))
         .at(TAB, "MODIFY")
-        .icon("list")
+        .icon("vessel_renumber")
         .enabled(has_vessel)
         .doc_only()
         .contract(&RENUMBER)
@@ -823,7 +823,7 @@ pub(crate) mod specs {
     pub const TEMPLATE_NEW_SPEC: CommandSpec =
         CommandSpec::new("vessel.template.new", "New Vessel from Template", solidcraft_engine::checked!("vessel.template.new", template_new))
             .at(TAB, "CREATE")
-            .icon("library")
+            .icon("vessel_template_new")
             .doc_only()
             .contract(&TEMPLATE_NEW)
             .output(output_schema_for::<TemplateNewReply>)
@@ -835,7 +835,7 @@ pub(crate) mod specs {
     pub const TEMPLATE_LIST_SPEC: CommandSpec =
         CommandSpec::new("vessel.template.list", "Vessel Templates", solidcraft_engine::checked!("vessel.template.list", template_list))
             .at(TAB, "CREATE")
-            .icon("library")
+            .icon("vessel_template_list")
             .noundo()
             .doc_only()
             .contract(&TEMPLATE_LIST)
@@ -843,7 +843,7 @@ pub(crate) mod specs {
             .params("→ templates: [{id, title, description, orientation, diameter_mm, length_mm}]");
     pub const CHECK_SPEC: CommandSpec = CommandSpec::new("vessel.check", "Check Vessel", solidcraft_engine::checked!("vessel.check", check))
         .at(TAB, "INSPECT")
-        .icon("interference")
+        .icon("vessel_check")
         .noundo()
         .enabled(has_vessel)
         .doc_only()
@@ -859,7 +859,7 @@ pub(crate) mod specs {
     pub const STORAGE_SPEC: CommandSpec =
         CommandSpec::new("vessel.storage", "Vessel Storage", solidcraft_engine::checked!("vessel.storage", storage_cmd))
             .at(TAB, "MODIFY")
-            .icon("save")
+            .icon("vessel_storage")
             .enabled(has_vessel)
             .doc_only()
             .contract(&STORAGE)
