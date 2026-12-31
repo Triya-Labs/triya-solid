@@ -742,7 +742,8 @@ fn handles(
         && let Some(at) = proj.to_screen(v3(g.frame.at(g.s_face + 30.0))).filter(|s| view.contains(*s))
     {
         painter.arrow(at, dir * 30.0, Stroke::new(2.0, t.warning));
-        let resp = knob(ctx, "projection", at, t.warning);
+        // (at the arrow's tip, clear of the azimuth knob near a short nozzle's face)
+        let resp = knob(ctx, "projection", at + dir * 30.0, t.warning);
         drag(p, &resp, &sel, DragWhat::Projection, projection.mm, false, |start, d| {
             snap_to(start + f64::from(d.dot(dir)) / f64::from(ppmm), lstep).max(0.0)
         });
