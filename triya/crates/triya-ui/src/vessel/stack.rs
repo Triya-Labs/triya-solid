@@ -10,6 +10,7 @@ use egui::RichText;
 use serde_json::{Value, json};
 use solidcraft_theme::Tokens;
 use triya_vessel::edit::ELEMENT_KINDS;
+use triya_vessel::material::{self, Form};
 use triya_vessel::model::{Datum, DiameterBasis, Element, ElementKind, HeadPresetId, Orientation};
 
 use super::VesselPanel;
@@ -229,10 +230,6 @@ pub(super) fn settings(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vesse
         }
     });
     ui.horizontal_wrapped(|ui| {
-        ui.label("Material");
-        if let Some(m) = p.text_field(ui, "global/material", &g.default_material, "", 110.0) {
-            p.queue(Some(edits::global_field("default_material", json!(m))));
-        }
         ui.label("CA");
         if let Some(Some(v)) = p.len_field(ui, "global/ca", Some(g.corrosion_allowance_mm), "", 40.0) {
             p.queue(Some(edits::global_field("corrosion_allowance_mm", json!(v))));
@@ -242,6 +239,7 @@ pub(super) fn settings(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vesse
             p.queue(Some(edits::global_field("insulation_thickness_mm", json!(v))));
         }
     });
+    super::materials::vessel(p, ui, doc);
 }
 
 /// The selected element and where its edits go.
@@ -261,12 +259,13 @@ fn opt_num(p: &mut VesselPanel, ui: &mut egui::Ui, ed: &mut Ed<'_>, label: &str,
 }
 
 /// The label of a row laid out without a grid, as wide on every such row.
-pub(super) fn row_label(ui: &mut egui::Ui, label: &str) {
+pub(super) fn row_label(ui: &mut egui::Ui, label: &str) -> egui::Response {
     let size = egui::vec2(80.0, ui.spacing().interact_size.y);
     ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.set_min_width(size.x);
-        ui.label(label);
-    });
+        ui.label(label)
+    })
+    .inner
 }
 
 pub(super) fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel::VesselDoc, e: &Element, actions: &mut Vec<Option<Action>>) {
@@ -357,18 +356,21 @@ pub(super) fn detail(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &triya_vessel:
         _ => {}
     });
     // Below the grid, whose columns are as wide as its narrow number fields.
-    for (label, field, current, hint) in [
-        ("Material", "material", e.material.clone(), doc.global.default_material.as_str()),
-        ("Description", "description", e.description.clone(), ""),
-    ] {
-        ui.horizontal(|ui| {
-            row_label(ui, label);
-            let width = (ui.available_width() - 12.0).clamp(80.0, 280.0);
-            if let Some(m) = p.text_field(ui, &format!("{}/{field}", e.id), &current.unwrap_or_default(), hint, width) {
-                let v = if m.trim().is_empty() { None } else { Some(Value::from(m)) };
-                ed.actions.push(edits::element_field(doc, &e.id, &[field], v));
-            }
-        });
-    }
+    ui.horizontal(|ui| {
+        row_label(ui, "Material");
+        let usual = material::of_element(&doc.global, &Element { material: None, ..e.clone() });
+        let form = if matches!(e.kind, ElementKind::BodyFlange { .. }) { Form::Forging } else { Form::Plate };
+        if let Some(m) = p.material_field(ui, &format!("{}/material", e.id), e.material.as_deref().unwrap_or(""), &usual, form) {
+            ed.actions.push(edits::element_field(doc, &e.id, &["material"], (!m.is_empty()).then(|| Value::from(m))));
+        }
+    });
+    ui.horizontal(|ui| {
+        row_label(ui, "Description");
+        let width = (ui.available_width() - 12.0).clamp(80.0, 380.0);
+        if let Some(m) = p.text_field(ui, &format!("{}/description", e.id), e.description.as_deref().unwrap_or(""), "", width) {
+            let v = if m.trim().is_empty() { None } else { Some(Value::from(m)) };
+            ed.actions.push(edits::element_field(doc, &e.id, &["description"], v));
+        }
+    });
     ui.label(RichText::new("Empty D inherits the previous element's; every change is one undo step.").color(t.text_dim).size(11.0));
 }

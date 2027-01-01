@@ -26,7 +26,9 @@ pub mod edits;
 pub mod gallery;
 pub mod inspector;
 pub mod keys;
+mod labels;
 pub mod link;
+mod materials;
 mod nozzle_panel;
 pub mod nozzle_parts;
 pub mod nozzle_picture;
@@ -123,6 +125,8 @@ pub struct VesselPanel {
     /// The field that has the keyboard: its typing survives a reload (a regeneration that
     /// finishes while someone types must not wipe what they typed).
     typing: Option<String>,
+    /// The open list of a material field.
+    materials: materials::Picker,
     /// The JSON page's text.
     text: String,
     error: Option<String>,
@@ -231,6 +235,7 @@ impl Default for VesselPanel {
             pipe_sizes: Vec::new(),
             editing: HashMap::new(),
             typing: None,
+            materials: materials::Picker::default(),
             text: String::new(),
             error: None,
             note: None,
@@ -844,13 +849,20 @@ impl VesselPanel {
         self.hide_inspector = false;
     }
 
-    /// Call from the shell's `raw_input_hook`, before the app's: Delete on a part selected here
+    /// Call from the shell's `raw_input_hook`, before the app's: Escape in a field drops what was
+    /// typed there (egui takes the keyboard from the field, which otherwise applies its text, see
+    /// [`Self::left`]); Delete on a part selected here
     /// deletes that part (upstream's Delete Face would cut into the generated solid, which the next
     /// regeneration puts back); and while the Schedule page is open and no text field has the
     /// keyboard, a paste (Ctrl+V) is the nozzle table for the paste box.
     /// Since v0.55 upstream's clipboard shortcuts take every such paste for the design's own
     /// clipboard (`edit_clipboard::handle`), so the panel takes it out of the input first.
     pub fn raw_input_hook(&mut self, app: &SolveApp, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if raw.events.iter().any(is_escape)
+            && let Some(field) = &self.typing
+        {
+            self.editing.remove(field);
+        }
         let active = app.ui.tab == triya_vessel::commands::TAB && !app.home.open && self.doc.is_some();
         if !active || ctx.egui_wants_keyboard_input() {
             return;
@@ -1009,6 +1021,11 @@ impl VesselPanel {
 
 fn is_delete(e: &egui::Event) -> bool {
     matches!(e, egui::Event::Key { key: egui::Key::Delete, pressed: true, modifiers, .. } if modifiers.is_none())
+}
+
+/// Escape as egui reads it to take the keyboard from a field: pressed alone.
+fn is_escape(e: &egui::Event) -> bool {
+    matches!(e, egui::Event::Key { key: egui::Key::Escape, pressed: true, modifiers, .. } if !modifiers.any())
 }
 
 /// Upstream's note that the design holds the data of a plugin that is not installed, for the

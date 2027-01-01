@@ -18,6 +18,7 @@ use triya_vessel::model::{AttachmentKind, ElementKind, VesselDoc};
 use triya_vessel::nozzle::{self, V3};
 
 use super::edits::{Action, fmt_num};
+use super::labels::{self, Label};
 use super::units::snap_to;
 use super::view3d::{DragWhat, drag, elevation, preview};
 use super::workspace::publish;
@@ -177,7 +178,11 @@ fn attachments(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Reso
     let coarse = ui.input(|i| i.modifiers.shift);
     let step = p.units.snap_mm(coarse);
     let tables = p.tables.clone();
-    for a in &doc.attachments {
+    let mut marks = Vec::new();
+    // The selected one last: where nozzles share a place, its knob is the one on top.
+    let mut order: Vec<_> = doc.attachments.iter().enumerate().collect();
+    order.sort_by_key(|(_, a)| p.selected_attachment.as_deref() == Some(a.id.as_str()));
+    for (i, a) in order {
         let selected = p.selected_attachment.as_deref() == Some(a.id.as_str());
         let col = if selected { t.accent } else { t.text };
         let st = r.station(&a.host);
@@ -196,7 +201,8 @@ fn attachments(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Reso
                 painter_line(ui, root, face, col, if selected { 3.0 } else { 2.0 });
                 let perp = (face - root).normalized().rot90() * 4.0;
                 painter_line(ui, face - perp, face + perp, col, 2.0);
-                ui.painter().text(face + (face - root).normalized() * 9.0, Align2::CENTER_CENTER, tree::mark(a), FontId::proportional(10.0), col);
+                let out = (face - root).normalized();
+                marks.push((i, Label { id: a.id.clone(), text: tree::mark(a).to_string(), at: face + out * 9.0, out, size: 10.0, color: col }));
                 // The knob at the face moves it along the vessel (not on heads: there it sits at a radius).
                 let on_head = a.frame.on_head();
                 let knob = Rect::from_center_size(face, vec2(14.0, 14.0));
@@ -254,7 +260,11 @@ fn attachments(p: &mut VesselPanel, ui: &mut egui::Ui, doc: &VesselDoc, r: &Reso
             }
         }
     }
-    let _ = rect;
+    marks.sort_by_key(|(i, _)| *i);
+    let marks: Vec<Label> = marks.into_iter().map(|(_, l)| l).collect();
+    if let Some(id) = labels::show(ui, &marks, rect, "strip:mark") {
+        p.select_attachment(&id);
+    }
 }
 
 fn painter_line(ui: &egui::Ui, a: Pos2, b: Pos2, col: Color32, w: f32) {

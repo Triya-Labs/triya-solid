@@ -373,6 +373,33 @@ fn a_typed_value_is_kept_when_another_element_is_clicked() {
     assert_eq!(length, Some(2600.0), "the typed length was applied");
 }
 
+/// Escape in a field drops what was typed: the vessel stays as it was, the field shows its own
+/// value again, and the part stays selected.
+#[test]
+fn escape_drops_what_was_typed_in_a_field() {
+    let mut run = workspace("vessel-a", 1600.0, 1000.0);
+    run.panel.no_auto_regen = true;
+    run.click("tree:E2", "select the course");
+    let (was, revision) = (serde_json::to_value(run.doc()).unwrap(), run.app.session.revision);
+    // A number field and a text field.
+    for (field, typed) in [("field:E2/length_mm", "2600"), ("field:E2/material", "SA-240 316L")] {
+        let at = rect_of(&format!("triya:{field}")).expect("the field").center();
+        run.press(at, PointerButton::Primary);
+        run.frame(vec![Event::Key { key: Key::A, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND }]);
+        run.frame(vec![Event::Text(typed.into())]);
+        run.frame(vec![Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
+        run.frames(3);
+        assert!(serde_json::to_value(run.doc()).unwrap() == was, "{field}: `{typed}` was applied");
+        assert_eq!(run.app.session.revision, revision, "{field}: no undo step");
+        assert_eq!(run.panel.selected_element.as_deref(), Some("E2"));
+        // Left again without typing, nothing of it comes back.
+        run.press(at, PointerButton::Primary);
+        run.frame(vec![Event::Key { key: Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
+        run.frames(3);
+        assert!(serde_json::to_value(run.doc()).unwrap() == was, "{field}: `{typed}` came back");
+    }
+}
+
 /// An automatic regeneration waits while a button is held or a field has the keyboard (in the
 /// browser one that starts between a press and its release turned a click into a long press, so
 /// a field clicked right after a quick add never got the keyboard), and runs once the person is
@@ -451,7 +478,7 @@ fn workspace(sample: &str, w: f32, h: f32) -> Run {
 #[test]
 fn the_docks_leave_the_history_bar_free_on_a_laptop() {
     for (w, h) in [(1440.0, 900.0), (1536.0, 730.0), (1280.0, 585.0)] {
-        let run = workspace("vessel-a", w, h);
+        let mut run = workspace("vessel-a", w, h);
         let frame = run.app.universal_panel_frame().expect("upstream's panels are laid out");
         let of = |id: &str| {
             let s = frame.layout.sections.iter().find(|s| s.instance.0 == id);
@@ -466,6 +493,14 @@ fn the_docks_leave_the_history_bar_free_on_a_laptop() {
         }
         if let Some(browser) = of("browser") {
             assert!(area("triya_tree").right() >= browser.right() - 0.5, "{w}x{h}: the Browser {browser:?} shows beside the tree");
+        }
+        // A nozzle's section picture under its fields, open and folded, makes the dock no taller.
+        run.click("tree:N1", "select N1");
+        for _ in 0..2 {
+            run.frames(3);
+            let r = run.ctx.memory(|m| m.area_rect(egui::Id::unique("triya_inspector"))).expect("the inspector");
+            assert!(r.bottom() <= history.top() + 0.5, "{w}x{h}: with the section picture {r:?} over the History bar {history:?}");
+            run.click("section:fold", "fold or open the picture");
         }
     }
 }
@@ -504,6 +539,89 @@ fn a_drag_on_the_strip_is_kept() {
     let at = run.handle("strip:seam:E2");
     drag(&mut run, at, at + vec2(30.0, 0.0));
     assert!((length(&run) - was).abs() > 20.0, "E2 stayed {was} long");
+}
+
+/// Marks at one angle or height stand beside each other on the wheel and on the strip, inside
+/// the drawing, and a click on a mark selects its part (of two markers at one angle only the
+/// upper one's grip can be reached).
+#[test]
+fn marks_that_share_a_place_can_all_be_read_and_clicked() {
+    for (w, h) in [(1600.0, 1000.0), (1280.0, 585.0)] {
+        let mut run = workspace("vessel-a", w, h);
+        for drawing in ["wheel", "strip"] {
+            let within = rect_of(&format!("triya:{drawing}")).expect("the drawing").expand(0.5);
+            let marks: Vec<(String, Rect)> =
+                run.doc().attachments.iter().filter_map(|a| Some((a.id.clone(), rect_of(&format!("triya:{drawing}:mark:{}", a.id))?))).collect();
+            assert!(marks.len() >= 6, "{w}x{h}: {drawing} {marks:?}");
+            for (i, (a, ra)) in marks.iter().enumerate() {
+                assert!(within.contains_rect(*ra), "{w}x{h}: {a} {ra:?} leaves the {drawing} {within:?}");
+                for (b, rb) in &marks[i + 1..] {
+                    assert!(!ra.shrink(0.1).intersects(rb.shrink(0.1)), "{w}x{h}: {a} {ra:?} over {b} {rb:?} on the {drawing}");
+                }
+            }
+        }
+        // N5 and the lug L2 are both at 270 degrees.
+        for id in ["N5", "L2", "N5"] {
+            run.click(&format!("wheel:mark:{id}"), "a mark on the wheel");
+            run.frames(2);
+            assert_eq!(run.panel.selected_attachment.as_deref(), Some(id), "{w}x{h}");
+        }
+    }
+}
+
+/// On a laptop's window every material field shows a long name whole, and the list beside it gives
+/// the vessel, a nozzle's flange and its automatic choice back, each with a click.
+#[test]
+fn a_material_is_picked_from_the_list_on_a_laptop() {
+    let mut run = workspace("vessel-a", 1280.0, 720.0);
+    run.panel.no_auto_regen = true;
+    run.click("tree:vessel", "the vessel's page");
+    let field = |key: &str| rect_of(&format!("triya:field:{key}")).unwrap_or_else(|| panic!("no field {key}"));
+    // "SA-387 Gr.11 Cl.2" is some 125 points wide.
+    for key in ["global/material", "global/materials/pipe", "global/materials/forging", "global/materials/bolting"] {
+        assert!(field(key).width() >= 150.0, "{key}: {:?}", field(key));
+    }
+    run.click("material:list:global/material", "the list of plates");
+    run.click("material:pick:SA-516 Gr.60", "SA-516 Gr.60");
+    assert_eq!(run.doc().global.default_material, "SA-516 Gr.60");
+    // A search goes over every form.
+    run.click("material:list:global/materials/forging", "the list of forgings");
+    run.click("material:search", "the search");
+    run.frame(vec![Event::Text("350 lf2".into())]);
+    run.frames(2);
+    run.click("material:pick:SA-350 LF2", "SA-350 LF2");
+    assert_eq!(run.doc().global.materials.forging.as_deref(), Some("SA-350 LF2"));
+
+    run.click("tree:N1", "nozzle N1");
+    let n1 = |run: &Run| run.doc().attachments.iter().find(|a| a.id == "N1").cloned().unwrap();
+    assert!(field("N1/materials/flange").width() >= 150.0, "{:?}", field("N1/materials/flange"));
+    let flange = |run: &Run| triya_vessel::material::of_nozzle(&run.doc().global, &n1(run), triya_vessel::model::NozzlePart::Flange);
+    assert_eq!(flange(&run), "SA-350 LF2", "as the vessel");
+    // Down the panel to the nozzle's parts.
+    for _ in 0..40 {
+        let at = field("N1/materials/flange").center();
+        if at.y < 560.0 {
+            break;
+        }
+        run.frame(vec![Event::PointerMoved(egui::pos2(at.x, 420.0))]);
+        run.frame(vec![Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -60.0),
+            modifiers: Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+        }]);
+        run.frames(12);
+    }
+    run.click("material:list:N1/materials/flange", "the list for the flange");
+    run.click("material:search", "the search");
+    run.frame(vec![Event::Text("f316l".into())]);
+    run.frames(2);
+    run.click("material:pick:SA-182 F316L", "SA-182 F316L");
+    assert_eq!(flange(&run), "SA-182 F316L");
+    run.click("material:list:N1/materials/flange", "the list for the flange");
+    run.click("material:automatic", "automatic");
+    assert_eq!(flange(&run), "SA-350 LF2");
 }
 
 /// Delete takes away the part selected in the workspace, and leaves a text field's keys alone.
