@@ -117,7 +117,7 @@
       "schedule": "80",
       "projection": {
         "from": "od",
-        "mm": 120
+        "mm": 200
       },
       "flange": {
         "standard": "B16.5",
@@ -176,7 +176,7 @@
       "schedule": "80",
       "projection": {
         "from": "od",
-        "mm": 300
+        "mm": 200
       },
       "flange": {
         "standard": "B16.5",
@@ -235,7 +235,7 @@
       "schedule": "80",
       "projection": {
         "from": "od",
-        "mm": 80
+        "mm": 90
       },
       "flange": {
         "standard": "B16.5",
@@ -426,7 +426,7 @@
       "schedule": "STD",
       "projection": {
         "from": "od",
-        "mm": 300
+        "mm": 250
       },
       "flange": {
         "standard": "B16.5",

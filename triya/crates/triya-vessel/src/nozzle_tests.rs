@@ -328,6 +328,16 @@ fn templates_and_samples_have_the_default_projection() {
                 ("vessel-a", "N3") => 300.0,
                 // The agitator's: its flange clears the manhole's beside it.
                 ("jacketed-reactor", "N1") => 300.0,
+                // To the corner of its elbow: one clears the head and has a branch, one the pad.
+                ("nozzles", "N1") => 450.0,
+                ("nozzles", "N6") => 500.0,
+                // Tangential, as vessel A's N3.
+                ("nozzles", "N4") => 300.0,
+                // No neck to stand out with: a studding outlet, half couplings, an elliptical
+                // manway's ring.
+                ("nozzles", "N5") => 90.0,
+                ("nozzles", "N10" | "N11") => 42.0,
+                ("nozzles", "M2") => 150.0,
                 _ => default_projection_mm(nps),
             };
             assert!(projection.mm == want || doc.exchanger.is_some() && projection.mm > want, "{id} {}: {} mm", a.id, projection.mm);
