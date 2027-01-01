@@ -20,7 +20,7 @@ pub const APP_ID: &str = "in.openengtools.triya";
 pub const ORG: &str = "Open Engineering Tools";
 /// Triya Solid's own version (the `triya-vX.Y.Z` tag it is released as). The crates keep
 /// upstream's workspace version, which says which SolidCraft release is underneath.
-pub const VERSION: &str = "0.3.0-beta";
+pub const VERSION: &str = "0.4.0-beta";
 /// The product's home page: the Cloudflare site, which opens the app itself (beta UX U1).
 pub const HOMEPAGE: &str = "https://triya-solid.openengtools.com/";
 /// The product's source repository.

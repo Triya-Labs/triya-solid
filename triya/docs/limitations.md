@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
-# Limitations of Triya Solid 0.3.0-beta, with numbers
+# Limitations of Triya Solid 0.4.0-beta, with numbers
 
 The short list is in the app (*Help ▸ About ▸ Known limits*). Browser times are measured with
 `triya/ci/browser-times.js` on the release build: headless Chromium with software graphics on a
-4-core Linux machine, 28 December 2026. A desktop PC with a graphics card is usually faster. Sources of the
+4-core Linux machine, 1 January 2027. A desktop PC with a graphics card is usually faster. Sources of the
 other numbers: `triya/PROGRESS.md` "Measurements" and the handoffs in `triya/docs/handoff/`.
 
 ## What Triya does not do
@@ -21,19 +21,21 @@ other numbers: `triya/PROGRESS.md` "Measurements" and the handoffs in `triya/doc
 ## Speed
 | What | In the browser |
 | --- | --- |
-| Sample `vessel-a` (cone, 6 nozzles, 5 supports, limpet coil), shell only | 5.5 s |
-| … nozzles as separate bodies | 14.4 s |
-| … nozzles joined | 22.4 s |
-| … one nozzle moved, separate / joined | 1.9 s / 4.0 s |
-| Sample `hx-aes` (exchanger AES 600-4000, bundle at envelope), separate / joined | 19.8 s / 22.8 s |
-| Drawing set: `vessel-a` (4 sheets) / `hx-aes` (8 sheets) | 8.5 s / 32.2 s |
+| Sample `vessel-a` (cone, 6 nozzles, 5 supports, limpet coil), shell only | 5.1 s |
+| … nozzles as separate bodies | 13.9 s |
+| … nozzles joined | 23.6 s |
+| … one nozzle moved, separate / joined | 2.1 s / 3.6 s |
+| Sample `hx-aes` (exchanger AES 600-4000, bundle at envelope), separate / joined | 19.7 s / 20.9 s |
+| … first build at full detail (all 426 tubes; measured 31 December 2026) | 53 s |
+| Sample `nozzles` (14 nozzles of every kind), joined / its drawing set | 34.5 s / 63.7 s |
+| Drawing set: `vessel-a` (4 sheets) / `hx-aes` (8 sheets) | 20.9 s / 44.9 s |
 
 These are the times the workspace shows. The first regeneration after opening the app also starts the
 background worker.
 
 The desktop app and the command line are faster: `vessel-a` regenerates with joined nozzles in 8.1 s
 and `hx-aes` in 7.8 s in a development build on the same kind of machine (22 December 2026). A
-full-detail bundle of 2,508 tubes (AEL 1300-6000) takes about 10 minutes there and is not advised in
+full-detail bundle of 2,508 tubes (AEL 1300-6000) takes about 1.5 minutes there and is not advised in
 the browser.
 
 - **A vessel regenerates in the background**, in the browser too: orbit the model and edit the vessel
@@ -44,7 +46,7 @@ the browser.
 - **A drawing set is made on the page's own thread**: the browser tab stands still for the times in the
   table, and again while its PDF or DXF is written. The app says so on a card that stays on the screen until it is
   done.
-- **The first visit downloads 54.2 MB** (the app, compressed; 242 MB unpacked), about 12 s on a
+- **The first visit downloads 66.3 MB** (the app, compressed; 272 MB unpacked), about 14 s on a
   50 Mbit/s line until the app shows. Later visits start from the browser's copy, also offline, in
   about 5 s.
 

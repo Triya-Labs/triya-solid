@@ -27,7 +27,7 @@ Free and open source. No install, no login, works offline.
 
 ![The Vessel workspace: component tree, 3D view, inspector, elevation strip and orientation wheel](triya/docs/img/phase-c-workspace.png)
 
-> **Triya Solid is in beta.** Read the [release notes](triya/docs/releases/v0.3.0-beta.md) and the
+> **Triya Solid is in beta.** Read the [release notes](triya/docs/releases/v0.4.0-beta.md) and the
 > [known limits](triya/docs/limitations.md), check results before you rely on them, and
 > [tell us what breaks](https://github.com/Triya-Labs/triya-solid/issues/new).
 
@@ -46,11 +46,11 @@ with ordinary sketches and features.
 
 | | |
 | --- | --- |
-| **Vessels** | Shells, cones with knuckles, every common head, body flange pairs with gaskets and studs, bolted covers. Nozzles from ASME B16.5 / B16.47 flange tables in six placement frames, with pads, handholes and spargers. Skirts with openings and fire-proofing, saddles, legs with bracing, brackets, lugs, trunnions, jackets and limpet coils. Trays, demisters, baffles, weirs, nameplates, platforms and ladders. |
+| **Vessels** | Shells, cones with knuckles, every common head, body flange pairs with gaskets and studs, bolted covers. Nozzles at any angle on any shell, head or cone, with ASME B16.5 / B16.47 and EN 1092-1 flanges, pads, elbows, studding outlets, nozzles on nozzles, round and elliptical manways, and a section picture while you edit. Skirts with openings and fire-proofing, saddles, legs with bracing, brackets, lugs, trunnions, jackets and limpet coils. Trays, demisters, baffles, weirs, nameplates, platforms and ladders. |
 | **Heat exchangers** | Type a TEMA designation such as `AES 600-4000` (front heads A B C N D, shells E F G H J K X, rear heads L M N P S T U W) and get the heads, shell, tubesheets, tube bundle, baffles, tie rods, nozzles and saddles. Tubesheet layout editor, three levels of detail, and a bundle you can pull. |
 | **Vessel workspace** | Component tree, an inspector that shows where each value comes from (typed, inherited, derived, or a table and how well it is verified), an elevation strip with draggable seams and nozzles, an orientation wheel, place tools with handles in the 3D view, live geometric checks, and a nozzle schedule you paste from a spreadsheet. Regeneration is incremental. |
 | **Drawing sets** | General arrangement, nozzle orientation, setting plan, tubesheet layout, baffles, bundle, nozzle and support details, as editable drawings that follow your changes. Export to PDF, DXF, SVG and PNG. |
-| **Weights and data** | Empty, operating, test, lifting and bundle weights with centres of gravity. Material take-off and datasheets to Excel and CSV (datasheets read back in). STEP per component. |
+| **Weights and data** | Empty, operating, test, lifting and bundle weights with centres of gravity. Each part listed in its own material, from a library of ASME names. Material take-off and datasheets to Excel and CSV (datasheets read back in). STEP per component. |
 | **General CAD** | Constraint sketcher, parametric timeline, extrude, revolve, sweep, loft, shell, fillet, patterns and assemblies, STEP AP242 and IGES import and export. Every dimension of a vessel is also a named parameter (`V<vessel>_<element>_<field>`). |
 | **Automation** | Everything is a command, reachable from scripts, the command line and the MCP server for AI agents (`vessel.regenerate`, `vessel.ga.generate`, `vessel.weights`, `hx.new`, …). |
 | **Samples** | Six examples on the Start page, one click each; in all eleven sample vessels, eight sample exchangers and eight vessel templates to start from. |
@@ -62,7 +62,7 @@ with ordinary sketches and features.
 ### In the browser
 
 Open **[triya-solid.openengtools.com](https://triya-solid.openengtools.com/)**. The first
-start downloads about 54 MB; after that the app starts from your browser's copy and works offline.
+start downloads about 66 MB; after that the app starts from your browser's copy and works offline.
 Use *Install* in the address bar to give it its own window.
 
 Try a sample straight away:
@@ -114,8 +114,8 @@ tables carry per-row provenance and a verification level; verify against the cur
 the standard before use. No proprietary standard tables are shipped: import your own.
 
 Known limits, with numbers, are in [`triya/docs/limitations.md`](triya/docs/limitations.md). In
-short: a large vessel with joined nozzles takes about 20 seconds to regenerate in the browser (in the
-background), a drawing set holds the tab for 10 to 35 seconds, weld beads in 3D are for display only,
+short: a large vessel with joined nozzles takes about 25 seconds to regenerate in the browser (in the
+background), a drawing set holds the tab for 20 seconds to a minute, weld beads in 3D are for display only,
 a nozzle whose boolean fails is kept as a separate flagged body, and the interface is in English.
 
 ## FAQ

@@ -14,22 +14,23 @@ use crate::vessel::workspace::publish;
 
 /// What is new in this release, one short line each.
 pub const WHATS_NEW: &[&str] = &[
-    "The first public release: pressure vessels and TEMA shell-and-tube exchangers from a few numbers.",
-    "Drawing sets from the same model: general arrangement, nozzle orientation, tubesheet layout and details, as PDF, DXF, SVG or PNG.",
-    "Weights with centres of gravity, material take-off and datasheets for Excel, and a STEP file for each component.",
-    "Ten sample vessels, eight sample exchangers and eight templates to start from.",
+    "Nozzles: elbows, nozzles on nozzles, elliptical manways, studding outlets, weld ends, EN 1092-1 flanges, and any angle on any shell, head or cone.",
+    "Every nozzle part has a field in the panel, with a section picture that shows what each length is measured from.",
+    "Each part is listed in a material of its own form, with a library of ASME names and ready sets to pick from.",
+    "Full exchanger tube bundles build about twice as fast, and are not drilled again after other changes.",
+    "Examples on the Start page: three vessels and three exchangers, one click each.",
 ];
 /// What a new user is likely to run into, one short line each.
 pub const KNOWN_LIMITS: &[&str] = &[
-    "In the browser a large vessel with joined nozzles takes about 20 seconds to regenerate. You can go on working meanwhile.",
-    "A drawing set holds the browser tab while it is made: about 10 seconds for a vessel, 35 for an exchanger.",
-    "The first visit downloads about 54 MB. Later visits start from the copy in your browser, also offline.",
+    "In the browser a large vessel with joined nozzles takes about 25 seconds to regenerate. You can go on working meanwhile.",
+    "A drawing set holds the browser tab while it is made: about 20 seconds for a vessel, 45 for an exchanger, a minute for a vessel with 14 nozzles.",
+    "The first visit downloads about 66 MB. Later visits start from the copy in your browser, also offline.",
     "In Firefox and Safari a saved design stays in the browser: use Download design in the File menu to keep a file.",
     "Weld beads in the 3D view are for display only: they are not weld sizes, and not in weights, the parts list or STEP.",
-    "The Checks page compares attachments with each other and with weld seams, not with the shell itself.",
+    "The ready material sets are common pairings of names. Check them against your code edition and project specification.",
     "Some flange and fitting rows come from one public source and are marked so. Check them against the standard.",
     "Dimensions in a DXF file are lines and text, not dimension objects.",
-    "The Vessel workspace is in English only.",
+    "The vessel workspace is in English only.",
 ];
 /// What Triya does not do, on purpose.
 pub const GEOMETRY_ONLY: &str = "Triya models geometry only: it does no code calculation (thickness, MAWP, reinforcement, wind or seismic). \

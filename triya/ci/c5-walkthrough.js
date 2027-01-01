@@ -178,12 +178,13 @@ async function stations() {
 }
 
 // A screen point where the body is at (radius, azimuth) on element `host` (0° = +Y, clockwise
-// from above), found with `ui.pick` around the projection of a first guess.
+// from above), found with `ui.pick` around the projection of a first guess. The whole vessel is in
+// view, so a pixel is up to 30 mm.
 async function onSurface(host, guess, want) {
   const g = await call('ui.worldToScreen', { points: [guess] });
   const c = (g.points || g)[0];
   const pixels = [];
-  for (let dy = -60; dy <= 60; dy += 2) for (let dx = -60; dx <= 60; dx += 2) pixels.push([c[0] + dx, c[1] + dy]);
+  for (let dy = -60; dy <= 60; dy += 1) for (let dx = -60; dx <= 60; dx += 1) pixels.push([c[0] + dx, c[1] + dy]);
   // `ui.pick` takes at most 1024 pixels a call.
   const list = [];
   for (let i = 0; i < pixels.length; i += 1000) {
@@ -198,7 +199,7 @@ async function onSurface(host, guess, want) {
     const err = want(x, y, z);
     if (err < best[0]) best = [err, { x: pixels[i][0], y: pixels[i][1] }];
   });
-  if (!best[1] || best[0] > 24) throw new Error(`${host}: no point near the target (best ${best[0]})`);
+  if (!best[1] || best[0] > 40) throw new Error(`${host}: no point near the target (best ${best[0]})`);
   return best[1];
 }
 
