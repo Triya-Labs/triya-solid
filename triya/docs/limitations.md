@@ -27,6 +27,7 @@ other numbers: `triya/PROGRESS.md` "Measurements" and the handoffs in `triya/doc
 | … one nozzle moved, separate / joined | 2.1 s / 3.6 s |
 | Sample `hx-aes` (exchanger AES 600-4000, bundle at envelope), separate / joined | 19.7 s / 20.9 s |
 | … first build at full detail (all 426 tubes; measured 31 December 2026) | 53 s |
+| Sample `nozzles` (14 nozzles of every kind), joined / its drawing set | 34.5 s / 63.7 s |
 | Drawing set: `vessel-a` (4 sheets) / `hx-aes` (8 sheets) | 20.9 s / 44.9 s |
 
 These are the times the workspace shows. The first regeneration after opening the app also starts the

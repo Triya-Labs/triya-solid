@@ -115,7 +115,7 @@ the standard before use. No proprietary standard tables are shipped: import your
 
 Known limits, with numbers, are in [`triya/docs/limitations.md`](triya/docs/limitations.md). In
 short: a large vessel with joined nozzles takes about 25 seconds to regenerate in the browser (in the
-background), a drawing set holds the tab for 20 to 45 seconds, weld beads in 3D are for display only,
+background), a drawing set holds the tab for 20 seconds to a minute, weld beads in 3D are for display only,
 a nozzle whose boolean fails is kept as a separate flagged body, and the interface is in English.
 
 ## FAQ
