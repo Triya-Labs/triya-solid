@@ -201,7 +201,7 @@ fn an_example_on_the_start_page_opens_ready_built() {
     a.home.show(0);
     let mut panel = triya_ui::VesselPanel::default();
     let mut text = String::new();
-    let mut frame = |a: &mut SolveApp, panel: &mut triya_ui::VesselPanel, events: Vec<Event>, text: &mut String| {
+    let frame = |a: &mut SolveApp, panel: &mut triya_ui::VesselPanel, events: Vec<Event>, text: &mut String| {
         let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1000.0))), events, ..Default::default() };
         let mut out = ctx.run_ui(raw, |ui| {
             a.logic(ui.ctx());
