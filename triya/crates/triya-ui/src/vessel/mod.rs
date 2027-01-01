@@ -28,6 +28,7 @@ pub mod inspector;
 pub mod keys;
 mod labels;
 pub mod link;
+mod materials;
 mod nozzle_panel;
 pub mod nozzle_parts;
 pub mod nozzle_picture;
@@ -124,6 +125,8 @@ pub struct VesselPanel {
     /// The field that has the keyboard: its typing survives a reload (a regeneration that
     /// finishes while someone types must not wipe what they typed).
     typing: Option<String>,
+    /// The open list of a material field.
+    materials: materials::Picker,
     /// The JSON page's text.
     text: String,
     error: Option<String>,
@@ -232,6 +235,7 @@ impl Default for VesselPanel {
             pipe_sizes: Vec::new(),
             editing: HashMap::new(),
             typing: None,
+            materials: materials::Picker::default(),
             text: String::new(),
             error: None,
             note: None,

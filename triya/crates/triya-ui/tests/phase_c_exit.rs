@@ -569,6 +569,61 @@ fn marks_that_share_a_place_can_all_be_read_and_clicked() {
     }
 }
 
+/// On a laptop's window every material field shows a long name whole, and the list beside it gives
+/// the vessel, a nozzle's flange and its automatic choice back, each with a click.
+#[test]
+fn a_material_is_picked_from_the_list_on_a_laptop() {
+    let mut run = workspace("vessel-a", 1280.0, 720.0);
+    run.panel.no_auto_regen = true;
+    run.click("tree:vessel", "the vessel's page");
+    let field = |key: &str| rect_of(&format!("triya:field:{key}")).unwrap_or_else(|| panic!("no field {key}"));
+    // "SA-387 Gr.11 Cl.2" is some 125 points wide.
+    for key in ["global/material", "global/materials/pipe", "global/materials/forging", "global/materials/bolting"] {
+        assert!(field(key).width() >= 150.0, "{key}: {:?}", field(key));
+    }
+    run.click("material:list:global/material", "the list of plates");
+    run.click("material:pick:SA-516 Gr.60", "SA-516 Gr.60");
+    assert_eq!(run.doc().global.default_material, "SA-516 Gr.60");
+    // A search goes over every form.
+    run.click("material:list:global/materials/forging", "the list of forgings");
+    run.click("material:search", "the search");
+    run.frame(vec![Event::Text("350 lf2".into())]);
+    run.frames(2);
+    run.click("material:pick:SA-350 LF2", "SA-350 LF2");
+    assert_eq!(run.doc().global.materials.forging.as_deref(), Some("SA-350 LF2"));
+
+    run.click("tree:N1", "nozzle N1");
+    let n1 = |run: &Run| run.doc().attachments.iter().find(|a| a.id == "N1").cloned().unwrap();
+    assert!(field("N1/materials/flange").width() >= 150.0, "{:?}", field("N1/materials/flange"));
+    let flange = |run: &Run| triya_vessel::material::of_nozzle(&run.doc().global, &n1(run), triya_vessel::model::NozzlePart::Flange);
+    assert_eq!(flange(&run), "SA-350 LF2", "as the vessel");
+    // Down the panel to the nozzle's parts.
+    for _ in 0..40 {
+        let at = field("N1/materials/flange").center();
+        if at.y < 560.0 {
+            break;
+        }
+        run.frame(vec![Event::PointerMoved(egui::pos2(at.x, 420.0))]);
+        run.frame(vec![Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -60.0),
+            modifiers: Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+        }]);
+        run.frames(12);
+    }
+    run.click("material:list:N1/materials/flange", "the list for the flange");
+    run.click("material:search", "the search");
+    run.frame(vec![Event::Text("f316l".into())]);
+    run.frames(2);
+    run.click("material:pick:SA-182 F316L", "SA-182 F316L");
+    assert_eq!(flange(&run), "SA-182 F316L");
+    run.click("material:list:N1/materials/flange", "the list for the flange");
+    run.click("material:automatic", "automatic");
+    assert_eq!(flange(&run), "SA-350 LF2");
+}
+
 /// Delete takes away the part selected in the workspace, and leaves a text field's keys alone.
 #[test]
 fn delete_takes_away_the_selected_part() {

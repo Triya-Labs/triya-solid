@@ -39,7 +39,7 @@ pub struct Tubes {
     /// Wall (derived default by the OD, `rules::tube_wall`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wall_mm: Option<f64>,
-    /// The tubes' material, for their weight (default: the vessel's default material).
+    /// The tubes' material, for their weight (default: the vessel's tube material).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub material: Option<String>,
 }

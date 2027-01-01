@@ -24,9 +24,13 @@ use crate::model::{Element, ElementKind, HeadPresetId};
 use crate::nozzle::NozzleFlangeGeom;
 use triya_stdlib::FlangeKind;
 
-/// Density (kg/m³) of a material named in the vessel document: stainless and nickel-alloy
-/// grades 8000, aluminium 2700, everything else carbon steel 7850.
+/// Density (kg/m³) of a material named in the vessel document: the material library's, else by its
+/// words (stainless and nickel-alloy grades 8000, aluminium 2700, everything else carbon steel
+/// 7850).
 pub fn density(material: &str) -> f64 {
+    if let Some(row) = triya_stdlib::material::Library::get().row(material) {
+        return row.density_kg_m3.unwrap_or(7850.0);
+    }
     let m = material.to_ascii_lowercase();
     let has = |k: &[&str]| k.iter().any(|w| m.contains(w));
     if has(&["concrete"]) {
