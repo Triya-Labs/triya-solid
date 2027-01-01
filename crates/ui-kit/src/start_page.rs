@@ -14,6 +14,10 @@ pub use crate::Icon;
 use crate::{FileView, RecoveryMessage};
 use solidcraft_theme::Tokens;
 
+// Modified by Triya Solid: the product's own examples, in a section above the samples.
+mod own_samples;
+pub use own_samples::OwnSamples;
+
 /// Text the host gives: borrowed when it has it, owned when it formatted it this frame.
 pub type Label<'a> = Cow<'a, str>;
 
@@ -84,6 +88,8 @@ pub struct Start<'a, A> {
     /// Shown when there are no recent files.
     pub recent_empty: Label<'a>,
     pub recent: Vec<Recent<'a, A>>,
+    // Modified by Triya Solid: the product's own examples, above `samples`.
+    pub own_samples: Option<OwnSamples<'a, A>>,
     pub samples_title: Label<'a>,
     pub samples: Vec<Sample<'a, A>>,
 }
@@ -292,7 +298,7 @@ fn tile_grid<A>(ui: &mut egui::Ui, tiles: Tiles<'_, A>, chosen: &mut Option<A>) 
 
 fn start_content<A>(ui: &mut egui::Ui, id: &str, start: Start<'_, A>, chosen: &mut Option<A>) {
     let t = Tokens::get();
-    let Start { banner, actions_title, actions, recent_title, recent_empty, recent, samples_title, samples } = start;
+    let Start { banner, actions_title, actions, recent_title, recent_empty, recent, own_samples, samples_title, samples } = start;
     if let Some(banner) = banner {
         let banner_id = format!("{id}:recovery");
         let message = RecoveryMessage {
@@ -370,6 +376,7 @@ fn start_content<A>(ui: &mut egui::Ui, id: &str, start: Start<'_, A>, chosen: &m
         });
     });
     ui.add_space(t.file_section_gap);
+    own_samples::show(ui, id, own_samples, chosen); // Modified by Triya Solid
     FileView::section(ui, &samples_title, t.space_10, |ui| {
         let (shown, picks): (Vec<_>, Vec<_>) =
             samples.into_iter().map(|sample| ((sample.title, sample.description, sample.icon, sample.thumbnail), sample.chosen)).unzip();
@@ -492,6 +499,7 @@ mod tests {
                         ],
                     })
                     .collect(),
+                own_samples: None, // Modified by Triya Solid
                 samples_title: "Samples".into(),
                 samples: (0..3)
                     .map(|i| Sample {

@@ -10,7 +10,7 @@ use triya_stdlib::TableSet;
 
 use crate::eval::{self, Resolved};
 use crate::model::{AttachmentKind, VesselDoc};
-use crate::nozzle::{self, NozzleGeom, dot, mul, norm, sub, surface_at, vessel_axis};
+use crate::nozzle::{self, NozzleGeom, dot, host_axis, mul, norm, sub, surface_at};
 use crate::samples::{SAMPLES, sample};
 use crate::welds::{Joint, of_nozzle, of_shell};
 
@@ -43,9 +43,9 @@ fn every_nozzle_of_every_sample_has_a_bead_all_round_on_both_parts() {
     for (id, _) in SAMPLES {
         let doc = sample(id).unwrap().unwrap();
         let r = eval::resolve_with(&doc, &tables).unwrap();
-        let ax = vessel_axis(doc.global.orientation);
         for g in nozzles(&doc, &r, &tables) {
             let host = r.station(&g.host).unwrap();
+            let ax = host_axis(&doc.global, host);
             let beads = of_nozzle(&doc.global, host, &g);
             assert_eq!(beads.len(), 1 + usize::from(g.pad.is_some()) + g.extra_pads.len(), "{id} {}: {:?}", g.id, beads.iter().map(|j| &j.name));
             for j in &beads {
@@ -60,8 +60,11 @@ fn every_nozzle_of_every_sample_has_a_bead_all_round_on_both_parts() {
                     // on, each at most a millimetre inside the metal and neither far from the joint.
                     let q = sub(s.a, g.frame.origin);
                     let along = dot(q, g.frame.dir);
-                    let rho = norm(sub(q, mul(g.frame.dir, along)));
+                    let radial = sub(q, mul(g.frame.dir, along));
+                    let rho = norm(radial);
                     let round = if neck { g.neck_r(along) } else { g.pad.unwrap().od / 2.0 };
+                    // (an elliptical neck and its pad reach less far on the short side)
+                    let round = g.reach(round, mul(radial, 1.0 / rho));
                     assert!((-1.0..1e-6).contains(&(rho - round)), "{what}: the toe is {rho:.3} from the axis, the metal ends at {round:.3}");
                     let depth = surface_at(host, ax, s.b, off).unwrap();
                     assert!((-1.0..1e-3).contains(&depth), "{what}: the toe is {depth:.3} off the surface");

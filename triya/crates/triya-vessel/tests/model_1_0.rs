@@ -241,7 +241,7 @@ fn templates_start_valid_vessels_and_resize() {
     assert!(s.execute("vessel.template.new", &json!({"template": "column", "replace": true, "length_mm": 10})).is_err(), "shorter than the heads");
 }
 
-/// Plan-2 H.2: the sample library. Ten vessels and eight exchangers, each a valid document
+/// Plan-2 H.2: the sample library. Eleven vessels and eight exchangers, each a valid document
 /// that opens in an empty design, resolves, and passes the geometric checks (no clashes, no
 /// errors); the exchangers' own checks and regeneration are in `triya-hx/src/sample_tests.rs`.
 #[test]
@@ -251,7 +251,7 @@ fn every_sample_opens_resolves_and_checks_clean() {
     let list = run(&mut s, "vessel.sample.list", json!({}));
     let samples = list["samples"].as_array().unwrap();
     let kinds = |k: &str| samples.iter().filter(|x| x["kind"] == k).count();
-    assert_eq!((kinds("vessel"), kinds("exchanger")), (10, 8), "{list}");
+    assert_eq!((kinds("vessel"), kinds("exchanger")), (11, 8), "{list}");
     for x in samples {
         let id = x["id"].as_str().unwrap();
         assert!(!x["title"].as_str().unwrap().is_empty() && x["diameter_mm"].as_f64().unwrap() > 0.0, "{x}");

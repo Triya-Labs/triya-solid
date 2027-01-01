@@ -2,14 +2,18 @@
 # 4. Samples, scripts and AI agents
 
 ## The sample library
-**Samples…** on the toolbar opens ten finished vessels and eight exchangers. Open one, change
+**Samples…** on the toolbar opens eleven finished vessels and eight exchangers. Open one, change
 it, draw it: a sample opens as an ordinary design (one undo step takes it away again).
+
+Six of them are also cards on the **Start page** (the house at the top left), under *Pressure vessels
+and heat exchangers*. A card opens its example in a tab of its own and builds the solid.
 
 | Id | Sample |
 | --- | --- |
 | `vessel-a` | Process vessel on a skirt (cone, six nozzles, manway with davit, limpet coil, chairs) |
 | `vessel-b` | Horizontal drum on saddles |
 | `vessel-c` | Small vessel on legs |
+| `nozzles` | Vessel with every kind of nozzle (leaning, turned under the skirt, nozzle on nozzle, manways) |
 | `column` | Column with trays, platform and ladder |
 | `separator` | Horizontal separator with internals |
 | `jacketed-reactor` | Jacketed reactor on brackets |
