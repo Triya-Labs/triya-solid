@@ -154,10 +154,17 @@ const result = (r) => (r && r.result) || r;
   log.push(['sample vessel-a opened and regenerated (auto)', aS]);
   await click('triya:page:drawing', 'Drawing page');
   await press('triya:drawing:generate', 'Generate');
-  const gaS = await idle();
+  // The card "Making the drawing set…" comes first and the work a few frames later, so the
+  // workspace is idle in between: wait for the set itself.
+  const gaFrom = Date.now();
+  while (!JSON.stringify(result(await exec('drawing.list', {}))).includes('GA')) {
+    if (Date.now() - gaFrom > 300000) throw new Error('Generate made no drawing set');
+    await sleep(500);
+  }
+  await idle();
+  const gaS = (Date.now() - gaFrom) / 1000;
   await snap(`drawing set generated in ${gaS.toFixed(0)} s`);
   log.push(['vessel A drawing set generated', gaS]);
-  if (!JSON.stringify(result(await exec('drawing.list', {}))).includes('GA')) throw new Error('Generate made no drawing set');
   await click('ribbon:workspace', 'Workspace menu');
   await click('workspace:menu:drawing', 'the set in the Drawing workspace');
   await click('ribbon:workspace', 'Workspace menu');
